@@ -32,8 +32,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ml = ["lightgbm>=4.7", "scipy>=1.18", "mapie>=1.6"]
+domain = ["pvlib>=0.16", "adhanpy>=1.0.5"]
+ml = ["lightgbm>=4.7", "scipy>=1.18", "scikit-learn>=1.7", "mapie>=1.6", "crepes>=0.9"]
 agent = ["claude-agent-sdk>=0.2"]
+all = ["barid[domain,ml,agent]"]
 
 [project.scripts]
 barid = "barid.cli:app"

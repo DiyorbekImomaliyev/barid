@@ -11,7 +11,7 @@ help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[1m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 setup: ## Install Python deps (uv) and git hooks
-	uv sync --extra ml
+	uv sync --all-extras
 	uv run pre-commit install
 
 relate: ## Install the pinned, signature-verified Relate CLI to ~/.local/bin

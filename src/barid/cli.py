@@ -6,6 +6,7 @@ Typer app here so ``barid --help`` reads as a table of contents for the project.
 
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 from typing import Annotated
 
@@ -27,6 +28,33 @@ console = Console()
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 QUERIES = REPO_ROOT / "queries"
+
+# Stage modules, in pipeline order. Each exposes ``app: typer.Typer`` in ``<module>/cli.py``
+# and is mounted as ``barid <name>``. Modules that are not present yet are skipped.
+_STAGES: dict[str, str] = {
+    "data": "Download and verify the public datasets.",
+    "twin": "Build building twins from Brick models and the Doha campus.",
+    "stores": "Build, package and export Relate stores.",
+    "fdd": "Run and evaluate the fault-detection rules.",
+    "mv": "Measurement and verification of savings.",
+    "federated": "Federated forecasting across building stores.",
+    "agent": "The diagnostic agent: live, replay and evaluation.",
+    "export": "Export stores for the browser explorer.",
+}
+
+
+def _mount_stages() -> None:
+    for name, summary in _STAGES.items():
+        try:
+            module = importlib.import_module(f"barid.{name}.cli")
+        except ModuleNotFoundError as err:
+            if err.name in {f"barid.{name}", f"barid.{name}.cli"}:
+                continue
+            raise
+        app.add_typer(module.app, name=name, help=summary)
+
+
+_mount_stages()
 
 
 @app.command()

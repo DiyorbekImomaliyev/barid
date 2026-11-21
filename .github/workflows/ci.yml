@@ -28,7 +28,7 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --extra ml --locked
+        run: uv sync --all-extras --locked
 
       - name: Install Relate CLI (signature-verified)
         run: |
@@ -55,7 +55,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --locked
+      - run: uv sync --all-extras --locked
       - name: Install Relate CLI (signature-verified)
         run: |
           scripts/install-relate.sh "$HOME/.local/bin"
