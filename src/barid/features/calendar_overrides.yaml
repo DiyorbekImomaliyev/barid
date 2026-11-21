@@ -1,0 +1,35 @@
+# Confirmed Qatari dates for Ramadan and the two Eids, keyed by Hijri year.
+#
+# Qatar fixes these dates by local crescent sighting (Ministry of Awqaf and Islamic Affairs),
+# so they can differ by a day from the Umm al-Qura calendar that `hijridate` computes. Any
+# date listed here replaces the computed one and is reported as "confirmed"; a date missing
+# here falls back to Umm al-Qura and is reported as "estimated".
+#
+# Only add a date with a published announcement behind it, and cite it.
+
+1437:
+  # Umm al-Qura gives 11 Sep 2016 for Eid al-Adha; the Dhu al-Hijjah crescent was not
+  # sighted, which pushed Eid to Monday 12 Sep.
+  ramadan_start: 2016-06-06
+  eid_al_fitr: 2016-07-06
+  eid_al_adha: 2016-09-12
+  sources:
+    - https://thepeninsulaqatar.com/article/05/07/2016/Eid-Al-Fitr-in-Qatar-on-Wednesday
+    - https://www.qatarliving.com/en/article/eid-al-adha-starts-september-12-after-moon-not-sighted
+1438:
+  eid_al_fitr: 2017-06-25
+  sources:
+    - https://thepeninsulaqatar.com/article/24/06/2017/Eid-Al-Fitr-to-be-celebrated-tomorrow-(Sunday)
+1446:
+  ramadan_start: 2025-03-01
+  eid_al_fitr: 2025-03-30
+  eid_al_adha: 2025-06-06
+  sources:
+    - https://www.gulf-times.com/article/701155/qatar/ramadan-to-start-on-saturday-in-qatar-awqaf
+    - https://thepeninsulaqatar.com/article/29/03/2025/eid-al-fitr-2025-qatar-confirms-march-30-as-first-day-of-eid
+    - https://economymiddleeast.com/news/eid-al-adha-2025-qatar-announces-five-day-holiday
+1447:
+  ramadan_start: 2026-02-18
+  eid_al_fitr: 2026-03-20
+  sources:
+    - https://qna.org.qa/en/News-Area/News/2026-3/18/crescent-moon-sighting-committee-eid-al-fitr-starts-on-friday
