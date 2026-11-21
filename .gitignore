@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+
+# Data (fetched reproducibly by `make data`; never committed)
+data/raw/
+data/interim/
+data/processed/
+
+# Generated stores (the curated demo stores in stores/ are committed)
+*.rl.tmp
+artifacts/runs/
+
+# Web
+node_modules/
+web/dist/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

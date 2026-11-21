@@ -1,0 +1,30 @@
+Barid
+Copyright 2026 The Barid Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+-------------------------------------------------------------------------------
+Third-party data
+-------------------------------------------------------------------------------
+Committed stores in stores/ and reports in reports/ contain material derived from
+the following datasets. Raw data is never committed; `make data` downloads it and
+verifies checksums. Full citations are in docs/data.md.
+
+* Building Data Genome Project 2 (Miller et al., 2020, Scientific Data),
+  Zenodo release v1.0, CC BY 4.0.
+* LBNL Fault Detection and Diagnostics datasets (Granderson et al., 2023,
+  Scientific Data), CC BY 4.0.
+* Building TimeSeries (BTS) (Arian et al., NeurIPS 2024 Datasets and Benchmarks),
+  CC BY 4.0.
+* ERA5 hourly reanalysis (Hersbach et al., 2020; Copernicus Climate Change
+  Service), accessed through the Open-Meteo historical API, CC BY 4.0.
+* Brick Schema ontology (https://brickschema.org), BSD 3-Clause.
+
+-------------------------------------------------------------------------------
+Third-party ideas
+-------------------------------------------------------------------------------
+* "Buildings are Graphs" and "The Judgment Ledger" from Michael Hunger's
+  relate-ideas list (https://github.com/jexp/relate-ideas), CC BY 4.0.
+* Fault detection rules follow the public-domain NIST APAR expert rules
+  (House, Vaezi-Nejad and Whitcomb, 2001; NISTIR 7365). No text from ASHRAE
+  Guideline 36 is reproduced.
