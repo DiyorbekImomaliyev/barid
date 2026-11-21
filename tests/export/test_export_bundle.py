@@ -1,0 +1,240 @@
+"""Bundle export: files, manifest, budget, catalogue filtering, M&V and type round trip."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+import relate
+
+from barid.export import Budget, ExportError, ExportOptions, export_connection, export_store
+from barid.export.sample import SAMPLE_ID, Sample
+from barid.schema import Label
+from barid.store import merge_nodes, open_store
+
+READ_QUERY = """// ---
+// id: zones_per_ahu
+// title: Zones per air handler
+// description: How many zones each AHU serves.
+// params:
+//   limit: Maximum rows
+// ---
+MATCH (a:AHU)-[:FEEDS]->(:VAV)-[:SERVES]->(z:Zone)
+RETURN a.id AS ahu, count(z) AS zones ORDER BY zones DESC LIMIT $limit
+"""
+
+WRITE_QUERY = """// ---
+// id: tag_faults
+// title: Tag faults
+// description: Writes, so it must never reach the browser.
+// ---
+MATCH (f:Fault) SET f.tagged = true RETURN count(f) AS n LIMIT 1
+"""
+
+
+def _lines(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+
+
+def _export(sample: Sample, out: Path, options: ExportOptions | None = None) -> dict[str, Any]:
+    db = open_store(sample.path, read_only=True)
+    try:
+        return export_connection(
+            db,
+            out,
+            dataset_id=out.name,
+            source_name="sample",
+            options=options or ExportOptions(),
+            mv=sample.mv,
+        )
+    finally:
+        db.close()
+
+
+def test_bundle_files_and_manifest(sample: Sample, out: Path) -> None:
+    manifest = _export(sample, out)
+    assert sorted(p.name for p in out.iterdir()) == [
+        "catalog.json",
+        "manifest.json",
+        "nodes.jsonl",
+        "rels.jsonl",
+        "series.json",
+    ]
+    nodes, rels = _lines(out / "nodes.jsonl"), _lines(out / "rels.jsonl")
+    assert manifest["counts"]["nodes"] == len(nodes)
+    assert manifest["counts"]["relationships"] == len(rels)
+    assert manifest["id"] == SAMPLE_ID
+    assert manifest["title"] == "Barid sample campus"
+    assert manifest["simulated"] is True
+    assert manifest["provenance"]["licence"] == "Apache-2.0"
+    assert manifest["types"]["vectors"] == {"shape": 24}
+    assert "day" in manifest["types"]["dates"]
+    assert "loc" in manifest["types"]["points"]
+    assert any(s.startswith("ALTER CURRENT GRAPH TYPE") for s in manifest["schema"])
+    assert manifest["digest"].startswith("sha256:")
+    ids = {node["id"] for node in nodes}
+    assert all(rel["s"] in ids and rel["t"] in ids for rel in rels)
+
+
+def test_export_is_deterministic(sample: Sample, tmp_path: Path) -> None:
+    first, second = tmp_path / "a" / "sample", tmp_path / "b" / "sample"
+    _export(sample, first)
+    _export(sample, second)
+    for name in ("manifest.json", "nodes.jsonl", "rels.jsonl", "series.json", "catalog.json"):
+        assert (first / name).read_bytes() == (second / name).read_bytes(), name
+
+
+def test_day_profiles_fill_the_budget_and_core_is_kept(sample: Sample, out: Path) -> None:
+    manifest = _export(sample, out, ExportOptions(budget=Budget(max_nodes=200, profile_days=30)))
+    subset = manifest["subset"]
+    core, points = subset["core"]["exported"], subset["points"]["exported"]
+    assert subset["day_profiles"]["days_per_meter"] == (200 - core - points) // 6
+    assert manifest["counts"]["nodes"] <= 200
+    assert manifest["store_counts"]["labels"]["DayProfile"] == 720
+
+    tiny = _export(sample, out, ExportOptions(budget=Budget(max_nodes=10)))
+    assert tiny["subset"]["core"]["exported"] > 10
+    assert tiny["subset"]["points"]["exported"] == 0
+    assert tiny["subset"]["day_profiles"]["exported"] == 0
+
+
+def test_recent_profiles_are_chosen(sample: Sample, out: Path) -> None:
+    _export(sample, out, ExportOptions(budget=Budget(profile_days=3)))
+    days = {n["props"]["day"] for n in _lines(out / "nodes.jsonl") if "DayProfile" in n["labels"]}
+    assert days == {"2026-08-26", "2026-08-27", "2026-08-28"}
+
+
+def test_series_hold_daily_totals_and_mv(sample: Sample, out: Path) -> None:
+    _export(sample, out, ExportOptions(series_days=10))
+    series = json.loads((out / "series.json").read_text("utf-8"))
+    assert len(series["meters"]) == 6
+    assert all(len(meter["days"]) == 10 for meter in series["meters"])
+    electricity = next(m for m in series["meters"] if m["id"] == "SMP-B2-EM")
+    assert electricity["targets"] == ["SMP-B2"]
+    assert len(series["mv"]) == 120
+    assert series["mv"][0]["lower"] < series["mv"][0]["baseline"] < series["mv"][0]["upper"]
+
+
+def test_catalogue_keeps_reads_and_drops_writes(sample: Sample, out: Path, tmp_path: Path) -> None:
+    queries = tmp_path / "queries"
+    (queries / "catalog").mkdir(parents=True)
+    (queries / "catalog" / "zones_per_ahu.cypher").write_text(READ_QUERY, "utf-8")
+    (queries / "catalog" / "tag_faults.cypher").write_text(WRITE_QUERY, "utf-8")
+    manifest = _export(sample, out, ExportOptions(queries=queries))
+    catalog = json.loads((out / "catalog.json").read_text("utf-8"))["queries"]
+    assert [q["id"] for q in catalog] == ["zones_per_ahu"]
+    assert catalog[0]["params"] == {"limit": "Maximum rows"}
+    assert "not a pure read" in manifest["catalog_skipped"]["tag_faults"]
+
+
+def test_index_lists_real_stores_before_samples(sample: Sample, tmp_path: Path) -> None:
+    data = tmp_path / "data"
+    _export(sample, data / "sample", ExportOptions(sample=True))
+    _export(sample, data / "campus", ExportOptions(title="Campus"))
+    _export(sample, data / "campus", ExportOptions(title="Campus v2"))
+    index = json.loads((data / "index.json").read_text("utf-8"))["datasets"]
+    assert [(d["id"], d["title"]) for d in index] == [
+        ("campus", "Campus v2"),
+        ("sample", "Barid sample campus"),
+    ]
+
+
+def test_export_store_reads_a_folder_store_and_mv_file(sample: Sample, out: Path, tmp_path: Path) -> None:
+    mv = tmp_path / "mv.csv"
+    mv.write_text("day,baseline_kwh,actual_kwh\n2026-07-02,10,8\n2026-07-01,12,9\n2026-07-03,,7\n", "utf-8")
+    manifest = export_store(sample.path, out, ExportOptions(mv_series=mv, simulated=False))
+    assert manifest["simulated"] is False
+    series = json.loads((out / "series.json").read_text("utf-8"))
+    assert [p["day"] for p in series["mv"]] == ["2026-07-01", "2026-07-02"]
+    assert series["mv"][0]["lower"] is None
+
+
+def test_mv_file_must_have_the_required_columns(sample: Sample, out: Path, tmp_path: Path) -> None:
+    bad = tmp_path / "mv.csv"
+    bad.write_text("day,actual_kwh\n2026-07-01,1\n", "utf-8")
+    with pytest.raises(ExportError, match="baseline_kwh"):
+        export_store(sample.path, out, ExportOptions(mv_series=bad))
+    with pytest.raises(ExportError, match="must be"):
+        export_store(sample.path, out, ExportOptions(mv_series=tmp_path / "mv.xlsx"))
+
+
+def test_missing_store_is_an_error(tmp_path: Path) -> None:
+    with pytest.raises(ExportError, match="no such store"):
+        export_store(tmp_path / "nope.rl", tmp_path / "out")
+
+
+def test_ids_must_be_unique_strings(tmp_path: Path) -> None:
+    db = open_store(":memory:")
+    merge_nodes(db, Label.ZONE, [{"id": "X"}])
+    merge_nodes(db, Label.ROOM, [{"id": "X"}])
+    with pytest.raises(ExportError, match="used by both"):
+        export_connection(db, tmp_path / "o", dataset_id="o", source_name="mem", options=ExportOptions())
+    db = open_store(":memory:", schema=False)
+    db.execute("CREATE (:Gadget {id: 7})").consume()
+    with pytest.raises(ExportError, match="string 'id'"):
+        export_connection(db, tmp_path / "o", dataset_id="o", source_name="mem", options=ExportOptions())
+
+
+def _typed_set(variable: str, types: dict[str, Any]) -> str:
+    """The SET clause web/src/relate/loader.ts builds; kept in step with it."""
+    parts = [
+        f"{variable}.`{k}` = vector(row.tp.`{k}`.values, {dim}, FLOAT32)"
+        for k, dim in types["vectors"].items()
+    ]
+    constructors = {
+        "dates": "date",
+        "datetimes": "datetime",
+        "local_datetimes": "localdatetime",
+        "times": "time",
+        "local_times": "localtime",
+        "durations": "duration",
+    }
+    for group, fn in constructors.items():
+        parts += [f"{variable}.`{k}` = {fn}(row.tp.`{k}`)" for k in types[group]]
+    parts += [f"{variable}.`{k}` = point(row.tp.`{k}`)" for k in types["points"]]
+    return "SET " + ", ".join(parts) if parts else ""
+
+
+def test_bundle_round_trips_into_a_schema_enforcing_store(sample: Sample, out: Path) -> None:
+    """Load the bundle the way the browser does, with the graph type applied first."""
+    manifest = _export(sample, out)
+    types = manifest["types"]
+    typed = set(types["vectors"]) | {k for g, keys in types.items() if g != "vectors" for k in keys}
+    db = relate.connect(":memory:")
+    for statement in manifest["schema"]:
+        db.execute(statement).consume()
+
+    def split(row: dict[str, Any]) -> dict[str, Any]:
+        props = row["props"]
+        return {
+            **row,
+            "props": {k: v for k, v in props.items() if k not in typed},
+            "tp": {k: v for k, v in props.items() if k in typed},
+        }
+
+    db.execute(
+        f"UNWIND $rows AS row CREATE (x:_Load:$(row.labels)) SET x = row.props {_typed_set('x', types)}",
+        {"rows": [split(n) for n in _lines(out / "nodes.jsonl")]},
+    ).consume()
+    db.execute(
+        "UNWIND $rows AS row MATCH (a:_Load {id: row.s}), (b:_Load {id: row.t}) "
+        f"CREATE (a)-[r:$(row.type)]->(b) SET r = row.props {_typed_set('r', types)}",
+        {"rows": [split(r) for r in _lines(out / "rels.jsonl")]},
+    ).consume()
+
+    counts = db.execute(
+        "MATCH (n) WITH count(n) AS n OPTIONAL MATCH ()-[r]->() RETURN n, count(r) AS r"
+    ).single()
+    assert (counts["n"], counts["r"]) == (manifest["counts"]["nodes"], manifest["counts"]["relationships"])
+    kinds = db.execute(
+        "MATCH (d:DayProfile) WITH d LIMIT 1 "
+        "MATCH (f:Fault {id: 'SMP-F-001'}) MATCH (b:Building {id: 'SMP-B1'}) "
+        "RETURN valueType(d.shape) AS shape, valueType(d.day) AS day, valueType(f.detected_at) AS at, "
+        "valueType(b.loc) AS loc"
+    ).single()
+    assert kinds["shape"].startswith("VECTOR")
+    assert kinds["day"].startswith("DATE")
+    assert kinds["at"].startswith("ZONED DATETIME")
+    assert kinds["loc"].startswith("POINT")
