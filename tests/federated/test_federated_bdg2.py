@@ -1,0 +1,61 @@
+"""Client stores and features built from the downloaded BDG2 subset (skipped without data)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from barid.federated.bdg2 import BDG2_DIR, CLIENTS, Bdg2, client
+from barid.federated.dataset import HOUR_FEATURES, METER_FEATURES, build_client_data
+from barid.federated.signature import SIGNATURE_FEATURES, read_signature
+from barid.federated.stores import build_client_store
+from barid.store import open_store
+
+pytestmark = [
+    pytest.mark.data,
+    pytest.mark.skipif(not (BDG2_DIR / "metadata" / "metadata.csv").exists(), reason="BDG2 not downloaded"),
+]
+
+
+@pytest.fixture(scope="module")
+def bdg2() -> Bdg2:
+    return Bdg2()
+
+
+def test_client_meter_counts_match_the_data_card(bdg2: Bdg2) -> None:
+    counts = {spec.id: len(bdg2.client_meters(spec)) for spec in CLIENTS}
+    assert counts == {
+        "fox_edu": 51,
+        "fox_other": 46,
+        "bull_edu": 55,
+        "bull_other": 40,
+        "panther": 21,
+        "cockatoo": 63,
+        "eagle": 85,
+    }
+
+
+def test_client_data_has_no_load_features(bdg2: Bdg2) -> None:
+    data = build_client_data(bdg2, client("panther"))
+    assert data.train.hours.shape[1] == len(HOUR_FEATURES)
+    assert data.meter_x.shape == (21, len(METER_FEATURES))
+    assert data.train.index.year.unique().tolist() == [2016]
+    assert data.test.index.year.unique().tolist() == [2017]
+    assert np.nanmean(data.train.y) == pytest.approx(1.0, abs=0.01)  # normalised by the 2016 mean
+
+
+def test_client_store_and_signature(bdg2: Bdg2, tmp_path: Path) -> None:
+    summary = build_client_store(bdg2, client("panther"), tmp_path / "bdg2-panther")
+    assert summary.meters == 21
+    db = open_store(tmp_path / "bdg2-panther", read_only=True)
+    rows = db.execute(
+        "MATCH (m:Meter)-[:HAS_DAY]->(d:DayProfile) RETURN count(DISTINCT m) AS meters, count(d) AS days"
+    ).fetchall()
+    db.close()
+    assert rows[0]["meters"] == 21
+    assert rows[0]["days"] == summary.day_profiles
+    signature = read_signature(tmp_path / "bdg2-panther")
+    assert signature.shape == (len(SIGNATURE_FEATURES),)
+    assert signature[: len(SIGNATURE_FEATURES) - 5].sum() == pytest.approx(1.0)

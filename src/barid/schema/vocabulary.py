@@ -56,6 +56,7 @@ class Label(StrEnum):
     CLIENT = "Client"
     FED_ROUND = "FedRound"
     MODEL_VERSION = "ModelVersion"
+    FEDERATION = "Federation"  # the signature definition and standardiser clients share
 
 
 class Rel(StrEnum):
@@ -107,6 +108,7 @@ class Rel(StrEnum):
     DERIVED_FROM = "DERIVED_FROM"  # ModelVersion -> ModelVersion
     USES_MODEL = "USES_MODEL"  # Client -> ModelVersion
     SIMILAR_TO = "SIMILAR_TO"  # Client -> Client {score}
+    MEMBER_OF = "MEMBER_OF"  # Client -> Federation
 
 
 BRICK = "https://brickschema.org/schema/Brick#"
