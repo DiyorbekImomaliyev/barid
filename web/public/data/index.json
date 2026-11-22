@@ -1,0 +1,13 @@
+{
+  "datasets": [
+    {
+      "id": "sample",
+      "title": "Barid sample campus",
+      "simulated": true,
+      "sample": true,
+      "nodes": 304,
+      "relationships": 326,
+      "digest": "sha256:e15327d168f4e6a074869e80528af0ae9814e86b2916b9871eecb15438720d81"
+    }
+  ]
+}

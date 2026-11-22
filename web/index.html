@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Barid · Building cooling twin</title>
+    <meta
+      name="description"
+      content="Explore a Barid building cooling twin in your browser: Relate runs locally on an exported store, so every number is a live Cypher query."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#11100f" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      // Resolve the theme before first paint so there is no flash. "system" follows the OS.
+      (function () {
+        var choice = "system";
+        try {
+          choice = localStorage.getItem("barid-theme") || "system";
+        } catch (e) {}
+        var dark = choice === "dark" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>The Barid explorer runs the Relate graph database in your browser and needs JavaScript.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

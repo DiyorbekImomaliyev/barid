@@ -1,0 +1,29 @@
+/// <reference types="vitest/config" />
+import { fileURLToPath, URL } from "node:url";
+
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+// A relative base serves the same build from a GitHub Pages project path, a custom domain
+// or `vite preview`; routes live in the URL hash, so no server rewrites are needed.
+export default defineConfig({
+  base: process.env.BARID_BASE ?? "./",
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+  },
+  worker: { format: "es" },
+  build: {
+    target: "es2023",
+    // The Relate engine is one 7 MB .wasm asset (2.5 MB gzipped); it is fetched by the
+    // worker, never inlined into a chunk.
+    assetsInlineLimit: (file) => (file.endsWith(".wasm") ? false : undefined),
+    chunkSizeWarningLimit: 700,
+  },
+  test: {
+    environment: "node",
+    include: ["src/**/*.test.ts"],
+    testTimeout: 30_000,
+  },
+});

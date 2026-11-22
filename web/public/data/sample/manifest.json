@@ -1,0 +1,195 @@
+{
+  "format": "barid-browser-bundle/1",
+  "id": "sample",
+  "title": "Barid sample campus",
+  "simulated": true,
+  "sample": true,
+  "provenance": {
+    "source": "Barid sample generator",
+    "licence": "Apache-2.0",
+    "store": "sample"
+  },
+  "versions": {
+    "barid": "0.1.0",
+    "schema": "1.0.0",
+    "relate": "1.2.0"
+  },
+  "counts": {
+    "nodes": 304,
+    "relationships": 326,
+    "labels": {
+      "AHU": 3,
+      "Building": 3,
+      "CoolingPlant": 1,
+      "DayProfile": 180,
+      "ETS": 3,
+      "FCU": 2,
+      "Fault": 4,
+      "Floor": 6,
+      "Intervention": 1,
+      "Judgment": 1,
+      "Meter": 6,
+      "Outcome": 1,
+      "Point": 43,
+      "QueryRun": 2,
+      "Room": 22,
+      "Rule": 4,
+      "Site": 1,
+      "ThermalStorage": 1,
+      "VAV": 9,
+      "Zone": 11
+    },
+    "types": {
+      "ABOUT": 2,
+      "APPLIED_TO": 1,
+      "BUFFERS": 1,
+      "CHW_SUPPLIES": 5,
+      "DETECTED_BY": 4,
+      "EVIDENCED_BY": 2,
+      "FEEDS": 9,
+      "HAS_DAY": 180,
+      "HAS_FLOOR": 6,
+      "HAS_ROOM": 22,
+      "HAS_ZONE": 11,
+      "LOCATED_AT": 3,
+      "METERS": 6,
+      "ON": 4,
+      "POINT_OF": 43,
+      "RECOMMENDS": 1,
+      "SERVES": 11,
+      "SERVES_BUILDING": 3,
+      "SUPPLIES_ETS": 3,
+      "SYMPTOM_IN": 8,
+      "VERIFIED_BY": 1
+    }
+  },
+  "store_counts": {
+    "labels": {
+      "AHU": 3,
+      "Building": 3,
+      "CoolingPlant": 1,
+      "DayProfile": 720,
+      "ETS": 3,
+      "FCU": 2,
+      "Fault": 4,
+      "Floor": 6,
+      "Intervention": 1,
+      "Judgment": 1,
+      "Meter": 6,
+      "Outcome": 1,
+      "Point": 43,
+      "QueryRun": 2,
+      "Room": 22,
+      "Rule": 4,
+      "Site": 1,
+      "ThermalStorage": 1,
+      "VAV": 9,
+      "Zone": 11
+    },
+    "types": {
+      "ABOUT": 2,
+      "APPLIED_TO": 1,
+      "BUFFERS": 1,
+      "CHW_SUPPLIES": 5,
+      "DETECTED_BY": 4,
+      "EVIDENCED_BY": 2,
+      "FEEDS": 9,
+      "HAS_DAY": 720,
+      "HAS_FLOOR": 6,
+      "HAS_ROOM": 22,
+      "HAS_ZONE": 11,
+      "LOCATED_AT": 3,
+      "METERS": 6,
+      "ON": 4,
+      "POINT_OF": 43,
+      "RECOMMENDS": 1,
+      "SERVES": 11,
+      "SERVES_BUILDING": 3,
+      "SUPPLIES_ETS": 3,
+      "SYMPTOM_IN": 8,
+      "VERIFIED_BY": 1
+    }
+  },
+  "subset": {
+    "core": {
+      "exported": 81,
+      "budget": 3000
+    },
+    "points": {
+      "exported": 43,
+      "total": 43
+    },
+    "day_profiles": {
+      "exported": 180,
+      "total": 720,
+      "days_per_meter": 30
+    }
+  },
+  "types": {
+    "vectors": {
+      "shape": 24
+    },
+    "dates": [
+      "applied_on",
+      "baseline_end",
+      "baseline_start",
+      "day",
+      "reporting_end",
+      "reporting_start"
+    ],
+    "datetimes": [
+      "created_at",
+      "detected_at",
+      "ran_at",
+      "resolved_at",
+      "valid_from"
+    ],
+    "durations": [],
+    "local_datetimes": [],
+    "local_times": [],
+    "points": [
+      "loc"
+    ],
+    "times": [],
+    "floats": [
+      "area_m2",
+      "capacity_tr",
+      "capacity_tr_h",
+      "confidence",
+      "contracted_tr",
+      "cv_rmse_pct",
+      "floor_area_m2",
+      "kgco2_per_kwh",
+      "kwh",
+      "last_value",
+      "mean_temp_c",
+      "nmbe_pct",
+      "saved_kwh",
+      "saved_kwh_hi",
+      "saved_kwh_lo",
+      "saved_qar",
+      "saved_tco2",
+      "setpoint_c",
+      "severity",
+      "tariff_qar_per_kwh"
+    ]
+  },
+  "schema": [
+    "ALTER CURRENT GRAPH TYPE SET {\n  (site:Site => {id :: STRING IS KEY, name :: STRING, tz :: STRING}),\n  (bldg:Building => {id :: STRING IS KEY, name :: STRING, use_type :: STRING, floor_area_m2 :: FLOAT}),\n  (fl:Floor => {id :: STRING IS KEY, level :: INTEGER}),\n  (zone:Zone => {id :: STRING IS KEY, setpoint_c :: FLOAT}),\n  (room:Room => {id :: STRING IS KEY, area_m2 :: FLOAT, capacity :: INTEGER}),\n  (station:WeatherStation => {id :: STRING IS KEY}),\n  (plant:CoolingPlant => {id :: STRING IS KEY, capacity_tr :: FLOAT}),\n  (ets:ETS => {id :: STRING IS KEY, contracted_tr :: FLOAT}),\n  (chiller:Chiller => {id :: STRING IS KEY, capacity_kw :: FLOAT}),\n  (tes:ThermalStorage => {id :: STRING IS KEY, capacity_tr_h :: FLOAT}),\n  (ahu:AHU => {id :: STRING IS KEY}),\n  (vav:VAV => {id :: STRING IS KEY}),\n  (fcu:FCU => {id :: STRING IS KEY}),\n  (point:Point => {id :: STRING IS KEY}),\n  (meter:Meter => {id :: STRING IS KEY, kind :: STRING NOT NULL, unit :: STRING NOT NULL}),\n  (course:Course => {id :: STRING IS KEY}),\n  (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL}),\n  (day:DayProfile => {id :: STRING IS KEY, day :: DATE NOT NULL, kwh :: FLOAT, shape :: VECTOR<FLOAT32>(24) NOT NULL}),\n  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL}),\n  (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL}),\n  (judgment:Judgment => {id :: STRING IS KEY, model :: STRING NOT NULL, claim :: STRING NOT NULL}),\n  (qrun:QueryRun => {id :: STRING IS KEY, query_id :: STRING NOT NULL}),\n  (intervention:Intervention => {id :: STRING IS KEY, action :: STRING NOT NULL, status :: STRING NOT NULL}),\n  (outcome:Outcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL}),\n  (client:Client => {id :: STRING IS KEY}),\n  (fround:FedRound => {id :: STRING IS KEY, round :: INTEGER NOT NULL}),\n  (model:ModelVersion => {id :: STRING IS KEY}),\n\n  (bldg)-[:LOCATED_AT]->(site),\n  (site)-[:NEAREST_STATION]->(station),\n  (bldg)-[:HAS_FLOOR]->(fl),\n  (fl)-[:HAS_ZONE]->(zone),\n  (zone)-[:HAS_ROOM]->(room),\n  (plant)-[:SUPPLIES_ETS]->(ets),\n  (ets)-[:SERVES_BUILDING]->(bldg),\n  (tes)-[:BUFFERS]->(plant),\n  (ahu)-[:FEEDS]->(vav),\n  (meter)-[:HAS_DAY]->(day),\n  (course)-[:SCHEDULED_IN => {dow :: INTEGER NOT NULL, start_min :: INTEGER NOT NULL, end_min :: INTEGER NOT NULL}]->(room),\n  (event)-[:AFFECTS]->(site),\n  (fault)-[:DETECTED_BY]->(rule),\n  (judgment)-[:EVIDENCED_BY]->(qrun),\n  (judgment)-[:RECOMMENDS]->(intervention),\n  (intervention)-[:VERIFIED_BY]->(outcome),\n  (fround)-[:INCLUDED]->(client),\n  (model)-[:TRAINED_IN]->(fround),\n  (model)-[:DERIVED_FROM]->(model),\n  (client)-[:USES_MODEL]->(model),\n  (client)-[:SIMILAR_TO => {score :: FLOAT NOT NULL}]->(client)\n}",
+    "CREATE INDEX point_stream IF NOT EXISTS FOR (n:Point) ON (n.stream_id)",
+    "CREATE INDEX meter_stream IF NOT EXISTS FOR (n:Meter) ON (n.stream_id)",
+    "CREATE INDEX day_profile_day IF NOT EXISTS FOR (n:DayProfile) ON (n.day)",
+    "CREATE INDEX fault_status IF NOT EXISTS FOR (n:Fault) ON (n.status)",
+    "CREATE INDEX judgment_status IF NOT EXISTS FOR (n:Judgment) ON (n.status)",
+    "CREATE VECTOR INDEX day_profile_shape IF NOT EXISTS\n  FOR (d:DayProfile) ON d.shape WITH [d.building, d.season, d.dow]\n  OPTIONS {indexConfig: {`vector.dimensions`: 24, `vector.similarity_function`: 'cosine'}}",
+    "CREATE FULLTEXT INDEX fault_text IF NOT EXISTS FOR (f:Fault) ON EACH [f.code, f.note]"
+  ],
+  "catalog_skipped": {},
+  "files": {
+    "nodes": "nodes.jsonl",
+    "relationships": "rels.jsonl",
+    "catalog": "catalog.json",
+    "series": "series.json"
+  },
+  "digest": "sha256:e15327d168f4e6a074869e80528af0ae9814e86b2916b9871eecb15438720d81"
+}

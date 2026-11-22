@@ -1,0 +1,180 @@
+/**
+ * The Relate worker: owns the WASM engine so loading and queries never block the page.
+ *
+ * Loading strategy:
+ *
+ * 1. Load the bundle into a durable OPFS store (`opfs://barid-<id>-<digest>`), then free it
+ *    and reopen it with `readOnly`. From then on Relate itself refuses every write, which is
+ *    the browser twin of `relate serve --read-only`. A later visit with the same bundle
+ *    digest reopens that store directly and skips the load.
+ * 2. If OPFS is unavailable (a private window, or another tab holding the store), load into
+ *    an in-memory store and guard it in `Engine` instead.
+ */
+import init, { RelateDb } from "@relate/relate-wasm";
+import { isWasmTrap } from "@relate/relate-wasm/trap.js";
+import wasmUrl from "@relate/relate-wasm/relate_bg.wasm?url";
+
+import { countGraph, Engine, prepareStore } from "./engine";
+import { CypherError, parseJsonl, run } from "./loader";
+import type { WorkerFailure, WorkerRequest, WorkerResponse } from "./protocol";
+import type { EngineInfo, Graph, GraphNode, GraphRel, LoadPhase, Manifest } from "./types";
+
+/** The parts of the dedicated worker scope used here (the app compiles against the DOM lib). */
+interface WorkerScope {
+  postMessage(message: WorkerResponse): void;
+  onmessage: ((event: MessageEvent<WorkerRequest>) => void) | null;
+}
+
+const scope = self as unknown as WorkerScope;
+let engine: Engine | null = null;
+let ready: Promise<unknown> | null = null;
+
+function post(message: WorkerResponse) {
+  scope.postMessage(message);
+}
+
+function progress(id: number, phase: LoadPhase, done = 0, total = 0) {
+  post({ kind: "progress", id, progress: { phase, done, total } });
+}
+
+function failure(err: unknown): WorkerFailure {
+  const error = err instanceof Error ? err : new Error(String(err));
+  return {
+    message: error.message,
+    name: error.name,
+    trap: isWasmTrap(err),
+    ...(err instanceof CypherError ? { statement: err.statement } : {}),
+  };
+}
+
+async function fetchText(url: URL): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Could not fetch ${url.pathname} (HTTP ${String(response.status)})`);
+  return response.text();
+}
+
+async function fetchGraph(id: number, manifest: Manifest, base: string): Promise<Graph> {
+  progress(id, "download", 0, 2);
+  let done = 0;
+  const step = <T>(value: T) => {
+    done += 1;
+    progress(id, "download", done, 2);
+    return value;
+  };
+  const [nodes, rels] = await Promise.all([
+    fetchText(new URL(manifest.files.nodes, base)).then((t) => step(parseJsonl<GraphNode>(t))),
+    fetchText(new URL(manifest.files.relationships, base)).then((t) => step(parseJsonl<GraphRel>(t))),
+  ]);
+  return { nodes, rels };
+}
+
+/** OPFS names allow 1-64 characters from [A-Za-z0-9_-]. */
+function storeName(manifest: Manifest): string {
+  const id = manifest.id.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 40);
+  return `barid-${id}-${manifest.digest.replace(/^sha256:/, "").slice(0, 12)}`;
+}
+
+/** Remove stores left by earlier bundles of the same dataset; best effort. */
+async function pruneStores(keep: string) {
+  try {
+    const root = await navigator.storage.getDirectory();
+    const prefix = keep.slice(0, keep.lastIndexOf("-") + 1);
+    for await (const name of root.keys()) {
+      if (name.startsWith(prefix) && name !== keep) await root.removeEntry(name, { recursive: true });
+    }
+  } catch {
+    // Storage cleanup never blocks loading.
+  }
+}
+
+function matches(db: RelateDb, manifest: Manifest): boolean {
+  const counts = countGraph(db);
+  return counts.nodes === manifest.counts.nodes && counts.relationships === manifest.counts.relationships;
+}
+
+async function openDurable(id: number, manifest: Manifest, base: string): Promise<{ db: RelateDb; restored: boolean; loadMs: number }> {
+  const name = `opfs://${storeName(manifest)}`;
+  const existing = await RelateDb.open(name, true);
+  if (matches(existing, manifest)) return { db: existing, restored: true, loadMs: 0 };
+  existing.free();
+
+  const graph = await fetchGraph(id, manifest, base);
+  const writable = await RelateDb.open(name);
+  run(writable, "MATCH (n) DETACH DELETE n");
+  progress(id, "schema");
+  const loaded = prepareStore(writable, manifest.schema, graph, manifest.types, (done, total) => {
+    progress(id, "load", done, total);
+  });
+  progress(id, "seal");
+  writable.free();
+  const sealed = await RelateDb.open(name, true);
+  if (!matches(sealed, manifest)) {
+    sealed.free();
+    throw new Error("The browser copy does not match the bundle after loading.");
+  }
+  void pruneStores(storeName(manifest));
+  return { db: sealed, restored: false, loadMs: loaded.ms };
+}
+
+async function openMemory(id: number, manifest: Manifest, base: string): Promise<{ engine: Engine; loadMs: number }> {
+  const graph = await fetchGraph(id, manifest, base);
+  let db = new RelateDb();
+  const load = (report: boolean) =>
+    prepareStore(db, manifest.schema, graph, manifest.types, (done, total) => {
+      if (report) progress(id, "load", done, total);
+    });
+  progress(id, "schema");
+  const loaded = load(true);
+  const restore = () => {
+    db.free();
+    db = new RelateDb();
+    load(false);
+  };
+  return { engine: new Engine({ execute: (q, p) => db.execute(q, p) }, "memory", restore), loadMs: loaded.ms };
+}
+
+async function open(id: number, manifest: Manifest, base: string): Promise<EngineInfo> {
+  const started = performance.now();
+  progress(id, "engine");
+  ready ??= init({ module_or_path: wasmUrl });
+  await ready;
+
+  let info: Pick<EngineInfo, "mode" | "restored" | "loadMs">;
+  try {
+    const durable = await openDurable(id, manifest, base);
+    engine = new Engine(durable.db, "opfs");
+    info = { mode: "opfs", restored: durable.restored, loadMs: durable.loadMs };
+  } catch (err) {
+    if (isWasmTrap(err)) throw err;
+    const memory = await openMemory(id, manifest, base);
+    engine = memory.engine;
+    info = { mode: "memory", restored: false, loadMs: memory.loadMs };
+  }
+
+  const components = engine.query("CALL dbms.components() YIELD name, versions RETURN name, versions[0] AS version LIMIT 1");
+  const component = components.rows[0];
+  const counts = engine.query("MATCH (n) WITH count(n) AS nodes OPTIONAL MATCH ()-[r]->() RETURN nodes, count(r) AS relationships").rows[0];
+  progress(id, "ready", 1, 1);
+  return {
+    ...info,
+    nodes: Number(counts?.nodes ?? 0),
+    relationships: Number(counts?.relationships ?? 0),
+    totalMs: performance.now() - started,
+    engine: typeof component?.name === "string" ? `${component.name} ${typeof component.version === "string" ? component.version : ""}`.trim() : "Relate",
+  };
+}
+
+async function handle(request: WorkerRequest) {
+  try {
+    if (request.kind === "open") {
+      post({ kind: "opened", id: request.id, info: await open(request.id, request.manifest, request.base) });
+    } else {
+      if (!engine) throw new Error("The store is not loaded yet.");
+      post({ kind: "result", id: request.id, result: engine.query(request.statement, request.params) });
+    }
+  } catch (err) {
+    post({ kind: "error", id: request.id, error: failure(err) });
+  }
+}
+
+scope.onmessage = ({ data }) => void handle(data);
