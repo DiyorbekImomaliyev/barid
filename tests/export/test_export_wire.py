@@ -56,6 +56,16 @@ def test_plain_values_pass_through_and_non_finite_floats_become_null() -> None:
     encoded = encode_props({"n": 3, "f": math.nan, "tags": ["a", "b"], "m": {"k": [1.5]}}, types, "x")
     assert encoded == {"f": None, "m": {"k": [1.5]}, "n": 3, "tags": ["a", "b"]}
     assert types.plain == {"n", "f", "tags", "m"}
+    assert types.to_manifest()["floats"] == ["f"]
+
+
+def test_float_keys_accept_integers_but_not_text() -> None:
+    types = TypeMap()
+    encode_props({"area": 12.5}, types, "A a")
+    encode_props({"area": 12}, types, "B b")
+    assert types.to_manifest()["floats"] == ["area"]
+    with pytest.raises(ExportError, match="holds floats"):
+        encode_props({"area": "large"}, types, "C c")
 
 
 @pytest.mark.parametrize(

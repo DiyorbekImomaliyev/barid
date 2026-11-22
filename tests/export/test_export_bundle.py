@@ -72,6 +72,7 @@ def test_bundle_files_and_manifest(sample: Sample, out: Path) -> None:
     assert manifest["types"]["vectors"] == {"shape": 24}
     assert "day" in manifest["types"]["dates"]
     assert "loc" in manifest["types"]["points"]
+    assert "floor_area_m2" in manifest["types"]["floats"]
     assert any(s.startswith("ALTER CURRENT GRAPH TYPE") for s in manifest["schema"])
     assert manifest["digest"].startswith("sha256:")
     ids = {node["id"] for node in nodes}
@@ -194,6 +195,7 @@ def _typed_set(variable: str, types: dict[str, Any]) -> str:
     for group, fn in constructors.items():
         parts += [f"{variable}.`{k}` = {fn}(row.tp.`{k}`)" for k in types[group]]
     parts += [f"{variable}.`{k}` = point(row.tp.`{k}`)" for k in types["points"]]
+    parts += [f"{variable}.`{k}` = toFloat(row.tp.`{k}`)" for k in types["floats"]]
     return "SET " + ", ".join(parts) if parts else ""
 
 

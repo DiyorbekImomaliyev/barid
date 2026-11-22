@@ -8,9 +8,15 @@ those keys in the same ``UNWIND`` that creates the node, so a query in the brows
 types the native store has. This mirrors the tested loader in ``graph-loader.js``, which
 takes the type map as its third argument.
 
+Floats need the same care. JavaScript has one number type, so ``5200.0`` reaches Relate as
+the integer ``5200`` after a round trip through ``JSON.parse`` and ``JSON.stringify``, and a
+graph type that declares ``floor_area_m2 :: FLOAT`` rejects it. Keys that hold floats are
+listed under ``floats`` and rebuilt with ``toFloat()``.
+
 A key is either typed everywhere or nowhere: the loader decides by key name, so mixing a
 date and a string under one key would make it call ``date()`` on the string. Such a store
-is rejected with an :class:`ExportError` naming the key.
+is rejected with an :class:`ExportError` naming the key. Integers under a float key are
+fine (they become floats); text or other values under a float key are not.
 """
 
 from __future__ import annotations
@@ -52,6 +58,8 @@ class TypeMap:
     kinds: dict[str, str] = field(default_factory=dict[str, str])
     vector_dims: dict[str, int] = field(default_factory=dict[str, int])
     plain: set[str] = field(default_factory=set[str])
+    floats: set[str] = field(default_factory=set[str])
+    non_numeric: set[str] = field(default_factory=set[str])
 
     def note_typed(self, key: str, kind: str, where: str) -> None:
         known = self.kinds.get(key)
@@ -70,17 +78,28 @@ class TypeMap:
             msg = f"vector property {key!r} has {known} dimensions elsewhere but {dim} in {where}"
             raise ExportError(msg)
 
-    def note_plain(self, key: str, where: str) -> None:
+    def note_plain(self, key: str, value: Any, where: str) -> None:
         if key in self.kinds:
             msg = f"property {key!r} is a plain value in {where} but {self.kinds[key]} elsewhere"
             raise ExportError(msg)
         self.plain.add(key)
+        if value is None:
+            return
+        numeric = isinstance(value, int | float) and not isinstance(value, bool)
+        if isinstance(value, float):
+            self.floats.add(key)
+        elif not numeric:
+            self.non_numeric.add(key)
+        if key in self.floats and key in self.non_numeric:
+            msg = f"property {key!r} holds floats elsewhere but a {type(value).__name__} in {where}"
+            raise ExportError(msg)
 
     def to_manifest(self) -> dict[str, Any]:
         """The ``types`` block of the manifest: the loader's third argument."""
         groups: dict[str, Any] = {"vectors": dict(sorted(self.vector_dims.items()))}
         for kind in sorted(set(_TEMPORAL_KINDS.values()) | {"durations", "points"}):
             groups[kind] = sorted(key for key, k in self.kinds.items() if k == kind)
+        groups["floats"] = sorted(self.floats)
         return groups
 
 
@@ -165,6 +184,6 @@ def encode_props(props: Mapping[str, Any], types: TypeMap, where: str) -> dict[s
         if isinstance(value, _TYPED):
             encoded[key] = _encode_typed(key, value, types, where)
         else:
-            types.note_plain(key, where)
+            types.note_plain(key, value, where)
             encoded[key] = _encode_plain(key, value, where)
     return encoded
