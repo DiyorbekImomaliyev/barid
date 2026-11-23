@@ -27,6 +27,7 @@ const DEPTHS = [
   { value: "5", label: "Rooms" },
 ] as const;
 const KIND_SET = new Set(KINDS);
+const MAX_DEFAULT_ROOMS = 40;
 const KIND_NAMES: Record<string, string> = {
   ThermalStorage: "Storage",
   CoolingPlant: "Plant",
@@ -45,7 +46,6 @@ export default function Topology() {
   const fault = search.get("fault");
   const highlightParam = search.get("highlight");
   const depthParam = search.get("depth");
-  const depth: Depth = depthParam === "3" || depthParam === "4" ? depthParam : "5";
 
   const update = useCallback(
     (patch: Record<string, string | null>) => {
@@ -90,6 +90,9 @@ export default function Topology() {
     });
     return { nodes, edges, buildings };
   }, [nodesQ.result, edgesQ.result, buildingsQ.result]);
+  /** Rooms by default only while they stay readable; a large campus opens at zones. */
+  const defaultDepth: Depth = input.nodes.filter((n) => n.kind === "Room").length > MAX_DEFAULT_ROOMS ? "4" : "5";
+  const depth: Depth = depthParam === "3" || depthParam === "4" || depthParam === "5" ? depthParam : defaultDepth;
   const layout = useMemo(() => layoutTopology(input, Number(depth)), [input, depth]);
 
   const faultMarks = useMemo(() => {
@@ -141,7 +144,7 @@ export default function Topology() {
         description="The chilled-water and air path from the district plant to every room, left to right. Select anything to inspect it; equipment with open faults is marked ⚠ and outlined by severity, and zones with symptoms are tinted."
         actions={
           <>
-            <Segmented<Depth> label="Show down to" size="sm" value={depth} onChange={(d) => update({ depth: d === "5" ? null : d })} options={DEPTHS} />
+            <Segmented<Depth> label="Show down to" size="sm" value={depth} onChange={(d) => update({ depth: d === defaultDepth ? null : d })} options={DEPTHS} />
             <Select
               label="Find equipment or space"
               placeholder="Find…"

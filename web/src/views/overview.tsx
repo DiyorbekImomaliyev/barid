@@ -1,5 +1,5 @@
 import { ArrowRight, Building2, CircleCheck, Snowflake, Zap } from "lucide-react";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { QueryInfo } from "@/components/query-info";
@@ -17,7 +17,6 @@ import { faultHref } from "@/lib/links";
 import { num, str, strings } from "@/lib/rows";
 import { severityLevel } from "@/lib/severity";
 
-import type { EnergyDay } from "./charts/energy-chart";
 import { SitePlan, type PlanBuilding, type PlanMode, type PlanPlant } from "./site-plan";
 
 const EnergyChart = lazy(() => import("./charts/energy-chart"));
@@ -41,14 +40,26 @@ export default function Overview() {
   );
 }
 
+/** The meter kind the site plan shades by: electricity when the bundle has it, else the first kind it has. */
+function useEnergyKind(): { kind: string; label: string; params: Record<string, unknown> } {
+  const { series } = useDataset();
+  return useMemo(() => {
+    const kinds = (series?.meters ?? []).map((m) => m.kind).filter((k): k is string => Boolean(k));
+    const kind = kinds.find((k) => kindKey(k) === "electricity") ?? kinds[0] ?? "electricity";
+    return { kind, label: kindLabel(kindKey(kind)), params: { ...Q.sitePlan.defaults, energy_kind: kind } };
+  }, [series]);
+}
+
 function Kpis() {
   const overview = useCypher(Q.overview.statement, Q.overview.defaults);
   const savings = useCypher(Q.savings.statement);
   const faults = useCypher(Q.faults.statement, Q.faults.defaults);
-  const plan = useCypher(Q.sitePlan.statement, Q.sitePlan.defaults);
+  const energy = useEnergyKind();
+  const plan = useCypher(Q.sitePlan.statement, energy.params);
   const { manifest } = useDataset();
   const row = overview.result?.rows[0];
   const saved = savings.result?.rows[0];
+  const verified = (num(saved?.outcomes) ?? 0) > 0;
   const open = (faults.result?.rows ?? []).filter((r) => r.status === "open");
   const levels = ["critical", "high", "medium", "low"]
     .map((level) => [level, open.filter((r) => severityLevel(num(r.severity)) === level).length] as const)
@@ -92,11 +103,11 @@ function Kpis() {
       <Stat
         className="col-span-2 md:col-span-1"
         label="Verified savings"
-        value={formatCompact(num(saved?.kwh))}
-        unit="kWh"
-        tone="good"
+        value={verified ? formatCompact(num(saved?.kwh)) : "–"}
+        unit={verified ? "kWh" : undefined}
+        tone={verified ? "good" : "default"}
         detail={
-          num(saved?.qar) != null
+          verified
             ? `${formatNumber(num(saved?.qar))} QAR · ${formatNumber(num(saved?.tco2), 1)} tCO₂ (illustrative)`
             : "No verified outcome yet"
         }
@@ -109,7 +120,8 @@ function Kpis() {
 
 function SitePlanCard() {
   const [mode, setMode] = useState<PlanMode>("faults");
-  const plan = useCypher(Q.sitePlan.statement, Q.sitePlan.defaults);
+  const energy = useEnergyKind();
+  const plan = useCypher(Q.sitePlan.statement, energy.params);
   const plants = useCypher(Q.plants.statement, Q.plants.defaults);
 
   const buildings = useMemo<PlanBuilding[]>(
@@ -159,7 +171,7 @@ function SitePlanCard() {
         description={
           mode === "faults"
             ? "Buildings sized by floor area, shaded by open faults in their zones. Select one to open it on the topology."
-            : `Electricity per m², annualised from the ${pluralise(days, "most recent day")} in the bundle.`
+            : `${energy.label} per m², annualised from the ${pluralise(days, "most recent day")} in the bundle.`
         }
         actions={
           <>
@@ -173,7 +185,7 @@ function SitePlanCard() {
                 { value: "energy", label: "Energy use" },
               ]}
             />
-            <QueryInfo query={Q.sitePlan} state={plan} />
+            <QueryInfo query={Q.sitePlan} params={energy.params} state={plan} />
           </>
         }
       />
@@ -183,7 +195,7 @@ function SitePlanCard() {
         ) : plan.loading || plants.loading ? (
           <Skeleton className="aspect-[800/420] w-full rounded-md" />
         ) : buildings.length ? (
-          <SitePlan buildings={buildings} plants={plantList} mode={mode} />
+          <SitePlan buildings={buildings} plants={plantList} mode={mode} energyLabel={energy.label} />
         ) : (
           <EmptyState icon={<Building2 />} title="No building locations in this store">
             The site plan needs a <code className="font-mono text-xs">loc</code> point on each Building.
@@ -205,7 +217,7 @@ function SitePlanCard() {
                   Floor area
                 </th>
                 <th scope="col" className="!text-right">
-                  Energy use
+                  {energy.label} use
                 </th>
                 <th scope="col" className="!text-right">
                   Open faults
@@ -275,7 +287,7 @@ function OpenFaultsCard() {
           </ul>
         ) : (
           <EmptyState icon={<CircleCheck />} title="No open faults">
-            Every detected fault in this store has been resolved.
+            {faults.result?.rows.length ? "Every detected fault in this store has been resolved." : "The rule engine has not written any faults into this store yet."}
           </EmptyState>
         )}
       </div>
@@ -288,14 +300,28 @@ function OpenFaultsCard() {
   );
 }
 
-type MeterKind = "electricity" | "chilled_water";
+/** "chilled_water", "chilledwater" and "Chilled water" are one kind. */
+const kindKey = (kind: string | null) => (kind ?? "other").toLowerCase().replace(/[^a-z]/g, "");
+const KIND_LOOK: Record<string, { label: string; icon: ReactNode }> = {
+  electricity: { label: "Electricity", icon: <Zap aria-hidden /> },
+  chilledwater: { label: "Chilled water", icon: <Snowflake aria-hidden /> },
+};
+const kindLabel = (key: string) => KIND_LOOK[key]?.label ?? key.charAt(0).toUpperCase() + key.slice(1);
+/** kWh_th is thermal energy; say so rather than show the raw unit code. */
+const unitLabel = (unit: string | null) => (unit && /_?th$/i.test(unit) ? "kWh (thermal)" : (unit ?? "kWh"));
 
 function EnergyCard() {
   const { series } = useDataset();
-  const [kind, setKind] = useState<MeterKind>("electricity");
-  const [building, setBuilding] = useState("all");
   const groups = useCypher(Q.topologyBuildings.statement, Q.topologyBuildings.defaults);
+  const kinds = useMemo(() => {
+    const keys = [...new Set((series?.meters ?? []).map((m) => kindKey(m.kind)))];
+    return keys.sort((a, b) => (KIND_LOOK[a] ? 0 : 1) - (KIND_LOOK[b] ? 0 : 1) || a.localeCompare(b));
+  }, [series]);
+  const [picked, setKind] = useState<string | null>(null);
+  const kind = picked && kinds.includes(picked) ? picked : (kinds[0] ?? "electricity");
+  const [building, setBuilding] = useState("all");
 
+  /** Meter target (a building or its transfer station) to building. */
   const owner = useMemo(() => {
     const map = new Map<string, string>();
     for (const r of groups.result?.rows ?? []) {
@@ -311,39 +337,54 @@ function EnergyCard() {
     [groups.result],
   );
 
-  const days = useMemo<EnergyDay[]>(() => {
+  const { days, unit } = useMemo(() => {
     const totals = new Map<string, number>();
+    let found: string | null = null;
     for (const meter of series?.meters ?? []) {
-      if (meter.kind !== kind) continue;
-      if (building !== "all" && !meter.targets.some((t) => owner.get(t) === building)) continue;
+      if (kindKey(meter.kind) !== kind) continue;
+      // Building meters only: a plant's own meter would count the same energy twice.
+      const buildings = meter.targets.map((t) => owner.get(t)).filter(Boolean);
+      if (!buildings.length || (building !== "all" && !buildings.includes(building))) continue;
+      found ??= meter.unit;
       for (const [day, kwh] of meter.days) totals.set(day, (totals.get(day) ?? 0) + kwh);
     }
-    return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, kwh]) => ({ day, kwh, date: parseDay(day) }));
+    const list = [...totals.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, kwh]) => ({ day, kwh, date: parseDay(day) }));
+    return { days: list, unit: unitLabel(found) };
   }, [series, kind, building, owner]);
 
   const total = days.reduce((sum, d) => sum + d.kwh, 0);
   const first = days[0]?.day;
   const last = days.at(-1)?.day;
-  const scope = building === "all" ? "the campus" : (names.find((n) => n.id === building)?.name ?? building);
-  const kindLabel = kind === "electricity" ? "Electricity" : "Chilled water";
+  const scope = building === "all" ? "all buildings" : (names.find((n) => n.id === building)?.name ?? building);
 
   return (
     <Card className="mt-4">
       <CardHeader
         title="Daily metered energy"
-        description={first && last ? `${kindLabel} for ${scope}, ${formatDay(first)} to ${formatDay(last)}. Pre-aggregated by the exporter from every DayProfile in the store.` : "Daily totals per meter."}
+        description={
+          first && last
+            ? `${kindLabel(kind)} for ${scope}, ${formatDay(first)} to ${formatDay(last)}. Pre-aggregated by the exporter from every DayProfile in the store.`
+            : "Daily totals per meter."
+        }
         actions={
           <>
-            <Segmented<MeterKind>
-              label="Meter"
-              size="sm"
-              value={kind}
-              onChange={setKind}
-              options={[
-                { value: "electricity", label: <><Zap aria-hidden />Electricity</> },
-                { value: "chilled_water", label: <><Snowflake aria-hidden />Chilled water</> },
-              ]}
-            />
+            {kinds.length > 1 ? (
+              <Segmented<string>
+                label="Meter"
+                size="sm"
+                value={kind}
+                onChange={setKind}
+                options={kinds.map((k) => ({
+                  value: k,
+                  label: (
+                    <>
+                      {KIND_LOOK[k]?.icon}
+                      {kindLabel(k)}
+                    </>
+                  ),
+                }))}
+              />
+            ) : null}
             <Select
               label="Building"
               size="sm"
@@ -358,16 +399,16 @@ function EnergyCard() {
         {days.length ? (
           <>
             <p className="mb-2 text-xs text-fg-3">
-              <span className="text-lg font-semibold text-fg tabular">{formatCompact(total)}</span> kWh in {pluralise(days.length, "day")}
+              <span className="text-lg font-semibold text-fg tabular">{formatCompact(total)}</span> {unit} in {pluralise(days.length, "day")}
               {" · "}
-              {formatNumber(total / days.length)} kWh per day on average
+              {formatNumber(total / days.length)} {unit} per day on average
             </p>
             <Suspense fallback={<Skeleton className="h-[240px] w-full rounded-md" />}>
-              <EnergyChart days={days} label={`${kindLabel} per day for ${scope}, ${pluralise(days.length, "day")}`} />
+              <EnergyChart days={days} unit={unit} label={`${kindLabel(kind)} per day for ${scope}, ${pluralise(days.length, "day")}`} />
             </Suspense>
           </>
         ) : (
-          <EmptyState icon={<Zap />} title={`No ${kindLabel.toLowerCase()} meters here`}>
+          <EmptyState icon={<Zap />} title={`No ${kindLabel(kind).toLowerCase()} meters here`}>
             The bundle has no daily series for this meter type and building.
           </EmptyState>
         )}
@@ -387,7 +428,7 @@ function AboutCard() {
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
           <About term="Source">
             {manifest.provenance.source}
-            {manifest.simulated ? " (simulated, not measured)" : ""}
+            {manifest.simulated && !/simulat|not measured/i.test(manifest.provenance.source) ? " (simulated, not measured)" : ""}
           </About>
           <About term="Licence">{manifest.provenance.licence}</About>
           <About term="Versions">

@@ -98,6 +98,9 @@ function stylesheet(c: Colors): cytoscape.StylesheetJson {
         "text-valign": "top",
         "text-halign": "center",
         "text-margin-y": -6,
+        // Building names are few and short; never cut them like an equipment label.
+        "text-wrap": "none",
+        "text-max-width": "600px",
         "font-size": 12,
         "font-weight": 600,
         color: c.fg2,
@@ -144,6 +147,30 @@ function elements(layout: Layout, faults: ReadonlyMap<string, FaultMark>): cytos
 }
 
 /** The topology on a canvas: preset positions from `layoutTopology`, right-angled edges. */
+const PADDING = 28;
+/** Comfortable reading zoom, and the least one at which labels are still legible. */
+const READABLE_ZOOM = 0.75;
+const LEGIBLE_ZOOM = 0.6;
+
+/**
+ * Fit the whole graph when it stays legible; otherwise open at a readable zoom on the top of
+ * the tree (the plant end), so a large campus starts as something you can read and then pan.
+ */
+function openingView(instance: cytoscape.Core) {
+  instance.fit(undefined, PADDING);
+  if (instance.zoom() >= READABLE_ZOOM) return;
+  const box = instance.elements().boundingBox();
+  const width = instance.width();
+  // Fit the width (every column visible) when that stays legible; scroll the height instead.
+  const zoom = Math.min(READABLE_ZOOM, Math.max(LEGIBLE_ZOOM, (width - 2 * PADDING) / box.w));
+  const scaled = box.w * zoom;
+  instance.zoom(zoom);
+  instance.pan({
+    x: scaled + 2 * PADDING <= width ? (width - scaled) / 2 - box.x1 * zoom : PADDING - box.x1 * zoom,
+    y: PADDING - box.y1 * zoom,
+  });
+}
+
 export default function TopologyGraph({ layout, faults, selected, highlight, source, onSelect, label }: TopologyGraphProps) {
   const host = useRef<HTMLDivElement>(null);
   const cy = useRef<cytoscape.Core | null>(null);
@@ -161,7 +188,7 @@ export default function TopologyGraph({ layout, faults, selected, highlight, sou
       container,
       elements: elements(layout, faults),
       style: stylesheet(colors),
-      layout: { name: "preset", fit: true, padding: 28 },
+      layout: { name: "preset", fit: false },
       minZoom: 0.15,
       maxZoom: 2.5,
       boxSelectionEnabled: false,
@@ -175,6 +202,7 @@ export default function TopologyGraph({ layout, faults, selected, highlight, sou
     instance.on("tap", (event) => {
       if (event.target === instance) select.current(null);
     });
+    openingView(instance);
     cy.current = instance;
     return () => {
       cy.current = null;
@@ -236,7 +264,7 @@ export default function TopologyGraph({ layout, faults, selected, highlight, sou
         <Button variant="ghost" size="icon-sm" onClick={() => zoom(0.8)} aria-label="Zoom out">
           <Minus />
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => cy.current?.animate({ fit: { eles: cy.current.elements(), padding: 28 } }, { duration: 250 })} aria-label="Fit to view">
+        <Button variant="ghost" size="icon-sm" onClick={() => cy.current?.animate({ fit: { eles: cy.current.elements(), padding: PADDING } }, { duration: 250 })} aria-label="Fit to view">
           <Maximize />
         </Button>
       </div>

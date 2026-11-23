@@ -17,6 +17,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { EntityLink } from "@/components/entity";
 import { QueryInfo } from "@/components/query-info";
+import { SampleHint } from "@/components/sample-hint";
 import { FaultStatus, SeverityBadge, SeverityDot } from "@/components/severity";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -105,9 +106,15 @@ export default function Faults() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon={<CircleCheck />} title={filter === "open" ? "No open faults" : "Nothing here"}>
-              {filter === "open" ? "Every detected fault has been resolved." : "No faults match this filter."}
-            </EmptyState>
+            counts.all ? (
+              <EmptyState icon={<CircleCheck />} title={filter === "open" ? "No open faults" : "Nothing here"}>
+                {filter === "open" ? "Every detected fault has been resolved." : "No faults match this filter."}
+              </EmptyState>
+            ) : (
+              <EmptyState icon={<CircleCheck />} title="No faults in this store yet" action={<SampleHint what="detected faults" />}>
+                Faults appear here once the rule engine has run over this store&apos;s telemetry and written what it found.
+              </EmptyState>
+            )
           )}
         </Card>
 
@@ -294,7 +301,7 @@ function Ledger() {
         </div>
       ) : (
         <Card>
-          <EmptyState icon={<Gavel />} title="No judgments recorded yet">
+          <EmptyState icon={<Gavel />} title="No judgments recorded yet" action={<SampleHint what="a full ledger" />}>
             Judgments appear here once an agent writes one, with its evidence.
           </EmptyState>
         </Card>

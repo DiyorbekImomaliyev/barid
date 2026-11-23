@@ -23,7 +23,7 @@ const TOKENS = {
 } as const;
 
 /** One metered series per day: area for volume, line for the reading, a tip on hover. */
-export default function EnergyChart({ days, label }: { days: EnergyDay[]; label: string }) {
+export default function EnergyChart({ days, unit, label }: { days: EnergyDay[]; unit: string; label: string }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const c = useColors(TOKENS);
   const build = useMemo(() => {
@@ -38,7 +38,7 @@ export default function EnergyChart({ days, label }: { days: EnergyDay[]; label:
         marginBottom: 28,
         style: { background: "transparent", color: c.text, fontFamily: "inherit", fontSize: "11px", overflow: "visible" },
         x: { type: "utc", label: null, ticks: width < 520 ? 4 : 7 },
-        y: { label: "kWh per day", labelAnchor: "top", labelArrow: "none", nice: true, zero: true, tickFormat: (d: number) => compact.format(d), ticks: 4 },
+        y: { label: `${unit} per day`, labelAnchor: "top", labelArrow: "none", nice: true, zero: true, tickFormat: (d: number) => compact.format(d), ticks: 4 },
         marks: [
           Plot.gridY({ stroke: c.grid, strokeOpacity: 1, ticks: 4 }),
           Plot.areaY(days, { x: "date", y: "kwh", fill: c.line, fillOpacity: 0.12, curve: "monotone-x" }),
@@ -51,7 +51,7 @@ export default function EnergyChart({ days, label }: { days: EnergyDay[]; label:
             Plot.pointerX({
               x: "date",
               y: "kwh",
-              title: (d: EnergyDay) => `${formatDay(d.day)}\n${formatNumber(d.kwh)} kWh`,
+              title: (d: EnergyDay) => `${formatDay(d.day)}\n${formatNumber(d.kwh)} ${unit}`,
               fill: c.surface,
               stroke: c.border,
               fontSize: 12,
@@ -59,7 +59,7 @@ export default function EnergyChart({ days, label }: { days: EnergyDay[]; label:
           ),
         ],
       });
-  }, [width, days, c]);
+  }, [width, days, unit, c]);
   usePlot(ref, build);
   return <div ref={ref} role="img" aria-label={label} className="min-h-[200px] w-full" />;
 }

@@ -46,6 +46,8 @@ function describeUse(use: string | null) {
 interface SitePlanProps {
   buildings: PlanBuilding[];
   plants: PlanPlant[];
+  /** What the energy mode measures, e.g. "Electricity". */
+  energyLabel: string;
   mode: PlanMode;
 }
 
@@ -53,7 +55,7 @@ interface SitePlanProps {
  * The campus drawn from building and plant locations in the store: no basemap, so no tile
  * licence or API key. Buildings are sized by floor area and coloured on a one-hue ramp.
  */
-export function SitePlan({ buildings, plants, mode }: SitePlanProps) {
+export function SitePlan({ buildings, plants, mode, energyLabel }: SitePlanProps) {
   const navigate = useNavigate();
   const [active, setActive] = useState<string | null>(null);
   // One SVG unit per CSS pixel, so labels keep their size on a phone.
@@ -226,17 +228,17 @@ export function SitePlan({ buildings, plants, mode }: SitePlanProps) {
         ) : null}
       </div>
 
-      <Legend mode={mode} edges={edges} />
+      <Legend mode={mode} edges={edges} energyLabel={energyLabel} supply={plants.length > 0} />
     </div>
   );
 }
 
-function Legend({ mode, edges }: { mode: PlanMode; edges: number[] }) {
+function Legend({ mode, edges, energyLabel, supply }: { mode: PlanMode; edges: number[]; energyLabel: string; supply: boolean }) {
   const ramp = mode === "faults" ? "heat" : "cool";
   const labels = mode === "faults" ? FAULT_STEPS : edges.map((e) => formatNumber(e));
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-fg-3">
-      <span className="font-medium text-fg-2">{mode === "faults" ? "Open faults in the building" : "Energy use, kWh/m²·yr"}</span>
+      <span className="font-medium text-fg-2">{mode === "faults" ? "Open faults in the building" : `${energyLabel} use, kWh/m²·yr`}</span>
       {labels.length ? (
         <span className="flex items-center gap-0.5" aria-label={`Scale from ${labels[0] ?? ""} to ${labels.at(-1) ?? ""}`}>
           {labels.map((label, i) => (
@@ -252,10 +254,12 @@ function Legend({ mode, edges }: { mode: PlanMode; edges: number[] }) {
       ) : (
         <span>No meter data in this bundle</span>
       )}
-      <span className="flex items-center gap-1.5">
-        <span className="h-0.5 w-5" style={{ background: "var(--seq-cool-4)" }} />
-        Chilled-water supply
-      </span>
+      {supply ? (
+        <span className="flex items-center gap-1.5">
+          <span className="h-0.5 w-5" style={{ background: "var(--seq-cool-4)" }} />
+          Chilled-water supply
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -52,22 +52,24 @@ LIMIT 1`,
     id: "site_plan",
     title: "Buildings on the site plan",
     description:
-      "Each building with its location, floor area, open faults in its zones and metered energy in the exported days.",
+      "Each building with its location, floor area, open faults in its zones and the energy its meters of one kind recorded in the exported days.",
     statement: `
 MATCH (b:Building)
 CALL (b) {
-  OPTIONAL MATCH (b)<-[:METERS]-(:Meter)-[:HAS_DAY]->(d:DayProfile)
+  OPTIONAL MATCH (b)<-[:METERS]-(m:Meter)-[:HAS_DAY]->(d:DayProfile)
+  WHERE m.kind = $energy_kind
   RETURN sum(d.kwh) AS energy_kwh, count(DISTINCT d.day) AS energy_days
 }
+WITH b, energy_kwh, energy_days, coalesce(b.loc, b.location) AS at
 RETURN b.id AS id, coalesce(b.name, b.id) AS name, b.use_type AS use, b.floor_area_m2 AS area,
-       b.loc.longitude AS lon, b.loc.latitude AS lat, energy_kwh, energy_days,
+       at.longitude AS lon, at.latitude AS lat, energy_kwh, energy_days,
        size(COLLECT {
          MATCH (b)-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(:Zone)<-[:SYMPTOM_IN]-(f:Fault)
          WHERE f.status = $status RETURN DISTINCT f.id
        }) AS open_faults
 ORDER BY id LIMIT $limit`,
-    params: { status: "Fault status counted as open", limit: "Maximum buildings" },
-    defaults: { status: OPEN, limit: 500 },
+    params: { status: "Fault status counted as open", energy_kind: "Meter kind for energy use", limit: "Maximum buildings" },
+    defaults: { status: OPEN, energy_kind: "electricity", limit: 500 },
   }),
 
   plants: query({
@@ -76,8 +78,9 @@ ORDER BY id LIMIT $limit`,
     description: "District cooling plants with the buildings reached through their energy transfer stations.",
     statement: `
 MATCH (p:CoolingPlant)
+WITH p, coalesce(p.loc, p.location) AS at
 RETURN p.id AS id, coalesce(p.name, p.id) AS name, p.capacity_tr AS capacity_tr,
-       p.loc.longitude AS lon, p.loc.latitude AS lat,
+       at.longitude AS lon, at.latitude AS lat,
        COLLECT { MATCH (p)-[:SUPPLIES_ETS]->(:ETS)-[:SERVES_BUILDING]->(b:Building) RETURN b.id } AS buildings
 ORDER BY id LIMIT $limit`,
     params: { limit: "Maximum plants" },

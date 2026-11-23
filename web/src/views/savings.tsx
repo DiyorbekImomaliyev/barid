@@ -5,6 +5,7 @@ import { Link } from "react-router";
 
 import { EntityLink } from "@/components/entity";
 import { QueryInfo } from "@/components/query-info";
+import { SampleHint } from "@/components/sample-hint";
 import { Stat } from "@/components/stat";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardFooter, CardHeader } from "@/components/ui/card";
@@ -53,7 +54,7 @@ export default function Savings() {
         </Card>
       ) : !outcomes.loading && !outcome ? (
         <Card>
-          <EmptyState icon={<TrendingDown />} title="No verified outcomes in this store">
+          <EmptyState icon={<TrendingDown />} title="No verified outcomes in this store" action={<SampleHint what="a verified outcome" />}>
             An outcome appears once an approved intervention has been measured against its baseline.
           </EmptyState>
         </Card>

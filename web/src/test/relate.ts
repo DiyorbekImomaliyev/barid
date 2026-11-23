@@ -1,6 +1,6 @@
 /**
- * Test harness: the real Relate WASM engine under Node, loaded with the committed sample
- * bundle (`public/data/sample`, produced by `barid export --sample`).
+ * Test harness: the real Relate WASM engine under Node, loaded with the committed bundles
+ * (`public/data/<id>`, produced by `barid export`; `sample` by `barid export --sample`).
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { initSync, RelateDb } from "@relate/relate-wasm";
 
 import { parseJsonl } from "@/relate/loader";
-import type { Graph, GraphNode, GraphRel, Manifest } from "@/relate/types";
+import type { DatasetEntry, Graph, GraphNode, GraphRel, Manifest } from "@/relate/types";
 
 const require = createRequire(import.meta.url);
 let initialised = false;
@@ -22,19 +22,28 @@ export function newDb(): RelateDb {
   return new RelateDb();
 }
 
-const SAMPLE = new URL("../../public/data/sample/", import.meta.url);
+const DATA = new URL("../../public/data/", import.meta.url);
 
-function read(name: string): string {
-  return readFileSync(fileURLToPath(new URL(name, SAMPLE)), "utf8");
+function read(path: string): string {
+  return readFileSync(fileURLToPath(new URL(path, DATA)), "utf8");
 }
 
-export function sampleBundle(): { manifest: Manifest; graph: Graph } {
-  const manifest = JSON.parse(read("manifest.json")) as Manifest;
+/** Every bundle the explorer lists. */
+export function bundleIndex(): DatasetEntry[] {
+  return (JSON.parse(read("index.json")) as { datasets: DatasetEntry[] }).datasets;
+}
+
+export function bundle(id: string): { manifest: Manifest; graph: Graph } {
+  const manifest = JSON.parse(read(`${id}/manifest.json`)) as Manifest;
   return {
     manifest,
     graph: {
-      nodes: parseJsonl<GraphNode>(read(manifest.files.nodes)),
-      rels: parseJsonl<GraphRel>(read(manifest.files.relationships)),
+      nodes: parseJsonl<GraphNode>(read(`${id}/${manifest.files.nodes}`)),
+      rels: parseJsonl<GraphRel>(read(`${id}/${manifest.files.relationships}`)),
     },
   };
+}
+
+export function sampleBundle(): { manifest: Manifest; graph: Graph } {
+  return bundle("sample");
 }
