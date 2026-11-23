@@ -43,7 +43,7 @@ svg { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 
 
 def nice_ticks(low: float, high: float, count: int = 5) -> list[float]:
-    """Round tick values covering [low, high]."""
+    """Round tick values covering [low, high]: the last tick is at or above ``high``."""
     if not math.isfinite(low) or not math.isfinite(high) or high <= low:
         return [low]
     raw = (high - low) / max(count, 1)
@@ -52,10 +52,11 @@ def nice_ticks(low: float, high: float, count: int = 5) -> list[float]:
     start = math.floor(low / step) * step
     ticks: list[float] = []
     value = start
-    while value <= high + step * 0.5:
+    while True:
         ticks.append(round(value, 10))
+        if value >= high - step * 1e-9:
+            return ticks
         value += step
-    return ticks
 
 
 def _fmt(value: float) -> str:
