@@ -7,11 +7,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from barid.catalog import Catalog
 from barid.federated.bdg2 import BDG2_DIR, CLIENTS, Bdg2, client
 from barid.federated.dataset import HOUR_FEATURES, METER_FEATURES, build_client_data
 from barid.federated.signature import SIGNATURE_FEATURES, read_signature
 from barid.federated.stores import build_client_store
 from barid.store import open_store
+
+REPO = Path(__file__).resolve().parents[2]
 
 pytestmark = [
     pytest.mark.data,
@@ -68,3 +71,10 @@ def test_registry_builds_a_client_bundle(tmp_path: Path) -> None:
     assert result.bundle == tmp_path / "stores" / "bdg2-panther.rl"
     assert result.counts["Meter"] == 21
     assert result.bytes < 2_000_000
+    db = open_store(result.bundle, read_only=True)
+    try:
+        for query in Catalog.load(REPO / "queries"):
+            if query.id.startswith("check_"):
+                assert db.execute(query.statement).fetchall() == [], query.id
+    finally:
+        db.close()

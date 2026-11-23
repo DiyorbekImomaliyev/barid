@@ -2,7 +2,8 @@
 
 Each ``bdg2-<client>`` store holds what that client knows about itself: its site and weather
 station (with climate aggregates computed from weather, never from load), its buildings,
-their chilled-water meters, and their typical days: one DayProfile per meter, month and
+their chilled-water meters and connections (the supplying plant is not in BDG2, so each
+connection is an inferred placeholder ETS), and their typical days: one DayProfile per meter, month and
 day type (workday, or weekend and holiday) of the profile year. A profile's ``shape`` is
 the mean 24-hour load divided by the meter's training-year mean, so profiles compare
 across meters (Eagle's unit defect included) and "days like this" vector search works
@@ -184,6 +185,14 @@ def build_client_store(data: Bdg2, spec: ClientSpec, path: Path) -> StoreSummary
         merge_relationships(
             db, Rel.METERS, Label.METER, Label.BUILDING, ({"src": f"{b}/chw", "dst": b} for b in meters)
         )
+        merge_nodes(db, Label.ETS, (_connection_row(b) for b in meters))
+        merge_relationships(
+            db,
+            Rel.SERVES_BUILDING,
+            Label.ETS,
+            Label.BUILDING,
+            ({"src": f"{b}/chw-connection", "dst": b} for b in meters),
+        )
         calendar = calendar_frame(pd.DatetimeIndex(weather.index), us_region(SITE_TIMEZONES[spec.site]))
         workday = pd.Series(
             calendar["is_workday"].groupby(pd.DatetimeIndex(weather.index).normalize()).first()
@@ -196,6 +205,20 @@ def build_client_store(data: Bdg2, spec: ClientSpec, path: Path) -> StoreSummary
         _write_day_profiles(db, profiles)
     db.close()
     return StoreSummary(spec.id, path, len(meters), len(meters), len(profiles))
+
+
+def _connection_row(building: str) -> dict[str, Any]:
+    """The building's chilled-water connection, inferred from its chilled-water meter.
+
+    BDG2 meters the chilled water a building takes but says nothing of the plant or loop that
+    supplies it, so the connection is a placeholder (like the LBNL store's "not modelled" plant):
+    it lets the cooling-source invariant hold without inventing plant topology.
+    """
+    return {
+        "id": f"{building}/chw-connection",
+        "name": "Chilled-water connection (inferred from the BDG2 meter; supplying plant not modelled)",
+        "inferred": True,
+    }
 
 
 def _building_row(building: object, series: pd.Series) -> dict[str, Any]:
