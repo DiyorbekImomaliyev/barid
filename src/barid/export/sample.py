@@ -503,7 +503,9 @@ def _ledger(w: _Writer, equipment: dict[str, tuple[Label, str]], mv: list[MvPoin
     )
     w.rel(Rel.ABOUT, judgment, (Label.FAULT, "SMP-F-001"))
     w.rel(Rel.ABOUT, judgment, ahu)
-    for qid, query_id, rows in (("SMP-QR-001", "blast_radius", 3), ("SMP-QR-002", "fault_evidence", 4)):
+    # Query ids match the browser explorer's, so each piece of evidence opens in its console.
+    evidence = (("SMP-QR-001", "fault_blast_radius", 3), ("SMP-QR-002", "fault_evidence_path", 4))
+    for qid, query_id, rows in evidence:
         run = (Label.QUERY_RUN, w.node(Label.QUERY_RUN, qid, query_id=query_id, rows=rows, ran_at=_at(61, 9)))
         w.rel(Rel.EVIDENCED_BY, judgment, run)
     intervention = (
