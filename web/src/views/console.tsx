@@ -436,10 +436,12 @@ function RunHistory({ onPick }: { onPick: (statement: string, params: Params) =>
   if (!log.length) return null;
   return (
     <Card className="mt-4">
-      <div className="flex items-center gap-2 px-4 pt-3.5 pb-2 text-sm font-medium text-fg">
-        <History className="size-4 text-fg-3" aria-hidden />
-        This session
-        <span className="text-xs font-normal text-fg-3">every statement the explorer ran, including the views'</span>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-4 pt-3.5 pb-2">
+        <h2 className="flex items-center gap-2 self-center text-sm font-medium text-fg">
+          <History className="size-4 text-fg-3" aria-hidden />
+          This session
+        </h2>
+        <span className="text-xs text-fg-3">Every statement the explorer ran, including the views&apos;</span>
       </div>
       <ul className="scrollbar-thin max-h-72 overflow-y-auto border-t border-border">
         {log.slice(0, 50).map((entry) => (

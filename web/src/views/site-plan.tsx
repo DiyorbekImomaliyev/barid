@@ -63,7 +63,16 @@ export function SitePlan({ buildings, plants, mode, energyLabel }: SitePlanProps
   const W = Math.max(measured || 800, 320);
   const narrow = W < 560;
   const H = narrow ? Math.round(W * 0.92) : 420;
-  const fit = useMemo(() => fitPoints([...buildings, ...plants], W, H, narrow ? 58 : 78), [buildings, plants, W, H, narrow]);
+  const fit = useMemo(() => {
+    // The scale bar and north arrow own a band along the top; buildings are fitted below it.
+    const band = narrow ? 24 : 0;
+    const inner = fitPoints([...buildings, ...plants], W, H - band, narrow ? 58 : 78);
+    const project = (lon: number, lat: number) => {
+      const [x, y] = inner.project(lon, lat);
+      return [x, y + band] as const;
+    };
+    return { ...inner, project };
+  }, [buildings, plants, W, H, narrow]);
   const bar = scaleBar(fit.metresPerUnit);
   const maxArea = Math.max(...buildings.map((b) => b.area ?? 0), 1);
   const euis = buildings.flatMap((b) => (b.eui == null ? [] : [b.eui]));
