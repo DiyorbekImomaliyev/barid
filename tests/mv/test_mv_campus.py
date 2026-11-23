@@ -12,7 +12,17 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
-from barid.mv.campus import CANDIDATES, campus_modes, chart, markdown, plan_from_scenario, read_series, verify
+from barid.mv.campus import (
+    CANDIDATES,
+    SENSITIVITY,
+    Candidate,
+    campus_modes,
+    chart,
+    markdown,
+    plan_from_scenario,
+    read_series,
+    verify,
+)
 from barid.mv.cli import app
 from barid.store import open_store
 
@@ -122,3 +132,21 @@ def test_candidates_are_selected_by_baseline_fit(campus: tuple[Path, Path, Path]
     assert v.selected == min(v.candidates, key=lambda k: v.candidates[k].cv_rmse)
     assert v.as_dict(simulated=True)["selected_baseline"] == v.selected
     assert "(recorded)" in markdown(v, simulated=True)
+
+
+def test_sensitivity_variants_are_reported_never_recorded(campus: tuple[Path, Path, Path]) -> None:
+    scenario, series, counterfactual = campus
+    plan = plan_from_scenario(scenario, "I9")
+    variant = Candidate("Same model, not selectable", selectable=False)
+    v = verify(
+        read_series(series),
+        plan,
+        candidates=(*CANDIDATES[:1], variant, *SENSITIVITY),  # no humidity or wet-bulb stream here
+        counterfactual=read_series(counterfactual),
+    )
+    assert v.selected == CANDIDATES[0].name
+    assert set(v.sensitivity) == {variant.name}
+    assert v.as_dict(simulated=True)["sensitivity"][variant.name]["saved_kwh"] > 0
+    text = markdown(v, simulated=True)
+    assert "How far to trust this" in text
+    assert "not fixed blind" in text

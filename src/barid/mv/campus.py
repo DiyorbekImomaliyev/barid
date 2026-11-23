@@ -126,10 +126,16 @@ class Candidate:
     name: str
     calendar: bool = False
     humidity: bool = False
+    driver: str = ""
+    """Weather stream suffix used in place of dry-bulb temperature (``OA_WBT``), or empty."""
+    selectable: bool = True
+    """False for sensitivity variants: reported beside the result, never recorded."""
 
     @property
     def method(self) -> str:
         parts = ["TOWT (LBNL)"]
+        if self.driver == "OA_WBT":
+            parts.append("wet-bulb temperature in place of dry-bulb")
         if self.calendar:
             parts.append("one TOWT per operating mode from the academic and Qatar public calendars")
         if self.humidity:
@@ -142,8 +148,17 @@ CANDIDATES = (
     Candidate("Calendar-aware TOWT", calendar=True),
     Candidate("Calendar-aware TOWT + humidity", calendar=True, humidity=True),
 )
-"""Declared before looking at any reporting-period data; the one recorded is the candidate
-with the lowest baseline CV(RMSE) (n - p), the Guideline 14 fitness statistic."""
+"""The one recorded is the candidate with the lowest baseline CV(RMSE) (n - p), the Guideline 14
+fitness statistic, so the choice never sees the reporting period or the truth. The list itself
+was not fixed blind: the humidity candidate was added after the dry-bulb candidates overstated
+the simulated I1 saving."""
+
+SENSITIVITY = (
+    Candidate("Time-of-week TOWT + humidity", humidity=True, selectable=False),
+    Candidate("Calendar-aware TOWT on wet-bulb", calendar=True, driver="OA_WBT", selectable=False),
+)
+"""Other reasonable ways to bring humidity in, reported to show how much the answer depends on
+that choice; never recorded."""
 
 
 def campus_modes(
@@ -207,6 +222,8 @@ class Verification:
     selected: str = CANDIDATES[0].name
     candidates: Mapping[str, SavingsResult] = field(default_factory=dict[str, SavingsResult])
     """Every candidate baseline's result on the same data, by name (the selected one included)."""
+    sensitivity: Mapping[str, SavingsResult] = field(default_factory=dict[str, SavingsResult])
+    """Sensitivity variants' results, by name; never recorded."""
 
     @property
     def truth_in_interval(self) -> bool | None:
@@ -231,19 +248,33 @@ class Verification:
         out["selected_baseline"] = self.selected
         out["selection_rule"] = "lowest baseline CV(RMSE) with n - p among the declared candidates"
         out["candidates"] = {k: _summary(r, self.true_saved_kwh) for k, r in self.candidates.items()}
+        out["sensitivity"] = {k: _summary(r, self.true_saved_kwh) for k, r in self.sensitivity.items()}
         return out
 
 
+def _driver(plan: MVPlan, candidate: Candidate) -> str:
+    """The weather column a candidate regresses on: the plan's dry-bulb stream or a sibling."""
+    if not candidate.driver:
+        return plan.temperature
+    return f"{plan.temperature.rsplit('.', 1)[0]}.{candidate.driver}"
+
+
 def _frame(
-    series: pd.DataFrame, plan: MVPlan, window: tuple[dt.date, dt.date], *, humidity: bool = False
+    series: pd.DataFrame,
+    plan: MVPlan,
+    window: tuple[dt.date, dt.date],
+    *,
+    humidity: bool = False,
+    driver: str = "",
 ) -> pd.DataFrame:
-    needed = (plan.meter, plan.temperature, *((plan.humidity,) if humidity else ()))
+    driver = driver or plan.temperature
+    needed = (plan.meter, plan.temperature, driver, *((plan.humidity,) if humidity else ()))
     for column in needed:
         if column not in series.columns:
             msg = f"series has no column {column!r}"
             raise KeyError(msg)
     part = _window(series, window)
-    frame = pd.DataFrame({"temperature_c": part[plan.temperature], "load_kwh": part[plan.meter]})
+    frame = pd.DataFrame({"temperature_c": part[driver], "load_kwh": part[plan.meter]})
     if humidity:
         ratio = humidity_ratio(part[plan.temperature], part[plan.humidity])
         frame["x_humidity_ratio_g_per_kg"] = 1000.0 * np.asarray(ratio, dtype=float)
@@ -293,27 +324,36 @@ def verify(
     """Run the Guideline 14 verification for one plan.
 
     Every candidate baseline is fitted (``modes`` is the operating calendar the calendar-aware
-    candidates need); the one recorded has the lowest baseline CV(RMSE), so the choice uses no
-    reporting-period data and no truth. The truth comes from ``counterfactual`` streams (the
-    same campus with the intervention withheld) or directly as ``true_saved_kwh``.
+    candidates need); the one recorded has the lowest baseline CV(RMSE) among the selectable
+    candidates, so the choice uses no reporting-period data and no truth. Sensitivity variants
+    (``selectable=False``) are fitted and reported but never recorded. The truth comes from
+    ``counterfactual`` streams (the same campus with the intervention withheld) or directly as
+    ``true_saved_kwh``.
     """
     fitted_candidates: dict[
         str, tuple[SavingsResult, TOWTFit | ModalTOWTFit, pd.DataFrame, pd.DataFrame]
     ] = {}
+    sensitivity: dict[str, SavingsResult] = {}
     for candidate in candidates:
-        if (candidate.calendar and modes is None) or (
-            candidate.humidity and plan.humidity not in series.columns
+        driver = _driver(plan, candidate)
+        if (
+            (candidate.calendar and modes is None)
+            or (candidate.humidity and plan.humidity not in series.columns)
+            or driver not in series.columns
         ):
             continue
-        baseline = _frame(series, plan, plan.baseline, humidity=candidate.humidity)
-        reporting = _frame(series, plan, plan.reporting, humidity=candidate.humidity)
+        baseline = _frame(series, plan, plan.baseline, humidity=candidate.humidity, driver=driver)
+        reporting = _frame(series, plan, plan.reporting, humidity=candidate.humidity, driver=driver)
         if candidate.calendar and modes is not None:
             baseline = baseline.assign(mode=modes(pd.DatetimeIndex(baseline.index)))
             reporting = reporting.assign(mode=modes(pd.DatetimeIndex(reporting.index)))
         result, model = verify_savings(
             baseline, reporting, confidence=confidence, periods=MODE_PERIODS, method=candidate.method
         )
-        fitted_candidates[candidate.name] = (result, model, baseline, reporting)
+        if candidate.selectable:
+            fitted_candidates[candidate.name] = (result, model, baseline, reporting)
+        else:
+            sensitivity[candidate.name] = result
     if not fitted_candidates:
         msg = "no candidate baseline could be fitted (calendar candidates need modes)"
         raise ValueError(msg)
@@ -344,6 +384,7 @@ def verify(
         truth,
         selected,
         {k: v[0] for k, v in fitted_candidates.items()},
+        sensitivity,
     )
 
 
@@ -373,6 +414,45 @@ def _rows(results: Sequence[SavingsResult], truth: float | None) -> list[str]:
 
         rows.append(f"| Error vs true saving | {cells(against)} |")
     return rows
+
+
+def _sensitivity(v: Verification) -> list[str]:
+    truth = v.true_saved_kwh
+    known = truth is not None
+    lines = [
+        "",
+        "### How far to trust this",
+        "",
+        "The candidate list was not fixed blind. The humidity candidate was added after the two dry-bulb "
+        "candidates overstated the simulated I1 saving: month by month against the twin's truth, the excess "
+        "sat in the spring of 2025, which was markedly drier than the spring of 2024 at similar dry-bulb "
+        "temperatures. The selection rule never sees the reporting period, but the list did, so a recorded "
+        "figure is a demonstration of the method on simulated data, not a validation of it. Other reasonable "
+        "ways to bring humidity in give different answers:",
+        "",
+        "| Baseline | Baseline CV(RMSE) | Avoided energy | 90 % interval |"
+        + (" Error vs true saving |" if known else ""),
+        "|---|---:|---:|---:|" + ("---:|" if known else ""),
+    ]
+    for name, r in {v.selected: v.result, **v.sensitivity}.items():
+        tag = " (recorded)" if name == v.selected else ""
+        row = (
+            f"| {name}{tag} | {r.cv_rmse:.1f} % | {r.saved_kwh:,.0f} kWh | "
+            f"{r.ci_low:,.0f} to {r.ci_high:,.0f} kWh |"
+        )
+        if truth is not None:
+            inside = "inside" if _contains(r, truth) else "outside"
+            row += f" {100.0 * (r.saved_kwh / truth - 1.0):+.1f} %, truth {inside} |"
+        lines.append(row)
+    best = min(v.sensitivity.values(), key=lambda r: r.cv_rmse)
+    if best.cv_rmse < v.result.cv_rmse:
+        lines += [
+            "",
+            f"A variant fits the baseline year better than the recorded model (CV(RMSE) {best.cv_rmse:.1f} % "
+            f"against {v.result.cv_rmse:.1f} %); had it been a candidate, the rule would have chosen it. "
+            "Baseline fit alone does not pick the right humidity term.",
+        ]
+    return lines
 
 
 def markdown(v: Verification, *, simulated: bool) -> str:
@@ -410,16 +490,17 @@ def markdown(v: Verification, *, simulated: bool) -> str:
         modes = ", ".join(f"`{k}`" for k in modal.fits) if modal else "closed, break and term modes"
         lines += [
             "",
-            "The candidate baselines were declared before the reporting period was looked at. *Time-of-week "
+            "Each candidate baseline is fitted to the baseline year and the one with the lowest baseline "
+            "CV(RMSE) is recorded, so the choice never sees the reporting period or the truth. *Time-of-week "
             "TOWT* is the LBNL model as published (168 hour-of-week bins, piecewise dry-bulb temperature). A "
             "lecture hall follows the academic calendar more than the week, so *calendar-aware TOWT* fits "
             "one "
             f"TOWT per operating mode ({modes}), each hour's mode taken from the published academic terms, "
             "the "
             "Eid closures and the Qatar public calendar (weekend, public holidays, Ramadan); no timetable, "
-            "occupancy count or simulator internals are used. Doha's humid summers add a latent cooling load "
+            "occupancy count or simulator internals are used. Doha's humid months add a latent cooling load "
             "that dry-bulb temperature does not see, so the third candidate adds outdoor humidity ratio as a "
-            f"covariate. **Recorded: {v.selected}**, the lowest baseline CV(RMSE).",
+            f"covariate. **Recorded: {v.selected}.**",
         ]
     header = " | ".join(f"{n}{' (recorded)' if n == v.selected and len(names) > 1 else ''}" for n in names)
     lines += [
@@ -434,10 +515,12 @@ def markdown(v: Verification, *, simulated: bool) -> str:
             "**The recorded baseline does not meet the Guideline 14 hourly limits** (CV(RMSE) "
             f"{r.cv_rmse:.1f} % "
             f"against {HOURLY.cv_rmse_pct:.0f} %). Under Guideline 14 this saving is not a compliant "
-            "whole-building result; the remaining scatter is class-by-class variation that no "
-            "schedule-and-weather "
-            "model sees. The Outcome records this (`baseline_meets_g14: false`).",
+            "whole-building result. The remaining hour-to-hour scatter is not explained by calendar and "
+            "weather; in the twin the hall's load also follows its class timetable, which the baseline "
+            "deliberately does not use. The Outcome records this (`baseline_meets_g14: false`).",
         ]
+    if v.sensitivity:
+        lines += _sensitivity(v)
     lines += [
         "",
         f"![Weekly baseline and actual for {plan.meter}](campus_{plan.intervention}.svg)",

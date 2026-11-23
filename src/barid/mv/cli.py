@@ -16,6 +16,7 @@ from barid.federated.bdg2 import Bdg2
 from barid.mv import bdg2_quality
 from barid.mv.campus import (
     CANDIDATES,
+    SENSITIVITY,
     campus_modes,
     chart,
     markdown,
@@ -106,7 +107,7 @@ def verify_command(
     def calendar(index: pd.DatetimeIndex) -> np.ndarray[Any, np.dtype[np.object_]]:
         return campus_modes(index, raw)
 
-    candidates = CANDIDATES[:1] if plain else CANDIDATES
+    candidates = CANDIDATES[:1] if plain else (*CANDIDATES, *SENSITIVITY)
     v = verify(
         read_series(*paths),
         plan,

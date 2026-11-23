@@ -8,7 +8,7 @@ The baseline is fitted to 2024-01-12 to 2025-01-11 (8784 hours) with `WS-ERA5-DO
 
 **True saving: 167,386 kWh** (the twin's counterfactual run with the intervention withheld, without sensor noise). Only a simulation can say this; it is what the verification is checked against.
 
-The candidate baselines were declared before the reporting period was looked at. *Time-of-week TOWT* is the LBNL model as published (168 hour-of-week bins, piecewise dry-bulb temperature). A lecture hall follows the academic calendar more than the week, so *calendar-aware TOWT* fits one TOWT per operating mode (`break`, `closed`, `ramadan_term`, `regular_term`, `summer_term`), each hour's mode taken from the published academic terms, the Eid closures and the Qatar public calendar (weekend, public holidays, Ramadan); no timetable, occupancy count or simulator internals are used. Doha's humid summers add a latent cooling load that dry-bulb temperature does not see, so the third candidate adds outdoor humidity ratio as a covariate. **Recorded: Calendar-aware TOWT + humidity**, the lowest baseline CV(RMSE).
+Each candidate baseline is fitted to the baseline year and the one with the lowest baseline CV(RMSE) is recorded, so the choice never sees the reporting period or the truth. *Time-of-week TOWT* is the LBNL model as published (168 hour-of-week bins, piecewise dry-bulb temperature). A lecture hall follows the academic calendar more than the week, so *calendar-aware TOWT* fits one TOWT per operating mode (`break`, `closed`, `ramadan_term`, `regular_term`, `summer_term`), each hour's mode taken from the published academic terms, the Eid closures and the Qatar public calendar (weekend, public holidays, Ramadan); no timetable, occupancy count or simulator internals are used. Doha's humid months add a latent cooling load that dry-bulb temperature does not see, so the third candidate adds outdoor humidity ratio as a covariate. **Recorded: Calendar-aware TOWT + humidity.**
 
 | Quantity | Time-of-week TOWT | Calendar-aware TOWT | Calendar-aware TOWT + humidity (recorded) |
 |---|---:|---:|---:|
@@ -23,7 +23,19 @@ The candidate baselines were declared before the reporting period was looked at.
 | Residual lag-1 autocorrelation | 0.70 | 0.72 | 0.61 |
 | Error vs true saving | +43.0 %, truth outside the interval | +58.9 %, truth outside the interval | +4.3 %, truth inside the interval |
 
-**The recorded baseline does not meet the Guideline 14 hourly limits** (CV(RMSE) 38.9 % against 30 %). Under Guideline 14 this saving is not a compliant whole-building result; the remaining scatter is class-by-class variation that no schedule-and-weather model sees. The Outcome records this (`baseline_meets_g14: false`).
+**The recorded baseline does not meet the Guideline 14 hourly limits** (CV(RMSE) 38.9 % against 30 %). Under Guideline 14 this saving is not a compliant whole-building result. The remaining hour-to-hour scatter is not explained by calendar and weather; in the twin the hall's load also follows its class timetable, which the baseline deliberately does not use. The Outcome records this (`baseline_meets_g14: false`).
+
+### How far to trust this
+
+The candidate list was not fixed blind. The humidity candidate was added after the two dry-bulb candidates overstated the simulated I1 saving: month by month against the twin's truth, the excess sat in the spring of 2025, which was markedly drier than the spring of 2024 at similar dry-bulb temperatures. The selection rule never sees the reporting period, but the list did, so a recorded figure is a demonstration of the method on simulated data, not a validation of it. Other reasonable ways to bring humidity in give different answers:
+
+| Baseline | Baseline CV(RMSE) | Avoided energy | 90 % interval | Error vs true saving |
+|---|---:|---:|---:|---:|
+| Calendar-aware TOWT + humidity (recorded) | 38.9 % | 174,561 kWh | 152,224 to 196,898 kWh | +4.3 %, truth inside |
+| Time-of-week TOWT + humidity | 76.8 % | 150,775 kWh | 104,430 to 197,121 kWh | -9.9 %, truth inside |
+| Calendar-aware TOWT on wet-bulb | 38.6 % | 140,252 kWh | 119,347 to 161,157 kWh | -16.2 %, truth outside |
+
+A variant fits the baseline year better than the recorded model (CV(RMSE) 38.6 % against 38.9 %); had it been a candidate, the rule would have chosen it. Baseline fit alone does not pick the right humidity term.
 
 ![Weekly baseline and actual for LH-M-CHW](campus_I1.svg)
 

@@ -129,5 +129,53 @@
    "true_in_interval": true,
    "error_vs_truth_pct": 4.29
   }
+ },
+ "sensitivity": {
+  "Time-of-week TOWT + humidity": {
+   "saved_kwh": 150775.174798,
+   "saved_pct": 12.260372,
+   "baseline_kwh": 1229776.475907,
+   "actual_kwh": 1079001.30111,
+   "ci_low": 104429.619086,
+   "ci_high": 197120.730509,
+   "confidence": 0.9,
+   "fsu": 0.307382,
+   "fsu_68": 0.18583,
+   "meets_g14_fsu": true,
+   "cv_rmse": 76.767288,
+   "nmbe": 0.0,
+   "r2": 0.790018,
+   "n_baseline": 8784,
+   "n_reporting": 8496,
+   "n_params": 175,
+   "rho": 0.652817,
+   "method": "TOWT (LBNL); outdoor humidity ratio as a covariate; savings uncertainty per ASHRAE Guideline 14-2014 Annex B",
+   "baseline_meets_g14": false,
+   "true_in_interval": true,
+   "error_vs_truth_pct": -9.92
+  },
+  "Calendar-aware TOWT on wet-bulb": {
+   "saved_kwh": 140251.857452,
+   "saved_pct": 11.503096,
+   "baseline_kwh": 1219253.158561,
+   "actual_kwh": 1079001.30111,
+   "ci_low": 119346.798156,
+   "ci_high": 161156.916748,
+   "confidence": 0.9,
+   "fsu": 0.149054,
+   "fsu_68": 0.090111,
+   "meets_g14_fsu": true,
+   "cv_rmse": 38.581413,
+   "nmbe": 0.0,
+   "r2": 0.948527,
+   "n_baseline": 8784,
+   "n_reporting": 8496,
+   "n_params": 429,
+   "rho": 0.59201,
+   "method": "TOWT (LBNL); wet-bulb temperature in place of dry-bulb; one TOWT per operating mode from the academic and Qatar public calendars; savings uncertainty per ASHRAE Guideline 14-2014 Annex B",
+   "baseline_meets_g14": false,
+   "true_in_interval": false,
+   "error_vs_truth_pct": -16.21
+  }
  }
 }
