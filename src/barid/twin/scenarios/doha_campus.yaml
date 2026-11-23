@@ -1,0 +1,482 @@
+# QA-DOH Campus: a fictional university campus in Education City, Doha.
+#
+# Everything in this file is authored by Barid. The campus, its buildings, rooms and courses
+# do not describe any real institution. Loads are simulated from real Doha ERA5 weather by
+# barid.twin.simulate; the planted scenarios below are the ground truth that the fault
+# detection, M&V and agent evaluations are scored against. The scenarios are deliberately
+# kept OUT of the graph so that nothing downstream can read the answers from the store.
+#
+# Conventions
+#   * Times are local wall-clock time in Asia/Qatar (UTC+3, no daylight saving).
+#   * Dates are inclusive on both ends.
+#   * Schedules are lists of [start, end] windows in "HH:MM"; "24:00" means midnight.
+#   * Ids are stable: tests, queries and other stages refer to them.
+
+id: qa-doh-campus
+version: 1
+seed: 20241
+period:
+  start: 2024-01-01
+  end: 2025-12-31
+
+site:
+  id: QA-DOH
+  name: QA-DOH Campus
+  lat: 25.3138
+  lon: 51.4386
+  tz: Asia/Qatar
+
+weather_station:
+  id: WS-ERA5-DOHA
+  name: ERA5 0.25 degree cell 25.25 N 51.50 E (via Open-Meteo)
+  lat: 25.25
+  lon: 51.50
+
+plant:
+  id: DCP-1
+  name: QA-DOH District Cooling Plant
+  lat: 25.3112
+  lon: 51.4351
+  capacity_tr: 1600
+  storage:
+    id: DCP-1-TES
+    capacity_kwh_th: 9000
+    discharge_hours: ["12:00", "18:00"]
+    charge_hours: ["22:00", "06:00"]
+    max_rate_kw_th: 1500
+
+# BMS occupied windows by day type. Day types are resolved per day from the academic
+# calendar, Qatar public holidays and the Hijri calendar (see barid.twin.timetable):
+#   term      Sunday-Thursday inside a teaching term, outside Ramadan
+#   break     Sunday-Thursday outside teaching terms, outside Ramadan
+#   ramadan   Sunday-Thursday during Ramadan
+#   saturday  Saturday inside a teaching term (only the library opens)
+#   closed    Friday, other Saturdays, public holidays and campus closures
+# Outside these windows the HVAC is off and zones float (no night or weekend setback), so
+# any cooling on a weekend, holiday or after hours is a planted fault. Ramadan windows match
+# Qatar's 09:00-14:00 working day (the Ramadan Event's work_start_min / work_end_min).
+schedules:
+  teaching:
+    term: [["06:00", "20:30"]]
+    break: [["07:00", "15:00"]]
+    ramadan: [["09:00", "14:00"]]
+    saturday: []
+  office:
+    term: [["06:30", "16:00"]]
+    break: [["06:30", "16:00"]]
+    ramadan: [["09:00", "14:00"]]
+    saturday: []
+  library:
+    term: [["07:00", "23:00"]]
+    break: [["07:30", "15:30"]]
+    ramadan: [["09:00", "14:00"]]
+    saturday: [["09:00", "17:00"]]
+  laboratory:
+    term: [["06:00", "20:00"]]
+    break: [["07:00", "17:00"]]
+    ramadan: [["09:00", "14:00"]]
+    saturday: []
+  always:
+    term: [["00:00", "24:00"]]
+    break: [["00:00", "24:00"]]
+    ramadan: [["00:00", "24:00"]]
+    saturday: [["00:00", "24:00"]]
+    closed: [["00:00", "24:00"]]
+
+setpoints:
+  occupied_c: 23.5
+  unoccupied_c: 28.0
+
+# A fictional academic calendar. Teaching stops during campus closures.
+academic_terms:
+  - {id: TERM-2024-SPRING, name: Spring 2024, start: 2024-01-14, end: 2024-05-23, kind: regular}
+  - {id: TERM-2024-SUMMER, name: Summer 2024, start: 2024-06-02, end: 2024-07-25, kind: summer}
+  - {id: TERM-2024-FALL, name: Fall 2024, start: 2024-08-25, end: 2024-12-19, kind: regular}
+  - {id: TERM-2025-SPRING, name: Spring 2025, start: 2025-01-12, end: 2025-05-22, kind: regular}
+  - {id: TERM-2025-SUMMER, name: Summer 2025, start: 2025-06-01, end: 2025-07-24, kind: summer}
+  - {id: TERM-2025-FALL, name: Fall 2025, start: 2025-08-24, end: 2025-12-18, kind: regular}
+
+# Campus closures around each Eid, as day offsets from the first day of Eid (inclusive).
+# Every Qatar public holiday is also a closure day.
+eid_closure_offsets:
+  eid_al_fitr: [-2, 5]
+  eid_al_adha: [-1, 4]
+
+# Teaching timetable generator. Sunday-Tuesday-Thursday and Monday-Wednesday patterns, as in
+# many Gulf universities, with evening sections; Ramadan compresses every session into
+# 09:00-14:00.
+timetable:
+  patterns:
+    STT: {days: [7, 2, 4], slots: ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00"], minutes: 50}
+    MW: {days: [1, 3], slots: ["08:00", "09:30", "11:00", "12:30", "14:00", "15:30", "17:00", "18:30"], minutes: 75}
+    LAB: {days: [7, 1, 2, 3, 4], slots: ["08:00", "11:00", "14:00"], minutes: 170, weekly: true}
+  ramadan:
+    STT: {first: "09:00", step_minutes: 30, minutes: 25}
+    MW: {first: "09:00", step_minutes: 35, minutes: 30}
+    LAB: {first: "09:00", step_minutes: 100, minutes: 90}
+  utilisation:
+    classroom: 0.62
+    auditorium: 0.55
+    laboratory: 0.5
+  summer_share: 0.3
+  attendance: [0.6, 0.95]
+
+# Envelopes: ua_w_per_m2k is conductance plus infiltration per m2 of net floor area; the
+# solar aperture is glazing ratio x SHGC x shading per m2 of floor; capacitance follows the
+# ISO 13790:2008 classes (heavy = 260 kJ/m2K) for concrete-frame Gulf buildings. Values are
+# set so that annual intensities fall in the bands documented in reports/twin/campus_calibration.md.
+buildings:
+  - id: QA-DOH-LH
+    code: LH
+    name: Lecture Hall
+    use_type: education_lecture
+    lat: 25.3141
+    lon: 51.4392
+    year_built: 2009
+    envelope: {ua_w_per_m2k: 1.3, solar_aperture: 0.02, capacitance_kj_per_m2k: 260}
+    ets: {id: ETS-LH, contracted_tr: 350}
+    ahus:
+      - {id: LH-AHU-1, name: Auditoria and ground-floor classrooms, schedule: teaching, outdoor_air: mixed}
+      - {id: LH-AHU-2, name: First-floor classrooms, schedule: teaching, outdoor_air: mixed}
+    floors:
+      - id: LH-L0
+        level: 0
+        zones:
+          - id: LH-L0-Z1
+            served_by: LH-AHU-1
+            rooms: [{id: LH-R001, name: Auditorium A, use: auditorium, area_m2: 560, capacity: 400, timetabled: true}]
+          - id: LH-L0-Z2
+            served_by: LH-AHU-1
+            rooms: [{id: LH-R002, name: Auditorium B, use: auditorium, area_m2: 420, capacity: 300, timetabled: true}]
+          - id: LH-L0-Z3
+            served_by: LH-AHU-1
+            rooms: [{id: LH-R003, name: Foyer, use: lobby, area_m2: 950, capacity: 80}]
+          - id: LH-L0-Z4
+            served_by: LH-AHU-1
+            rooms:
+              - {id: LH-R004, name: Classroom 004, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+              - {id: LH-R005, name: Classroom 005, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+              - {id: LH-R006, name: Classroom 006, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+      - id: LH-L1
+        level: 1
+        zones:
+          - id: LH-L1-Z1
+            served_by: LH-AHU-2
+            rooms:
+              - {id: LH-R101, name: Classroom 101, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+              - {id: LH-R102, name: Classroom 102, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+              - {id: LH-R103, name: Classroom 103, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+          - id: LH-L1-Z2
+            served_by: LH-AHU-2
+            rooms:
+              - {id: LH-R104, name: Classroom 104, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+              - {id: LH-R105, name: Classroom 105, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+              - {id: LH-R106, name: Classroom 106, use: classroom, area_m2: 120, capacity: 60, timetabled: true}
+          - id: LH-L1-Z3
+            served_by: LH-AHU-2
+            rooms:
+              - {id: LH-R107, name: Classroom 107, use: classroom, area_m2: 120, capacity: 60}
+              - {id: LH-R108, name: Classroom 108, use: classroom, area_m2: 120, capacity: 60}
+              - {id: LH-R109, name: Classroom 109, use: classroom, area_m2: 120, capacity: 60}
+          - id: LH-L1-Z4
+            served_by: LH-AHU-2
+            rooms:
+              - {id: LH-R110, name: Classroom 110, use: classroom, area_m2: 120, capacity: 60}
+              - {id: LH-R111, name: Classroom 111, use: classroom, area_m2: 120, capacity: 60}
+              - {id: LH-R112, name: Classroom 112, use: classroom, area_m2: 120, capacity: 60}
+          - id: LH-L1-Z5
+            served_by: FCU
+            schedule: office
+            rooms:
+              - {id: LH-R113, name: Faculty office 113, use: office, area_m2: 36, capacity: 2}
+              - {id: LH-R114, name: Faculty office 114, use: office, area_m2: 36, capacity: 2}
+              - {id: LH-R115, name: Faculty office 115, use: office, area_m2: 36, capacity: 2}
+              - {id: LH-R116, name: Faculty office 116, use: office, area_m2: 36, capacity: 2}
+          - id: LH-L1-Z6
+            served_by: LH-AHU-2
+            rooms: [{id: LH-R117, name: Breakout and circulation, use: lobby, area_m2: 700, capacity: 40}]
+
+  - id: QA-DOH-LIB
+    code: LIB
+    name: Library
+    use_type: education_library
+    lat: 25.3150
+    lon: 51.4411
+    year_built: 2011
+    envelope: {ua_w_per_m2k: 1.2, solar_aperture: 0.022, capacitance_kj_per_m2k: 300}
+    ets: {id: ETS-LIB, contracted_tr: 400}
+    ahus:
+      - {id: LIB-AHU-1, name: Ground and first floor, schedule: library, outdoor_air: mixed}
+      - {id: LIB-AHU-2, name: Second floor reading and study, schedule: library, outdoor_air: mixed}
+    floors:
+      - id: LIB-L0
+        level: 0
+        zones:
+          - id: LIB-L0-Z1
+            served_by: LIB-AHU-1
+            rooms: [{id: LIB-R001, name: Entrance and circulation desk, use: lobby, area_m2: 800, capacity: 40}]
+          - id: LIB-L0-Z2
+            served_by: LIB-AHU-1
+            rooms: [{id: LIB-R002, name: Main reading hall, use: library, area_m2: 1400, capacity: 300}]
+          - id: LIB-L0-Z3
+            served_by: FCU
+            schedule: always
+            rooms: [{id: LIB-R003, name: Server room, use: server_room, area_m2: 60, capacity: 0}]
+      - id: LIB-L1
+        level: 1
+        zones:
+          - id: LIB-L1-Z1
+            served_by: LIB-AHU-1
+            rooms: [{id: LIB-R101, name: Stacks north, use: library, area_m2: 1200, capacity: 60}]
+          - id: LIB-L1-Z2
+            served_by: LIB-AHU-1
+            rooms: [{id: LIB-R102, name: Stacks south, use: library, area_m2: 1200, capacity: 60}]
+      - id: LIB-L2
+        level: 2
+        zones:
+          - id: LIB-L2-Z1
+            served_by: LIB-AHU-2
+            rooms: [{id: LIB-R201, name: Quiet reading room, use: library, area_m2: 900, capacity: 150}]
+          - id: LIB-L2-Z2
+            served_by: LIB-AHU-2
+            rooms:
+              - {id: LIB-R202, name: Group study 202, use: study_room, area_m2: 25, capacity: 8}
+              - {id: LIB-R203, name: Group study 203, use: study_room, area_m2: 25, capacity: 8}
+              - {id: LIB-R204, name: Group study 204, use: study_room, area_m2: 25, capacity: 8}
+              - {id: LIB-R205, name: Group study 205, use: study_room, area_m2: 25, capacity: 8}
+              - {id: LIB-R206, name: Group study 206, use: study_room, area_m2: 25, capacity: 8}
+              - {id: LIB-R207, name: Group study 207, use: study_room, area_m2: 25, capacity: 8}
+              - {id: LIB-R208, name: Group study 208, use: study_room, area_m2: 25, capacity: 8}
+              - {id: LIB-R209, name: Group study 209, use: study_room, area_m2: 25, capacity: 8}
+          - id: LIB-L2-Z3
+            served_by: LIB-AHU-2
+            rooms: [{id: LIB-R210, name: Special collections, use: archive, area_m2: 400, capacity: 10}]
+
+  - id: QA-DOH-ENG
+    code: ENG
+    name: Engineering Laboratories
+    use_type: education_laboratory
+    lat: 25.3127
+    lon: 51.4421
+    year_built: 2013
+    envelope: {ua_w_per_m2k: 1.25, solar_aperture: 0.018, capacitance_kj_per_m2k: 260}
+    ets: {id: ETS-ENG, contracted_tr: 500}
+    ahus:
+      - {id: ENG-AHU-1, name: Teaching laboratories (100 % outdoor air), schedule: laboratory, outdoor_air: full}
+      - {id: ENG-AHU-2, name: Classrooms and circulation, schedule: teaching, outdoor_air: mixed}
+    floors:
+      - id: ENG-L0
+        level: 0
+        zones:
+          - id: ENG-L0-Z1
+            served_by: ENG-AHU-1
+            rooms: [{id: ENG-R001, name: Mechanical laboratory, use: laboratory, area_m2: 700, capacity: 40, timetabled: true}]
+          - id: ENG-L0-Z2
+            served_by: ENG-AHU-1
+            rooms: [{id: ENG-R002, name: Electrical laboratory, use: laboratory, area_m2: 500, capacity: 36, timetabled: true}]
+          - id: ENG-L0-Z3
+            served_by: ENG-AHU-1
+            rooms: [{id: ENG-R003, name: Materials laboratory, use: laboratory, area_m2: 450, capacity: 24, timetabled: true}]
+          - id: ENG-L0-Z4
+            served_by: ENG-AHU-2
+            rooms: [{id: ENG-R004, name: Lobby and circulation, use: lobby, area_m2: 800, capacity: 30}]
+      - id: ENG-L1
+        level: 1
+        zones:
+          - id: ENG-L1-Z1
+            served_by: ENG-AHU-1
+            rooms: [{id: ENG-R101, name: Chemistry laboratory, use: laboratory, area_m2: 400, capacity: 30, timetabled: true}]
+          - id: ENG-L1-Z2
+            served_by: ENG-AHU-2
+            rooms:
+              - {id: ENG-R102, name: Classroom 102, use: classroom, area_m2: 100, capacity: 50, timetabled: true}
+              - {id: ENG-R103, name: Classroom 103, use: classroom, area_m2: 100, capacity: 50, timetabled: true}
+              - {id: ENG-R104, name: Classroom 104, use: classroom, area_m2: 100, capacity: 50, timetabled: true}
+              - {id: ENG-R105, name: Classroom 105, use: classroom, area_m2: 100, capacity: 50, timetabled: true}
+              - {id: ENG-R106, name: Classroom 106, use: classroom, area_m2: 100, capacity: 50, timetabled: true}
+              - {id: ENG-R107, name: Classroom 107, use: classroom, area_m2: 100, capacity: 50, timetabled: true}
+          - id: ENG-L1-Z3
+            served_by: FCU
+            schedule: office
+            rooms:
+              - {id: ENG-R108, name: Faculty office 108, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R109, name: Faculty office 109, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R110, name: Faculty office 110, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R111, name: Faculty office 111, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R112, name: Faculty office 112, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R113, name: Faculty office 113, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R114, name: Faculty office 114, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R115, name: Faculty office 115, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R116, name: Faculty office 116, use: office, area_m2: 30, capacity: 2}
+              - {id: ENG-R117, name: Faculty office 117, use: office, area_m2: 30, capacity: 2}
+          - id: ENG-L1-Z4
+            served_by: ENG-AHU-2
+            rooms: [{id: ENG-R118, name: Computer laboratory, use: computer_lab, area_m2: 200, capacity: 40, timetabled: true}]
+
+  - id: QA-DOH-ADM
+    code: ADM
+    name: Administration
+    use_type: office
+    lat: 25.3162
+    lon: 51.4377
+    year_built: 2008
+    envelope: {ua_w_per_m2k: 1.4, solar_aperture: 0.022, capacitance_kj_per_m2k: 220}
+    ets: {id: ETS-ADM, contracted_tr: 150}
+    ahus:
+      - {id: ADM-AHU-1, name: "Reception, services hall and board room", schedule: office, outdoor_air: mixed}
+    floors:
+      - id: ADM-L0
+        level: 0
+        zones:
+          - id: ADM-L0-Z1
+            served_by: ADM-AHU-1
+            rooms: [{id: ADM-R001, name: Reception and lobby, use: lobby, area_m2: 500, capacity: 30}]
+          - id: ADM-L0-Z2
+            served_by: ADM-AHU-1
+            rooms: [{id: ADM-R002, name: Student services hall, use: open_office, area_m2: 400, capacity: 40}]
+          - id: ADM-L0-Z3
+            served_by: FCU
+            schedule: office
+            rooms:
+              - {id: ADM-R003, name: Office 003, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R004, name: Office 004, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R005, name: Office 005, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R006, name: Office 006, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R007, name: Office 007, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R008, name: Office 008, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R009, name: Office 009, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R010, name: Office 010, use: office, area_m2: 25, capacity: 2}
+      - id: ADM-L1
+        level: 1
+        zones:
+          - id: ADM-L1-Z1
+            served_by: FCU
+            schedule: office
+            rooms: [{id: ADM-R101, name: Open office, use: open_office, area_m2: 600, capacity: 60}]
+          - id: ADM-L1-Z2
+            served_by: ADM-AHU-1
+            rooms: [{id: ADM-R102, name: Board room, use: conference_room, area_m2: 150, capacity: 30}]
+          - id: ADM-L1-Z3
+            served_by: FCU
+            schedule: office
+            rooms:
+              - {id: ADM-R103, name: Office 103, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R104, name: Office 104, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R105, name: Office 105, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R106, name: Office 106, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R107, name: Office 107, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R108, name: Office 108, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R109, name: Office 109, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R110, name: Office 110, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R111, name: Office 111, use: office, area_m2: 25, capacity: 2}
+              - {id: ADM-R112, name: Office 112, use: office, area_m2: 25, capacity: 2}
+
+# Planted faults: the ground truth. Entity ids refer to nodes in the store; point ids are
+# also time-series stream ids in stores/timeseries/qa-doh-campus/.
+scenarios:
+  - id: S1
+    kind: overcooling_unscheduled_rooms
+    title: Unscheduled classrooms held at 21 degC with full outdoor air
+    description: >
+      Six first-floor classrooms have no course in the timetable, yet the BMS keeps their two
+      zones in occupied mode at a 21 degC setpoint (2.5 K below the campus standard) with
+      design outdoor air whenever LH-AHU-2 runs.
+    building: QA-DOH-LH
+    entities:
+      zones: [LH-L1-Z3, LH-L1-Z4]
+      rooms: [LH-R107, LH-R108, LH-R109, LH-R110, LH-R111, LH-R112]
+      equipment: [LH-AHU-2, LH-L1-Z3-VAV, LH-L1-Z4-VAV]
+      points: [LH-L1-Z3.ZN_SP, LH-L1-Z4.ZN_SP, LH-L1-Z3.ZN_T, LH-L1-Z4.ZN_T]
+      meters: [LH-M-CHW]
+    start: 2024-01-01
+    end: 2025-01-11
+    params: {setpoint_c: 21.0}
+    evidence: Zone setpoint 21 degC during occupied hours in zones whose rooms have no SCHEDULED_IN.
+
+  - id: S2
+    kind: ahu_cooling_capacity_fault
+    title: LIB-AHU-2 cannot meet its supply-air setpoint (fouled coil)
+    description: >
+      The second-floor library AHU loses 60 % of its coil capacity. In the afternoons the
+      supply-air temperature rises well above setpoint while the chilled-water valve sits
+      at or near 100 %, and the zones it serves drift warm.
+    building: QA-DOH-LIB
+    entities:
+      equipment: [LIB-AHU-2]
+      zones: [LIB-L2-Z1, LIB-L2-Z2, LIB-L2-Z3]
+      points: [LIB-AHU-2.SAT, LIB-AHU-2.SAT_SP, LIB-AHU-2.CHW_VLV]
+    start: 2025-06-08
+    end: 2025-07-17
+    params: {capacity_factor: 0.4}
+    evidence: SAT above SAT_SP by more than 2 K with CHW_VLV above 95 % while the fan runs.
+
+  - id: S3
+    kind: ahu_after_hours_operation
+    title: ENG-AHU-1 runs through the Friday-Saturday weekend
+    description: >
+      A manual override left the 100 % outdoor-air laboratory AHU running on Fridays and
+      Saturdays, when the building is closed.
+    building: QA-DOH-ENG
+    entities:
+      equipment: [ENG-AHU-1]
+      zones: [ENG-L0-Z1, ENG-L0-Z2, ENG-L0-Z3, ENG-L1-Z1]
+      points: [ENG-AHU-1.FAN_STATUS, ENG-AHU-1.CHW_VLV]
+      meters: [ENG-M-CHW, ENG-M-ELEC]
+    start: 2024-09-06
+    end: 2024-11-30
+    params: {days: [5, 6], hours: ["07:00", "20:00"]}
+    evidence: FAN_STATUS on during Friday and Saturday daytime; elevated weekend chilled-water use.
+
+  - id: S4
+    kind: low_delta_t
+    title: Low chilled-water delta-T at ETS-ADM
+    description: >
+      A bypass valve on the secondary side of the administration building's energy transfer
+      station is stuck open. Return water mixes with supply water, the delta-T collapses
+      from about 8 K to about 3.5 K and the secondary flow rises to carry the same load.
+    building: QA-DOH-ADM
+    entities:
+      equipment: [ETS-ADM]
+      points: [ETS-ADM.CHWS_T, ETS-ADM.CHWR_T, ETS-ADM.CHW_FLOW]
+      meters: [ADM-M-ELEC]
+    start: 2025-08-01
+    end: 2025-10-31
+    params: {delta_t_factor: 0.45}
+    evidence: CHWR_T minus CHWS_T below 4 K at loads where it is normally 6-8 K, with higher flow.
+
+  - id: S5
+    kind: ramadan_schedule_not_updated
+    title: Administration BMS schedule not switched to Ramadan hours (2025)
+    description: >
+      In Ramadan 2025 the administration building keeps its normal 06:30-15:30 BMS schedule
+      although staff work Ramadan hours (09:00-14:00). In Ramadan 2024 the schedule was
+      updated correctly, which gives a like-for-like comparison.
+    building: QA-DOH-ADM
+    entities:
+      equipment: [ADM-AHU-1, ADM-L0-Z3-FCU, ADM-L1-Z1-FCU, ADM-L1-Z3-FCU]
+      points: [ADM-AHU-1.FAN_STATUS]
+      meters: [ADM-M-CHW, ADM-M-ELEC]
+    start: 2025-03-01
+    end: 2025-03-29
+    params: {schedule: [["06:30", "15:30"]]}
+    evidence: Equipment runs 06:30-15:30 on Ramadan workdays; Ramadan 2024 ran 08:30-14:30.
+
+# The operational fix whose effect M&V must verify. Not written to the graph: the ledger
+# records interventions when the agent recommends them and an operator approves them.
+interventions:
+  - id: I1
+    fixes: S1
+    title: Put unscheduled classrooms into standby
+    action: >
+      Zones LH-L1-Z3 and LH-L1-Z4 switched to unoccupied standby: 26 degC setpoint and outdoor
+      air closed while their rooms have no scheduled classes.
+    building: QA-DOH-LH
+    date: 2025-01-12
+    entities:
+      zones: [LH-L1-Z3, LH-L1-Z4]
+      meters: [LH-M-CHW]
+    params: {standby_setpoint_c: 26.0, outdoor_air: false}
+    mv:
+      baseline: [2024-01-12, 2025-01-11]
+      reporting: [2025-01-12, 2025-12-31]
+      meter: LH-M-CHW

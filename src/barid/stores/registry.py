@@ -1,0 +1,129 @@
+"""Which stores Barid builds, and how.
+
+A store is built in two steps: a *builder* writes a working folder store under
+``stores/work/<id>/`` (and may write time series and reports next to it), then
+``relate clone`` compacts it into the distributable ``stores/<id>.rl``.
+
+To add a store, append a :class:`StoreSpec` to ``STORES``. The builder is named as
+``"package.module:function"`` and imported only when that store is built, so a store whose
+extras are not installed never breaks the others. A builder takes a :class:`BuildContext`,
+writes into ``ctx.work_dir`` through the ``barid.store`` helpers and returns node counts.
+"""
+
+from __future__ import annotations
+
+import importlib
+import shutil
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import cast
+
+from barid.store import clone
+
+__all__ = [
+    "STORES",
+    "BuildContext",
+    "BuildResult",
+    "Builder",
+    "StoreSpec",
+    "build",
+    "bundle_path",
+    "repo_root",
+]
+
+
+def repo_root() -> Path:
+    """The repository root (stores, data and reports live under it)."""
+    return Path(__file__).resolve().parents[3]
+
+
+@dataclass(frozen=True)
+class BuildContext:
+    """Where a builder reads from and writes to."""
+
+    store_id: str
+    root: Path
+    work_dir: Path
+    """Fresh, empty working folder store location (``stores/work/<id>``)."""
+    data_dir: Path
+    """Downloaded datasets (``data/raw``); may lack a dataset, which the builder reports."""
+
+    @property
+    def timeseries_dir(self) -> Path:
+        """Committed long-form Parquet streams for this store (``stores/timeseries/<id>``)."""
+        return self.root / "stores" / "timeseries" / self.store_id
+
+    @property
+    def reports_dir(self) -> Path:
+        return self.root / "reports"
+
+
+Builder = Callable[[BuildContext], Mapping[str, int]]
+
+
+@dataclass(frozen=True)
+class StoreSpec:
+    """One buildable store."""
+
+    id: str
+    title: str
+    builder: str
+    """``"package.module:function"``, a :data:`Builder`."""
+    licence: str
+    sources: tuple[str, ...] = field(default=())
+    """Dataset ids (``D00x``) or files the store is built from."""
+
+    def load_builder(self) -> Builder:
+        module_name, _, attr = self.builder.partition(":")
+        return cast("Builder", getattr(importlib.import_module(module_name), attr))
+
+
+STORES: dict[str, StoreSpec] = {
+    spec.id: spec
+    for spec in (
+        StoreSpec(
+            id="qa-doh-campus",
+            title="QA-DOH Campus: fictional Doha campus twin with simulated 2024-2025 cooling data",
+            builder="barid.twin.build:build_campus_store",
+            licence="CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)",
+            sources=("src/barid/twin/scenarios/doha_campus.yaml", "D005"),
+        ),
+    )
+}
+"""Every store Barid knows how to build, by id. Append new stores here."""
+
+
+@dataclass(frozen=True)
+class BuildResult:
+    store_id: str
+    bundle: Path
+    bytes: int
+    counts: Mapping[str, int]
+
+
+def bundle_path(root: Path, store_id: str) -> Path:
+    return root / "stores" / f"{store_id}.rl"
+
+
+def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = None) -> BuildResult:
+    """Build one store from scratch and package it as ``stores/<id>.rl``."""
+    spec = STORES.get(store_id)
+    if spec is None:
+        msg = f"unknown store {store_id!r}; known: {', '.join(sorted(STORES))}"
+        raise KeyError(msg)
+    root = root or repo_root()
+    work = root / "stores" / "work" / store_id
+    if work.exists():
+        shutil.rmtree(work)
+    ctx = BuildContext(
+        store_id=store_id, root=root, work_dir=work, data_dir=data_dir or root / "data" / "raw"
+    )
+    counts = spec.load_builder()(ctx)
+    bundle = clone(work, bundle_path(root, store_id), overwrite=True)
+    size = (
+        sum(p.stat().st_size for p in bundle.rglob("*") if p.is_file())
+        if bundle.is_dir()
+        else bundle.stat().st_size
+    )
+    return BuildResult(store_id=store_id, bundle=bundle, bytes=size, counts=counts)

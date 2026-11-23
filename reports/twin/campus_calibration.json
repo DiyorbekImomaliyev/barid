@@ -1,0 +1,108 @@
+{
+  "simulated": true,
+  "store": "qa-doh-campus",
+  "period": [
+    "2024-01-01",
+    "2025-12-31"
+  ],
+  "campus": {
+    "gross_floor_area_m2": 19746.0,
+    "chw_kwh_th_per_m2_yr": 252.3,
+    "building_elec_kwh_per_m2_yr": 117.4,
+    "site_eui_kwh_per_m2_yr": 182.9,
+    "plant_seasonal_cop": 3.99,
+    "plant_peak_tr": 1600.0,
+    "plant_capacity_tr": 1600.0
+  },
+  "buildings": [
+    {
+      "id": "QA-DOH-LH",
+      "use_type": "education_lecture",
+      "gross_floor_area_m2": 5381.0,
+      "chw_kwh_th_per_m2_yr": 224.8,
+      "elec_kwh_per_m2_yr": 71.3,
+      "peak_chw_w_per_m2": 309.5,
+      "design_load_tr": 359.2,
+      "ets_contracted_tr": 350.0
+    },
+    {
+      "id": "QA-DOH-LIB",
+      "use_type": "education_library",
+      "gross_floor_area_m2": 7247.0,
+      "chw_kwh_th_per_m2_yr": 232.7,
+      "elec_kwh_per_m2_yr": 138.8,
+      "peak_chw_w_per_m2": 253.8,
+      "design_load_tr": 408.3,
+      "ets_contracted_tr": 400.0
+    },
+    {
+      "id": "QA-DOH-ENG",
+      "use_type": "education_laboratory",
+      "gross_floor_area_m2": 4647.0,
+      "chw_kwh_th_per_m2_yr": 362.3,
+      "elec_kwh_per_m2_yr": 152.6,
+      "peak_chw_w_per_m2": 420.3,
+      "design_load_tr": 444.0,
+      "ets_contracted_tr": 500.0
+    },
+    {
+      "id": "QA-DOH-ADM",
+      "use_type": "office",
+      "gross_floor_area_m2": 2471.0,
+      "chw_kwh_th_per_m2_yr": 162.7,
+      "elec_kwh_per_m2_yr": 88.7,
+      "peak_chw_w_per_m2": 270.0,
+      "design_load_tr": 140.3,
+      "ets_contracted_tr": 150.0
+    }
+  ],
+  "reference": {
+    "source": "BDG2 (Miller et al. 2020), CC BY 4.0",
+    "year": 2017,
+    "cdd_18_3": {
+      "Bull": 1978,
+      "Fox": 2982,
+      "Panther": 1923
+    },
+    "electricity": {
+      "Bull": {
+        "buildings": 62,
+        "p25": 76.0,
+        "median": 93.5,
+        "p75": 154.8
+      },
+      "Fox": {
+        "buildings": 59,
+        "p25": 92.0,
+        "median": 135.9,
+        "p75": 221.7
+      },
+      "Panther": {
+        "buildings": 30,
+        "p25": 120.9,
+        "median": 190.2,
+        "p75": 294.1
+      }
+    },
+    "chilledwater": {
+      "Bull": {
+        "buildings": 51,
+        "p25": 633.7,
+        "median": 816.5,
+        "p75": 1084.8
+      },
+      "Fox": {
+        "buildings": 45,
+        "p25": 459.3,
+        "median": 672.7,
+        "p75": 979.3
+      },
+      "Panther": {
+        "buildings": 11,
+        "p25": 633.2,
+        "median": 731.7,
+        "p75": 997.6
+      }
+    }
+  }
+}

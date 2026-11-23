@@ -1,0 +1,75 @@
+"""The store registry: builders are looked up lazily, built into a fresh folder and packaged."""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from barid.schema.vocabulary import Label
+from barid.store import merge_nodes, open_store
+from barid.stores import registry
+from barid.stores.cli import app
+from barid.stores.registry import STORES, BuildContext, StoreSpec, build
+
+
+def tiny_builder(ctx: BuildContext) -> dict[str, int]:
+    """A builder for tests: one site, written where the registry says."""
+    db = open_store(ctx.work_dir)
+    merge_nodes(db, Label.SITE, [{"id": f"{ctx.store_id}-site", "tz": "Asia/Qatar"}])
+    db.close()
+    return {"Site": 1}
+
+
+@pytest.fixture
+def tiny_store(monkeypatch: pytest.MonkeyPatch) -> str:
+    spec = StoreSpec(id="tiny", title="Tiny test store", builder=f"{__name__}:tiny_builder", licence="test")
+    monkeypatch.setitem(STORES, spec.id, spec)
+    return spec.id
+
+
+def test_campus_store_is_registered() -> None:
+    spec = STORES["qa-doh-campus"]
+    assert spec.builder == "barid.twin.build:build_campus_store"
+    assert callable(spec.load_builder())
+
+
+def test_unknown_store_is_rejected(tmp_path: Path) -> None:
+    with pytest.raises(KeyError, match="unknown store"):
+        build("nowhere", root=tmp_path)
+
+
+def test_context_paths(tmp_path: Path) -> None:
+    ctx = BuildContext(store_id="x", root=tmp_path, work_dir=tmp_path / "w", data_dir=tmp_path / "d")
+    assert ctx.timeseries_dir == tmp_path / "stores" / "timeseries" / "x"
+    assert ctx.reports_dir == tmp_path / "reports"
+
+
+def test_build_command_needs_exactly_one_target() -> None:
+    runner = CliRunner()
+    assert runner.invoke(app, ["build"]).exit_code == 2
+    assert runner.invoke(app, ["build", "qa-doh-campus", "--all"]).exit_code == 2
+    assert runner.invoke(app, ["build", "nowhere"]).exit_code == 2
+
+
+def test_list_shows_every_store() -> None:
+    result = CliRunner().invoke(app, ["list"])
+    assert result.exit_code == 0, result.output
+    assert "qa-doh-campus" in result.output
+
+
+@pytest.mark.cli
+@pytest.mark.skipif(shutil.which("relate") is None, reason="relate CLI not installed")
+def test_build_packages_a_bundle(tiny_store: str, tmp_path: Path) -> None:
+    stale = tmp_path / "stores" / "work" / tiny_store / "stale.txt"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("left over from an earlier build")
+    result = build(tiny_store, root=tmp_path)
+    assert result.bundle == registry.bundle_path(tmp_path, tiny_store)
+    assert result.bytes > 0 and result.counts == {"Site": 1}
+    assert not stale.exists()
+    db = open_store(result.bundle, read_only=True)
+    assert db.execute("MATCH (s:Site) RETURN s.id AS id").fetchall() == [{"id": "tiny-site"}]
+    db.close()

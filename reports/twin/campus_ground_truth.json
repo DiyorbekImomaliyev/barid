@@ -1,0 +1,222 @@
+{
+  "simulated": true,
+  "store": "qa-doh-campus",
+  "scenario_version": 1,
+  "note": "Simulated ground truth: counterfactual runs with one scenario switched off at a time (and the intervention withheld, its fault carrying on). Values exclude sensor noise.",
+  "scenarios": [
+    {
+      "id": "S1",
+      "kind": "overcooling_unscheduled_rooms",
+      "title": "Unscheduled classrooms held at 21 degC with full outdoor air",
+      "building": "QA-DOH-LH",
+      "start": "2024-01-01",
+      "end": "2025-01-11",
+      "entities": {
+        "zones": [
+          "LH-L1-Z3",
+          "LH-L1-Z4"
+        ],
+        "rooms": [
+          "LH-R107",
+          "LH-R108",
+          "LH-R109",
+          "LH-R110",
+          "LH-R111",
+          "LH-R112"
+        ],
+        "equipment": [
+          "LH-AHU-2",
+          "LH-L1-Z3-VAV",
+          "LH-L1-Z4-VAV"
+        ],
+        "points": [
+          "LH-L1-Z3.ZN_SP",
+          "LH-L1-Z4.ZN_SP",
+          "LH-L1-Z3.ZN_T",
+          "LH-L1-Z4.ZN_T"
+        ],
+        "meters": [
+          "LH-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 52682.1,
+        "chw_pct_of_counterfactual": 4.08,
+        "building_elec_kwh": 861.2,
+        "plant_elec_kwh": 12086.5,
+        "total_elec_kwh": 12947.7
+      },
+      "signature": {
+        "mean_zone_temp_conditioned_c": 21.38
+      }
+    },
+    {
+      "id": "S2",
+      "kind": "ahu_cooling_capacity_fault",
+      "title": "LIB-AHU-2 cannot meet its supply-air setpoint (fouled coil)",
+      "building": "QA-DOH-LIB",
+      "start": "2025-06-08",
+      "end": "2025-07-17",
+      "entities": {
+        "equipment": [
+          "LIB-AHU-2"
+        ],
+        "zones": [
+          "LIB-L2-Z1",
+          "LIB-L2-Z2",
+          "LIB-L2-Z3"
+        ],
+        "points": [
+          "LIB-AHU-2.SAT",
+          "LIB-AHU-2.SAT_SP",
+          "LIB-AHU-2.CHW_VLV"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": -904.3,
+        "chw_pct_of_counterfactual": -0.33,
+        "building_elec_kwh": 848.8,
+        "plant_elec_kwh": -193.6,
+        "total_elec_kwh": 655.2
+      },
+      "signature": {
+        "mean_sat_above_setpoint_k": 0.95,
+        "valve_saturated_share": 0.191,
+        "valve_saturated_share_outside": 0.004
+      }
+    },
+    {
+      "id": "S3",
+      "kind": "ahu_after_hours_operation",
+      "title": "ENG-AHU-1 runs through the Friday-Saturday weekend",
+      "building": "QA-DOH-ENG",
+      "start": "2024-09-06",
+      "end": "2024-11-30",
+      "entities": {
+        "equipment": [
+          "ENG-AHU-1"
+        ],
+        "zones": [
+          "ENG-L0-Z1",
+          "ENG-L0-Z2",
+          "ENG-L0-Z3",
+          "ENG-L1-Z1"
+        ],
+        "points": [
+          "ENG-AHU-1.FAN_STATUS",
+          "ENG-AHU-1.CHW_VLV"
+        ],
+        "meters": [
+          "ENG-M-CHW",
+          "ENG-M-ELEC"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 127575.3,
+        "chw_pct_of_counterfactual": 22.78,
+        "building_elec_kwh": 31189.0,
+        "plant_elec_kwh": 35549.4,
+        "total_elec_kwh": 66738.5
+      },
+      "signature": {
+        "fan_on_hours_on_fault_days": 338.0
+      }
+    },
+    {
+      "id": "S4",
+      "kind": "low_delta_t",
+      "title": "Low chilled-water delta-T at ETS-ADM",
+      "building": "QA-DOH-ADM",
+      "start": "2025-08-01",
+      "end": "2025-10-31",
+      "entities": {
+        "equipment": [
+          "ETS-ADM"
+        ],
+        "points": [
+          "ETS-ADM.CHWS_T",
+          "ETS-ADM.CHWR_T",
+          "ETS-ADM.CHW_FLOW"
+        ],
+        "meters": [
+          "ADM-M-ELEC"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 0.0,
+        "chw_pct_of_counterfactual": 0.0,
+        "building_elec_kwh": 4221.1,
+        "plant_elec_kwh": 0.0,
+        "total_elec_kwh": 4221.1
+      },
+      "signature": {
+        "median_loaded_delta_t_k": 3.17,
+        "median_loaded_delta_t_outside_k": 7.0
+      }
+    },
+    {
+      "id": "S5",
+      "kind": "ramadan_schedule_not_updated",
+      "title": "Administration BMS schedule not switched to Ramadan hours (2025)",
+      "building": "QA-DOH-ADM",
+      "start": "2025-03-01",
+      "end": "2025-03-29",
+      "entities": {
+        "equipment": [
+          "ADM-AHU-1",
+          "ADM-L0-Z3-FCU",
+          "ADM-L1-Z1-FCU",
+          "ADM-L1-Z3-FCU"
+        ],
+        "points": [
+          "ADM-AHU-1.FAN_STATUS"
+        ],
+        "meters": [
+          "ADM-M-CHW",
+          "ADM-M-ELEC"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 1494.0,
+        "chw_pct_of_counterfactual": 12.59,
+        "building_elec_kwh": 2350.9,
+        "plant_elec_kwh": 440.1,
+        "total_elec_kwh": 2791.1
+      },
+      "signature": {
+        "fan_on_hours_outside_ramadan_hours": 100.0
+      }
+    }
+  ],
+  "interventions": [
+    {
+      "id": "I1",
+      "fixes": "S1",
+      "building": "QA-DOH-LH",
+      "date": "2025-01-12",
+      "meter": "LH-M-CHW",
+      "counterfactual": "S1 carries on to 2025-12-31",
+      "savings": {
+        "chw_kwh_th": 167385.8,
+        "chw_pct_of_counterfactual": 13.43,
+        "building_elec_kwh": 2389.0,
+        "plant_elec_kwh": 38434.2,
+        "total_elec_kwh": 40823.3
+      },
+      "monthly_chw_savings_kwh_th": {
+        "2025-01": 978.6,
+        "2025-02": 2711.2,
+        "2025-03": 3251.3,
+        "2025-04": 11557.4,
+        "2025-05": 15374.8,
+        "2025-06": 16942.1,
+        "2025-07": 23911.3,
+        "2025-08": 22400.8,
+        "2025-09": 27618.0,
+        "2025-10": 21290.9,
+        "2025-11": 13362.7,
+        "2025-12": 7986.7
+      }
+    }
+  ]
+}
