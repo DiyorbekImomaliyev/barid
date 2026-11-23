@@ -15,6 +15,7 @@ import { DatasetProvider } from "@/data/dataset";
 const Overview = lazy(() => import("@/views/overview"));
 const Topology = lazy(() => import("@/views/topology"));
 const Faults = lazy(() => import("@/views/faults"));
+const Savings = lazy(() => import("@/views/savings"));
 
 const router = createHashRouter([
   {
@@ -25,6 +26,7 @@ const router = createHashRouter([
       { index: true, element: <Overview /> },
       { path: "topology", element: <Topology /> },
       { path: "faults", element: <Faults /> },
+      { path: "savings", element: <Savings /> },
       { path: "*", element: <NotFound /> },
     ],
   },
