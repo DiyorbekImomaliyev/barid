@@ -159,6 +159,24 @@
   --text-4xl--line-height: 52px;
 }
 
+@theme {
+  --animate-fade-in: fade-in 140ms ease-out;
+  --animate-rise-in: rise-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
+
 @layer base {
   html {
     background: var(--bg);
