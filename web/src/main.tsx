@@ -1,0 +1,38 @@
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
+import "@/styles/index.css";
+
+import { lazy, StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { createHashRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
+
+import { NotFound, RouteError } from "@/app/route-error";
+import { Shell } from "@/app/shell";
+import { DatasetProvider } from "@/data/dataset";
+
+// Each view is its own chunk; Topology and Savings also pull Cytoscape and Plot on demand.
+const Overview = lazy(() => import("@/views/overview"));
+
+const router = createHashRouter([
+  {
+    path: "/",
+    element: <Shell />,
+    errorElement: <RouteError />,
+    children: [
+      { index: true, element: <Overview /> },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+]);
+
+const root = document.getElementById("root");
+if (!root) throw new Error("index.html has no #root element.");
+
+createRoot(root).render(
+  <StrictMode>
+    <DatasetProvider>
+      <RouterProvider router={router} />
+    </DatasetProvider>
+  </StrictMode>,
+);

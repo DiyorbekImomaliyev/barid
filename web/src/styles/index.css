@@ -232,6 +232,19 @@
   }
 }
 
+/* Chilled water flowing from plant to building on the site plan; still when motion is reduced. */
+@keyframes chw-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chw-flow {
+    animation: chw-flow 1.4s linear infinite;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

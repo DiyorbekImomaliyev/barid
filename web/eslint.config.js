@@ -26,6 +26,11 @@ export default tseslint.config(
     },
   },
   {
+    // The entry point mounts the app; fast refresh never reloads it in place.
+    files: ["src/main.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
+  {
     files: ["*.config.{js,ts}"],
     languageOptions: { globals: globals.node },
   },
