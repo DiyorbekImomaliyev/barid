@@ -89,6 +89,31 @@ STORES: dict[str, StoreSpec] = {
             licence="CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)",
             sources=("src/barid/twin/scenarios/doha_campus.yaml", "D005"),
         ),
+        *(
+            StoreSpec(
+                id=f"bdg2-{client}",
+                title=f"BDG2 federation client {client}: buildings, chilled-water meters, typical days",
+                builder=f"barid.federated.build:build_bdg2_{client}",
+                licence="CC BY 4.0 (Building Data Genome 2, Miller et al. 2020)",
+                sources=("D001",),
+            )
+            for client in (
+                "fox_edu",
+                "fox_other",
+                "bull_edu",
+                "bull_other",
+                "panther",
+                "cockatoo",
+                "eagle",
+            )
+        ),
+        StoreSpec(
+            id="federation",
+            title="BDG2 federation: clients, rounds, model versions and lineage (no data, no weights)",
+            builder="barid.federated.build:build_federation",
+            licence="CC BY 4.0 (derived from Building Data Genome 2)",
+            sources=("D001",),
+        ),
     )
 }
 """Every store Barid knows how to build, by id. Append new stores here."""
