@@ -29,6 +29,7 @@ import relate
 from rdflib.term import Node
 
 from barid.fdd.rules import Diagnosis
+from barid.fdd.series import to_si
 from barid.schema import Label, Rel
 from barid.store import merge_nodes, merge_relationships
 
@@ -38,6 +39,7 @@ __all__ = [
     "POINTS",
     "SCENARIOS",
     "SDAHU_DIR",
+    "UNITS",
     "PointMeta",
     "Scenario",
     "build_lbnl_graph",
@@ -285,16 +287,19 @@ def build_lbnl_graph(db: relate.Connection, ttl: str, *, include_non_basic: bool
     return {"zones": len(zone_rows), "points": len(point_rows)}
 
 
-_TEMPERATURES = {column for column, meta in POINTS.items() if meta.unit == "degF"}
+UNITS = {column: meta.unit for column, meta in POINTS.items()}
+"""Logged unit of every column; the graph's points carry the same, so the engine converts."""
 
 
-def read_scenario(path: Path, columns: Sequence[str]) -> pd.DataFrame:
-    """Read the named columns of one SDAHU CSV, in SI units, indexed by local standard time."""
+def read_scenario(path: Path, columns: Sequence[str], *, si: bool = False) -> pd.DataFrame:
+    """Read the named columns of one SDAHU CSV, indexed by local standard time.
+
+    Values are as logged (temperatures in Fahrenheit) unless ``si`` is set: the rule engine
+    converts by the unit on each graph point, so the evaluation feeds it the raw file.
+    """
     table = pacsv.read_csv(path, convert_options=pacsv.ConvertOptions(include_columns=["Datetime", *columns]))
     frame = table.to_pandas()
     index = pd.DatetimeIndex(pd.to_datetime(frame.pop("Datetime"))).tz_localize(LBNL_TZ)
     frame.index = index
-    for column in frame.columns:
-        if column in _TEMPERATURES:
-            frame[column] = (frame[column] - 32.0) / 1.8
-    return frame.astype(float)
+    frame = frame.astype(float)
+    return to_si(frame, UNITS) if si else frame

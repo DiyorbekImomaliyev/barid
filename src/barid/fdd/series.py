@@ -9,7 +9,7 @@ because persistence is counted in samples, and a gap must break a run rather tha
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -17,7 +17,7 @@ import pandas as pd
 
 from barid.fdd.modes import infer_step
 
-__all__ = ["FrameSource", "MissingStreamError", "ParquetSource", "SeriesSource", "regularise"]
+__all__ = ["FrameSource", "MissingStreamError", "ParquetSource", "SeriesSource", "regularise", "to_si"]
 
 
 class MissingStreamError(KeyError):
@@ -89,6 +89,26 @@ class ParquetSource:
 
     def load(self, stream_ids: Sequence[str]) -> pd.DataFrame:
         return _select(self._wide(), stream_ids)
+
+
+_PERCENT = {"%", "percent", "pct"}
+_FAHRENHEIT = {"degF", "°F", "F"}
+
+
+def to_si(frame: pd.DataFrame, units: Mapping[str, str]) -> pd.DataFrame:
+    """Convert columns to the units rules assume, using the unit the graph records per stream.
+
+    Rules work in degrees Celsius and in fractions 0-1 for actuators; a building may log
+    percent and Fahrenheit. Columns with any other (or no) unit pass through unchanged.
+    """
+    converted = frame.copy()
+    for column in converted.columns:
+        unit = units.get(str(column))
+        if unit in _PERCENT:
+            converted[column] = converted[column] / 100.0
+        elif unit in _FAHRENHEIT:
+            converted[column] = (converted[column] - 32.0) / 1.8
+    return converted
 
 
 def _select(frame: pd.DataFrame, stream_ids: Sequence[str]) -> pd.DataFrame:

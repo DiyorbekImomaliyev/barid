@@ -99,8 +99,8 @@ class ContextThresholds(_Frozen):
     precool_min: int = Field(default=30, description="Cooling may start this long before a scheduled class.")
     overcool_band: float = Field(
         default=1.0,
-        description="An unscheduled zone held within this band above its setpoint, or below it, "
-        "is being conditioned for nobody (degC).",
+        description="An unscheduled zone more than this far below its comfort setpoint is being "
+        "overcooled for nobody (degC); within the band it may simply be coasting at setpoint.",
     )
 
 

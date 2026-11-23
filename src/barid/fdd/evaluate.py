@@ -305,7 +305,7 @@ def data_checks(directory: Path = SDAHU_DIR, config: FddConfig | None = None) ->
     """Facts about the files that the protocol and the report rely on, measured rather than asserted."""
     config = config or FddConfig()
     zones = [f"ZONE_TEMP_{i}" for i in range(1, 6)]
-    base = read_scenario(directory / "AHU_annual.csv", ["SYS_CTL", FAN, "SF_SPD", "OA_TEMP", *zones])
+    base = read_scenario(directory / "AHU_annual.csv", ["SYS_CTL", FAN, "SF_SPD", "OA_TEMP", *zones], si=True)
     index = pd.DatetimeIndex(base.index)
     on = base[FAN].to_numpy(dtype=float) > 0.5
     days, minutes, _ = _daily_minutes(index, on)
@@ -344,7 +344,7 @@ def data_checks(directory: Path = SDAHU_DIR, config: FddConfig | None = None) ->
             frame = read_scenario(files[key], [column, FAN])
             checks[name] = _median_where(frame[column].to_numpy(), frame[FAN].to_numpy() > 0.5)
     if files["oa_bias"].exists():
-        biased = read_scenario(files["oa_bias"], ["OA_TEMP"])
+        biased = read_scenario(files["oa_bias"], ["OA_TEMP"], si=True)
         diff = np.abs(biased["OA_TEMP"].to_numpy(dtype=float) - base["OA_TEMP"].to_numpy(dtype=float))
         checks["oa_bias_max_abs_difference_from_baseline_c"] = round(float(diff.max()), 4)
     return checks

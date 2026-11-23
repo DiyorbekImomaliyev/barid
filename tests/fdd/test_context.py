@@ -21,6 +21,20 @@ def test_scheduled_mask_with_precool() -> None:
     assert scheduled_mask(index[:0], slots).tolist() == []
 
 
+def test_slots_only_count_while_their_timetable_runs() -> None:
+    index = pd.date_range("2026-01-04 08:00", periods=3, freq="7D", tz=TZ)  # three Sundays
+    ramadan = [(pd.Timestamp("2026-01-10", tz=TZ), pd.Timestamp("2026-01-17", tz=TZ))]
+    terms = [(pd.Timestamp("2026-01-01", tz=TZ), pd.Timestamp("2026-01-15", tz=TZ), "regular")]
+    regular = {"dow": 7, "start_min": 480, "end_min": 540, "regime": "regular", "summer": False}
+    fasting = {**regular, "regime": "ramadan"}
+    summer = {**regular, "summer": True}
+    assert scheduled_mask(index, [regular], ramadan=ramadan).tolist() == [True, False, True]
+    assert scheduled_mask(index, [fasting], ramadan=ramadan).tolist() == [False, True, False]
+    assert scheduled_mask(index, [regular], terms=terms).tolist() == [True, True, False]
+    assert scheduled_mask(index, [summer], terms=terms).tolist() == [False, False, False]
+    assert scheduled_mask(index, [summer]).tolist() == [True, True, True]
+
+
 def test_window_mask_is_half_open() -> None:
     index = pd.date_range("2026-01-01", periods=3, freq="D", tz=TZ)
     windows = [(index[0], index[1])]

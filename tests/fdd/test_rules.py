@@ -132,13 +132,15 @@ def test_ets_low_delta_t_only_under_load(frame_factory: Frame) -> None:
 
 
 def test_overcooling_of_unscheduled_zone(frame_factory: Frame) -> None:
-    frame = frame_factory().rename(columns={"z1_temp": "zone_temp"}).assign(zone_temp=22.0)
+    frame = frame_factory().rename(columns={"z1_temp": "zone_temp"}).assign(zone_temp=21.5)
     params: dict[str, object] = {"setpoint_c": 23.0, "tz": "Asia/Qatar", "slots": []}
     assert len(_episodes("zone_overcooled_unscheduled", frame, params)) == 1
     params["slots"] = [{"dow": 1, "start_min": 0, "end_min": 24 * 60}]
     assert _episodes("zone_overcooled_unscheduled", frame, params) == []
-    warm = frame.assign(zone_temp=26.0, fan=0.0)
-    assert _episodes("zone_overcooled_unscheduled", warm, {"setpoint_c": 23.0}) == []
+    at_setpoint = frame.assign(zone_temp=22.5)
+    assert _episodes("zone_overcooled_unscheduled", at_setpoint, {"setpoint_c": 23.0}) == []
+    idle = frame.assign(fan=0.0)
+    assert _episodes("zone_overcooled_unscheduled", idle, {"setpoint_c": 23.0}) == []
 
 
 def test_cooling_on_weekend_respects_classes_and_holidays(frame_factory: Frame) -> None:

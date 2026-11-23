@@ -257,23 +257,34 @@ def _cooling_effort(inp: RuleInput, running: pd.Series) -> pd.Series:
     return effort.where(running & (effort > inp.config.apar.eps_cc), -1.0)
 
 
-def _timetabled(inp: RuleInput, index: pd.DatetimeIndex) -> np.ndarray:
-    return scheduled_mask(index, inp.items("slots"), precool_min=inp.config.context.precool_min)
-
-
 def _windows(inp: RuleInput, key: str, tz: str) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
     return [(to_timestamp(w["start"], tz), to_timestamp(w["end"], tz)) for w in inp.items(key)]
+
+
+def _timetabled(inp: RuleInput, index: pd.DatetimeIndex, tz: str) -> np.ndarray:
+    terms = [
+        (to_timestamp(t["start"], tz), to_timestamp(t["end"], tz), str(t.get("kind") or "regular"))
+        for t in inp.items("terms")
+    ]
+    return scheduled_mask(
+        index,
+        inp.items("slots"),
+        precool_min=inp.config.context.precool_min,
+        ramadan=_windows(inp, "ramadan", tz),
+        terms=terms,
+    )
 
 
 def _zone_overcooled_unscheduled(inp: RuleInput) -> Verdict:
     ctx = inp.config.context
     temp = inp["zone_temp"]
-    local = local_index(pd.DatetimeIndex(temp.index), inp.text("tz", ctx.timezone))
-    unscheduled = pd.Series(~_timetabled(inp, local), index=temp.index)
+    tz = inp.text("tz", ctx.timezone)
+    local = local_index(pd.DatetimeIndex(temp.index), tz)
+    unscheduled = pd.Series(~_timetabled(inp, local, tz), index=temp.index)
     fan = inp.get("fan")
     conditioned = fan > 0.5 if fan is not None else temp.notna()
-    ceiling = inp.number("setpoint_c", float("nan")) + ctx.overcool_band
-    return _verdict(unscheduled & conditioned, ceiling - temp)
+    floor = inp.number("setpoint_c", float("nan")) - ctx.overcool_band
+    return _verdict(unscheduled & conditioned, floor - temp)
 
 
 def _weekend_dows(inp: RuleInput) -> set[int]:
@@ -289,7 +300,7 @@ def _cooling_on_weekend(inp: RuleInput) -> Verdict:
     local = local_index(pd.DatetimeIndex(running.index), tz)
     weekend = np.isin(np.asarray(local.isocalendar().day, dtype=int), sorted(_weekend_dows(inp)))
     closed = weekend | window_mask(local, _windows(inp, "closures", tz))
-    unused = pd.Series(closed & ~_timetabled(inp, local), index=running.index)
+    unused = pd.Series(closed & ~_timetabled(inp, local, tz), index=running.index)
     return _verdict(unused, _cooling_effort(inp, running))
 
 
@@ -307,7 +318,7 @@ def _cooling_ramadan_offhours(inp: RuleInput) -> Verdict:
         close_min = int(str(window.get("work_end_min") or ctx.ramadan_hours[1]))
         during = (local >= start) & (local < end)
         off_hours |= during & ((minute < open_min) | (minute >= close_min))
-    unused = pd.Series(off_hours & ~weekend & ~_timetabled(inp, local), index=running.index)
+    unused = pd.Series(off_hours & ~weekend & ~_timetabled(inp, local, tz), index=running.index)
     return _verdict(unused, _cooling_effort(inp, running))
 
 
@@ -537,7 +548,7 @@ REGISTRY: tuple[RuleSpec, ...] = (
     RuleSpec(
         id="zone_overcooled_unscheduled",
         code="CTX-UNSCHED",
-        title="Zone cooled while none of its rooms is scheduled",
+        title="Zone cooled below its setpoint while none of its rooms is scheduled",
         equipment=Label.ZONE,
         diagnosis=Diagnosis.OVERCOOLING,
         source="Barid (graph context: timetable)",
@@ -545,9 +556,13 @@ REGISTRY: tuple[RuleSpec, ...] = (
         optional=("fan",),
         unit="degC",
         scale=3.0,
-        symptom="the zone was held at or below its comfort setpoint while no class was scheduled "
+        symptom="the zone was cooled below its comfort setpoint while no class was scheduled "
         "in any of its rooms",
-        causes=("terminal unit not following the timetable", "occupancy schedule out of date"),
+        causes=(
+            "zone left in occupied mode with a lowered setpoint",
+            "terminal unit not following the timetable",
+            "occupancy schedule out of date",
+        ),
         condition=_zone_overcooled_unscheduled,
     ),
     RuleSpec(

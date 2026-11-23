@@ -15,8 +15,9 @@ import relate
 
 from barid.catalog import Catalog, Query
 from barid.fdd.rules import RuleSpec
+from barid.schema import Label
 
-__all__ = ["QUERIES", "Binding", "BindingError", "bind", "rule_queries"]
+__all__ = ["QUERIES", "Binding", "BindingError", "bind", "rule_queries", "stream_units"]
 
 QUERIES = Path(__file__).resolve().parents[3] / "queries"
 """The repository's query catalogue; rule binding queries live in its ``rules/`` folder."""
@@ -46,6 +47,18 @@ def _as_mapping(value: object) -> Mapping[str, object]:
     if not isinstance(value, Mapping):
         return {}
     return {str(k): v for k, v in value.items()}  # pyright: ignore[reportUnknownVariableType]
+
+
+_STREAM_UNITS = (
+    f"MATCH (p:`{Label.POINT}`) WHERE p.stream_id IN $streams "
+    "RETURN p.stream_id AS stream, p.unit AS unit LIMIT 100000"
+)
+
+
+def stream_units(db: relate.Connection, streams: Sequence[str]) -> dict[str, str]:
+    """The unit the graph records for each stream (streams without one are left out)."""
+    rows = db.execute(_STREAM_UNITS, {"streams": sorted(set(streams))}).fetchall()
+    return {str(r["stream"]): str(r["unit"]) for r in rows if r["unit"] is not None}
 
 
 def bind(

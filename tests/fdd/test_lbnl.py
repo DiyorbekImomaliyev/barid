@@ -85,9 +85,10 @@ def test_read_scenario_converts_units_and_zone(tmp_path: Path) -> None:
     path.write_text(
         "Datetime,SA_TEMP,SF_SPD_DM,SA_SP\n2018-01-01 08:00:00,55.4,1,1.5\n2018-01-01 08:01:00,32,0,1.5\n"
     )
-    frame = read_scenario(path, ["SA_TEMP", "SF_SPD_DM"])
+    frame = read_scenario(path, ["SA_TEMP", "SF_SPD_DM"], si=True)
     assert frame.columns.tolist() == ["SA_TEMP", "SF_SPD_DM"]
     assert frame["SA_TEMP"].tolist() == pytest.approx([13.0, 0.0])
+    assert read_scenario(path, ["SA_TEMP"])["SA_TEMP"].tolist() == pytest.approx([55.4, 32.0])
     assert frame.index[0].utcoffset().total_seconds() == -6 * 3600
     assert frame.index.tz == LBNL_TZ
 

@@ -15,7 +15,7 @@ import pandas as pd
 import relate
 
 from barid.catalog import Query
-from barid.fdd.binding import Binding, bind, rule_queries
+from barid.fdd.binding import Binding, bind, rule_queries, stream_units
 from barid.fdd.config import FddConfig
 from barid.fdd.episodes import (
     Episode,
@@ -27,7 +27,7 @@ from barid.fdd.episodes import (
 )
 from barid.fdd.modes import infer_step, step_minutes
 from barid.fdd.rules import RuleInput, RuleSpec, rules_for
-from barid.fdd.series import MissingStreamError, SeriesSource
+from barid.fdd.series import MissingStreamError, SeriesSource, to_si
 
 __all__ = ["Detection", "FaultRecord", "RunResult", "detect", "fault_records", "run_rules"]
 
@@ -93,13 +93,14 @@ def run_rules(
     config = config or FddConfig()
     selected = tuple(rules) if rules is not None else rules_for()
     bindings = bind(db, selected, queries if queries is not None else rule_queries(), equipment=equipment)
+    units = stream_units(db, [stream for b in bindings for stream in b.roles.values()])
     detections: list[Detection] = []
     no_data: list[tuple[Binding, str]] = []
     start: pd.Timestamp | None = None
     end: pd.Timestamp | None = None
     for binding in bindings:
         try:
-            raw = source.load(list(binding.roles.values()))
+            raw = to_si(source.load(list(binding.roles.values())), units)
         except MissingStreamError as err:
             no_data.append((binding, f"missing stream(s): {err.args[0]}"))
             continue

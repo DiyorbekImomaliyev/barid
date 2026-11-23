@@ -8,7 +8,7 @@ import pytest
 import relate
 
 from barid.catalog import Query
-from barid.fdd.binding import BindingError, bind, rule_queries
+from barid.fdd.binding import BindingError, bind, rule_queries, stream_units
 from barid.fdd.rules import REGISTRY, rules_for
 
 QUERIES = rule_queries()
@@ -44,7 +44,10 @@ def test_bindings_on_the_fixture_campus(campus: relate.Connection) -> None:
     assert r19.params == {"min_oa_damper": 0.1}
     weekend = next(b for b in bindings if b.rule.id == "ahu_cooling_on_weekend")
     assert weekend.params["tz"] == "Asia/Qatar"
-    assert weekend.params["slots"] == [{"dow": 1, "start_min": 480, "end_min": 600}]
+    assert weekend.params["slots"] == [
+        {"dow": 1, "start_min": 480, "end_min": 600, "regime": None, "summer": None}
+    ]
+    assert by_rule["zone_overcooled_unscheduled"] == ["Z1", "Z2"], "office zones are never timetabled"
     assert len(weekend.params["closures"]) == 1  # pyright: ignore[reportArgumentType]
 
 
@@ -78,3 +81,8 @@ def test_contract_violations_are_reported(campus: relate.Connection) -> None:
     missing = _fake("RETURN 'Z1' AS equipment, {zone_temp: 'a', fan: null} AS roles, null AS params")
     with pytest.raises(BindingError, match="lacks required"):
         bind(campus, [rule], {rule.id: missing})
+
+
+def test_stream_units_come_from_the_graph(campus: relate.Connection) -> None:
+    campus.execute("MATCH (p:Point {stream_id: 'ccv_cmd'}) SET p.unit = '%'").consume()
+    assert stream_units(campus, ["ccv_cmd", "sat", "nope"]) == {"ccv_cmd": "%"}

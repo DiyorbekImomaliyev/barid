@@ -23,7 +23,8 @@ GRAPH = """
 CREATE (site:Site {id: 'S', tz: 'Asia/Qatar'}),
        (b:Building {id: 'B'}), (f:Floor {id: 'F', level: 1}),
        (z1:Zone {id: 'Z1', setpoint_c: 23.0}), (z2:Zone {id: 'Z2', setpoint_c: 23.0}),
-       (r1:Room {id: 'R1'}), (r2:Room {id: 'R2'}),
+       (r1:Room {id: 'R1', brick_class: 'rec:Classroom'}), (r2:Room {id: 'R2', use: 'classroom'}),
+       (r3:Room {id: 'R3', use: 'office'}),
        (c1:Course {id: 'C1'}),
        (ets:ETS {id: 'E1', design_delta_t_c: 8.0}),
        (ahu:AHU {id: 'A1', min_oa_damper: 0.1, min_oa_fraction: 0.15}),
@@ -36,11 +37,12 @@ CREATE (site:Site {id: 'S', tz: 'Asia/Qatar'}),
                    start: date('2026-12-18'), end: date('2026-12-19')})
 CREATE (b)-[:LOCATED_AT]->(site), (b)-[:HAS_FLOOR]->(f), (f)-[:HAS_ZONE]->(z1), (f)-[:HAS_ZONE]->(z2),
        (z1)-[:HAS_ROOM]->(r1), (z2)-[:HAS_ROOM]->(r2),
+       (z3:Zone {id: 'Z3', setpoint_c: 23.0})-[:HAS_ROOM]->(r3),
        (c1)-[:SCHEDULED_IN {dow: 1, start_min: 480, end_min: 600}]->(r1),
        (ets)-[:SERVES_BUILDING]->(b), (ets)-[:CHW_SUPPLIES]->(ahu),
        (ahu)-[:FEEDS]->(v1), (ahu)-[:FEEDS]->(v2), (v1)-[:SERVES]->(z1), (v2)-[:SERVES]->(z2),
        (ram)-[:AFFECTS]->(site), (hol)-[:AFFECTS]->(site)
-WITH ahu, z1, z2, v1, ets
+WITH ahu, z1, z2, z3, v1, ets
 UNWIND [
   ['sat', 'Supply_Air_Temperature_Sensor', null, ahu],
   ['sat_sp', 'Supply_Air_Temperature_Setpoint', null, ahu],
@@ -56,6 +58,7 @@ UNWIND [
   ['oad_pos', 'Damper_Position_Sensor', 'Outside_Damper', ahu],
   ['z1_temp', 'Zone_Air_Temperature_Sensor', null, z1],
   ['z2_temp', 'Zone_Air_Temperature_Sensor', null, z2],
+  ['z3_temp', 'Zone_Air_Temperature_Sensor', null, z3],
   ['v1_cmd', 'Damper_Position_Command', null, v1],
   ['v1_pos', 'Damper_Position_Sensor', null, v1],
   ['chws', 'Chilled_Water_Supply_Temperature_Sensor', null, ets],

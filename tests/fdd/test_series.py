@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from barid.fdd.series import FrameSource, MissingStreamError, ParquetSource, regularise
+from barid.fdd.series import FrameSource, MissingStreamError, ParquetSource, regularise, to_si
 
 
 def test_regularise_fills_gaps_and_drops_duplicates() -> None:
@@ -55,3 +55,10 @@ def test_parquet_source_pivots_long_files(tmp_path: Path) -> None:
     assert frame["fan"].tolist() == [1.0, 1.0, 0.0, 0.0]
     with pytest.raises(FileNotFoundError):
         ParquetSource(tmp_path / "empty").load(["sat"])
+
+
+def test_to_si_converts_percent_and_fahrenheit() -> None:
+    frame = pd.DataFrame({"v": [50.0], "t": [212.0], "x": [3.0]})
+    out = to_si(frame, {"v": "%", "t": "degF", "x": "kW"})
+    assert out.iloc[0].tolist() == pytest.approx([0.5, 100.0, 3.0])
+    assert frame["v"].iloc[0] == 50.0
