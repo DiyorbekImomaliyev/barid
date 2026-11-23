@@ -110,7 +110,8 @@ def fault_note(record: FaultRecord, zones: Sequence[str]) -> str:
         f"Beyond the threshold by {case.magnitude:.2f} {rule.unit} on average (peak {case.peak:.2f}) "
         f"for {hours:.1f} h over {len(case.episodes)} episode(s), "
         f"{case.first_seen:%Y-%m-%d %H:%M} to {case.last_seen:%Y-%m-%d %H:%M}. "
-        f"Likely causes: {'; '.join(rule.causes)}. Zones showing symptoms: {where}."
+        f"Likely causes: {'; '.join(rule.causes)}. Zones showing symptoms: {where}. "
+        f"Diagnosis: {rule.diagnosis.replace('_', ' ')}."
     )
 
 
