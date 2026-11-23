@@ -1,6 +1,15 @@
 {
   "datasets": [
     {
+      "id": "qa-doh-campus",
+      "title": "QA-DOH Campus",
+      "simulated": true,
+      "sample": false,
+      "nodes": 706,
+      "relationships": 1628,
+      "digest": "sha256:7da03a9c5ab7b813323d9fb49bdce59d53e9658806b49cda6d231215e7304072"
+    },
+    {
       "id": "sample",
       "title": "Barid sample campus",
       "simulated": true,
