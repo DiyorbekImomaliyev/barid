@@ -1,0 +1,121 @@
+"""``barid fdd``: run the rules on a store, and evaluate them on the LBNL dataset."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Annotated
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from barid.fdd.config import FddConfig
+from barid.fdd.engine import fault_records, run_rules
+from barid.fdd.evaluate import evaluate_lbnl, summarise
+from barid.fdd.lbnl import SDAHU_DIR
+from barid.fdd.lbnl_store import LBNL_STORE_ID, build_lbnl_store
+from barid.fdd.report import write_reports
+from barid.fdd.rules import rules_for
+from barid.fdd.series import ParquetSource
+from barid.fdd.writer import write_run
+from barid.store import open_store
+
+app = typer.Typer(
+    no_args_is_help=True, add_completion=False, help="Run and evaluate the fault-detection rules."
+)
+console = Console()
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+@app.command()
+def run(
+    *,
+    store: Annotated[Path, typer.Option(help="Store to bind the rules in and write faults to.")],
+    series: Annotated[
+        Path | None,
+        typer.Option(help="Folder of long-form Parquet series [default: stores/timeseries/<store name>]."),
+    ] = None,
+    rule: Annotated[list[str] | None, typer.Option(help="Only these rule ids (repeatable).")] = None,
+    equipment: Annotated[list[str] | None, typer.Option(help="Only this equipment id (repeatable).")] = None,
+    scenario: Annotated[str | None, typer.Option(help="Tag the faults with a scenario name.")] = None,
+    tz: Annotated[str, typer.Option(help="Time zone of naive timestamps in the series.")] = "Asia/Qatar",
+    write: Annotated[bool, typer.Option(help="Write Rule and Fault nodes (--no-write only reports).")] = True,
+    output: Annotated[Path | None, typer.Option(help="Also write the fault cases to this JSON file.")] = None,
+) -> None:
+    """Bind every rule through the graph, judge the bound series, and write the faults found."""
+    config = FddConfig()
+    source = ParquetSource(
+        series or REPO_ROOT / "stores" / "timeseries" / store.name.removesuffix(".rl"), tz=tz
+    )
+    db = open_store(store)
+    result = run_rules(db, source, config, rules=rules_for(rule), equipment=equipment)
+    records = fault_records(result, config, scenario=scenario)
+    if write:
+        write_run(db, result, records, config, scenario=scenario)
+    db.close()
+
+    table = Table("rule", "equipment", "first seen", "last seen", "severity", "status")
+    for record in records:
+        table.add_row(
+            record.rule.id,
+            record.equipment_id,
+            f"{record.case.first_seen:%Y-%m-%d %H:%M}",
+            f"{record.case.last_seen:%Y-%m-%d %H:%M}",
+            f"{record.severity:.2f} {record.severity_level}",
+            record.status,
+        )
+    console.print(table)
+    console.print(
+        f"{len(result.detections)} bindings evaluated, {len(records)} fault cases"
+        + (" written" if write else " (not written)")
+        + f"; unbound: {', '.join(result.unbound) or 'none'}"
+    )
+    for binding, reason in result.no_data:
+        console.print(f"[yellow]no data[/] {binding.rule.id} on {binding.equipment_id}: {reason}")
+    if output:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        rows = [
+            {
+                "id": r.id,
+                "rule_id": r.rule.id,
+                "diagnosis": r.rule.diagnosis.value,
+                "equipment_id": r.equipment_id,
+                "first_seen": r.case.first_seen.isoformat(),
+                "last_seen": r.case.last_seen.isoformat(),
+                "detected_at": r.case.detected_at.isoformat(),
+                "active_minutes": r.case.active_minutes,
+                "episodes": [[e.start.isoformat(), e.end.isoformat()] for e in r.case.episodes],
+                "severity": r.severity,
+                "status": r.status,
+            }
+            for r in records
+        ]
+        output.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+
+
+@app.command()
+def evaluate(
+    *,
+    data_dir: Annotated[Path, typer.Option(help="Folder holding the LBNL SDAHU files.")] = SDAHU_DIR,
+    out: Annotated[Path, typer.Option(help="Where to write lbnl_eval.{json,md,svg}.")] = REPO_ROOT
+    / "reports"
+    / "fdd",
+    store: Annotated[
+        Path | None, typer.Option(help="Also package the LBNL store, with its faults, as this .rl bundle.")
+    ] = REPO_ROOT / "stores" / f"{LBNL_STORE_ID}.rl",
+    package: Annotated[bool, typer.Option(help="Package the store (--no-package skips it).")] = True,
+) -> None:
+    """Score the rules on the LBNL single-duct AHU files at the pre-declared thresholds."""
+    evaluation = evaluate_lbnl(data_dir)
+    summary = summarise(evaluation)
+    for path in write_reports(summary, out):
+        console.print(f"wrote {path}")
+    full = summary["variants"]["all_points"]
+    console.print(f"false-alarm rate on fault-free days: {full['false_alarm_rate']}")
+    for name, metric in full["classes"].items():
+        console.print(f"  {name:<22} P {metric['precision']}  R {metric['recall']}  F1 {metric['f1']}")
+    if package and store:
+        counts = build_lbnl_store(store, evaluation=evaluation, data_dir=data_dir)
+        console.print(f"packaged {store} ({counts['points']} points, {counts['faults']} faults)")

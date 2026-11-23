@@ -8,6 +8,7 @@ well-behaved AHU in Doha; tests plant one fault at a time by editing a column.
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -121,3 +122,27 @@ def healthy_frame(start: str = "2026-01-05 06:00", hours: float = 10.0) -> pd.Da
 @pytest.fixture
 def frame_factory() -> Callable[..., pd.DataFrame]:
     return healthy_frame
+
+
+@pytest.fixture
+def campus_folder(tmp_path: Path) -> Path:
+    """The fixture campus as a closed folder store on disk, for commands that open stores by path."""
+    path = tmp_path / "campus"
+    db = open_store(path)
+    db.execute(GRAPH).consume()
+    db.close()
+    return path
+
+
+def _write_long_parquet(frame: pd.DataFrame, directory: Path) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    long = frame.rename_axis("timestamp").reset_index().melt(id_vars="timestamp", var_name="stream_id")
+    path = directory / "part-0.parquet"
+    long.to_parquet(path)
+    return path
+
+
+@pytest.fixture
+def long_parquet() -> Callable[[pd.DataFrame, Path], Path]:
+    """Writes a wide frame as the long ``timestamp, stream_id, value`` Parquet a store's series use."""
+    return _write_long_parquet
