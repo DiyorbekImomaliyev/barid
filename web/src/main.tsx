@@ -13,6 +13,7 @@ import { DatasetProvider } from "@/data/dataset";
 
 // Each view is its own chunk; Topology and Savings also pull Cytoscape and Plot on demand.
 const Overview = lazy(() => import("@/views/overview"));
+const Topology = lazy(() => import("@/views/topology"));
 
 const router = createHashRouter([
   {
@@ -21,6 +22,7 @@ const router = createHashRouter([
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Overview /> },
+      { path: "topology", element: <Topology /> },
       { path: "*", element: <NotFound /> },
     ],
   },

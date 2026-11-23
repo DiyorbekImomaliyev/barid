@@ -17,9 +17,11 @@ interface SelectProps {
   label: string;
   className?: string;
   size?: "sm" | "md";
+  /** Shown while `value` is "". */
+  placeholder?: string;
 }
 
-export function Select({ value, onChange, options, label, className, size = "md" }: SelectProps) {
+export function Select({ value, onChange, options, label, className, size = "md", placeholder }: SelectProps) {
   return (
     <RSelect.Root value={value} onValueChange={onChange}>
       <RSelect.Trigger
@@ -32,7 +34,7 @@ export function Select({ value, onChange, options, label, className, size = "md"
         )}
       >
         <span className="truncate">
-          <RSelect.Value />
+          <RSelect.Value placeholder={placeholder} />
         </span>
         <RSelect.Icon className="text-fg-3">
           <ChevronsUpDown className="size-3.5" />
