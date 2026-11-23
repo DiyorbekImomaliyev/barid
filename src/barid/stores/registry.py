@@ -114,6 +114,13 @@ STORES: dict[str, StoreSpec] = {
             licence="CC BY 4.0 (derived from Building Data Genome 2)",
             sources=("D001",),
         ),
+        StoreSpec(
+            id="lbnl-ahu",
+            title="LBNL single-duct AHU (simulated): Brick topology, points and the scored fault cases",
+            builder="barid.fdd.lbnl_store:build_from_context",
+            licence="CC BY 4.0 (LBNL FDD Data Sets, DOI 10.25984/1881324)",
+            sources=("D004",),
+        ),
     )
 }
 """Every store Barid knows how to build, by id. Append new stores here."""

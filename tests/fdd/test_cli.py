@@ -14,8 +14,9 @@ from typer.testing import CliRunner
 from barid.fdd.cli import app
 from barid.fdd.evaluate import evaluate_lbnl
 from barid.fdd.lbnl import SDAHU_DIR
-from barid.fdd.lbnl_store import build_lbnl_store
+from barid.fdd.lbnl_store import LBNL_STORE_ID, build_from_context, build_lbnl_store
 from barid.store import open_store
+from barid.stores.registry import STORES, BuildContext
 
 RULE = "ahu_sat_high_cooling_saturated"
 Frame = Callable[..., pd.DataFrame]
@@ -87,3 +88,11 @@ def test_lbnl_store_bundle(tmp_path: Path) -> None:
         == 0
     )
     db.close()
+
+
+def test_registry_builds_lbnl_from_its_context(tmp_path: Path) -> None:
+    spec = STORES[LBNL_STORE_ID]
+    assert spec.load_builder() is build_from_context
+    ctx = BuildContext(LBNL_STORE_ID, tmp_path, tmp_path / "work", tmp_path / "raw")
+    with pytest.raises(FileNotFoundError, match="D004"):
+        build_from_context(ctx)
