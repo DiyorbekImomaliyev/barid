@@ -1,0 +1,75 @@
+{
+ "id": "D003",
+ "slug": "bts",
+ "title": "BTS: Building TimeSeries (Brick models and metadata)",
+ "homepage": "https://doi.org/10.6084/m9.figshare.28705559.v3",
+ "citation": "Prabowo A. et al. (2025). BTS: Building Timeseries dataset. Figshare, doi:10.6084/m9.figshare.28705559.v3",
+ "redistribution": "CC BY 4.0: derived data may be committed with attribution.",
+ "default_variant": "figshare-v3",
+ "variants": {
+  "figshare-v3": {
+   "licence": "CC BY 4.0",
+   "source": "Figshare article 28705559 v3 (sizes and MD5 from the Figshare API)",
+   "note": "The raw time series (Site_Aaa/Baa/Caa.zip, 1.5-9 GB of Python pickles) are not part of the registry; nothing in Barid reads them.",
+   "files": [
+    {
+     "path": "Site_A.ttl",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/53352152",
+     "bytes": 3559525,
+     "sha256": "50f01e0af15c6b9ccccff8a388fb0345eba0585d1f461ad1c75add324d4c3da4",
+     "md5": "e38f20ec32dc59a3276d4fb47f0421e4"
+    },
+    {
+     "path": "Site_B.ttl",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/53352155",
+     "bytes": 378775,
+     "sha256": "770cc0ddadf6ce7df25963b7d4e9ff1c2840947152f5e27f6e4db8fde9bdf83f",
+     "md5": "404ffc8a5261ed7ee2c9a049c54bdf25"
+    },
+    {
+     "path": "Site_C.ttl",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/53352158",
+     "bytes": 4835746,
+     "sha256": "a0cd26fe2115b9d918fa7f971c6583f598d36bec5c7e59be8f956bd06175bed9",
+     "md5": "6def813cecd8c74516418bfe9b0166a8"
+    },
+    {
+     "path": "Site_A_metadata.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/53352143",
+     "bytes": 1523881,
+     "sha256": "3df0a64b4b0730c0b4ddd8ac7591f91131f2f5d948b2f59604412eade3e5292a",
+     "md5": "ad3d9b359cbf59958abf9114b5ec06ad"
+    },
+    {
+     "path": "Site_B_metadata.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/53352146",
+     "bytes": 136315,
+     "sha256": "9e774ef4eda56635f3c70feb1db01304b93a6d4477822113687e5d50b3df3268",
+     "md5": "a0f4b9890a4b9669fc368f7637bd1a6b"
+    },
+    {
+     "path": "Site_C_metadata.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/53352149",
+     "bytes": 1492713,
+     "sha256": "a033ed0399a58192ccbeb66528006d161d6ea39ee57366e25194f58890cc0fd4",
+     "md5": "b78633840c6dbf0c3dcab1f1068b09f0"
+    },
+    {
+     "path": "Brick_v1.2.1.ttl",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/53352173",
+     "bytes": 707352,
+     "sha256": "fda4dd621afeafe99ad8a6e0c3af496336494324488aa25222ad50447787b782",
+     "md5": "273771a6b6be7c331e72e386abafa02e",
+     "note": "Brick 1.2.1 (BSD-3-Clause), as shipped with BTS"
+    }
+   ]
+  }
+ }
+}

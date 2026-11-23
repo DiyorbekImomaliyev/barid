@@ -1,0 +1,148 @@
+{
+ "id": "D004",
+ "slug": "lbnl_fdd",
+ "title": "LBNL HVAC fault datasets: SDAHU (2023) subset and the 2020 data synthesis",
+ "homepage": "https://doi.org/10.25984/1881324",
+ "citation": "Granderson J. et al. (2023). A labeled dataset for building HVAC systems operating in faulted and fault-free states. Scientific Data 10, 342; Granderson J. et al. (2020). Building fault detection data to aid diagnostic algorithm creation and performance testing. Scientific Data 7, 65",
+ "redistribution": "SDAHU CC BY 4.0 and the 2020 synthesis CC0 1.0: derived data may be committed (attribute SDAHU).",
+ "default_variant": "oedi",
+ "variants": {
+  "oedi": {
+   "licence": "SDAHU: CC BY 4.0 (OEDI 5763); synthesis 2020: CC0 1.0",
+   "source": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/ ; https://doi.org/10.6084/m9.figshare.11752740.v3",
+   "note": "One SDAHU scenario per fault type plus the fault-free year, extracted from the 607,666,899-byte archive by HTTP range.",
+   "files": [
+    {
+     "path": "sdahu/LBNL_FDD_Data_Sets_SDAHU.pdf",
+     "method": "http",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU.pdf",
+     "bytes": 530296,
+     "sha256": "fd439082e4f7c33bec6d440999730fd97b5c0222284e29f71290415b0ca8790b"
+    },
+    {
+     "path": "sdahu/LBNL_FDD_Data_Sets_SDAHU_ttl.zip",
+     "method": "http",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU_ttl.zip",
+     "bytes": 840,
+     "sha256": "82182c86eb94871da32f62bf4ddd562b1e41a15cea8bd5a13e02d27789603995"
+    },
+    {
+     "path": "sdahu/AHU_annual.csv",
+     "method": "zip",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU.zip",
+     "member": "LBNL_FDD_Dataset_SDAHU/AHU_annual.csv",
+     "bytes": 140571390,
+     "crc32": 3580506311,
+     "sha256": "13a61e5b3e62dcf214b387dc57632073a8044c794eb8102d90d074aa80702d8b",
+     "note": "fault_free: NA"
+    },
+    {
+     "path": "sdahu/coi_bias_4_annual.csv",
+     "method": "zip",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU.zip",
+     "member": "LBNL_FDD_Dataset_SDAHU/coi_bias_4_annual.csv",
+     "bytes": 142210919,
+     "crc32": 2686630530,
+     "sha256": "905634f7dda255a1c5a0b78115dcfb54be458420becff58397ea607911c0bbae",
+     "note": "supply_air_temp_sensor_bias: +4 C (file named coi_bias; inventory calls it sa_bias)"
+    },
+    {
+     "path": "sdahu/coi_stuck_050_annual.csv",
+     "method": "zip",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU.zip",
+     "member": "LBNL_FDD_Dataset_SDAHU/coi_stuck_050_annual.csv",
+     "bytes": 136630684,
+     "crc32": 1679798357,
+     "sha256": "dc28965164cdb8aaa2f7e97945c6246fa6ad886d56a705ecdc08ff77dc2baf4e",
+     "note": "cooling_coil_valve_stuck: 50%"
+    },
+    {
+     "path": "sdahu/coi_leakage_050_annual.csv",
+     "method": "zip",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU.zip",
+     "member": "LBNL_FDD_Dataset_SDAHU/coi_leakage_050_annual.csv",
+     "bytes": 139023633,
+     "crc32": 1365943655,
+     "sha256": "e520275f67027bbed69f84e6966bcef206ab0f7b2090d265934793e8d7af45ff",
+     "note": "cooling_coil_valve_leaking: 50% (all 4 severities byte-identical)"
+    },
+    {
+     "path": "sdahu/damper_stuck_075_annual.csv",
+     "method": "zip",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU.zip",
+     "member": "LBNL_FDD_Dataset_SDAHU/damper_stuck_075_annual.csv",
+     "bytes": 142481488,
+     "crc32": 3837696610,
+     "sha256": "a79fa6f737305b55e39ffd8cf5d14bedb4f2cfbd72e425143e5af6bc4ad4e423",
+     "note": "oa_damper_stuck: 75% open"
+    },
+    {
+     "path": "sdahu/oa_bias_4_annual.csv",
+     "method": "zip",
+     "url": "https://fdddata.lbl.gov/data/Simulated_LBNL_FDD_Data_Sets_SDAHU/LBNL_FDD_Data_Sets_SDAHU.zip",
+     "member": "LBNL_FDD_Dataset_SDAHU/oa_bias_4_annual.csv",
+     "bytes": 143313007,
+     "crc32": 3566732873,
+     "sha256": "07302cf907b48c495609c2db44c5e82cbb62290d1b4d9c05f8012fc00a5388e8",
+     "note": "outdoor_air_temp_sensor_bias: +4 C (all 4 severities byte-identical)"
+    },
+    {
+     "path": "synthesis_2020/LBNLDataSynthesisInventory.pdf",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/21403005",
+     "bytes": 1222383,
+     "sha256": "0c241a4d1b125a54e8d73e29b59e316012aef722524c3ea531c2f71da79d7d4d",
+     "md5": "4aa480d3c6a52d60a0f3394ecfdd5d88"
+    },
+    {
+     "path": "synthesis_2020/MZVAV-1.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/21403008",
+     "bytes": 22663837,
+     "sha256": "26037a166758763b985454b3e4dde7f4e478583478c27e899a18eef40a44dbf2",
+     "md5": "9be9f3826d1e192c79c00c46706d5b02"
+    },
+    {
+     "path": "synthesis_2020/MZVAV-2-1.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/21403011",
+     "bytes": 1755106,
+     "sha256": "ac69ac4cae8d18c852fe5aaa8b6c34113282bb56770bc72a398e2c430056ae76",
+     "md5": "cd37baebecc1c4d7049a2eb70bba465d"
+    },
+    {
+     "path": "synthesis_2020/MZVAV-2-2.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/21403014",
+     "bytes": 2947638,
+     "sha256": "d754d7010078db94644b2bc2280d67bfbeab2f4d929af91bcb4a5a46ad9330a0",
+     "md5": "f21810be73695e82efe3e4b11bc1f319"
+    },
+    {
+     "path": "synthesis_2020/RTU.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/21403017",
+     "bytes": 9861097,
+     "sha256": "90edc100e6fcf274230cce7b66f41861ab1ffbcd752a94eefb9876b4d7941e49",
+     "md5": "a451712a04214750c722ced4cfb865f4"
+    },
+    {
+     "path": "synthesis_2020/SZCAV.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/21403020",
+     "bytes": 1582521,
+     "sha256": "6bb116a7ac987a828f5d73e92bc1ead1b50f51374c7695db7396ed509c47d4e2",
+     "md5": "888bca741aa61fedc5459c667a312598"
+    },
+    {
+     "path": "synthesis_2020/SZVAV.csv",
+     "method": "http",
+     "url": "https://ndownloader.figshare.com/files/21403023",
+     "bytes": 1207524,
+     "sha256": "512992155cb43c576a3ba1e45b37f20966f42c5b05980428fec8008bd054ee93",
+     "md5": "801640dd2dfdc0d4089d1283b2611314"
+    }
+   ]
+  }
+ }
+}

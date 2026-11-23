@@ -1,0 +1,45 @@
+{
+ "id": "D006",
+ "slug": "overture_doha",
+ "title": "Overture Maps buildings: West Bay, Education City, Lusail",
+ "homepage": "https://docs.overturemaps.org/",
+ "citation": "Overture Maps Foundation, release 2026-11-18.0, buildings theme",
+ "redistribution": "ODbL 1.0 (share-alike) with CDLA-Permissive-2.0 sources: local use only; commit aggregates only.",
+ "default_variant": "2026-11-18.0",
+ "variants": {
+  "2026-11-18.0": {
+   "licence": "ODbL 1.0 + CDLA-Permissive-2.0 (per-feature sources)",
+   "source": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building",
+   "note": "Extracted with the overturemaps CLI, which Barid does not install; Barid only verifies the files.",
+   "files": [
+    {
+     "path": "buildings_west_bay_2026-11-18.0.parquet",
+     "method": "external",
+     "url": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building",
+     "bytes": 260782,
+     "sha256": "5eee55412406e8fbf1eacf5858903e5a7b1ecf85dc14a32e98c3a710b8c303ae",
+     "volatile": true,
+     "note": "overturemaps download --bbox=51.515,25.312,51.540,25.335 -f geoparquet -t building -r 2026-11-18.0 -o buildings_west_bay_2026-11-18.0.parquet  (overturemaps 2.1.1)"
+    },
+    {
+     "path": "buildings_education_city_2026-11-18.0.parquet",
+     "method": "external",
+     "url": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building",
+     "bytes": 376260,
+     "sha256": "27aca705896cc2b8adb892accd69b0d3a2ab084d42f686bec87a1477b83a1cf2",
+     "volatile": true,
+     "note": "overturemaps download --bbox=51.418,25.302,51.448,25.325 -f geoparquet -t building -r 2026-11-18.0 -o buildings_education_city_2026-11-18.0.parquet  (overturemaps 2.1.1)"
+    },
+    {
+     "path": "buildings_lusail_2026-11-18.0.parquet",
+     "method": "external",
+     "url": "s3://overturemaps-us-west-2/release/2026-11-18.0/theme=buildings/type=building",
+     "bytes": 167071,
+     "sha256": "5afbbbbd8170ee1cfc3cec5df3dc183d217ec0db878d7bdb68cd3b42785af359",
+     "volatile": true,
+     "note": "overturemaps download --bbox=51.505,25.400,51.545,25.440 -f geoparquet -t building -r 2026-11-18.0 -o buildings_lusail_2026-11-18.0.parquet  (overturemaps 2.1.1)"
+    }
+   ]
+  }
+ }
+}

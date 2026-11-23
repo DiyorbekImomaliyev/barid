@@ -1,0 +1,128 @@
+{
+ "id": "D005",
+ "slug": "doha_weather",
+ "title": "Doha hourly weather (Open-Meteo ERA5, NASA POWER cross-check)",
+ "homepage": "https://open-meteo.com/en/docs/historical-weather-api",
+ "citation": "Hersbach H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. Copernicus Climate Change Service (C3S) Climate Data Store, doi:10.24381/cds.adbb2d47; served by Open-Meteo (Zippenfenig P., 2023, doi:10.5281/zenodo.7970649). NASA POWER, https://power.larc.nasa.gov/",
+ "redistribution": "Open-Meteo CC BY 4.0 and the Copernicus ERA5 licence: derived data may be committed with the attributions 'Weather data by Open-Meteo.com' and 'Contains modified Copernicus Climate Change Service information'. NASA POWER is open with acknowledgement.",
+ "default_variant": "api",
+ "variants": {
+  "api": {
+   "licence": "CC BY 4.0 (Open-Meteo) + Copernicus ERA5 licence; NASA POWER open data",
+   "source": "https://archive-api.open-meteo.com/v1/archive (models=era5, UTC) ; https://power.larc.nasa.gov/api/temporal/hourly/point (UTC)",
+   "note": "Point 25.2854 N, 51.5310 E (ERA5 cell 25.25 N, 51.50 E). API responses are not byte-stable, so their pins record the copy Barid was built with.",
+   "files": [
+    {
+     "path": "open_meteo_era5_2016_2017.json",
+     "method": "http",
+     "url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.2854&longitude=51.531&start_date=2016-01-01&end_date=2017-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cshortwave_radiation%2Cdirect_normal_irradiance%2Cdiffuse_radiation%2Cwind_speed_10m%2Csurface_pressure&timezone=GMT&models=era5&wind_speed_unit=ms",
+     "bytes": 1027238,
+     "sha256": "d5add9e933408e3ad72cbfa61e8983bf8e1d1793d2f96f0efe344c5976a18f91",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "doha_hourly_era5_2016_2017.csv",
+     "method": "derived",
+     "derive": "open_meteo_csv",
+     "inputs": [
+      "open_meteo_era5_2016_2017.json"
+     ],
+     "bytes": 1147146,
+     "sha256": "c0cc42ee552dae3561ab8617aec44b34afbfba7eb2cc7b783bf9e8b3e2d1b86e",
+     "volatile": true
+    },
+    {
+     "path": "open_meteo_era5_2023_2025.json",
+     "method": "http",
+     "url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.2854&longitude=51.531&start_date=2023-01-01&end_date=2025-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cshortwave_radiation%2Cdirect_normal_irradiance%2Cdiffuse_radiation%2Cwind_speed_10m%2Csurface_pressure&timezone=GMT&models=era5&wind_speed_unit=ms",
+     "bytes": 1539848,
+     "sha256": "ae2a30a5a3da73117aa1cef6db2bc7daf23033e1a801463519f2a7770b713597",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "doha_hourly_era5_2023_2025.csv",
+     "method": "derived",
+     "derive": "open_meteo_csv",
+     "inputs": [
+      "open_meteo_era5_2023_2025.json"
+     ],
+     "bytes": 1720028,
+     "sha256": "9722818819114d60eb4ec30bda8833f0230efcc7be9b742d06fb83df2b87d813",
+     "volatile": true
+    },
+    {
+     "path": "nasa_power_2016.json",
+     "method": "http",
+     "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M%2CRH2M%2CT2MDEW%2CALLSKY_SFC_SW_DWN%2CWS10M%2CPS&community=RE&longitude=51.531&latitude=25.2854&start=20160101&end=20161231&format=JSON&time-standard=UTC",
+     "bytes": 988427,
+     "sha256": "a1e5cf359951604336788b89b10d47e728ecc25b4cdb3e9fdc153a8397e4b87b",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "nasa_power_2017.json",
+     "method": "http",
+     "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M%2CRH2M%2CT2MDEW%2CALLSKY_SFC_SW_DWN%2CWS10M%2CPS&community=RE&longitude=51.531&latitude=25.2854&start=20170101&end=20171231&format=JSON&time-standard=UTC",
+     "bytes": 985569,
+     "sha256": "66597a6c00b41d43ad02b2db6e15513a198c8a7ac2f6c0295731eab6f18dc4c1",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "doha_hourly_nasa_power_2016_2017.csv",
+     "method": "derived",
+     "derive": "nasa_power_csv",
+     "inputs": [
+      "nasa_power_2016.json",
+      "nasa_power_2017.json"
+     ],
+     "bytes": 1060005,
+     "sha256": "4260be9302e54d4693a73cfb569faef4cb6a96b26109f6ee6e680a619cd83c1d",
+     "volatile": true
+    },
+    {
+     "path": "nasa_power_2023.json",
+     "method": "http",
+     "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M%2CRH2M%2CT2MDEW%2CALLSKY_SFC_SW_DWN%2CWS10M%2CPS&community=RE&longitude=51.531&latitude=25.2854&start=20230101&end=20231231&format=JSON&time-standard=UTC",
+     "bytes": 986268,
+     "sha256": "b170363201beb770583525224191f8b341cc25915f52ae85cefc2d261a8a25f3",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "nasa_power_2024.json",
+     "method": "http",
+     "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M%2CRH2M%2CT2MDEW%2CALLSKY_SFC_SW_DWN%2CWS10M%2CPS&community=RE&longitude=51.531&latitude=25.2854&start=20240101&end=20241231&format=JSON&time-standard=UTC",
+     "bytes": 988394,
+     "sha256": "1aba12f153f2234e0a156cf0c1fcf921bc41d7516ddb45aa8a77785b6648ac9c",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "nasa_power_2025.json",
+     "method": "http",
+     "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M%2CRH2M%2CT2MDEW%2CALLSKY_SFC_SW_DWN%2CWS10M%2CPS&community=RE&longitude=51.531&latitude=25.2854&start=20250101&end=20251231&format=JSON&time-standard=UTC",
+     "bytes": 985031,
+     "sha256": "798f0045ece2fccec05510982a3609f99fcad994be4a98628de35cad617e6ad7",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "doha_hourly_nasa_power_2023_2025.csv",
+     "method": "derived",
+     "derive": "nasa_power_csv",
+     "inputs": [
+      "nasa_power_2023.json",
+      "nasa_power_2024.json",
+      "nasa_power_2025.json"
+     ],
+     "bytes": 1589303,
+     "sha256": "b962abcb9da54e5e88fb39811df522b2965c1000acfefd76e37f84213017dc37",
+     "volatile": true
+    }
+   ]
+  }
+ }
+}
