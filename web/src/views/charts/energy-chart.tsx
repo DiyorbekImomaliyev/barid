@@ -11,6 +11,8 @@ export interface EnergyDay {
   kwh: number;
 }
 
+const compact = new Intl.NumberFormat("en", { notation: "compact" });
+
 const TOKENS = {
   line: "--series-metered",
   grid: "--chart-grid",
@@ -36,7 +38,7 @@ export default function EnergyChart({ days, label }: { days: EnergyDay[]; label:
         marginBottom: 28,
         style: { background: "transparent", color: c.text, fontFamily: "inherit", fontSize: "11px", overflow: "visible" },
         x: { type: "utc", label: null, ticks: width < 520 ? 4 : 7 },
-        y: { label: "kWh per day", labelAnchor: "top", labelArrow: "none", nice: true, zero: true, tickFormat: "~s", ticks: 4 },
+        y: { label: "kWh per day", labelAnchor: "top", labelArrow: "none", nice: true, zero: true, tickFormat: (d: number) => compact.format(d), ticks: 4 },
         marks: [
           Plot.gridY({ stroke: c.grid, strokeOpacity: 1, ticks: 4 }),
           Plot.areaY(days, { x: "date", y: "kwh", fill: c.line, fillOpacity: 0.12, curve: "monotone-x" }),

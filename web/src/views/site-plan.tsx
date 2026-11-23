@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { formatNumber, pluralise } from "@/lib/format";
 import { binIndex, equalBins, fitPoints, scaleBar } from "@/lib/geo";
 import { topologyHref } from "@/lib/links";
+import { useWidth } from "@/components/charts/use-plot";
 
 export interface PlanBuilding {
   id: string;
@@ -31,8 +32,6 @@ export interface PlanPlant {
 
 export type PlanMode = "faults" | "energy";
 
-const W = 800;
-const H = 420;
 const STEPS = 5;
 const FAULT_STEPS = ["0", "1", "2", "3", "4+"];
 
@@ -57,7 +56,12 @@ interface SitePlanProps {
 export function SitePlan({ buildings, plants, mode }: SitePlanProps) {
   const navigate = useNavigate();
   const [active, setActive] = useState<string | null>(null);
-  const fit = useMemo(() => fitPoints([...buildings, ...plants], W, H, 78), [buildings, plants]);
+  // One SVG unit per CSS pixel, so labels keep their size on a phone.
+  const [box, measured] = useWidth<HTMLDivElement>();
+  const W = Math.max(measured || 800, 320);
+  const narrow = W < 560;
+  const H = narrow ? Math.round(W * 0.92) : 420;
+  const fit = useMemo(() => fitPoints([...buildings, ...plants], W, H, narrow ? 58 : 78), [buildings, plants, W, H, narrow]);
   const bar = scaleBar(fit.metresPerUnit);
   const maxArea = Math.max(...buildings.map((b) => b.area ?? 0), 1);
   const euis = buildings.flatMap((b) => (b.eui == null ? [] : [b.eui]));
@@ -77,9 +81,12 @@ export function SitePlan({ buildings, plants, mode }: SitePlanProps) {
   const open = (id: string) => void navigate(topologyHref({ focus: id }));
   const shown = buildings.find((b) => b.id === active);
   const at = (b: PlanBuilding) => fit.project(b.lon, b.lat);
+  /** Labels near an edge grow inward from the shape's edge instead of spilling off. */
+  const anchor = (x: number, half: number): { textAnchor: "start" | "middle" | "end"; x: number } =>
+    x > W - 110 ? { textAnchor: "end", x: half } : x < 110 ? { textAnchor: "start", x: -half } : { textAnchor: "middle", x: 0 };
 
   return (
-    <div>
+    <div ref={box}>
       <div className="relative">
         <svg
           viewBox={`0 0 ${String(W)} ${String(H)}`}
@@ -121,11 +128,11 @@ export function SitePlan({ buildings, plants, mode }: SitePlanProps) {
                 <g stroke="var(--accent-fg)" strokeWidth="2" strokeLinecap="round" aria-hidden>
                   <path d="M0 -10V10M-8.7 -5L8.7 5M-8.7 5L8.7 -5" />
                 </g>
-                <text y="38" textAnchor="middle" className="fill-fg text-[12px] font-medium">
+                <text y="38" {...anchor(x, 21)} className="fill-fg text-[12px] font-medium">
                   {p.name}
                 </text>
                 {p.capacityTr ? (
-                  <text y="53" textAnchor="middle" className="fill-fg-3 text-[11px]">
+                  <text y="53" {...anchor(x, 21)} className="fill-fg-3 text-[11px]">
                     {formatNumber(p.capacityTr)} TR
                   </text>
                 ) : null}
@@ -169,17 +176,17 @@ export function SitePlan({ buildings, plants, mode }: SitePlanProps) {
                   strokeWidth={isActive ? 2 : 1.5}
                   className="transition-[stroke]"
                 />
-                <text y={side / 2 + 17} textAnchor="middle" className="fill-fg text-[12px] font-medium">
+                <text y={side / 2 + 17} {...anchor(x, side / 2)} className="fill-fg text-[12px] font-medium">
                   {b.name}
                 </text>
-                <text y={side / 2 + 32} textAnchor="middle" className="fill-fg-3 text-[11px]">
+                <text y={side / 2 + 32} {...anchor(x, side / 2)} className="fill-fg-3 text-[11px]">
                   {metric(b)}
                 </text>
               </g>
             );
           })}
 
-          <g transform={`translate(20 ${String(H - 24)})`} aria-hidden>
+          <g transform="translate(16 20)" aria-hidden>
             <path d={`M0 0V6H${String(bar.units)}V0`} fill="none" stroke="var(--fg-3)" strokeWidth="1.25" />
             <text x={bar.units + 8} y="7" className="fill-fg-3 text-[11px]">
               {formatNumber(bar.metres)} m

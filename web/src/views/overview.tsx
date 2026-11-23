@@ -198,7 +198,7 @@ function SitePlanCard() {
           <table className="w-full min-w-[480px] text-sm">
             <caption className="sr-only">Buildings on the site plan</caption>
             <thead className="text-xs text-fg-3">
-              <tr className="[&>th]:px-4 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium">
+              <tr className="[&>th]:px-4 [&>th]:py-2 [&>th]:text-left [&>th]:font-medium [&>th]:whitespace-nowrap">
                 <th scope="col">Building</th>
                 <th scope="col">Use</th>
                 <th scope="col" className="!text-right">
@@ -212,7 +212,7 @@ function SitePlanCard() {
                 </th>
               </tr>
             </thead>
-            <tbody className="tabular">
+            <tbody className="tabular [&_td]:whitespace-nowrap">
               {buildings.map((b) => (
                 <tr key={b.id} className="border-t border-border [&>td]:px-4 [&>td]:py-2">
                   <td className="font-medium text-fg">{b.name}</td>
