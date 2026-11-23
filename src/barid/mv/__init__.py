@@ -8,19 +8,22 @@ from __future__ import annotations
 
 from barid.mv.metrics import DAILY, HOURLY, MONTHLY, FitMetrics, Thresholds, cv_rmse, fit_metrics, nmbe
 from barid.mv.outcome import record_outcome
-from barid.mv.savings import SavingsResult, verify_savings
-from barid.mv.towt import TOWTFit, fit_towt
+from barid.mv.savings import SavingsResult, fit_baseline, verify_savings
+from barid.mv.towt import ModalTOWTFit, TOWTFit, fit_modal_towt, fit_towt
 
 __all__ = [
     "DAILY",
     "HOURLY",
     "MONTHLY",
     "FitMetrics",
+    "ModalTOWTFit",
     "SavingsResult",
     "TOWTFit",
     "Thresholds",
     "cv_rmse",
+    "fit_baseline",
     "fit_metrics",
+    "fit_modal_towt",
     "fit_towt",
     "nmbe",
     "record_outcome",

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from barid.mv.metrics import HOURLY, MONTHLY, cv_rmse, fit_metrics, lag1_autocorrelation, nmbe
-from barid.mv.towt import DEFAULT_KNOTS_C, fit_towt, segment_temperature, time_of_week
+from barid.mv.towt import DEFAULT_KNOTS_C, fit_modal_towt, fit_towt, segment_temperature, time_of_week
 
 
 def test_metrics_by_hand() -> None:
@@ -92,3 +94,34 @@ def test_towt_unseen_hours_and_validation(building_year: pd.DataFrame) -> None:
             building_year["temperature_c"][:100],
             building_year["load_kwh"][:100],
         )
+
+
+def test_modal_towt_and_covariates(make_building: Callable[..., pd.DataFrame]) -> None:
+    frame = make_building("2016-01-01", 24 * 120, seed=3, noise=2.0)
+    rng = np.random.default_rng(0)
+    humidity = rng.uniform(5, 20, len(frame))
+    index = pd.DatetimeIndex(frame.index)
+    mode = np.where(index.month == 2, "break", "term")
+    load = frame["load_kwh"].to_numpy() * np.where(mode == "break", 0.5, 1.0) + 3.0 * humidity
+    plain = fit_towt(index, frame["temperature_c"], load)
+    modal = fit_modal_towt(
+        index,
+        frame["temperature_c"],
+        load,
+        mode,
+        periods={"break": 24},
+        covariates=humidity[:, None],
+        covariate_names=("w",),
+    )
+    assert modal.fits["break"].period == 24
+    assert modal.n_params == sum(f.n_params for f in modal.fits.values())
+    test = pd.DataFrame({"temperature_c": frame["temperature_c"], "mode": mode, "x_w": humidity}, index=index)
+    err_modal = np.nanmean((modal.predict_frame(test) - load) ** 2)
+    err_plain = np.nanmean((plain.predict(index, frame["temperature_c"]) - load) ** 2)
+    assert err_modal < 0.5 * err_plain
+    with pytest.raises(ValueError, match="covariates"):
+        modal.fits["term"].predict(index, frame["temperature_c"])
+    with pytest.raises(ValueError, match="period"):
+        fit_towt(index, frame["temperature_c"], load, period=12)
+    with pytest.raises(ValueError, match="mode 'x'"):
+        fit_modal_towt(index[:10], frame["temperature_c"][:10], load[:10], ["x"] * 10)

@@ -21,6 +21,7 @@ from the interval, which is given at the caller's confidence (90 % by default).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -30,7 +31,7 @@ import pandas as pd
 from scipy import stats
 
 from barid.mv.metrics import fit_metrics, lag1_autocorrelation
-from barid.mv.towt import TOWTFit, fit_towt
+from barid.mv.towt import ModalTOWTFit, TOWTFit, covariate_names, fit_modal_towt, fit_towt
 
 __all__ = [
     "G14_FSU_CONFIDENCE",
@@ -38,6 +39,7 @@ __all__ = [
     "METHOD",
     "BaselineEvidence",
     "SavingsResult",
+    "fit_baseline",
     "verify_savings",
 ]
 
@@ -115,29 +117,48 @@ def _residual_series(index: pd.DatetimeIndex, residuals: npt.NDArray[np.float64]
     return series.reindex(grid).to_numpy(dtype=float)
 
 
+def fit_baseline(
+    baseline: pd.DataFrame, *, periods: Mapping[str, int] | None = None
+) -> TOWTFit | ModalTOWTFit:
+    """TOWT, or a modal TOWT when the frame has a ``mode`` column (an operating calendar).
+
+    Columns named ``x_<name>`` enter as covariates.
+    """
+    index = pd.DatetimeIndex(baseline.index)
+    names = covariate_names(baseline)
+    cov = baseline[[f"x_{c}" for c in names]].to_numpy(dtype=float) if names else None
+    t, y = baseline["temperature_c"], baseline["load_kwh"]
+    if "mode" in baseline.columns:
+        return fit_modal_towt(
+            index, t, y, baseline["mode"], periods=periods, covariates=cov, covariate_names=names
+        )
+    return fit_towt(index, t, y, covariates=cov, covariate_names=names)
+
+
 def verify_savings(
     baseline: pd.DataFrame,
     reporting: pd.DataFrame,
     *,
     confidence: float = 0.90,
-    model: TOWTFit | None = None,
-) -> tuple[SavingsResult, TOWTFit]:
+    model: TOWTFit | ModalTOWTFit | None = None,
+    periods: Mapping[str, int] | None = None,
+    method: str = METHOD,
+) -> tuple[SavingsResult, TOWTFit | ModalTOWTFit]:
     """Fit TOWT on ``baseline`` and measure avoided energy use over ``reporting``.
 
-    Both frames are hourly, indexed by local timestamp, with ``temperature_c`` and ``load_kwh``.
+    Both frames are hourly, indexed by local timestamp, with ``temperature_c`` and ``load_kwh``
+    (and ``mode`` for a modal TOWT; ``periods`` as in :func:`~barid.mv.towt.fit_modal_towt`).
     Pass ``model`` to reuse a fitted baseline. Returns the result and the fitted model (for
     plotting the counterfactual).
     """
-    fitted = model or fit_towt(
-        pd.DatetimeIndex(baseline.index), baseline["temperature_c"], baseline["load_kwh"]
-    )
+    fitted = model or fit_baseline(baseline, periods=periods)
     base_index = pd.DatetimeIndex(baseline.index)
-    base_pred = fitted.predict(base_index, baseline["temperature_c"])
+    base_pred = fitted.predict_frame(baseline)
     base_actual = baseline["load_kwh"].to_numpy(dtype=float)
     goodness = fit_metrics(base_actual, base_pred, n_params=fitted.n_params)
     rho = lag1_autocorrelation(_residual_series(base_index, base_actual - base_pred))
 
-    report_pred = fitted.predict(pd.DatetimeIndex(reporting.index), reporting["temperature_c"])
+    report_pred = fitted.predict_frame(reporting)
     report_actual = reporting["load_kwh"].to_numpy(dtype=float)
     valid = np.isfinite(report_pred) & np.isfinite(report_actual)
     if not valid.any():
@@ -170,5 +191,6 @@ def verify_savings(
         n_reporting=m,
         n_params=fitted.n_params,
         rho=rho,
+        method=method,
     )
     return result, fitted

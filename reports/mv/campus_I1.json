@@ -1,0 +1,133 @@
+{
+ "intervention": "I1",
+ "title": "Put unscheduled classrooms into standby",
+ "building": "QA-DOH-LH",
+ "meter": "LH-M-CHW",
+ "temperature_stream": "WS-ERA5-DOHA.OAT",
+ "baseline_window": [
+  "2024-01-12",
+  "2025-01-11"
+ ],
+ "reporting_window": [
+  "2025-01-12",
+  "2025-12-31"
+ ],
+ "simulated": true,
+ "saved_kwh": 174561.154493,
+ "saved_pct": 13.925206,
+ "baseline_kwh": 1253562.455603,
+ "actual_kwh": 1079001.30111,
+ "ci_low": 152223.899421,
+ "ci_high": 196898.409566,
+ "confidence": 0.9,
+ "fsu": 0.127962,
+ "fsu_68": 0.07736,
+ "meets_g14_fsu": true,
+ "cv_rmse": 38.908979,
+ "nmbe": -0.0,
+ "r2": 0.947718,
+ "n_baseline": 8784,
+ "n_reporting": 8496,
+ "n_params": 440,
+ "rho": 0.61117,
+ "method": "TOWT (LBNL); one TOWT per operating mode from the academic and Qatar public calendars; outdoor humidity ratio as a covariate; savings uncertainty per ASHRAE Guideline 14-2014 Annex B",
+ "baseline_meets_g14": false,
+ "true_in_interval": true,
+ "error_vs_truth_pct": 4.29,
+ "modes": {
+  "break": {
+   "n_params": 31,
+   "bins": 24
+  },
+  "closed": {
+   "n_params": 31,
+   "bins": 24
+  },
+  "ramadan_term": {
+   "n_params": 126,
+   "bins": 168
+  },
+  "regular_term": {
+   "n_params": 127,
+   "bins": 168
+  },
+  "summer_term": {
+   "n_params": 125,
+   "bins": 168
+  }
+ },
+ "true_saved_kwh": 167385.8,
+ "selected_baseline": "Calendar-aware TOWT + humidity",
+ "selection_rule": "lowest baseline CV(RMSE) with n - p among the declared candidates",
+ "candidates": {
+  "Time-of-week TOWT": {
+   "saved_kwh": 239358.090177,
+   "saved_pct": 18.155754,
+   "baseline_kwh": 1318359.391287,
+   "actual_kwh": 1079001.30111,
+   "ci_low": 181019.724612,
+   "ci_high": 297696.455742,
+   "confidence": 0.9,
+   "fsu": 0.243728,
+   "fsu_68": 0.147348,
+   "meets_g14_fsu": true,
+   "cv_rmse": 83.088844,
+   "nmbe": 0.0,
+   "r2": 0.753954,
+   "n_baseline": 8784,
+   "n_reporting": 8496,
+   "n_params": 173,
+   "rho": 0.697052,
+   "method": "TOWT (LBNL); savings uncertainty per ASHRAE Guideline 14-2014 Annex B",
+   "baseline_meets_g14": false,
+   "true_in_interval": false,
+   "error_vs_truth_pct": 43.0
+  },
+  "Calendar-aware TOWT": {
+   "saved_kwh": 265906.990839,
+   "saved_pct": 19.771385,
+   "baseline_kwh": 1344908.291948,
+   "actual_kwh": 1079001.30111,
+   "ci_low": 231178.75925,
+   "ci_high": 300635.222427,
+   "confidence": 0.9,
+   "fsu": 0.130603,
+   "fsu_68": 0.078957,
+   "meets_g14_fsu": true,
+   "cv_rmse": 46.743227,
+   "nmbe": 0.0,
+   "r2": 0.924454,
+   "n_baseline": 8784,
+   "n_reporting": 8496,
+   "n_params": 430,
+   "rho": 0.715366,
+   "method": "TOWT (LBNL); one TOWT per operating mode from the academic and Qatar public calendars; savings uncertainty per ASHRAE Guideline 14-2014 Annex B",
+   "baseline_meets_g14": false,
+   "true_in_interval": false,
+   "error_vs_truth_pct": 58.86
+  },
+  "Calendar-aware TOWT + humidity": {
+   "saved_kwh": 174561.154493,
+   "saved_pct": 13.925206,
+   "baseline_kwh": 1253562.455603,
+   "actual_kwh": 1079001.30111,
+   "ci_low": 152223.899421,
+   "ci_high": 196898.409566,
+   "confidence": 0.9,
+   "fsu": 0.127962,
+   "fsu_68": 0.07736,
+   "meets_g14_fsu": true,
+   "cv_rmse": 38.908979,
+   "nmbe": -0.0,
+   "r2": 0.947718,
+   "n_baseline": 8784,
+   "n_reporting": 8496,
+   "n_params": 440,
+   "rho": 0.61117,
+   "method": "TOWT (LBNL); one TOWT per operating mode from the academic and Qatar public calendars; outdoor humidity ratio as a covariate; savings uncertainty per ASHRAE Guideline 14-2014 Annex B",
+   "baseline_meets_g14": false,
+   "true_in_interval": true,
+   "error_vs_truth_pct": 4.29
+  }
+ }
+}

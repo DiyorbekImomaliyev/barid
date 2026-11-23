@@ -12,7 +12,9 @@ labelled simulated: it shows the method works, not what a real Doha building wou
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -20,12 +22,23 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from barid.features.calendar import QATAR, calendar_frame, hijri_date, islamic_year
+from barid.features.psychro import humidity_ratio
 from barid.mv.metrics import HOURLY
 from barid.mv.savings import BaselineEvidence, SavingsResult, verify_savings
 from barid.mv.svg import Svg, fmt, nice_ticks
-from barid.mv.towt import TOWTFit
+from barid.mv.towt import ModalTOWTFit, TOWTFit
 
-__all__ = ["MVPlan", "Verification", "chart", "markdown", "plan_from_scenario", "read_series", "verify"]
+__all__ = [
+    "MVPlan",
+    "Verification",
+    "chart",
+    "markdown",
+    "plan_from_scenario",
+    "read_series",
+    "true_saving",
+    "verify",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +50,8 @@ class MVPlan:
     temperature: str
     baseline: tuple[dt.date, dt.date]
     reporting: tuple[dt.date, dt.date]
+    humidity: str = ""
+    """Outdoor relative-humidity stream (%), for the humidity-ratio covariate."""
 
 
 def _date(value: object) -> dt.date:
@@ -55,6 +70,7 @@ def plan_from_scenario(path: Path, intervention: str) -> MVPlan:
                 building=str(item.get("building", "")),
                 meter=str(mv["meter"]),
                 temperature=f"{raw['weather_station']['id']}.OAT",
+                humidity=f"{raw['weather_station']['id']}.OA_RH",
                 baseline=(_date(mv["baseline"][0]), _date(mv["baseline"][1])),
                 reporting=(_date(mv["reporting"][0]), _date(mv["reporting"][1])),
             )
@@ -62,16 +78,100 @@ def plan_from_scenario(path: Path, intervention: str) -> MVPlan:
     raise LookupError(msg)
 
 
-def read_series(path: Path) -> pd.DataFrame:
-    """Wide hourly streams (one column per stream id) from Parquet or CSV, indexed by time."""
-    if path.suffix == ".parquet":
-        frame = pd.read_parquet(path)
-    else:
-        frame = pd.read_csv(path, index_col=0, parse_dates=[0])
-    if "timestamp" in frame.columns:
-        frame = frame.set_index("timestamp")
-    frame.index = pd.DatetimeIndex(frame.index)
-    return frame.sort_index()
+LONG_COLUMNS = ("timestamp", "stream_id", "value")
+
+
+def _read_one(path: Path) -> pd.DataFrame:
+    frame = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path)
+    if all(c in frame.columns for c in LONG_COLUMNS):  # long form, as the twin writes it
+        frame = frame.assign(stream_id=frame["stream_id"].astype(str)).pivot_table(
+            index="timestamp", columns="stream_id", values="value", aggfunc="first", observed=True
+        )
+        frame.columns = [str(c) for c in frame.columns]
+        return frame.astype(float)
+    first = str(frame.columns[0])
+    return frame.set_index("timestamp" if "timestamp" in frame.columns else first)
+
+
+def read_series(*paths: Path) -> pd.DataFrame:
+    """Hourly streams as one wide frame (a column per stream id), from long or wide Parquet/CSV files."""
+    frames = [_read_one(p) for p in paths]
+    for frame in frames:
+        frame.index = pd.DatetimeIndex(frame.index)
+    joined = pd.concat(frames, axis=1)
+    joined.index = pd.DatetimeIndex(joined.index)
+    return joined.sort_index()
+
+
+def true_saving(ground_truth: Path, intervention: str) -> float | None:
+    """The twin's noise-free chilled-water saving for ``intervention``, if its report lists one."""
+    if not ground_truth.exists():
+        return None
+    data: dict[str, Any] = json.loads(ground_truth.read_text(encoding="utf-8"))
+    for item in data.get("interventions", []):
+        if item.get("id") == intervention:
+            value = item.get("savings", {}).get("chw_kwh_th")
+            return None if value is None else float(value)
+    return None
+
+
+MODE_PERIODS = {"closed": 24, "break": 24}
+"""Modes without a weekly pattern use hour-of-day bins; teaching modes keep hour-of-week."""
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    """One pre-declared baseline model: an operating calendar and covariates, or neither."""
+
+    name: str
+    calendar: bool = False
+    humidity: bool = False
+
+    @property
+    def method(self) -> str:
+        parts = ["TOWT (LBNL)"]
+        if self.calendar:
+            parts.append("one TOWT per operating mode from the academic and Qatar public calendars")
+        if self.humidity:
+            parts.append("outdoor humidity ratio as a covariate")
+        return "; ".join(parts) + "; savings uncertainty per ASHRAE Guideline 14-2014 Annex B"
+
+
+CANDIDATES = (
+    Candidate("Time-of-week TOWT"),
+    Candidate("Calendar-aware TOWT", calendar=True),
+    Candidate("Calendar-aware TOWT + humidity", calendar=True, humidity=True),
+)
+"""Declared before looking at any reporting-period data; the one recorded is the candidate
+with the lowest baseline CV(RMSE) (n - p), the Guideline 14 fitness statistic."""
+
+
+def campus_modes(
+    index: pd.DatetimeIndex, scenario: Mapping[str, Any]
+) -> np.ndarray[Any, np.dtype[np.object_]]:
+    """Operating mode of each hour: ``closed``, ``break``, ``regular_term``, ``summer_term`` or
+    ``ramadan_term``, from the academic terms and Eid closures the scenario publishes and the
+    Qatar calendar (weekend, public holidays, Ramadan). No timetable or occupancy data is used."""
+    calendar = calendar_frame(index, QATAR)
+    days = np.array(pd.DatetimeIndex(index).tz_convert(QATAR.tz).date if index.tz else index.date)
+    closed = ~calendar["is_workday"].to_numpy(dtype=bool)
+    offsets = scenario.get("eid_closure_offsets", {})
+    first, last = days.min(), days.max()
+    for year in range(hijri_date(first)[0] - 1, hijri_date(last)[0] + 1):
+        islamic = islamic_year(year)
+        for which, start in (("eid_al_fitr", islamic.eid_al_fitr), ("eid_al_adha", islamic.eid_al_adha)):
+            low, high = offsets.get(which, [0, -1])
+            span = (start + dt.timedelta(days=int(low)), start + dt.timedelta(days=int(high)))
+            closed |= (days >= span[0]) & (days <= span[1])
+    term = np.full(days.size, "", dtype=object)
+    for t in scenario.get("academic_terms", []):
+        inside = (days >= _date(t["start"])) & (days <= _date(t["end"]))
+        term[inside] = "summer_term" if t.get("kind") == "summer" else "regular_term"
+    ramadan = calendar["is_ramadan"].to_numpy(dtype=bool)
+    modes = np.where(term == "", "break", term).astype(object)
+    modes[(term != "") & ramadan] = "ramadan_term"
+    modes[closed] = "closed"
+    return modes
 
 
 def _window(frame: pd.DataFrame, window: tuple[dt.date, dt.date]) -> pd.DataFrame:
@@ -79,22 +179,38 @@ def _window(frame: pd.DataFrame, window: tuple[dt.date, dt.date]) -> pd.DataFram
     return frame.loc[(days >= window[0]) & (days <= window[1])]
 
 
+def _contains(result: SavingsResult, truth: float | None) -> bool | None:
+    return None if truth is None else bool(result.ci_low <= truth <= result.ci_high)
+
+
+def _summary(result: SavingsResult, truth: float | None) -> dict[str, Any]:
+    out = result.as_properties()
+    out["baseline_meets_g14"] = bool(
+        result.cv_rmse <= HOURLY.cv_rmse_pct and abs(result.nmbe) <= HOURLY.nmbe_pct
+    )
+    if truth is not None:
+        out["true_in_interval"] = _contains(result, truth)
+        out["error_vs_truth_pct"] = round(100.0 * (result.saved_kwh / truth - 1.0), 2)
+    return out
+
+
 @dataclass(frozen=True, slots=True)
 class Verification:
     plan: MVPlan
     result: SavingsResult
-    model: TOWTFit
+    model: TOWTFit | ModalTOWTFit
     weekly: pd.DataFrame
     """Per week: actual_kwh, baseline_kwh (fitted or projected), band_kwh, period."""
     daily: pd.DataFrame
     """Per reporting day: baseline_kwh and actual_kwh (the explorer's M&V series)."""
     true_saved_kwh: float | None
+    selected: str = CANDIDATES[0].name
+    candidates: Mapping[str, SavingsResult] = field(default_factory=dict[str, SavingsResult])
+    """Every candidate baseline's result on the same data, by name (the selected one included)."""
 
     @property
     def truth_in_interval(self) -> bool | None:
-        if self.true_saved_kwh is None:
-            return None
-        return self.result.ci_low <= self.true_saved_kwh <= self.result.ci_high
+        return _contains(self.result, self.true_saved_kwh)
 
     def as_dict(self, *, simulated: bool) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -106,25 +222,32 @@ class Verification:
             "baseline_window": [d.isoformat() for d in self.plan.baseline],
             "reporting_window": [d.isoformat() for d in self.plan.reporting],
             "simulated": simulated,
-            **self.result.as_properties(),
-            "baseline_meets_g14": bool(
-                self.result.cv_rmse <= HOURLY.cv_rmse_pct and abs(self.result.nmbe) <= HOURLY.nmbe_pct
-            ),
+            **_summary(self.result, self.true_saved_kwh),
         }
+        if isinstance(self.model, ModalTOWTFit):
+            out["modes"] = {k: {"n_params": f.n_params, "bins": f.period} for k, f in self.model.fits.items()}
         if self.true_saved_kwh is not None:
             out["true_saved_kwh"] = round(self.true_saved_kwh, 1)
-            out["true_in_interval"] = self.truth_in_interval
-            out["error_vs_truth_pct"] = round(100.0 * (self.result.saved_kwh / self.true_saved_kwh - 1.0), 2)
+        out["selected_baseline"] = self.selected
+        out["selection_rule"] = "lowest baseline CV(RMSE) with n - p among the declared candidates"
+        out["candidates"] = {k: _summary(r, self.true_saved_kwh) for k, r in self.candidates.items()}
         return out
 
 
-def _frame(series: pd.DataFrame, plan: MVPlan, window: tuple[dt.date, dt.date]) -> pd.DataFrame:
-    for column in (plan.meter, plan.temperature):
+def _frame(
+    series: pd.DataFrame, plan: MVPlan, window: tuple[dt.date, dt.date], *, humidity: bool = False
+) -> pd.DataFrame:
+    needed = (plan.meter, plan.temperature, *((plan.humidity,) if humidity else ()))
+    for column in needed:
         if column not in series.columns:
             msg = f"series has no column {column!r}"
             raise KeyError(msg)
     part = _window(series, window)
-    return pd.DataFrame({"temperature_c": part[plan.temperature], "load_kwh": part[plan.meter]})
+    frame = pd.DataFrame({"temperature_c": part[plan.temperature], "load_kwh": part[plan.meter]})
+    if humidity:
+        ratio = humidity_ratio(part[plan.temperature], part[plan.humidity])
+        frame["x_humidity_ratio_g_per_kg"] = 1000.0 * np.asarray(ratio, dtype=float)
+    return frame
 
 
 def _weekly(
@@ -133,7 +256,8 @@ def _weekly(
     data = pd.DataFrame(
         {"actual_kwh": frame["load_kwh"].to_numpy(dtype=float), "baseline_kwh": prediction}, index=frame.index
     ).dropna()
-    weeks = pd.DatetimeIndex(data.index).to_period("W").start_time
+    local = pd.DatetimeIndex(data.index)
+    weeks = (local.tz_localize(None) if local.tz is not None else local).to_period("W").start_time
     grouped = data.groupby(weeks)
     sums = pd.DataFrame(grouped.sum())
     hours = grouped.size().to_numpy(dtype=int)
@@ -160,15 +284,43 @@ def verify(
     series: pd.DataFrame,
     plan: MVPlan,
     *,
+    modes: Callable[[pd.DatetimeIndex], np.ndarray[Any, np.dtype[np.object_]]] | None = None,
+    candidates: Sequence[Candidate] = CANDIDATES[:1],
     counterfactual: pd.DataFrame | None = None,
+    true_saved_kwh: float | None = None,
     confidence: float = 0.90,
 ) -> Verification:
-    """Run the Guideline 14 verification for one plan; ``counterfactual`` gives the truth."""
-    baseline, reporting = _frame(series, plan, plan.baseline), _frame(series, plan, plan.reporting)
-    result, model = verify_savings(baseline, reporting, confidence=confidence)
-    base_idx, rep_idx = pd.DatetimeIndex(baseline.index), pd.DatetimeIndex(reporting.index)
-    fitted = model.predict(base_idx, baseline["temperature_c"])
-    projected = model.predict(rep_idx, reporting["temperature_c"])
+    """Run the Guideline 14 verification for one plan.
+
+    Every candidate baseline is fitted (``modes`` is the operating calendar the calendar-aware
+    candidates need); the one recorded has the lowest baseline CV(RMSE), so the choice uses no
+    reporting-period data and no truth. The truth comes from ``counterfactual`` streams (the
+    same campus with the intervention withheld) or directly as ``true_saved_kwh``.
+    """
+    fitted_candidates: dict[
+        str, tuple[SavingsResult, TOWTFit | ModalTOWTFit, pd.DataFrame, pd.DataFrame]
+    ] = {}
+    for candidate in candidates:
+        if (candidate.calendar and modes is None) or (
+            candidate.humidity and plan.humidity not in series.columns
+        ):
+            continue
+        baseline = _frame(series, plan, plan.baseline, humidity=candidate.humidity)
+        reporting = _frame(series, plan, plan.reporting, humidity=candidate.humidity)
+        if candidate.calendar and modes is not None:
+            baseline = baseline.assign(mode=modes(pd.DatetimeIndex(baseline.index)))
+            reporting = reporting.assign(mode=modes(pd.DatetimeIndex(reporting.index)))
+        result, model = verify_savings(
+            baseline, reporting, confidence=confidence, periods=MODE_PERIODS, method=candidate.method
+        )
+        fitted_candidates[candidate.name] = (result, model, baseline, reporting)
+    if not fitted_candidates:
+        msg = "no candidate baseline could be fitted (calendar candidates need modes)"
+        raise ValueError(msg)
+    selected = min(fitted_candidates, key=lambda k: fitted_candidates[k][0].cv_rmse)
+    result, model, baseline, reporting = fitted_candidates[selected]
+    rep_idx = pd.DatetimeIndex(reporting.index)
+    fitted, projected = model.predict_frame(baseline), model.predict_frame(reporting)
     evidence = BaselineEvidence(result.cv_rmse / 100.0, result.n_baseline, result.n_params, 1, result.rho)
     before = _weekly(baseline, fitted, None).assign(period="baseline")
     after = _weekly(reporting, projected, evidence).assign(period="reporting")
@@ -177,19 +329,55 @@ def verify(
     ).dropna()
     daily = pd.DataFrame(daily_frame.groupby(pd.DatetimeIndex(daily_frame.index).date).sum()).round(2)
     daily.index.name = "day"
-    truth = None
+    truth = true_saved_kwh
     if counterfactual is not None:
         withheld = _window(counterfactual, plan.reporting)[plan.meter]
         actual = reporting["load_kwh"]
         valid = np.isfinite(projected) & actual.notna().to_numpy()
         truth = float((withheld.to_numpy(dtype=float) - actual.to_numpy(dtype=float))[valid].sum())
-    return Verification(plan, result, model, pd.concat([before, after]), daily, truth)
+    return Verification(
+        plan,
+        result,
+        model,
+        pd.concat([before, after]),
+        daily,
+        truth,
+        selected,
+        {k: v[0] for k, v in fitted_candidates.items()},
+    )
+
+
+def _rows(results: Sequence[SavingsResult], truth: float | None) -> list[str]:
+    def cells(fn: Callable[[SavingsResult], str]) -> str:
+        return " | ".join(fn(r) for r in results)
+
+    def meets(r: SavingsResult) -> str:
+        return "meets" if r.cv_rmse <= HOURLY.cv_rmse_pct and abs(r.nmbe) <= HOURLY.nmbe_pct else "fails"
+
+    rows = [
+        f"| Parameters p | {cells(lambda r: str(r.n_params))} |",
+        f"| Baseline CV(RMSE), n - p | {cells(lambda r: f'{r.cv_rmse:.1f} % ({meets(r)} G14 hourly)')} |",
+        f"| Baseline NMBE, n - p | {cells(lambda r: f'{r.nmbe:.2f} %')} |",
+        f"| Adjusted baseline, reporting period | {cells(lambda r: f'{r.baseline_kwh:,.0f} kWh')} |",
+        f"| Actual, reporting period | {cells(lambda r: f'{r.actual_kwh:,.0f} kWh')} |",
+        f"| Avoided energy | {cells(lambda r: f'**{r.saved_kwh:,.0f} kWh ({r.saved_pct:.1f} %)**')} |",
+        f"| 90 % interval | {cells(lambda r: f'{r.ci_low:,.0f} to {r.ci_high:,.0f} kWh')} |",
+        f"| FSU at 68 % (G14 asks < 50 %) | {cells(lambda r: f'{100 * r.fsu_68:.1f} %')} |",
+        f"| Residual lag-1 autocorrelation | {cells(lambda r: f'{r.rho:.2f}')} |",
+    ]
+    if truth is not None:
+
+        def against(r: SavingsResult) -> str:
+            inside = "inside" if _contains(r, truth) else "outside"
+            return f"{100 * (r.saved_kwh / truth - 1):+.1f} %, truth {inside} the interval"
+
+        rows.append(f"| Error vs true saving | {cells(against)} |")
+    return rows
 
 
 def markdown(v: Verification, *, simulated: bool) -> str:
     r, plan = v.result, v.plan
     label = "simulated" if simulated else "measured"
-    meets = r.cv_rmse <= HOURLY.cv_rmse_pct and abs(r.nmbe) <= HOURLY.nmbe_pct
     lines = [
         f"# M&V verification of {plan.intervention} ({label})",
         "",
@@ -203,34 +391,62 @@ def markdown(v: Verification, *, simulated: bool) -> str:
             "",
         ]
     lines += [
-        f"TOWT is fitted to the baseline window {plan.baseline[0]} to {plan.baseline[1]} "
-        f"({r.n_baseline} hours, p = {r.n_params}) with `{plan.temperature}` and projected over the "
-        f"reporting window {plan.reporting[0]} to {plan.reporting[1]} ({r.n_reporting} hours).",
-        "",
-        "| Quantity | Value |",
-        "|---|---:|",
-        f"| Baseline CV(RMSE) (n - p) | {r.cv_rmse:.1f} % "
-        f"({'meets' if meets else 'fails'} Guideline 14 hourly) |",
-        f"| Baseline NMBE (n - p) | {r.nmbe:.2f} % |",
-        f"| Adjusted baseline, reporting period | {r.baseline_kwh:,.0f} kWh |",
-        f"| Actual, reporting period | {r.actual_kwh:,.0f} kWh |",
-        f"| Avoided energy | **{r.saved_kwh:,.0f} kWh ({r.saved_pct:.1f} %)** |",
-        f"| {round(100 * r.confidence)} % interval | {r.ci_low:,.0f} to {r.ci_high:,.0f} kWh |",
-        f"| FSU at 68 % (Guideline 14 asks < 50 %) | {100 * r.fsu_68:.1f} % |",
-        f"| Residual lag-1 autocorrelation | {r.rho:.2f} |",
+        f"The baseline is fitted to {plan.baseline[0]} to {plan.baseline[1]} ({r.n_baseline} hours) with "
+        f"`{plan.temperature}` and projected over the reporting window {plan.reporting[0]} to "
+        f"{plan.reporting[1]} ({r.n_reporting} hours).",
     ]
     if v.true_saved_kwh is not None:
-        inside = "inside" if v.truth_in_interval else "outside"
         lines += [
-            f"| True saving (counterfactual run) | {v.true_saved_kwh:,.0f} kWh, {inside} the interval |",
+            "",
+            f"**True saving: {v.true_saved_kwh:,.0f} kWh** (the twin's counterfactual run with the "
+            "intervention "
+            "withheld, without sensor noise). Only a simulation can say this; it is what the verification is "
+            "checked against.",
+        ]
+    names = list(v.candidates) or [v.selected]
+    results = [v.candidates.get(n, r) for n in names]
+    if len(names) > 1:
+        modal = next((m for m in [v.model] if isinstance(m, ModalTOWTFit)), None)
+        modes = ", ".join(f"`{k}`" for k in modal.fits) if modal else "closed, break and term modes"
+        lines += [
+            "",
+            "The candidate baselines were declared before the reporting period was looked at. *Time-of-week "
+            "TOWT* is the LBNL model as published (168 hour-of-week bins, piecewise dry-bulb temperature). A "
+            "lecture hall follows the academic calendar more than the week, so *calendar-aware TOWT* fits "
+            "one "
+            f"TOWT per operating mode ({modes}), each hour's mode taken from the published academic terms, "
+            "the "
+            "Eid closures and the Qatar public calendar (weekend, public holidays, Ramadan); no timetable, "
+            "occupancy count or simulator internals are used. Doha's humid summers add a latent cooling load "
+            "that dry-bulb temperature does not see, so the third candidate adds outdoor humidity ratio as a "
+            f"covariate. **Recorded: {v.selected}**, the lowest baseline CV(RMSE).",
+        ]
+    header = " | ".join(f"{n}{' (recorded)' if n == v.selected and len(names) > 1 else ''}" for n in names)
+    lines += [
+        "",
+        f"| Quantity | {header} |",
+        "|---|" + "---:|" * len(names),
+        *_rows(results, v.true_saved_kwh),
+    ]
+    if r.cv_rmse > HOURLY.cv_rmse_pct or abs(r.nmbe) > HOURLY.nmbe_pct:
+        lines += [
+            "",
+            "**The recorded baseline does not meet the Guideline 14 hourly limits** (CV(RMSE) "
+            f"{r.cv_rmse:.1f} % "
+            f"against {HOURLY.cv_rmse_pct:.0f} %). Under Guideline 14 this saving is not a compliant "
+            "whole-building result; the remaining scatter is class-by-class variation that no "
+            "schedule-and-weather "
+            "model sees. The Outcome records this (`baseline_meets_g14: false`).",
         ]
     lines += [
         "",
         f"![Weekly baseline and actual for {plan.meter}](campus_{plan.intervention}.svg)",
         "",
         "The interval uses the Guideline 14 fractional-savings-uncertainty formula with the "
-        "autocorrelation correction (effective sample size n(1 - rho)/(1 + rho)); it covers model "
-        "uncertainty of the baseline, not meter error.",
+        "autocorrelation correction (effective sample size n(1 - rho)/(1 + rho)). It covers the scatter of "
+        "the baseline model, not a baseline that is systematically wrong in the reporting period, and not "
+        "meter error: an interval that misses the truth is evidence of bias, which is why the fit is checked "
+        "against the Guideline 14 limits first.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -272,7 +488,7 @@ def chart(v: Verification, *, simulated: bool) -> str:
         size=15,
         weight="600",
     )
-    svg.legend(left, 44, [("s1", "Actual"), ("s2", "TOWT baseline (fitted, then projected)")], kind="line")
+    svg.legend(left, 44, [("s1", "Actual"), ("s2", f"Baseline: {v.selected}, with 90 % band")], kind="line")
     for tick, ty in zip(ticks, y(np.asarray(ticks)), strict=True):
         svg.line(left, ty, width - right, ty, "grid")
         svg.text(left - 8, ty + 4, f"{tick:,.0f}", cls="muted", size=11, anchor="end")

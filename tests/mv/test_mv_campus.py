@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
-from barid.mv.campus import chart, markdown, plan_from_scenario, read_series, verify
+from barid.mv.campus import CANDIDATES, campus_modes, chart, markdown, plan_from_scenario, read_series, verify
 from barid.mv.cli import app
 from barid.store import open_store
 
@@ -70,7 +72,7 @@ def test_cli_records_the_outcome(campus: tuple[Path, Path, Path], tmp_path: Path
     db.execute("CREATE (:Intervention {id: 'I9', action: 'standby', status: 'applied'})").consume()
     db.close()
     out = tmp_path / "reports"
-    args = ["verify", "--store", str(store), "--intervention", "I9", "--series", str(series)]
+    args = ["verify", "--intervention", "I9", "--store", str(store), "--series", str(series)]
     args += ["--counterfactual", str(counterfactual), "--scenario", str(scenario), "--out", str(out)]
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
@@ -90,3 +92,33 @@ def test_cli_records_the_outcome(campus: tuple[Path, Path, Path], tmp_path: Path
         app, [*args[:5], "--series", str(tmp_path / "none.parquet"), "--scenario", str(scenario)]
     )
     assert missing.exit_code == 1
+
+
+def test_campus_modes_follow_the_gulf_calendar() -> None:
+    scenario = {
+        "academic_terms": [
+            {"start": "2025-01-12", "end": "2025-05-22", "kind": "regular"},
+            {"start": "2025-06-01", "end": "2025-07-24", "kind": "summer"},
+        ],
+        "eid_closure_offsets": {"eid_al_fitr": [-2, 5]},
+    }
+    days = ["2025-01-05", "2025-01-13", "2025-01-17", "2025-03-04", "2025-03-28", "2025-04-03", "2025-06-02"]
+    index = pd.DatetimeIndex([f"{d} 10:00" for d in days]).tz_localize("Asia/Qatar")
+    modes = list(campus_modes(index, scenario))
+    # Sunday break, Monday in term, Friday weekend, Ramadan in term, Eid closure (Fitr 30 Mar 2025, -2 days),
+    # still closed on day +4, summer term.
+    assert modes == ["break", "regular_term", "closed", "ramadan_term", "closed", "closed", "summer_term"]
+
+
+def test_candidates_are_selected_by_baseline_fit(campus: tuple[Path, Path, Path]) -> None:
+    scenario, series, _ = campus
+    plan = plan_from_scenario(scenario, "I9")
+
+    def modes(index: pd.DatetimeIndex) -> np.ndarray[Any, np.dtype[np.object_]]:
+        return np.where(index.day_of_week < 5, "weekday", "closed").astype(object)
+
+    v = verify(read_series(series), plan, modes=modes, candidates=CANDIDATES)
+    assert set(v.candidates) == {"Time-of-week TOWT", "Calendar-aware TOWT"}  # no humidity stream
+    assert v.selected == min(v.candidates, key=lambda k: v.candidates[k].cv_rmse)
+    assert v.as_dict(simulated=True)["selected_baseline"] == v.selected
+    assert "(recorded)" in markdown(v, simulated=True)
