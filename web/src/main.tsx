@@ -16,6 +16,7 @@ const Overview = lazy(() => import("@/views/overview"));
 const Topology = lazy(() => import("@/views/topology"));
 const Faults = lazy(() => import("@/views/faults"));
 const Savings = lazy(() => import("@/views/savings"));
+const Console = lazy(() => import("@/views/console"));
 
 const router = createHashRouter([
   {
@@ -27,6 +28,7 @@ const router = createHashRouter([
       { path: "topology", element: <Topology /> },
       { path: "faults", element: <Faults /> },
       { path: "savings", element: <Savings /> },
+      { path: "console", element: <Console /> },
       { path: "*", element: <NotFound /> },
     ],
   },
