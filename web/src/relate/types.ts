@@ -161,4 +161,6 @@ export interface EngineInfo {
   loadMs: number;
   totalMs: number;
   engine: string;
+  /** Why browser storage was not used, when the store fell back to memory. */
+  fallbackReason: string | null;
 }

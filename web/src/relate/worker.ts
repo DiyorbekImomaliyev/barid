@@ -92,11 +92,21 @@ function matches(db: RelateDb, manifest: Manifest): boolean {
   return counts.nodes === manifest.counts.nodes && counts.relationships === manifest.counts.relationships;
 }
 
+/** The store from an earlier visit, opened read-only, or null on a first visit. */
+async function openExisting(name: string): Promise<RelateDb | null> {
+  try {
+    return await RelateDb.open(name, true);
+  } catch (err) {
+    if (isWasmTrap(err)) throw err;
+    return null;
+  }
+}
+
 async function openDurable(id: number, manifest: Manifest, base: string): Promise<{ db: RelateDb; restored: boolean; loadMs: number }> {
   const name = `opfs://${storeName(manifest)}`;
-  const existing = await RelateDb.open(name, true);
-  if (matches(existing, manifest)) return { db: existing, restored: true, loadMs: 0 };
-  existing.free();
+  const existing = await openExisting(name);
+  if (existing && matches(existing, manifest)) return { db: existing, restored: true, loadMs: 0 };
+  existing?.free();
 
   const graph = await fetchGraph(id, manifest, base);
   const writable = await RelateDb.open(name);
@@ -139,20 +149,20 @@ async function open(id: number, manifest: Manifest, base: string): Promise<Engin
   ready ??= init({ module_or_path: wasmUrl });
   await ready;
 
-  let info: Pick<EngineInfo, "mode" | "restored" | "loadMs">;
+  let info: Pick<EngineInfo, "mode" | "restored" | "loadMs" | "fallbackReason">;
   try {
     const durable = await openDurable(id, manifest, base);
     engine = new Engine(durable.db, "opfs");
-    info = { mode: "opfs", restored: durable.restored, loadMs: durable.loadMs };
+    info = { mode: "opfs", restored: durable.restored, loadMs: durable.loadMs, fallbackReason: null };
   } catch (err) {
     if (isWasmTrap(err)) throw err;
+    const reason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    console.warn(`Barid: browser storage (OPFS) unavailable, using an in-memory store. ${reason}`);
     const memory = await openMemory(id, manifest, base);
     engine = memory.engine;
-    info = { mode: "memory", restored: false, loadMs: memory.loadMs };
+    info = { mode: "memory", restored: false, loadMs: memory.loadMs, fallbackReason: reason };
   }
 
-  const components = engine.query("CALL dbms.components() YIELD name, versions RETURN name, versions[0] AS version LIMIT 1");
-  const component = components.rows[0];
   const counts = engine.query("MATCH (n) WITH count(n) AS nodes OPTIONAL MATCH ()-[r]->() RETURN nodes, count(r) AS relationships").rows[0];
   progress(id, "ready", 1, 1);
   return {
@@ -160,7 +170,7 @@ async function open(id: number, manifest: Manifest, base: string): Promise<Engin
     nodes: Number(counts?.nodes ?? 0),
     relationships: Number(counts?.relationships ?? 0),
     totalMs: performance.now() - started,
-    engine: typeof component?.name === "string" ? `${component.name} ${typeof component.version === "string" ? component.version : ""}`.trim() : "Relate",
+    engine: `Relate ${__RELATE_WASM_VERSION__}`,
   };
 }
 

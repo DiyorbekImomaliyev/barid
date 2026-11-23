@@ -35,6 +35,7 @@ export function Shell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const main = useRef<HTMLElement>(null);
+  const { status } = useDataset();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -60,7 +61,7 @@ export function Shell() {
       >
         Skip to content
       </button>
-      <div className="md:grid md:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="md:grid md:grid-cols-[232px_minmax(0,1fr)]" data-engine={status}>
         <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border bg-surface md:flex">
           <Link to="/" className="mx-3 mt-3.5 mb-3 rounded-md px-1 py-1" aria-label="Barid overview">
             <Wordmark />
@@ -227,7 +228,7 @@ function EngineDot() {
 }
 
 function EngineStatus() {
-  const { status, info, manifest, progress } = useDataset();
+  const { status, info, progress } = useDataset();
   return (
     <div className="rounded-md border border-border bg-surface-2/50 p-3 text-xs" aria-live="polite">
       <div className="flex items-center gap-2 font-medium text-fg">
@@ -236,7 +237,7 @@ function EngineStatus() {
       </div>
       <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-fg-3">
         <dt>Engine</dt>
-        <dd className="truncate text-fg-2">{info?.engine ?? `Relate ${manifest?.versions.relate ?? ""}`.trim()} · WASM</dd>
+        <dd className="truncate text-fg-2">{info?.engine ?? `Relate ${__RELATE_WASM_VERSION__}`} · WASM</dd>
         <dt>Store</dt>
         <dd className="truncate text-fg-2">
           {info ? (
@@ -244,7 +245,7 @@ function EngineStatus() {
               content={
                 info.mode === "opfs"
                   ? "Loaded into browser storage (OPFS), then reopened read-only: the engine itself refuses writes."
-                  : "This browser has no OPFS, so the store is in memory behind a read-only guard; any write reloads it."
+                  : `Browser storage (OPFS) was not usable, so the store is in memory behind a read-only guard; any write reloads it.${info.fallbackReason ? ` (${info.fallbackReason})` : ""}`
               }
             >
               <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2">

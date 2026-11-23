@@ -1,15 +1,21 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from "node:fs";
 import { fileURLToPath, URL } from "node:url";
 
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
+  dependencies: Record<string, string>;
+};
+
 // A relative base serves the same build from a GitHub Pages project path, a custom domain
 // or `vite preview`; routes live in the URL hash, so no server rewrites are needed.
 export default defineConfig({
   base: process.env.BARID_BASE ?? "./",
   plugins: [react(), tailwindcss()],
+  define: { __RELATE_WASM_VERSION__: JSON.stringify(pkg.dependencies["@relate/relate-wasm"]) },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
