@@ -50,6 +50,12 @@ def export(
     simulated: Annotated[
         bool | None, typer.Option("--simulated/--measured", help="Override the store's simulated flag.")
     ] = None,
+    source: Annotated[
+        str | None, typer.Option(help="Provenance shown in the explorer (default: the Site's source).")
+    ] = None,
+    licence: Annotated[
+        str | None, typer.Option(help="Licence shown in the explorer (default: the Site's licence).")
+    ] = None,
     sample: Annotated[
         bool, typer.Option("--sample", help="Build and export the small simulated sample campus instead.")
     ] = False,
@@ -62,6 +68,8 @@ def export(
         mv_series=mv_series,
         simulated=simulated,
         title=title,
+        source=source,
+        licence=licence,
         sample=sample,
     )
     try:

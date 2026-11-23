@@ -178,6 +178,17 @@ def test_ids_must_be_unique_strings(tmp_path: Path) -> None:
         export_connection(db, tmp_path / "o", dataset_id="o", source_name="mem", options=ExportOptions())
 
 
+def test_site_provenance_text_is_the_source(tmp_path: Path) -> None:
+    db = open_store(":memory:")
+    merge_nodes(db, Label.SITE, [{"id": "S", "name": "Campus", "provenance": "Authored by Barid."}])
+    manifest = export_connection(
+        db, tmp_path / "o", dataset_id="o", source_name="mem", options=ExportOptions()
+    )
+    provenance = manifest["provenance"]
+    assert provenance["source"] == "Authored by Barid."
+    assert provenance["licence"] == "unspecified"
+
+
 def _typed_set(variable: str, types: dict[str, Any]) -> str:
     """The SET clause web/src/relate/loader.ts builds; kept in step with it."""
     parts = [

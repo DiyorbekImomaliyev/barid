@@ -43,7 +43,8 @@ _SCHEMA_FILES = ("graph_type.cypher", "schema.cypher")
 
 _STORE_FLAGS = (
     f"MATCH (n) WHERE n:`{Label.SITE}` OR n:`{Label.BUILDING}` "
-    "RETURN n.name AS name, n.simulated AS simulated, n.source AS source, n.licence AS licence, "
+    "RETURN n.name AS name, n.simulated AS simulated, coalesce(n.source, n.provenance) AS source, "
+    "n.licence AS licence, "
     f"n:`{Label.SITE}` AS is_site ORDER BY is_site DESC, n.id LIMIT 100"
 )
 
