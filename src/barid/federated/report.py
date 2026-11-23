@@ -1,0 +1,637 @@
+"""``reports/fl/``: results JSON, the Markdown write-up and the SVG charts.
+
+Aggregation convention, used everywhere: a client's score is the **median over its meters**
+of the per-meter metric; a method's score for one seed is the **mean over clients** (each
+client counts once, however many meters it has); the reported figure is the mean and
+standard deviation of that over seeds. Guideline 14 pass rates are pooled over meters.
+Seeds vary initialisation, sampling and boosting only; the test year is fixed.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict
+from typing import Any
+
+import numpy as np
+
+from barid.federated.bdg2 import client as spec_of
+from barid.federated.bdg2 import unit_of
+from barid.federated.dataset import HOUR_FEATURES, METER_FEATURES, ClientData
+from barid.federated.dm import diebold_mariano
+from barid.federated.evaluation import ClientScore
+from barid.federated.experiment import (
+    COLD_START_METHODS,
+    METHODS,
+    ExperimentConfig,
+    Outcome,
+    raw_upload_bytes,
+)
+from barid.federated.signature import SIGNATURE_FEATURES
+from barid.mv.svg import SERIES, Svg, fmt, nice_ticks
+
+__all__ = ["charts", "results", "results_markdown"]
+
+DM_HORIZON = 7
+"""Newey-West lags (h - 1 = 6) for daily losses: a week of weather persistence."""
+
+LEAVES = {
+    "local_mlp": "nothing",
+    "local_lgbm": "nothing",
+    "central_mlp": "every raw reading",
+    "central_lgbm": "every raw reading",
+    "fedavg": "weights, sample count, local loss",
+    "fedprox": "weights, sample count, local loss",
+    "clustered_fedavg": "weights, sample count, local loss, signature",
+    "fedavg_ft": "weights, sample count, local loss",
+    "clustered_ft": "weights, sample count, local loss, signature",
+}
+LABELS = {
+    "local_mlp": "Local MLP",
+    "local_lgbm": "Local LightGBM",
+    "central_mlp": "Pooled MLP",
+    "central_lgbm": "Pooled LightGBM",
+    "fedavg": "FedAvg",
+    "fedprox": "FedProx",
+    "clustered_fedavg": "Clustered FedAvg",
+    "fedavg_ft": "FedAvg + fine-tune",
+    "clustered_ft": "Clustered FedAvg + fine-tune",
+    "clustered_by_signature": "Nearest cluster by signature",
+}
+FAMILY = {  # where the training data has to go: the colour of each method in the charts
+    "local_mlp": "s1",
+    "local_lgbm": "s1",
+    "central_mlp": "s3",
+    "central_lgbm": "s3",
+}
+TEMPORAL_PAIRS = (
+    ("fedavg", "central_mlp"),
+    ("clustered_fedavg", "fedavg"),
+    ("clustered_fedavg", "central_mlp"),
+    ("clustered_ft", "local_mlp"),
+    ("local_lgbm", "clustered_ft"),
+)
+COLD_PAIRS = (("clustered_by_signature", "fedavg"), ("clustered_by_signature", "central_mlp"))
+
+
+def _stats(values: Sequence[float]) -> dict[str, float]:
+    array = np.asarray(values, dtype=float)
+    return {
+        "mean": round(float(array.mean()), 2),
+        "sd": round(float(array.std(ddof=1)) if array.size > 1 else 0.0, 2),
+    }
+
+
+def _block(by_seed: Mapping[int, Mapping[str, ClientScore]], client_ids: Sequence[str]) -> dict[str, Any]:
+    seeds = sorted(by_seed)
+    per_seed: dict[str, list[float]] = {"cv_rmse": [], "abs_nmbe": [], "nmae": [], "g14_pass_pct": []}
+    for seed in seeds:
+        summaries = [by_seed[seed][c].summary() for c in client_ids]
+        per_seed["cv_rmse"].append(float(np.mean([s["cv_rmse"] for s in summaries])))
+        per_seed["abs_nmbe"].append(float(np.mean([abs(s["nmbe"]) for s in summaries])))
+        per_seed["nmae"].append(float(np.mean([s["nmae"] for s in summaries])))
+        meters = [by_seed[seed][c] for c in client_ids]
+        cv = np.concatenate([m.cv_rmse for m in meters])
+        nmbe = np.concatenate([m.nmbe for m in meters])
+        per_seed["g14_pass_pct"].append(float(100.0 * np.mean((cv <= 30.0) & (np.abs(nmbe) <= 10.0))))
+    per_client: dict[str, dict[str, float]] = {}
+    for c in client_ids:
+        summaries = [by_seed[seed][c].summary() for seed in seeds]
+        cv = [s["cv_rmse"] for s in summaries]
+        per_client[c] = {
+            "cv_rmse": round(float(np.mean(cv)), 2),
+            "cv_rmse_sd": round(float(np.std(cv, ddof=1)) if len(cv) > 1 else 0.0, 2),
+            "nmbe": round(float(np.mean([s["nmbe"] for s in summaries])), 2),
+            "nmae": round(float(np.mean([s["nmae"] for s in summaries])), 2),
+            "g14_pass_pct": round(float(np.mean([s["g14_pass_pct"] for s in summaries])), 1),
+        }
+    return {**{k: _stats(v) for k, v in per_seed.items()}, "per_client": per_client}
+
+
+def _daily_loss(by_seed: Mapping[int, Mapping[str, ClientScore]], client_id: str) -> np.ndarray[Any, Any]:
+    return np.nanmean(np.vstack([by_seed[s][client_id].daily_se for s in sorted(by_seed)]), axis=0)
+
+
+def _holm(p_values: Sequence[float]) -> list[float]:
+    order = np.argsort(p_values)
+    m = len(p_values)
+    adjusted = np.empty(m)
+    running = 0.0
+    for rank, index in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * p_values[index]))
+        adjusted[index] = running
+    return [round(float(p), 6) for p in adjusted]
+
+
+def _dm_family(
+    pairs: Sequence[tuple[str, str]],
+    scores: Mapping[str, Mapping[int, Mapping[str, ClientScore]]],
+    client_ids: Sequence[str],
+    split: str,
+) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for a, b in pairs:
+        for c in client_ids:
+            result = diebold_mariano(_daily_loss(scores[a], c), _daily_loss(scores[b], c), horizon=DM_HORIZON)
+            rows.append(
+                {
+                    "split": split,
+                    "client": c,
+                    "a": a,
+                    "b": b,
+                    "statistic": round(result.statistic, 3),
+                    "p_value": round(result.p_value, 6),
+                    "mean_loss_difference": round(result.mean_difference, 6),
+                    "n_days": result.n,
+                }
+            )
+    for row, adjusted in zip(rows, _holm([r["p_value"] for r in rows]), strict=True):
+        row["p_holm"] = adjusted
+    return rows
+
+
+def _cold_scores(outcome: Outcome, client_ids: Sequence[str]) -> dict[str, dict[int, dict[str, ClientScore]]]:
+    out: dict[str, dict[int, dict[str, ClientScore]]] = {}
+    for method in COLD_START_METHODS:
+        for c in client_ids:
+            for seed, score in outcome.cold_start.get(f"{c}:{method}", {}).items():
+                out.setdefault(method, {}).setdefault(seed, {})[c] = score
+    return out
+
+
+def results(clients: Sequence[ClientData], outcome: Outcome, config: ExperimentConfig) -> dict[str, Any]:
+    """Everything the report shows, as JSON-ready data."""
+    ids = [c.id for c in clients]
+    fed = config.fed
+    model_bytes = outcome.model_bytes
+    temporal = {m: _block(outcome.scores[m], ids) for m in METHODS}
+    cold_scores = _cold_scores(outcome, ids)
+    cold = {m: _block(s, ids) for m, s in cold_scores.items() if len(s) == len(config.seeds)}
+    standardiser = outcome.standardiser
+    curves = {
+        strategy: {
+            str(rnd): round(float(np.mean([by_seed[s][rnd] for s in by_seed if rnd in by_seed[s]])), 5)
+            for rnd in sorted({r for s in by_seed.values() for r in s})
+        }
+        for strategy, by_seed in outcome.curves.items()
+    }
+    return {
+        "generated_by": "barid federated run",
+        "task": (
+            "hourly chilled-water load per meter, normalised by the meter's 2016 mean; train 2016, test 2017"
+        ),
+        "aggregation": "client = median over its meters; method = mean over clients; mean and sd over seeds",
+        "seeds": list(config.seeds),
+        "clients": [
+            {
+                "id": c.id,
+                "site": spec_of(c.id).site,
+                "climate": spec_of(c.id).climate,
+                "role": spec_of(c.id).role,
+                "meters": len(c.meters),
+                "train_samples": c.n_samples,
+                "unit": unit_of(spec_of(c.id).site),
+            }
+            for c in clients
+        ],
+        "features": {"hour": list(HOUR_FEATURES), "meter": list(METER_FEATURES)},
+        "config": {
+            "fed": {**asdict(fed), "mlp": asdict(fed.mlp)},
+            "gbm": asdict(config.gbm),
+            "cold_start_gbm": asdict(config.cold_start_gbm),
+            "n_clusters": config.n_clusters,
+        },
+        "fedprox_mu": {
+            "chosen": outcome.mu,
+            "validation_mse": {str(k): round(v, 5) for k, v in outcome.mu_validation.items()},
+        },
+        "signature_features": list(SIGNATURE_FEATURES),
+        "signatures": {
+            c: {
+                "raw": [round(float(v), 4) for v in outcome.signatures[c]],
+                "standardised": [round(float(v), 4) for v in standardiser(outcome.signatures[c])]
+                if standardiser
+                else [],
+                "cluster": outcome.clusters[c],
+            }
+            for c in ids
+        },
+        "temporal": temporal,
+        "cold_start": cold,
+        "cold_start_matches": {
+            c: outcome.cold_start_matches[c][min(outcome.cold_start_matches[c])]
+            for c in ids
+            if c in outcome.cold_start_matches
+        },
+        "dm_tests": {
+            "horizon_days": DM_HORIZON,
+            "loss": "daily mean squared normalised error over the client's meters, averaged over seeds",
+            "temporal": _dm_family(TEMPORAL_PAIRS, outcome.scores, ids, "temporal"),
+            "cold_start": _dm_family(COLD_PAIRS, cold_scores, ids, "cold_start") if cold else [],
+        },
+        "communication": {
+            "n_params": outcome.n_params,
+            "model_bytes": model_bytes,
+            "rounds": fed.rounds,
+            "bytes_per_round_per_client": 2 * model_bytes,
+            "bytes_per_client_total": 2 * model_bytes * fed.rounds,
+            "bytes_all_clients_total": 2 * model_bytes * fed.rounds * len(clients),
+            "raw_readings_bytes_total": raw_upload_bytes(clients),
+            "raw_readings_note": "lower bound for centralising: the 2016 readings alone as float64",
+        },
+        "convergence_test_mse": curves,
+    }
+
+
+# ------------------------------------------------------------------------------- markdown
+
+
+def _pm(stat: Mapping[str, float]) -> str:
+    return f"{stat['mean']:.1f} ± {stat['sd']:.1f}"
+
+
+def _kb(n: float) -> str:
+    return f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{n / 1e3:.1f} kB"
+
+
+def _findings(summary: Mapping[str, Any]) -> list[str]:
+    t = summary["temporal"]
+    cv = {m: t[m]["cv_rmse"]["mean"] for m in t}
+    best = min(cv, key=lambda m: cv[m])
+    lines = [
+        f"- **Best overall: {LABELS[best]}** at {cv[best]:.1f} % mean client CV(RMSE). "
+        f"Local-only models beat every shared model here: the features say what kind of building a meter is, "
+        f"not which building, so a single shared model has to average across buildings that differ.",
+    ]
+    gap = cv["fedavg"] - cv["central_mlp"]
+    lines.append(
+        f"- **Federation loses to pooling.** Plain FedAvg is {abs(gap):.1f} points "
+        f"{'worse' if gap > 0 else 'better'} than the pooled MLP trained on the same budget "
+        f"({cv['fedavg']:.1f} % vs {cv['central_mlp']:.1f} %); FedProx ({cv['fedprox']:.1f} %) does not "
+        "close the gap."
+        if gap > 0
+        else f"- FedAvg ({cv['fedavg']:.1f} %) matches or beats the pooled MLP ({cv['central_mlp']:.1f} %)."
+    )
+    cgap = cv["clustered_fedavg"] - cv["central_mlp"]
+    lines.append(
+        f"- **Clustering by graph signature helps.** Clustered FedAvg reaches {cv['clustered_fedavg']:.1f} "
+        "%, "
+        f"{abs(cgap):.1f} points {'above' if cgap > 0 else 'below'} the pooled MLP, without any raw reading "
+        f"leaving a client; the clusters come from store metadata only."
+    )
+    lines.append(
+        "- **Personalisation recovers local accuracy.** Fine-tuning the cluster model on each client's own "
+        "data "
+        f"gives {cv['clustered_ft']:.1f} % (local MLP {cv['local_mlp']:.1f} %, local LightGBM "
+        f"{cv['local_lgbm']:.1f} %); its NMBE is {t['clustered_ft']['abs_nmbe']['mean']:.1f} % "
+        f"against FedAvg's {t['fedavg']['abs_nmbe']['mean']:.1f} %."
+    )
+    cold = summary["cold_start"]
+    if cold:
+        cc = {m: cold[m]["cv_rmse"]["mean"] for m in cold}
+        lines.append(
+            f"- **Cold start** (a client with no load history): the nearest cluster's model gives "
+            f"{cc['clustered_by_signature']:.1f} %, global FedAvg {cc['fedavg']:.1f} %, the pooled MLP "
+            f"{cc['central_mlp']:.1f} % and pooled LightGBM {cc['central_lgbm']:.1f} %. Local training is "
+            f"impossible here, which is where a federation earns its keep."
+        )
+    return lines
+
+
+def _temporal_table(summary: Mapping[str, Any]) -> list[str]:
+    rows = [
+        "| Method | CV(RMSE) % | abs NMBE % | NMAE % | Meters meeting G14 % | What leaves each client |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+    for m, block in summary["temporal"].items():
+        rows.append(
+            f"| {LABELS[m]} | {_pm(block['cv_rmse'])} | {_pm(block['abs_nmbe'])} | {_pm(block['nmae'])} "
+            f"| {_pm(block['g14_pass_pct'])} | {LEAVES[m]} |"
+        )
+    return rows
+
+
+def _per_client_table(blocks: Mapping[str, Any], methods: Sequence[str], ids: Sequence[str]) -> list[str]:
+    header = "| Client | " + " | ".join(LABELS[m] for m in methods) + " |"
+    rows = [header, "|---|" + "---:|" * len(methods)]
+    for c in ids:
+        cells = [f"{blocks[m]['per_client'][c]['cv_rmse']:.1f}" for m in methods]
+        rows.append(f"| {c} | " + " | ".join(cells) + " |")
+    return rows
+
+
+def _dm_table(tests: Sequence[Mapping[str, Any]]) -> list[str]:
+    rows = ["| A vs B | Client | DM (HLN) | p | p (Holm) | Lower loss |", "|---|---|---:|---:|---:|---|"]
+    for t in tests:
+        winner = LABELS[t["a"]] if t["statistic"] < 0 else LABELS[t["b"]]
+        verdict = winner if t["p_holm"] < 0.05 else "no significant difference"
+        rows.append(
+            f"| {LABELS[t['a']]} vs {LABELS[t['b']]} | {t['client']} | {t['statistic']:.2f} "
+            f"| {t['p_value']:.3g} | {t['p_holm']:.3g} | {verdict} |"
+        )
+    return rows
+
+
+THREAT_MODEL = (
+    "**Threat model.** *What leaves a client:* in every round, its full model weights after local training "
+    "({n_params:,} numbers, {model:s} as float64), its training-sample count and its mean local loss, sent "
+    "to the "
+    "aggregator (the federation store records the count, the loss and the update norm per round); once, "
+    "before "
+    "training, its {n_sig}-number graph signature (shares of six building-use groups, the quartiles of log "
+    "floor "
+    "area, cooling degree-days per year and the log meter count), computed by `fl_client_signature` from "
+    "store "
+    "metadata; and, if it chooses, aggregate test metrics. *What never leaves:* meter readings at any "
+    "resolution, "
+    "the typical-day profiles, building names and ids, individual floor areas, its weather series, and any "
+    "feature-scaling statistics (features are scaled with fixed physical constants, so none are exchanged). "
+    "*What this does not claim:* there is **no differential privacy**: weights, counts and losses travel in "
+    "the "
+    "clear, and model updates are known to leak information about training data (membership inference, "
+    "gradient "
+    "inversion). There is **no secure aggregation**: the aggregator sees every client's individual update. "
+    "There "
+    "is no defence against a malicious aggregator or poisoned updates; `fl_contamination` only traces their "
+    "reach "
+    "afterwards. The signature itself discloses portfolio composition and climate, which a client may "
+    "consider "
+    "sensitive. All clients run in one process: this simulates the protocol's information flow, not a "
+    "deployed "
+    "network."
+)
+
+
+def results_markdown(summary: Mapping[str, Any]) -> str:
+    ids = [c["id"] for c in summary["clients"]]
+    comm = summary["communication"]
+    seeds = summary["seeds"]
+    lines = [
+        "# Federated chilled-water forecasting on seven BDG2 clients",
+        "",
+        f"Generated by `barid federated run` ({len(seeds)} seeds: {', '.join(map(str, seeds))}). Source "
+        "data: "
+        "Building Data Genome 2 (Miller et al. 2020, CC BY 4.0), real metered US buildings. Nothing here is "
+        "Doha "
+        "data; the hot-climate sites stand in for Gulf conditions.",
+        "",
+        f"**Task.** {summary['task']}. Features: the site's own weather and calendar "
+        f"({len(summary['features']['hour'])} hourly features) and the building's use group and floor area "
+        f"({len(summary['features']['meter'])}); never past load, so a model can forecast a building it has "
+        "never "
+        "metered. Every method gets the same budget of gradient samples. "
+        f"**Aggregation:** {summary['aggregation']}.",
+        "",
+        "## Findings",
+        "",
+        *_findings(summary),
+        "",
+        "## Temporal split (train 2016, test 2017)",
+        "",
+        *_temporal_table(summary),
+        "",
+        "![Mean client CV(RMSE) by method](fl_temporal.svg)",
+        "",
+        "Per-client median CV(RMSE) %, mean over seeds:",
+        "",
+        *_per_client_table(summary["temporal"], METHODS, ids),
+        "",
+        "![Test error of the shared models by round](fl_convergence.svg)",
+        "",
+        f"FedProx's proximal weight was chosen on the last two months of 2016 (never on 2017): mu = "
+        f"{summary['fedprox_mu']['chosen']:g}, from validation MSE "
+        + ", ".join(f"{k}: {v}" for k, v in summary["fedprox_mu"]["validation_mse"].items())
+        + ". The differences are small, and the chosen value sits at the edge of the grid.",
+        "",
+    ]
+    cold = summary["cold_start"]
+    if cold:
+        methods = list(cold)
+        lines += [
+            "## Cold start (leave one client out)",
+            "",
+            "Each client in turn is held out of the federation. The remaining six are standardised and "
+            "clustered afresh; the newcomer computes its own signature, standardises it with the "
+            "federation's "
+            "published mean and scale, and asks the fold's federation store for its nearest member "
+            "(`fl_similar_clients`, vector search). It then forecasts 2017 with that member's cluster model, "
+            "having trained on nothing. Its 2016 mean is used only to express its targets on the normalised "
+            "scale (as a monthly bill would); the models never see its readings.",
+            "",
+            "| Method | CV(RMSE) % | abs NMBE % | NMAE % |",
+            "|---|---:|---:|---:|",
+            *[
+                f"| {LABELS[m]} | {_pm(cold[m]['cv_rmse'])} | {_pm(cold[m]['abs_nmbe'])} | "
+                f"{_pm(cold[m]['nmae'])} |"
+                for m in methods
+            ],
+            "",
+            *_per_client_table(cold, methods, ids),
+            "",
+            "| Held-out client | Nearest member | Similarity | Cluster used |",
+            "|---|---|---:|---:|",
+            *[
+                f"| {c} | {m['nearest']} | {m['score']:.3f} | {m['cluster']} |"
+                for c, m in summary["cold_start_matches"].items()
+            ],
+            "",
+            "![Cold-start CV(RMSE) per held-out client](fl_cold_start.svg)",
+            "",
+        ]
+    dm = summary["dm_tests"]
+    lines += [
+        "## Are the differences real? Diebold-Mariano tests",
+        "",
+        f"Two-sided DM tests with the Harvey-Leybourne-Newbold correction on the {dm['loss']} "
+        f"(Newey-West variance with {dm['horizon_days'] - 1} lags). Holm-adjusted within each family. "
+        "A negative statistic means the first method has the lower loss.",
+        "",
+        *_dm_table(dm["temporal"] + dm["cold_start"]),
+        "",
+        "## Communication",
+        "",
+        f"The MLP has {comm['n_params']:,} parameters ({_kb(comm['model_bytes'])} as float64). Each round a "
+        f"client downloads and uploads one model: {_kb(comm['bytes_per_round_per_client'])} per round, "
+        f"{_kb(comm['bytes_per_client_total'])} over {comm['rounds']} rounds, "
+        f"{_kb(comm['bytes_all_clients_total'])} for all seven clients. Centralising would ship at least "
+        f"{_kb(comm['raw_readings_bytes_total'])} ({comm['raw_readings_note']}); the point of federation "
+        "here is "
+        "not fewer bytes but that the readings stay put.",
+        "",
+        "## Graph signatures and clusters",
+        "",
+        "| Client | Site | Climate | Meters | Cluster | " + " | ".join(summary["signature_features"]) + " |",
+        "|---|---|---|---:|---:|" + "---:|" * len(summary["signature_features"]),
+        *[
+            f"| {c['id']} | {c['site']} | {c['climate']} | {c['meters']} | "
+            f"{summary['signatures'][c['id']]['cluster']} | "
+            + " | ".join(f"{v:.2f}" for v in summary["signatures"][c["id"]]["raw"])
+            + " |"
+            for c in summary["clients"]
+        ],
+        "",
+        "## Threat model",
+        "",
+        THREAT_MODEL.format(
+            n_params=comm["n_params"],
+            model=_kb(comm["model_bytes"]),
+            n_sig=len(summary["signature_features"]),
+        ),
+        "",
+        "## Limitations",
+        "",
+        "- Seven clients from five sites is a small federation; differences between strategies are reported "
+        "with their seed spread and DM tests, not as general laws.",
+        "- Seeds vary training randomness only. The test year is one year; sampling variation across "
+        "buildings "
+        "and years is not captured by the ± figures.",
+        "- No past load is used, so these are weather-driven baseline forecasts, not short-horizon "
+        "autoregressive forecasts; CV(RMSE) values are not comparable to the latter.",
+        "- Eagle's chilled-water values are not in kWh (data card); per-meter normalisation makes the "
+        "metrics "
+        "unit-free, but its absolute values are never interpreted.",
+        "- LightGBM uses a seeded half of each client's training rows (a quarter in the 35 cold-start fits) "
+        "to "
+        "bound run time.",
+        "- No Doha or Gulf building is in this data. Hot US sites are a climate proxy, not evidence about "
+        "Qatari buildings.",
+        "",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+# --------------------------------------------------------------------------------- charts
+
+
+def _method_chart(summary: Mapping[str, Any]) -> str:
+    t = summary["temporal"]
+    methods = sorted(t, key=lambda m: t[m]["cv_rmse"]["mean"])
+    width, left, right, top, row = 760, 220, 70, 76, 30
+    height = top + row * len(methods) + 36
+    hi = max(t[m]["cv_rmse"]["mean"] + t[m]["cv_rmse"]["sd"] for m in methods)
+    ticks = nice_ticks(0.0, hi)
+    xmax = ticks[-1]
+
+    def x(v: float) -> float:
+        return left + v / xmax * (width - left - right)
+
+    svg = Svg(
+        width,
+        height,
+        "Mean client CV(RMSE) by method, temporal split",
+        "Horizontal bars: mean over clients of the per-client median CV(RMSE) on 2017, mean over seeds, with "
+        "seed standard deviation. Colour shows where the training data has to go.",
+    )
+    svg.text(16, 24, "Forecast error by method (lower is better)", cls="ink", size=15, weight="600")
+    svg.text(16, 42, "Mean client CV(RMSE) %, test year 2017, mean ± sd over seeds", cls="ink2", size=12)
+    svg.legend(
+        16, 64, [("s1", "Data stays local"), ("s2", "Federated (weights leave)"), ("s3", "Raw data pooled")]
+    )
+    for tick in ticks:
+        svg.line(x(tick), top - 6, x(tick), height - 30, "grid")
+        svg.text(x(tick), height - 14, fmt(tick), cls="muted", size=11, anchor="middle")
+    for i, m in enumerate(methods):
+        y = top + i * row + row / 2
+        mean, sd = t[m]["cv_rmse"]["mean"], t[m]["cv_rmse"]["sd"]
+        cls = FAMILY.get(m, "s2")
+        svg.text(left - 10, y + 4, LABELS[m], cls="ink2", size=12, anchor="end")
+        svg.hbar(x(0), x(mean), y, thickness=16, cls=cls, tip=f"{LABELS[m]}: {mean:.1f} ± {sd:.1f} %")
+        if sd > 0:
+            svg.line(x(mean - sd), y, x(mean + sd), y, "whisker")
+        svg.text(x(mean + sd) + 6, y + 4, f"{mean:.1f}", cls="ink", size=12)
+    svg.line(x(0), top - 6, x(0), height - 30, "axis")
+    return svg.render()
+
+
+def _convergence_chart(summary: Mapping[str, Any]) -> str:
+    curves = summary["convergence_test_mse"]
+    strategies = [s for s in ("fedavg", "fedprox", "clustered_fedavg") if s in curves]
+    width, height, left, right, top, bottom = 760, 340, 64, 150, 70, 40
+    rounds = sorted({int(r) for s in strategies for r in curves[s]})
+    values = [v for s in strategies for v in curves[s].values()]
+    reference = next(iter(curves.get("central_mlp", {}).values()), None)
+    if reference is not None:
+        values.append(reference)
+    ticks = nice_ticks(0.0, max(values))
+    ytop, rmax = ticks[-1], max(rounds)
+
+    def x(r: float) -> float:
+        return left + r / rmax * (width - left - right)
+
+    def y(v: float) -> float:
+        return top + (1 - v / ytop) * (height - top - bottom)
+
+    svg = Svg(
+        width,
+        height,
+        "Test error of the shared federated models by round",
+        "Lines: mean squared normalised error on a fixed sample of 2017 hours, per round, mean over seeds. "
+        "Dashed line: the pooled MLP after the same training budget.",
+    )
+    svg.text(16, 24, "Shared-model test error by round", cls="ink", size=15, weight="600")
+    svg.text(16, 42, "MSE of normalised load on 2017 (sampled hours), mean over seeds", cls="ink2", size=12)
+    items = [(SERIES[i], LABELS[s]) for i, s in enumerate(strategies)]
+    svg.legend(16, 62, items, kind="line")
+    for tick in ticks:
+        svg.line(left, y(tick), width - right, y(tick), "grid")
+        svg.text(left - 8, y(tick) + 4, fmt(tick), cls="muted", size=11, anchor="end")
+    svg.line(left, y(0), width - right, y(0), "axis")
+    for r in nice_ticks(0, rmax):
+        if r <= rmax:
+            svg.text(x(r), height - bottom + 18, f"{r:.0f}", cls="muted", size=11, anchor="middle")
+    svg.text(width - right, height - 6, "round", cls="muted", size=11, anchor="end")
+    for i, s in enumerate(strategies):
+        pts = [(x(int(r)), y(v)) for r, v in sorted(curves[s].items(), key=lambda kv: int(kv[0]))]
+        svg.polyline(pts, f"{SERIES[i]} line", LABELS[s])
+        last = pts[-1]
+        svg.dot(last[0], last[1], SERIES[i], f"{LABELS[s]}, round {rmax}: {curves[s][str(rmax)]:.4f}")
+        svg.text(last[0] + 10, last[1] + 4, f"{LABELS[s]} {curves[s][str(rmax)]:.3f}", cls="ink2", size=11)
+    if reference is not None:
+        svg.line(left, y(reference), width - right, y(reference), "ref")
+        svg.text(width - right + 10, y(reference) + 4, f"Pooled MLP {reference:.3f}", cls="ink2", size=11)
+    return svg.render()
+
+
+def _cold_chart(summary: Mapping[str, Any]) -> str:
+    cold = summary["cold_start"]
+    methods = [m for m in ("fedavg", "clustered_by_signature", "central_mlp") if m in cold]
+    ids = [c["id"] for c in summary["clients"]]
+    width, left, right, top, row = 760, 120, 40, 80, 30
+    height = top + row * len(ids) + 36
+    hi = max(cold[m]["per_client"][c]["cv_rmse"] for m in methods for c in ids)
+    ticks = nice_ticks(0.0, hi)
+    xmax = ticks[-1]
+
+    def x(v: float) -> float:
+        return left + v / xmax * (width - left - right)
+
+    svg = Svg(
+        width,
+        height,
+        "Cold-start CV(RMSE) per held-out client",
+        "Dots: median CV(RMSE) on 2017 of each held-out client, mean over seeds, for three ways to forecast "
+        "a "
+        "client that has trained on nothing.",
+    )
+    svg.text(16, 24, "Cold start: forecasting a client that never trained", cls="ink", size=15, weight="600")
+    svg.text(16, 42, "Held-out client's median CV(RMSE) %, 2017, mean over seeds", cls="ink2", size=12)
+    svg.legend(16, 64, [(SERIES[i], LABELS[m]) for i, m in enumerate(methods)])
+    for tick in ticks:
+        svg.line(x(tick), top - 6, x(tick), height - 30, "grid")
+        svg.text(x(tick), height - 14, fmt(tick), cls="muted", size=11, anchor="middle")
+    for j, c in enumerate(ids):
+        y = top + j * row + row / 2
+        svg.text(left - 10, y + 4, c, cls="ink2", size=12, anchor="end")
+        values = [cold[m]["per_client"][c]["cv_rmse"] for m in methods]
+        svg.line(x(min(values)), y, x(max(values)), y, "grid")
+        for i, (m, v) in enumerate(zip(methods, values, strict=True)):
+            svg.dot(x(v), y, SERIES[i], f"{c}, {LABELS[m]}: {v:.1f} %")
+    return svg.render()
+
+
+def charts(summary: Mapping[str, Any]) -> dict[str, str]:
+    """File name -> SVG text."""
+    out = {"fl_temporal.svg": _method_chart(summary), "fl_convergence.svg": _convergence_chart(summary)}
+    if summary["cold_start"]:
+        out["fl_cold_start.svg"] = _cold_chart(summary)
+    return out

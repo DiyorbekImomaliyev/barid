@@ -49,7 +49,7 @@ def synthetic_client(
     )
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def make_client() -> Callable[..., ClientData]:
     return synthetic_client
 

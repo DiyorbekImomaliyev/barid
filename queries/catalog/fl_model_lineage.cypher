@@ -7,7 +7,7 @@
 //   their sample counts, and the round's mean training loss. Answers "which rounds and
 //   which clients produced the model this building is running?".
 // params:
-//   model: ModelVersion id, e.g. 'clustered/c0/personalised/fox_edu'.
+//   model: ModelVersion id, e.g. 'clustered_fedavg/personalised/fox_edu'.
 // returns:
 //   depth: Steps back from the requested model (0 is the model itself).
 //   model: Ancestor ModelVersion id.
