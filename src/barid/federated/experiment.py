@@ -70,7 +70,6 @@ class ExperimentConfig:
     mu_grid: tuple[float, ...] = (0.001, 0.01, 0.1, 1.0)
     validation_months: int = 2
     curve_every: int = 5
-    curve_cells_per_client: int = 4000
     cold_start: bool = True
 
 
@@ -82,6 +81,7 @@ class Outcome:
     cold_start: dict[str, dict[int, ClientScore]] = field(default_factory=dict)
     cold_start_matches: dict[str, dict[int, dict[str, object]]] = field(default_factory=dict)
     curves: dict[str, dict[int, dict[int, float]]] = field(default_factory=dict)
+    """strategy -> seed -> round -> mean client CV(RMSE) % of the shared model(s) on the test year."""
     mu_validation: dict[float, float] = field(default_factory=dict)
     mu: float = 0.0
     clusters: dict[str, int] = field(default_factory=dict)
@@ -105,24 +105,18 @@ def _mlp(params: Params) -> Predictor:
 
 
 class _Curve:
-    """Test-year MSE of the evolving shared model(s) on a fixed sample of cells."""
+    """Mean client CV(RMSE), the headline metric, of the evolving shared model(s) on the test year.
 
-    def __init__(self, clients: Sequence[ClientData], cells_per_client: int) -> None:
-        self.rows: dict[str, tuple[npt.NDArray[np.float32], npt.NDArray[np.float32]]] = {}
-        for k, client in enumerate(clients):
-            cells = client.test.cells
-            pick = np.random.default_rng([99, k]).choice(
-                cells.shape[0], min(cells_per_client, cells.shape[0]), replace=False
-            )
-            self.rows[client.id] = client.rows(client.test, cells[pick])
+    Each client's figure is the median over its meters, so a few extreme test hours (one Fox
+    meter reads 300 times its 2016 mean for a few hours) cannot swamp the curve the way a
+    pooled squared error would.
+    """
 
-    def sse(self, params: Params, members: Sequence[str]) -> tuple[float, int]:
-        total, count = 0.0, 0
-        for member in members:
-            x, y = self.rows[member]
-            total += float(np.sum((predict(params, x) - y) ** 2))
-            count += y.size
-        return total, count
+    def __init__(self, clients: Sequence[ClientData]) -> None:
+        self.clients = {c.id: c for c in clients}
+
+    def cv(self, params: Params, members: Sequence[str]) -> dict[str, float]:
+        return {m: score_client(self.clients[m], _mlp(params)).summary()["cv_rmse"] for m in members}
 
 
 def _select_mu(
@@ -179,7 +173,7 @@ def _temporal_seed(
     fed = config.fed
     n_in = clients[0].train.hours.shape[1] + clients[0].meter_x.shape[1]
     ids = [c.id for c in clients]
-    curves: dict[str, dict[int, list[tuple[float, int]]]] = defaultdict(lambda: defaultdict(list))
+    curves: dict[str, dict[int, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
 
     def recorder(record: RoundRecord) -> None:
         if seed == config.seeds[0]:
@@ -188,7 +182,7 @@ def _temporal_seed(
             members = (
                 ids if record.cluster is None else [i for i in ids if outcome.clusters[i] == record.cluster]
             )
-            curves[record.strategy][record.round].append(curve.sse(record.params, members))
+            curves[record.strategy][record.round].update(curve.cv(record.params, members))
 
     predictors: dict[str, dict[str, Predictor]] = {}
     fedavg = run_federated(clients, fed, seed, strategy="fedavg", recorder=recorder)
@@ -213,11 +207,11 @@ def _temporal_seed(
         outcome.scores.setdefault(method, {})[seed] = {
             c.id: score_client(c, predictors[method][c.id]) for c in clients
         }
-    curves["central_mlp"][fed.rounds].append(curve.sse(central, ids))
+    curves["central_mlp"][fed.rounds].update(curve.cv(central, ids))
     for strategy, by_round in curves.items():
         target = outcome.curves.setdefault(strategy, {}).setdefault(seed, {})
         for rnd, parts in by_round.items():
-            target[rnd] = sum(p[0] for p in parts) / sum(p[1] for p in parts)
+            target[rnd] = float(np.mean(list(parts.values())))
     if seed == config.seeds[0]:
         outcome.final_models.update({f"clustered_fedavg/c{k}": m for k, m in cluster_models.items()})
         outcome.final_models.update(
@@ -336,7 +330,7 @@ def run_experiment(
     log(f"clusters from graph signatures: {outcome.clusters}")
     outcome.mu, outcome.mu_validation = _select_mu(clients, config, log)
     log(f"fedprox mu = {outcome.mu:g}")
-    curve = _Curve(clients, config.curve_cells_per_client)
+    curve = _Curve(clients)
     for seed in config.seeds:
         _temporal_seed(clients, config, seed, outcome=outcome, curve=curve, log=log)
         log(f"temporal split: seed {seed} done")

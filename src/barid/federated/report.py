@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -239,7 +240,8 @@ def results(clients: Sequence[ClientData], outcome: Outcome, config: ExperimentC
             "raw_readings_bytes_total": raw_upload_bytes(clients),
             "raw_readings_note": "lower bound for centralising: the 2016 readings alone as float64",
         },
-        "convergence_test_mse": curves,
+        "convergence_cv_rmse": curves,
+        "convergence_seeds": sorted({seed for by_seed in outcome.curves.values() for seed in by_seed}),
     }
 
 
@@ -254,46 +256,117 @@ def _kb(n: float) -> str:
     return f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{n / 1e3:.1f} kB"
 
 
+SHARED = ("central_mlp", "central_lgbm", "fedavg", "fedprox", "clustered_fedavg")
+"""Methods that serve one model to many clients, without per-client fine-tuning."""
+ALPHA = 0.05
+
+
+def _tally(tests: Sequence[Mapping[str, Any]], a: str, b: str) -> tuple[list[str], list[str], list[str]]:
+    """Clients where ``a`` is significantly better, where ``b`` is, and where neither (Holm, 5 %)."""
+    better_a: list[str] = []
+    better_b: list[str] = []
+    neither: list[str] = []
+    for t in tests:
+        if t["a"] != a or t["b"] != b:
+            continue
+        if t["p_holm"] >= ALPHA:
+            neither.append(t["client"])
+        elif t["statistic"] < 0:
+            better_a.append(t["client"])
+        else:
+            better_b.append(t["client"])
+    return better_a, better_b, neither
+
+
+def _names(clients: Sequence[str]) -> str:
+    return ", ".join(clients) if clients else "none"
+
+
 def _findings(summary: Mapping[str, Any]) -> list[str]:
     t = summary["temporal"]
     cv = {m: t[m]["cv_rmse"]["mean"] for m in t}
+    bias = {m: t[m]["abs_nmbe"]["mean"] for m in t}
+    dm = summary["dm_tests"]["temporal"]
+    n = len(summary["clients"])
     best = min(cv, key=lambda m: cv[m])
+    shared = min(SHARED, key=lambda m: cv[m])
+    local = min(("local_mlp", "local_lgbm"), key=lambda m: cv[m])
     lines = [
-        f"- **Best overall: {LABELS[best]}** at {cv[best]:.1f} % mean client CV(RMSE). "
-        f"Local-only models beat every shared model here: the features say what kind of building a meter is, "
-        f"not which building, so a single shared model has to average across buildings that differ.",
+        f"- **Best overall: {LABELS[best]}** at {cv[best]:.1f} % mean client CV(RMSE)."
+        + (
+            f" Each client's own model beats every shared one (the best shared model, {LABELS[shared]}, is "
+            "at "
+            f"{cv[shared]:.1f} %): the features say what kind of building a meter is, not which building, "
+            "so a "
+            "shared model has to average across buildings that differ."
+            if cv[local] < cv[shared]
+            else ""
+        ),
     ]
-    gap = cv["fedavg"] - cv["central_mlp"]
-    lines.append(
-        f"- **Federation loses to pooling.** Plain FedAvg is {abs(gap):.1f} points "
-        f"{'worse' if gap > 0 else 'better'} than the pooled MLP trained on the same budget "
-        f"({cv['fedavg']:.1f} % vs {cv['central_mlp']:.1f} %); FedProx ({cv['fedprox']:.1f} %) does not "
-        "close the gap."
-        if gap > 0
-        else f"- FedAvg ({cv['fedavg']:.1f} %) matches or beats the pooled MLP ({cv['central_mlp']:.1f} %)."
-    )
+    gap, gap_gbm = cv["fedavg"] - cv["central_mlp"], cv["fedavg"] - cv["central_lgbm"]
+    fed_wins, pool_wins, _ = _tally(dm, "fedavg", "central_mlp")
+    if gap > 0:
+        lines.append(
+            f"- **Federation loses to pooling.** Plain FedAvg ({cv['fedavg']:.1f} %) is {gap:.1f} points "
+            "worse "
+            f"than the pooled MLP trained on the same budget ({cv['central_mlp']:.1f} %, itself unstable "
+            "across "
+            f"seeds: sd {t['central_mlp']['cv_rmse']['sd']:.1f}) and {gap_gbm:.1f} points worse than pooled "
+            f"LightGBM ({cv['central_lgbm']:.1f} %). Per client, the pooled MLP is significantly better on "
+            f"{len(pool_wins)} of {n} ({_names(pool_wins)}) and FedAvg on {len(fed_wins)}. FedProx "
+            f"({cv['fedprox']:.1f} %) does not close the gap, and FedAvg is more biased "
+            f"(abs NMBE {bias['fedavg']:.1f} % vs {bias['central_mlp']:.1f} %)."
+        )
+    else:
+        lines.append(
+            f"- FedAvg ({cv['fedavg']:.1f} %) matches or beats the pooled MLP ({cv['central_mlp']:.1f} %)."
+        )
+    c_wins, f_wins, _ = _tally(dm, "clustered_fedavg", "fedavg")
     cgap = cv["clustered_fedavg"] - cv["central_mlp"]
     lines.append(
-        f"- **Clustering by graph signature helps.** Clustered FedAvg reaches {cv['clustered_fedavg']:.1f} "
-        "%, "
-        f"{abs(cgap):.1f} points {'above' if cgap > 0 else 'below'} the pooled MLP, without any raw reading "
-        f"leaving a client; the clusters come from store metadata only."
+        "- **Clustering by graph signature "
+        f"{'narrows the gap, unevenly' if cv['clustered_fedavg'] < cv['fedavg'] else 'does not help'}.** "
+        f"Clustered FedAvg reaches {cv['clustered_fedavg']:.1f} % "
+        f"({cv['fedavg'] - cv['clustered_fedavg']:+.1f} "
+        f"points on FedAvg; {abs(cgap):.1f} points {'worse' if cgap > 0 else 'better'} than the pooled MLP, "
+        f"{abs(cv['clustered_fedavg'] - cv['central_lgbm']):.1f} points "
+        f"{'worse' if cv['clustered_fedavg'] > cv['central_lgbm'] else 'better'} than pooled LightGBM) with "
+        "no "
+        f"raw reading leaving a client. Per client it beats FedAvg significantly on {len(c_wins)} of {n} and "
+        f"loses on {len(f_wins)} ({_names(f_wins)}). The clusters come from store metadata only."
     )
+    ft_wins, loc_wins, ties = _tally(dm, "clustered_ft", "local_mlp")
     lines.append(
-        "- **Personalisation recovers local accuracy.** Fine-tuning the cluster model on each client's own "
-        "data "
-        f"gives {cv['clustered_ft']:.1f} % (local MLP {cv['local_mlp']:.1f} %, local LightGBM "
-        f"{cv['local_lgbm']:.1f} %); its NMBE is {t['clustered_ft']['abs_nmbe']['mean']:.1f} % "
-        f"against FedAvg's {t['fedavg']['abs_nmbe']['mean']:.1f} %."
+        f"- **Personalisation draws level with local training, no more.** Fine-tuning the cluster model on "
+        f"each client's own data gives {cv['clustered_ft']:.1f} % against the local MLP's "
+        f"{cv['local_mlp']:.1f} % (significantly better on {len(ft_wins)} client(s), worse on "
+        f"{len(loc_wins)}, "
+        f"no difference on {len(ties)}) and still trails local LightGBM ({cv['local_lgbm']:.1f} %). It does "
+        f"remove most of FedAvg's bias: abs NMBE {bias['clustered_ft']:.1f} % against "
+        f"{bias['fedavg']:.1f} %."
     )
     cold = summary["cold_start"]
     if cold:
         cc = {m: cold[m]["cv_rmse"]["mean"] for m in cold}
+        cb = {m: cold[m]["abs_nmbe"]["mean"] for m in cold}
+        pooled = min(cc["central_mlp"], cc["central_lgbm"])
+        vs_pool = (
+            "on a par with the pooled models on average"
+            if cc["fedavg"] <= pooled
+            else f"{cc['fedavg'] - pooled:.1f} points behind the best pooled model"
+        )
+        sig_wins, avg_wins, _ = _tally(summary["dm_tests"]["cold_start"], "clustered_by_signature", "fedavg")
         lines.append(
-            f"- **Cold start** (a client with no load history): the nearest cluster's model gives "
-            f"{cc['clustered_by_signature']:.1f} %, global FedAvg {cc['fedavg']:.1f} %, the pooled MLP "
-            f"{cc['central_mlp']:.1f} % and pooled LightGBM {cc['central_lgbm']:.1f} %. Local training is "
-            f"impossible here, which is where a federation earns its keep."
+            "- **Cold start** (a client with no load history, so local training is impossible): global "
+            "FedAvg "
+            f"gives {cc['fedavg']:.1f} %, {vs_pool} (pooled MLP {cc['central_mlp']:.1f} %, pooled LightGBM "
+            f"{cc['central_lgbm']:.1f} %) without centralising any reading, though with more bias (abs NMBE "
+            f"{cb['fedavg']:.1f} % vs {cb['central_mlp']:.1f} %). Serving the newcomer its nearest "
+            "cluster's model "
+            f"{'does not help' if cc['clustered_by_signature'] >= cc['fedavg'] else 'helps'} on average "
+            f"({cc['clustered_by_signature']:.1f} %): it beats FedAvg on {len(sig_wins)} clients "
+            f"({_names(sig_wins)}) and loses on {len(avg_wins)} ({_names(avg_wins)}). The signature is a "
+            "coarse guide to which buildings behave alike."
         )
     return lines
 
@@ -320,6 +393,10 @@ def _per_client_table(blocks: Mapping[str, Any], methods: Sequence[str], ids: Se
     return rows
 
 
+def _p(value: float) -> str:
+    return "< 1e-6" if value < 1e-6 else f"{value:.3g}"
+
+
 def _dm_table(tests: Sequence[Mapping[str, Any]]) -> list[str]:
     rows = ["| A vs B | Client | DM (HLN) | p | p (Holm) | Lower loss |", "|---|---|---:|---:|---:|---|"]
     for t in tests:
@@ -327,7 +404,7 @@ def _dm_table(tests: Sequence[Mapping[str, Any]]) -> list[str]:
         verdict = winner if t["p_holm"] < 0.05 else "no significant difference"
         rows.append(
             f"| {LABELS[t['a']]} vs {LABELS[t['b']]} | {t['client']} | {t['statistic']:.2f} "
-            f"| {t['p_value']:.3g} | {t['p_holm']:.3g} | {verdict} |"
+            f"| {_p(t['p_value'])} | {_p(t['p_holm'])} | {verdict} |"
         )
     return rows
 
@@ -379,7 +456,9 @@ def results_markdown(summary: Mapping[str, Any]) -> str:
         f"({len(summary['features']['hour'])} hourly features) and the building's use group and floor area "
         f"({len(summary['features']['meter'])}); never past load, so a model can forecast a building it has "
         "never "
-        "metered. Every method gets the same budget of gradient samples. "
+        "metered. Every MLP method gets the same budget of gradient samples; LightGBM is a reference with "
+        "its "
+        "own fixed settings. "
         f"**Aggregation:** {summary['aggregation']}.",
         "",
         "## Findings",
@@ -397,6 +476,8 @@ def results_markdown(summary: Mapping[str, Any]) -> str:
         *_per_client_table(summary["temporal"], METHODS, ids),
         "",
         "![Test error of the shared models by round](fl_convergence.svg)",
+        "",
+        _convergence_sentence(summary),
         "",
         f"FedProx's proximal weight was chosen on the last two months of 2016 (never on 2017): mu = "
         f"{summary['fedprox_mu']['chosen']:g}, from validation MSE "
@@ -493,6 +574,16 @@ def results_markdown(summary: Mapping[str, Any]) -> str:
         "- LightGBM uses a seeded half of each client's training rows (a quarter in the 35 cold-start fits) "
         "to "
         "bound run time.",
+        "- The DM tests use squared error, to match CV(RMSE). The verdicts depend on that choice: on seed 0, "
+        "absolute error finds the pooled MLP ahead of FedAvg on more clients than squared error does, so the "
+        "per-client counts above flatter federation if anything. The five most extreme days carry under a "
+        "sixth of any client's loss differential, so no single outage decides a test.",
+        "- BDG2 has a few extreme test hours (one Fox meter reads up to 300 times its 2016 mean). The "
+        "headline "
+        "medians are robust to them; pooled squared errors are not, which is why the convergence chart plots "
+        "CV(RMSE).",
+        "- The client stores' chilled-water connections are placeholders inferred from the meters; BDG2 does "
+        "not describe the plants or loops that supply its buildings.",
         "- No Doha or Gulf building is in this data. Hot US sites are a climate proxy, not evidence about "
         "Qatari buildings.",
         "",
@@ -543,52 +634,93 @@ def _method_chart(summary: Mapping[str, Any]) -> str:
     return svg.render()
 
 
+def _seed_text(seeds: Sequence[int]) -> str:
+    return f"seed {seeds[0]}" if len(seeds) == 1 else f"mean over {len(seeds)} seeds"
+
+
+def _convergence_sentence(summary: Mapping[str, Any]) -> str:
+    curves = summary["convergence_cv_rmse"]
+    parts = []
+    for s in ("fedavg", "fedprox", "clustered_fedavg"):
+        if s in curves:
+            ordered = sorted(curves[s].items(), key=lambda kv: int(kv[0]))
+            (r0, v0), (r1, v1) = ordered[0], ordered[-1]
+            parts.append(f"{LABELS[s]} {v0:.1f} % at round {r0} to {v1:.1f} % at round {r1}")
+    reference = next(iter(summary["convergence_cv_rmse"].get("central_mlp", {}).values()), None)
+    pooled = f"; the pooled MLP ends at {reference:.1f} %" if reference is not None else ""
+    return (
+        "Mean client CV(RMSE) of the shared models during training "
+        f"({_seed_text(summary['convergence_seeds'])}): "
+        + "; ".join(parts)
+        + pooled
+        + ". This is the shared model before any fine-tuning, so the clustered curve uses each client's "
+        "cluster model."
+    )
+
+
+def _spread(ys: list[float], gap: float) -> list[float]:
+    """Nudge label positions apart (keeping their order) so no two are closer than ``gap``."""
+    order = sorted(range(len(ys)), key=lambda k: ys[k])
+    out = list(ys)
+    for a, b in pairwise(order):
+        out[b] = max(out[b], out[a] + gap)
+    return out
+
+
 def _convergence_chart(summary: Mapping[str, Any]) -> str:
-    curves = summary["convergence_test_mse"]
+    curves = summary["convergence_cv_rmse"]
     strategies = [s for s in ("fedavg", "fedprox", "clustered_fedavg") if s in curves]
-    width, height, left, right, top, bottom = 760, 340, 64, 150, 70, 40
+    width, height, left, right, top, bottom = 760, 340, 64, 170, 70, 40
     rounds = sorted({int(r) for s in strategies for r in curves[s]})
     values = [v for s in strategies for v in curves[s].values()]
     reference = next(iter(curves.get("central_mlp", {}).values()), None)
     if reference is not None:
         values.append(reference)
-    ticks = nice_ticks(0.0, max(values))
-    ytop, rmax = ticks[-1], max(rounds)
+    ticks = nice_ticks(min(values), max(values))
+    ylow, ytop, rmax = ticks[0], ticks[-1], max(rounds)
 
     def x(r: float) -> float:
         return left + r / rmax * (width - left - right)
 
     def y(v: float) -> float:
-        return top + (1 - v / ytop) * (height - top - bottom)
+        return top + (1 - (v - ylow) / (ytop - ylow)) * (height - top - bottom)
 
+    seeds = _seed_text(summary["convergence_seeds"])
     svg = Svg(
         width,
         height,
         "Test error of the shared federated models by round",
-        "Lines: mean squared normalised error on a fixed sample of 2017 hours, per round, mean over seeds. "
-        "Dashed line: the pooled MLP after the same training budget.",
+        f"Lines: mean client CV(RMSE) on 2017 of the shared model after each round, {seeds}. Dashed line: "
+        "the "
+        "pooled MLP after the same training budget. The axis does not start at zero.",
     )
     svg.text(16, 24, "Shared-model test error by round", cls="ink", size=15, weight="600")
-    svg.text(16, 42, "MSE of normalised load on 2017 (sampled hours), mean over seeds", cls="ink2", size=12)
+    svg.text(
+        16, 42, f"Mean client CV(RMSE) % on 2017, {seeds}; axis does not start at zero", cls="ink2", size=12
+    )
     items = [(SERIES[i], LABELS[s]) for i, s in enumerate(strategies)]
     svg.legend(16, 62, items, kind="line")
     for tick in ticks:
         svg.line(left, y(tick), width - right, y(tick), "grid")
         svg.text(left - 8, y(tick) + 4, fmt(tick), cls="muted", size=11, anchor="end")
-    svg.line(left, y(0), width - right, y(0), "axis")
     for r in nice_ticks(0, rmax):
         if r <= rmax:
             svg.text(x(r), height - bottom + 18, f"{r:.0f}", cls="muted", size=11, anchor="middle")
     svg.text(width - right, height - 6, "round", cls="muted", size=11, anchor="end")
+    labels: list[tuple[float, str]] = []
     for i, s in enumerate(strategies):
         pts = [(x(int(r)), y(v)) for r, v in sorted(curves[s].items(), key=lambda kv: int(kv[0]))]
         svg.polyline(pts, f"{SERIES[i]} line", LABELS[s])
         last = pts[-1]
-        svg.dot(last[0], last[1], SERIES[i], f"{LABELS[s]}, round {rmax}: {curves[s][str(rmax)]:.4f}")
-        svg.text(last[0] + 10, last[1] + 4, f"{LABELS[s]} {curves[s][str(rmax)]:.3f}", cls="ink2", size=11)
+        final = curves[s][str(rmax)]
+        svg.dot(last[0], last[1], SERIES[i], f"{LABELS[s]}, round {rmax}: {final:.1f} %")
+        labels.append((last[1], f"{LABELS[s]} {final:.1f} %"))
     if reference is not None:
         svg.line(left, y(reference), width - right, y(reference), "ref")
-        svg.text(width - right + 10, y(reference) + 4, f"Pooled MLP {reference:.3f}", cls="ink2", size=11)
+        labels.append((y(reference), f"Pooled MLP {reference:.1f} %"))
+    placed = _spread([ly for ly, _ in labels], 14.0)
+    for (_, text), ly in zip(labels, placed, strict=True):
+        svg.text(width - right + 10, ly + 4, text, cls="ink2", size=11)
     return svg.render()
 
 

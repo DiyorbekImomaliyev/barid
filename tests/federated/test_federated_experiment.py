@@ -43,7 +43,6 @@ def experiment(make_client: Callable[..., ClientData]) -> tuple[list[ClientData]
         mu_grid=(0.01, 1.0),
         validation_months=1,
         curve_every=2,
-        curve_cells_per_client=200,
     )
     return clients, run_experiment(clients, signatures, config), config
 
@@ -63,6 +62,8 @@ def test_experiment_covers_every_method_seed_and_fold(
     scopes = {(r.strategy, r.cluster) for r in outcome.rounds}
     assert scopes == {("fedavg", None), ("fedprox", None), ("clustered_fedavg", 0), ("clustered_fedavg", 1)}
     assert set(outcome.curves) == {"fedavg", "fedprox", "clustered_fedavg", "central_mlp"}
+    final = outcome.curves["clustered_fedavg"][0][config.fed.rounds]
+    assert 0 < final < 1000
     assert len(client_records(clients, outcome)) == len(clients)
 
 
