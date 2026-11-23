@@ -84,7 +84,7 @@ def test_towt_recovers_a_scheduled_building(building_year: pd.DataFrame) -> None
 
 
 def test_towt_unseen_hours_and_validation(building_year: pd.DataFrame) -> None:
-    weekdays = building_year[building_year.index.day_of_week < 5]
+    weekdays = building_year[pd.DatetimeIndex(building_year.index).day_of_week < 5]
     fit = fit_towt(pd.DatetimeIndex(weekdays.index), weekdays["temperature_c"], weekdays["load_kwh"])
     sunday = pd.DatetimeIndex(["2017-01-08 12:00"])
     assert np.isnan(fit.predict(sunday, [20.0])[0])

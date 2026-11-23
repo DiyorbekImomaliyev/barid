@@ -74,12 +74,12 @@ def test_calendar_frame_marks_gulf_context() -> None:
     assert not by_day.loc["2025-03-30", "is_ramadan"]
     assert by_day.loc["2025-03-30":"2025-04-01", "is_eid_al_fitr"].all()
     assert by_day.loc["2025-03-30", "is_holiday"]
-    assert by_day["islamic_dates_confirmed"].all()
+    assert bool(by_day["islamic_dates_confirmed"].all())
     # 28 Feb 2025 is a Friday: weekend in Doha, not a workday.
     assert by_day.loc["2025-02-28", "is_weekend"]
     assert not by_day.loc["2025-02-28", "is_workday"]
     assert not by_day.loc["2025-03-02", "is_weekend"]  # Sunday is a working day
-    assert not frame["outdoor_work_ban"].any()  # outside the summer season
+    assert not bool(frame["outdoor_work_ban"].any())  # outside the summer season
 
 
 def test_calendar_frame_converts_aware_timestamps_to_local_time() -> None:

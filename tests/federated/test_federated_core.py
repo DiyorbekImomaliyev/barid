@@ -190,7 +190,7 @@ def test_split_cells_and_holdout(make_client: Callable[..., ClientData]) -> None
     assert 5 not in hours_with_cells  # missing weather
     assert not ((client.train.cells[:, 0] == 7) & (client.train.cells[:, 1] == 0)).any()
     held = client.holdout(1)
-    assert held.train.index[-1] < held.test.index[0]
+    assert bool(held.train.index[-1] < held.test.index[0])
     assert held.train.y.shape[0] + held.test.y.shape[0] == client.train.y.shape[0]
     x = client.meter_rows(client.test, 1)
     assert x.shape == (client.test.hours.shape[0], 5)
