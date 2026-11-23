@@ -1,0 +1,747 @@
+{
+  "dataset": {
+    "name": "LBNL FDD Data Sets, single-duct AHU (simulated)",
+    "doi": "10.25984/1881324",
+    "licence": "CC-BY-4.0",
+    "simulated": true
+  },
+  "protocol": {
+    "unit": "operating day: a local day with the supply fan on for at least 60 min (timestamps are local standard time, UTC-6)",
+    "diagnosis_priority": [
+      "cooling_valve_stuck",
+      "cooling_valve_leak",
+      "oa_damper",
+      "temperature_sensor",
+      "cooling_capacity"
+    ],
+    "fan_column": "SF_SPD_DM",
+    "excluded": {
+      "oa_bias": "The four oa_bias files are byte-identical in the archive and their logged outdoor-air temperature matches the fault-free run, so the bias is not observable in the data."
+    },
+    "unscored_rules": [
+      "ahu_fan_on_unoccupied",
+      "zone_too_cold"
+    ],
+    "notes": [
+      "Faults are present all year in each file, so every operating day of a fault file is a fault day of its class.",
+      "The four valve-leakage severities are byte-identical files (CRC check in the D004 manifest) and are scored once.",
+      "Only temperature, valve, damper and fan points are bound; pressure and airflow points carry quality='unreliable' in the graph and no binding query selects them.",
+      "Unscored rules address faults the dataset does not label; their alarm days are reported per scenario."
+    ]
+  },
+  "config": {
+    "apar": {
+      "eps_t": 2.0,
+      "eps_cc": 0.02,
+      "eps_hc": 0.02,
+      "eps_d": 0.02,
+      "eps_f": 0.3,
+      "dt_supply_fan": 1.1,
+      "dt_return_fan": 1.1,
+      "dt_min": 5.6,
+      "occupancy_delay_min": 90,
+      "mode_switch_delay_min": 60,
+      "persistence_min": 60
+    },
+    "ahu": {
+      "min_oa_damper": 0.1,
+      "min_oa_fraction": 0.1
+    },
+    "zone": {
+      "eps_t": 2.0,
+      "eps_feedback": 0.05
+    },
+    "plant": {
+      "design_delta_t": 8.0,
+      "eps_delta_t": 2.0,
+      "min_flow_fraction": 0.1
+    },
+    "context": {
+      "weekend_dows": [
+        5,
+        6
+      ],
+      "timezone": "Asia/Qatar",
+      "ramadan_hours": [
+        540,
+        840
+      ],
+      "precool_min": 30,
+      "overcool_band": 1.0
+    },
+    "case_gap_hours": 168.0
+  },
+  "data_checks": {
+    "first_timestamp": "2018-01-01T01:00:00-06:00",
+    "occupancy_signal_equals_fan_status": true,
+    "supply_fan_speed_distinct_values": [
+      0.9
+    ],
+    "mean_operating_hours_by_labelled_weekday": {
+      "Monday": 0.0,
+      "Tuesday": 14.2,
+      "Wednesday": 15.7,
+      "Thursday": 16.0,
+      "Friday": 15.7,
+      "Saturday": 16.0,
+      "Sunday": 11.8
+    },
+    "baseline_zone_temp_median_while_operating_c": {
+      "ZONE_TEMP_1": 20.77,
+      "ZONE_TEMP_2": 20.901,
+      "ZONE_TEMP_3": 20.89,
+      "ZONE_TEMP_4": 20.737,
+      "ZONE_TEMP_5": 20.929
+    },
+    "baseline_share_of_operating_minutes_below_heating_setpoint_minus_eps_t": {
+      "ZONE_TEMP_1": 0.032,
+      "ZONE_TEMP_2": 0.139,
+      "ZONE_TEMP_3": 0.066,
+      "ZONE_TEMP_4": 0.08,
+      "ZONE_TEMP_5": 0.081
+    },
+    "valve_leak_position_when_commanded_closed": 0.1,
+    "valve_stuck_position_median": 0.5,
+    "damper_stuck_position_median": 0.75,
+    "oa_bias_max_abs_difference_from_baseline_c": 0.185
+  },
+  "variants": {
+    "all_points": {
+      "bound_rules": [
+        "ahu_cooling_valve_not_closing",
+        "ahu_cooling_valve_not_tracking",
+        "ahu_fan_on_unoccupied",
+        "ahu_mat_not_oat_full_economizer",
+        "ahu_mat_outside_oa_ra_range",
+        "ahu_oa_damper_feedback_mismatch",
+        "ahu_oa_fraction_off_minimum",
+        "ahu_sat_above_mat_coil_off",
+        "ahu_sat_below_mat_valve_closed",
+        "ahu_sat_high_cooling_saturated",
+        "zone_too_cold"
+      ],
+      "false_alarm_rate": 0.0,
+      "false_alarm_rate_by_rule": {
+        "ahu_cooling_valve_not_tracking": 0.0,
+        "ahu_sat_below_mat_valve_closed": 0.0,
+        "ahu_cooling_valve_not_closing": 0.0,
+        "ahu_oa_fraction_off_minimum": 0.0,
+        "ahu_mat_not_oat_full_economizer": 0.0,
+        "ahu_oa_damper_feedback_mismatch": 0.0,
+        "ahu_sat_above_mat_coil_off": 0.0,
+        "ahu_mat_outside_oa_ra_range": 0.0,
+        "ahu_sat_high_cooling_saturated": 0.0
+      },
+      "classes": {
+        "cooling_valve_stuck": {
+          "support_days": 303,
+          "tp": 244,
+          "fp": 0,
+          "fn": 59,
+          "precision": 1.0,
+          "recall": 0.8053,
+          "f1": 0.8921
+        },
+        "cooling_valve_leak": {
+          "support_days": 303,
+          "tp": 149,
+          "fp": 59,
+          "fn": 154,
+          "precision": 0.7163,
+          "recall": 0.4917,
+          "f1": 0.5832
+        },
+        "oa_damper": {
+          "support_days": 303,
+          "tp": 303,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "temperature_sensor": {
+          "support_days": 303,
+          "tp": 131,
+          "fp": 0,
+          "fn": 172,
+          "precision": 1.0,
+          "recall": 0.4323,
+          "f1": 0.6037
+        }
+      },
+      "scenarios": {
+        "fault_free": {
+          "title": "Fault-free baseline",
+          "file": "AHU_annual.csv",
+          "truth": "none",
+          "operating_days": 303,
+          "alarm_days": 0,
+          "alarm_rate": 0.0,
+          "correct_days": 303,
+          "correct_rate": 1.0,
+          "confusion": {
+            "none": 303,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 0,
+            "oa_damper": 0,
+            "temperature_sensor": 0,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 1.0,
+            "MAM": 1.0,
+            "JJA": 1.0,
+            "SON": 1.0
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "ahu_fan_on_unoccupied": 0,
+            "ahu_cooling_valve_not_closing": 0,
+            "ahu_cooling_valve_not_tracking": 0,
+            "ahu_oa_damper_feedback_mismatch": 0,
+            "zone_too_cold": 213
+          },
+          "unbound_rules": [
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ]
+        },
+        "sat_bias": {
+          "title": "Supply-air temperature sensor bias +4 °C",
+          "file": "coi_bias_4_annual.csv",
+          "truth": "temperature_sensor",
+          "operating_days": 303,
+          "alarm_days": 131,
+          "alarm_rate": 0.4323,
+          "correct_days": 131,
+          "correct_rate": 0.4323,
+          "confusion": {
+            "none": 172,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 0,
+            "oa_damper": 0,
+            "temperature_sensor": 131,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 0.5068,
+            "MAM": 0.7051,
+            "JJA": 0.0128,
+            "SON": 0.5135
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 131,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "ahu_fan_on_unoccupied": 0,
+            "ahu_cooling_valve_not_closing": 0,
+            "ahu_cooling_valve_not_tracking": 0,
+            "ahu_oa_damper_feedback_mismatch": 0,
+            "zone_too_cold": 276
+          },
+          "unbound_rules": [
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": "2018-01-02T11:02:00-06:00",
+            "operating_hours_to_first": 5.0,
+            "within_day_min": {
+              "median": 149.0,
+              "p90": 541.0,
+              "min": 149.0,
+              "days": 131
+            }
+          }
+        },
+        "valve_stuck": {
+          "title": "Cooling-coil valve stuck at 50 %",
+          "file": "coi_stuck_050_annual.csv",
+          "truth": "cooling_valve_stuck",
+          "operating_days": 303,
+          "alarm_days": 303,
+          "alarm_rate": 1.0,
+          "correct_days": 244,
+          "correct_rate": 0.8053,
+          "confusion": {
+            "none": 0,
+            "cooling_valve_stuck": 244,
+            "cooling_valve_leak": 59,
+            "oa_damper": 0,
+            "temperature_sensor": 0,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 0.863,
+            "MAM": 0.6667,
+            "JJA": 0.9872,
+            "SON": 0.7027
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 11,
+            "ahu_sat_below_mat_valve_closed": 151,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "ahu_fan_on_unoccupied": 0,
+            "ahu_cooling_valve_not_closing": 178,
+            "ahu_cooling_valve_not_tracking": 244,
+            "ahu_oa_damper_feedback_mismatch": 0,
+            "zone_too_cold": 167
+          },
+          "unbound_rules": [
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": "2018-01-02T07:11:00-06:00",
+            "operating_hours_to_first": 1.2,
+            "within_day_min": {
+              "median": 74.0,
+              "p90": 350.8,
+              "min": 66.0,
+              "days": 244
+            }
+          }
+        },
+        "valve_leak": {
+          "title": "Cooling-coil valve leakage (all severities identical)",
+          "file": "coi_leakage_050_annual.csv",
+          "truth": "cooling_valve_leak",
+          "operating_days": 303,
+          "alarm_days": 149,
+          "alarm_rate": 0.4917,
+          "correct_days": 149,
+          "correct_rate": 0.4917,
+          "confusion": {
+            "none": 154,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 149,
+            "oa_damper": 0,
+            "temperature_sensor": 0,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 0.5068,
+            "MAM": 0.8333,
+            "JJA": 0.0128,
+            "SON": 0.6216
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "ahu_fan_on_unoccupied": 0,
+            "ahu_cooling_valve_not_closing": 149,
+            "ahu_cooling_valve_not_tracking": 0,
+            "ahu_oa_damper_feedback_mismatch": 0,
+            "zone_too_cold": 258
+          },
+          "unbound_rules": [
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": "2018-01-02T10:00:00-06:00",
+            "operating_hours_to_first": 4.0,
+            "within_day_min": {
+              "median": 59.0,
+              "p90": 425.0,
+              "min": 59.0,
+              "days": 149
+            }
+          }
+        },
+        "damper_stuck": {
+          "title": "Outdoor-air damper stuck at 75 %",
+          "file": "damper_stuck_075_annual.csv",
+          "truth": "oa_damper",
+          "operating_days": 303,
+          "alarm_days": 303,
+          "alarm_rate": 1.0,
+          "correct_days": 303,
+          "correct_rate": 1.0,
+          "confusion": {
+            "none": 0,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 0,
+            "oa_damper": 303,
+            "temperature_sensor": 0,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 1.0,
+            "MAM": 1.0,
+            "JJA": 1.0,
+            "SON": 1.0
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 206,
+            "ahu_mat_not_oat_full_economizer": 73,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "ahu_fan_on_unoccupied": 0,
+            "ahu_cooling_valve_not_closing": 0,
+            "ahu_cooling_valve_not_tracking": 0,
+            "ahu_oa_damper_feedback_mismatch": 303,
+            "zone_too_cold": 245
+          },
+          "unbound_rules": [
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": "2018-01-02T07:00:00-06:00",
+            "operating_hours_to_first": 1.0,
+            "within_day_min": {
+              "median": 59.0,
+              "p90": 59.0,
+              "min": 59.0,
+              "days": 303
+            }
+          }
+        }
+      }
+    },
+    "basic_points": {
+      "bound_rules": [
+        "ahu_mat_not_oat_full_economizer",
+        "ahu_mat_outside_oa_ra_range",
+        "ahu_oa_fraction_off_minimum",
+        "ahu_sat_above_mat_coil_off",
+        "ahu_sat_below_mat_valve_closed",
+        "ahu_sat_high_cooling_saturated",
+        "zone_too_cold"
+      ],
+      "false_alarm_rate": 0.0,
+      "false_alarm_rate_by_rule": {
+        "ahu_sat_below_mat_valve_closed": 0.0,
+        "ahu_oa_fraction_off_minimum": 0.0,
+        "ahu_mat_not_oat_full_economizer": 0.0,
+        "ahu_sat_above_mat_coil_off": 0.0,
+        "ahu_mat_outside_oa_ra_range": 0.0,
+        "ahu_sat_high_cooling_saturated": 0.0
+      },
+      "classes": {
+        "cooling_valve_stuck": {
+          "support_days": 303,
+          "tp": 0,
+          "fp": 0,
+          "fn": 303,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "cooling_valve_leak": {
+          "support_days": 303,
+          "tp": 0,
+          "fp": 151,
+          "fn": 303,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "oa_damper": {
+          "support_days": 303,
+          "tp": 243,
+          "fp": 0,
+          "fn": 60,
+          "precision": 1.0,
+          "recall": 0.802,
+          "f1": 0.8901
+        },
+        "temperature_sensor": {
+          "support_days": 303,
+          "tp": 131,
+          "fp": 0,
+          "fn": 172,
+          "precision": 1.0,
+          "recall": 0.4323,
+          "f1": 0.6037
+        }
+      },
+      "scenarios": {
+        "fault_free": {
+          "title": "Fault-free baseline",
+          "file": "AHU_annual.csv",
+          "truth": "none",
+          "operating_days": 303,
+          "alarm_days": 0,
+          "alarm_rate": 0.0,
+          "correct_days": 303,
+          "correct_rate": 1.0,
+          "confusion": {
+            "none": 303,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 0,
+            "oa_damper": 0,
+            "temperature_sensor": 0,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 1.0,
+            "MAM": 1.0,
+            "JJA": 1.0,
+            "SON": 1.0
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "zone_too_cold": 213
+          },
+          "unbound_rules": [
+            "ahu_fan_on_unoccupied",
+            "ahu_cooling_valve_not_closing",
+            "ahu_cooling_valve_not_tracking",
+            "ahu_oa_damper_feedback_mismatch",
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ]
+        },
+        "sat_bias": {
+          "title": "Supply-air temperature sensor bias +4 °C",
+          "file": "coi_bias_4_annual.csv",
+          "truth": "temperature_sensor",
+          "operating_days": 303,
+          "alarm_days": 131,
+          "alarm_rate": 0.4323,
+          "correct_days": 131,
+          "correct_rate": 0.4323,
+          "confusion": {
+            "none": 172,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 0,
+            "oa_damper": 0,
+            "temperature_sensor": 131,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 0.5068,
+            "MAM": 0.7051,
+            "JJA": 0.0128,
+            "SON": 0.5135
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 131,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "zone_too_cold": 276
+          },
+          "unbound_rules": [
+            "ahu_fan_on_unoccupied",
+            "ahu_cooling_valve_not_closing",
+            "ahu_cooling_valve_not_tracking",
+            "ahu_oa_damper_feedback_mismatch",
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": "2018-01-02T11:02:00-06:00",
+            "operating_hours_to_first": 5.0,
+            "within_day_min": {
+              "median": 149.0,
+              "p90": 541.0,
+              "min": 149.0,
+              "days": 131
+            }
+          }
+        },
+        "valve_stuck": {
+          "title": "Cooling-coil valve stuck at 50 %",
+          "file": "coi_stuck_050_annual.csv",
+          "truth": "cooling_valve_stuck",
+          "operating_days": 303,
+          "alarm_days": 161,
+          "alarm_rate": 0.5314,
+          "correct_days": 0,
+          "correct_rate": 0.0,
+          "confusion": {
+            "none": 142,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 151,
+            "oa_damper": 0,
+            "temperature_sensor": 0,
+            "cooling_capacity": 10
+          },
+          "correct_rate_by_season": {
+            "DJF": 0.0,
+            "MAM": 0.0,
+            "JJA": 0.0,
+            "SON": 0.0
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 11,
+            "ahu_sat_below_mat_valve_closed": 151,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "zone_too_cold": 167
+          },
+          "unbound_rules": [
+            "ahu_fan_on_unoccupied",
+            "ahu_cooling_valve_not_closing",
+            "ahu_cooling_valve_not_tracking",
+            "ahu_oa_damper_feedback_mismatch",
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": null,
+            "operating_hours_to_first": null,
+            "within_day_min": null
+          }
+        },
+        "valve_leak": {
+          "title": "Cooling-coil valve leakage (all severities identical)",
+          "file": "coi_leakage_050_annual.csv",
+          "truth": "cooling_valve_leak",
+          "operating_days": 303,
+          "alarm_days": 0,
+          "alarm_rate": 0.0,
+          "correct_days": 0,
+          "correct_rate": 0.0,
+          "confusion": {
+            "none": 303,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 0,
+            "oa_damper": 0,
+            "temperature_sensor": 0,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 0.0,
+            "MAM": 0.0,
+            "JJA": 0.0,
+            "SON": 0.0
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 0,
+            "ahu_mat_not_oat_full_economizer": 0,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "zone_too_cold": 258
+          },
+          "unbound_rules": [
+            "ahu_fan_on_unoccupied",
+            "ahu_cooling_valve_not_closing",
+            "ahu_cooling_valve_not_tracking",
+            "ahu_oa_damper_feedback_mismatch",
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": null,
+            "operating_hours_to_first": null,
+            "within_day_min": null
+          }
+        },
+        "damper_stuck": {
+          "title": "Outdoor-air damper stuck at 75 %",
+          "file": "damper_stuck_075_annual.csv",
+          "truth": "oa_damper",
+          "operating_days": 303,
+          "alarm_days": 243,
+          "alarm_rate": 0.802,
+          "correct_days": 243,
+          "correct_rate": 0.802,
+          "confusion": {
+            "none": 60,
+            "cooling_valve_stuck": 0,
+            "cooling_valve_leak": 0,
+            "oa_damper": 243,
+            "temperature_sensor": 0,
+            "cooling_capacity": 0
+          },
+          "correct_rate_by_season": {
+            "DJF": 1.0,
+            "MAM": 0.8846,
+            "JJA": 0.5897,
+            "SON": 0.7432
+          },
+          "rule_alarm_days": {
+            "ahu_sat_high_cooling_saturated": 0,
+            "ahu_sat_below_mat_valve_closed": 0,
+            "ahu_sat_above_mat_coil_off": 0,
+            "ahu_oa_fraction_off_minimum": 206,
+            "ahu_mat_not_oat_full_economizer": 73,
+            "ahu_mat_outside_oa_ra_range": 0,
+            "zone_too_cold": 245
+          },
+          "unbound_rules": [
+            "ahu_fan_on_unoccupied",
+            "ahu_cooling_valve_not_closing",
+            "ahu_cooling_valve_not_tracking",
+            "ahu_oa_damper_feedback_mismatch",
+            "vav_damper_feedback_mismatch",
+            "ets_low_delta_t",
+            "zone_overcooled_unscheduled",
+            "ahu_cooling_on_weekend",
+            "ahu_cooling_ramadan_offhours"
+          ],
+          "latency": {
+            "first_correct_alarm": "2018-01-02T08:30:00-06:00",
+            "operating_hours_to_first": 2.5,
+            "within_day_min": {
+              "median": 149.0,
+              "p90": 459.0,
+              "min": 149.0,
+              "days": 243
+            }
+          }
+        }
+      }
+    }
+  }
+}
