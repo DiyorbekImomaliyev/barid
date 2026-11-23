@@ -59,3 +59,12 @@ def test_client_store_and_signature(bdg2: Bdg2, tmp_path: Path) -> None:
     signature = read_signature(tmp_path / "bdg2-panther")
     assert signature.shape == (len(SIGNATURE_FEATURES),)
     assert signature[: len(SIGNATURE_FEATURES) - 5].sum() == pytest.approx(1.0)
+
+
+def test_registry_builds_a_client_bundle(tmp_path: Path) -> None:
+    from barid.stores.registry import build  # noqa: PLC0415 - registry imports are lazy by design
+
+    result = build("bdg2-panther", root=tmp_path, data_dir=BDG2_DIR.parent)
+    assert result.bundle == tmp_path / "stores" / "bdg2-panther.rl"
+    assert result.counts["Meter"] == 21
+    assert result.bytes < 2_000_000
