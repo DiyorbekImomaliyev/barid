@@ -1,0 +1,1036 @@
+{
+  "dataset": {
+    "store": "stores/qa-doh-campus.rl",
+    "scenario_file": "src/barid/twin/scenarios/doha_campus.yaml",
+    "simulated": true,
+    "period": [
+      "2024-01-01T00:00:00+03:00",
+      "2025-12-31T23:00:00+03:00"
+    ],
+    "timezone": "Asia/Qatar"
+  },
+  "protocol": {
+    "unit": "entity-day: one AHU, ETS or zone on one local day",
+    "active": "operating days (serving fan on for at least 60 min) inside the fault's inclusive window; the weekend fault only on its listed weekdays, the Ramadan fault only on Ramadan working days of its building",
+    "alarm": "an episode active from its alarm time to its end, counted on every local day it spans",
+    "expected_rules": {
+      "overcooling_unscheduled_rooms": [
+        "zone_overcooled_unscheduled",
+        "zone_too_cold"
+      ],
+      "ahu_cooling_capacity_fault": [
+        "ahu_sat_high_cooling_saturated"
+      ],
+      "ahu_after_hours_operation": [
+        "ahu_cooling_on_weekend",
+        "ahu_fan_on_unoccupied"
+      ],
+      "low_delta_t": [
+        "ets_low_delta_t"
+      ],
+      "ramadan_schedule_not_updated": [
+        "ahu_cooling_ramadan_offhours"
+      ]
+    },
+    "false_alarm": "an alarm of a rule on an entity-day that is not active for any planted fault the rule is meant for"
+  },
+  "config": {
+    "apar": {
+      "eps_t": 2.0,
+      "eps_cc": 0.02,
+      "eps_hc": 0.02,
+      "eps_d": 0.02,
+      "eps_f": 0.3,
+      "dt_supply_fan": 1.1,
+      "dt_return_fan": 1.1,
+      "dt_min": 5.6,
+      "occupancy_delay_min": 90,
+      "mode_switch_delay_min": 60,
+      "persistence_min": 60
+    },
+    "ahu": {
+      "min_oa_damper": 0.1,
+      "min_oa_fraction": 0.1
+    },
+    "zone": {
+      "eps_t": 2.0,
+      "eps_feedback": 0.05
+    },
+    "plant": {
+      "design_delta_t": 8.0,
+      "eps_delta_t": 2.0,
+      "min_flow_fraction": 0.1
+    },
+    "context": {
+      "weekend_dows": [
+        5,
+        6
+      ],
+      "timezone": "Asia/Qatar",
+      "ramadan_hours": [
+        540,
+        840
+      ],
+      "precool_min": 30,
+      "overcool_band": 1.0
+    },
+    "case_gap_hours": 168.0
+  },
+  "faults": [
+    {
+      "id": "S1",
+      "kind": "overcooling_unscheduled_rooms",
+      "title": "Unscheduled classrooms held at 21 degC with full outdoor air",
+      "building": "QA-DOH-LH",
+      "start": "2024-01-01",
+      "end": "2025-01-11",
+      "evidence": "Zone setpoint 21 degC during occupied hours in zones whose rooms have no SCHEDULED_IN.",
+      "observed": [
+        "LH-L1-Z3",
+        "LH-L1-Z4"
+      ],
+      "unobserved": [
+        "LH-AHU-2",
+        "LH-L1-Z3-VAV",
+        "LH-L1-Z4-VAV"
+      ],
+      "active_entity_days": 510,
+      "rules": [
+        {
+          "rule": "zone_overcooled_unscheduled",
+          "bound": true,
+          "tp": 510,
+          "fp": 650,
+          "fn": 0,
+          "precision": 0.4397,
+          "recall": 1.0,
+          "first_alarm": "2024-01-01",
+          "days_to_first_alarm": 0
+        },
+        {
+          "rule": "zone_too_cold",
+          "bound": true,
+          "tp": 498,
+          "fp": 298,
+          "fn": 12,
+          "precision": 0.6256,
+          "recall": 0.9765,
+          "first_alarm": "2024-01-01",
+          "days_to_first_alarm": 0
+        }
+      ],
+      "combined": {
+        "rule": "any",
+        "bound": true,
+        "tp": 510,
+        "fp": 771,
+        "fn": 0,
+        "precision": 0.3981,
+        "recall": 1.0,
+        "first_alarm": "2024-01-01",
+        "days_to_first_alarm": 0
+      },
+      "missed_days": [],
+      "evidence_check": null
+    },
+    {
+      "id": "S2",
+      "kind": "ahu_cooling_capacity_fault",
+      "title": "LIB-AHU-2 cannot meet its supply-air setpoint (fouled coil)",
+      "building": "QA-DOH-LIB",
+      "start": "2025-06-08",
+      "end": "2025-07-17",
+      "evidence": "SAT above SAT_SP by more than 2 K with CHW_VLV above 95 % while the fan runs.",
+      "observed": [
+        "LIB-AHU-2"
+      ],
+      "unobserved": [
+        "LIB-L2-Z1",
+        "LIB-L2-Z2",
+        "LIB-L2-Z3"
+      ],
+      "active_entity_days": 32,
+      "rules": [
+        {
+          "rule": "ahu_sat_high_cooling_saturated",
+          "bound": true,
+          "tp": 10,
+          "fp": 2,
+          "fn": 22,
+          "precision": 0.8333,
+          "recall": 0.3125,
+          "first_alarm": "2025-06-11",
+          "days_to_first_alarm": 3
+        }
+      ],
+      "combined": {
+        "rule": "any",
+        "bound": true,
+        "tp": 10,
+        "fp": 2,
+        "fn": 22,
+        "precision": 0.8333,
+        "recall": 0.3125,
+        "first_alarm": "2025-06-11",
+        "days_to_first_alarm": 3
+      },
+      "missed_days": [
+        "2025-06-12",
+        "2025-06-16",
+        "2025-06-17",
+        "2025-06-18",
+        "2025-06-19",
+        "2025-06-22",
+        "2025-06-23",
+        "2025-06-24",
+        "2025-06-25",
+        "2025-06-26",
+        "2025-06-30",
+        "2025-07-01",
+        "2025-07-02",
+        "2025-07-03",
+        "2025-07-07",
+        "2025-07-08",
+        "2025-07-09",
+        "2025-07-10",
+        "2025-07-14",
+        "2025-07-15",
+        "2025-07-16",
+        "2025-07-17"
+      ],
+      "evidence_check": {
+        "criterion": "supply air more than 2 K above setpoint with the valve above 95 % for at least one sample",
+        "entity_days": 11,
+        "alarmed": 10,
+        "by_weekday": {
+          "Wed": 1,
+          "Sat": 5,
+          "Sun": 5
+        }
+      }
+    },
+    {
+      "id": "S3",
+      "kind": "ahu_after_hours_operation",
+      "title": "ENG-AHU-1 runs through the Friday-Saturday weekend",
+      "building": "QA-DOH-ENG",
+      "start": "2024-09-06",
+      "end": "2024-11-30",
+      "evidence": "FAN_STATUS on during Friday and Saturday daytime; elevated weekend chilled-water use.",
+      "observed": [
+        "ENG-AHU-1"
+      ],
+      "unobserved": [
+        "ENG-L0-Z1",
+        "ENG-L0-Z2",
+        "ENG-L0-Z3",
+        "ENG-L1-Z1"
+      ],
+      "active_entity_days": 26,
+      "rules": [
+        {
+          "rule": "ahu_cooling_on_weekend",
+          "bound": true,
+          "tp": 26,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "first_alarm": "2024-09-06",
+          "days_to_first_alarm": 0
+        },
+        {
+          "rule": "ahu_fan_on_unoccupied",
+          "bound": false,
+          "tp": 0,
+          "fp": 0,
+          "fn": 26,
+          "precision": null,
+          "recall": 0.0,
+          "first_alarm": null,
+          "days_to_first_alarm": null
+        }
+      ],
+      "combined": {
+        "rule": "any",
+        "bound": true,
+        "tp": 26,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "first_alarm": "2024-09-06",
+        "days_to_first_alarm": 0
+      },
+      "missed_days": [],
+      "evidence_check": null
+    },
+    {
+      "id": "S4",
+      "kind": "low_delta_t",
+      "title": "Low chilled-water delta-T at ETS-ADM",
+      "building": "QA-DOH-ADM",
+      "start": "2025-08-01",
+      "end": "2025-10-31",
+      "evidence": "CHWR_T minus CHWS_T below 4 K at loads where it is normally 6-8 K, with higher flow.",
+      "observed": [
+        "ETS-ADM"
+      ],
+      "unobserved": [],
+      "active_entity_days": 65,
+      "rules": [
+        {
+          "rule": "ets_low_delta_t",
+          "bound": true,
+          "tp": 65,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "first_alarm": "2025-08-03",
+          "days_to_first_alarm": 2
+        }
+      ],
+      "combined": {
+        "rule": "any",
+        "bound": true,
+        "tp": 65,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "first_alarm": "2025-08-03",
+        "days_to_first_alarm": 2
+      },
+      "missed_days": [],
+      "evidence_check": null
+    },
+    {
+      "id": "S5",
+      "kind": "ramadan_schedule_not_updated",
+      "title": "Administration BMS schedule not switched to Ramadan hours (2025)",
+      "building": "QA-DOH-ADM",
+      "start": "2025-03-01",
+      "end": "2025-03-29",
+      "evidence": "Equipment runs 06:30-15:30 on Ramadan workdays; Ramadan 2024 ran 08:30-14:30.",
+      "observed": [
+        "ADM-AHU-1"
+      ],
+      "unobserved": [
+        "ADM-L0-Z3-FCU",
+        "ADM-L1-Z1-FCU",
+        "ADM-L1-Z3-FCU"
+      ],
+      "active_entity_days": 20,
+      "rules": [
+        {
+          "rule": "ahu_cooling_ramadan_offhours",
+          "bound": true,
+          "tp": 18,
+          "fp": 16,
+          "fn": 2,
+          "precision": 0.5294,
+          "recall": 0.9,
+          "first_alarm": "2025-03-03",
+          "days_to_first_alarm": 2
+        }
+      ],
+      "combined": {
+        "rule": "any",
+        "bound": true,
+        "tp": 18,
+        "fp": 16,
+        "fn": 2,
+        "precision": 0.5294,
+        "recall": 0.9,
+        "first_alarm": "2025-03-03",
+        "days_to_first_alarm": 2
+      },
+      "missed_days": [
+        "2025-03-02",
+        "2025-03-04"
+      ],
+      "evidence_check": null
+    }
+  ],
+  "rules": {
+    "ahu_cooling_on_weekend": {
+      "alarm_entity_days": 26,
+      "false_alarm_entity_days": 0
+    },
+    "ahu_cooling_ramadan_offhours": {
+      "alarm_entity_days": 34,
+      "false_alarm_entity_days": 16
+    },
+    "ahu_sat_high_cooling_saturated": {
+      "alarm_entity_days": 12,
+      "false_alarm_entity_days": 2
+    },
+    "ets_low_delta_t": {
+      "alarm_entity_days": 65,
+      "false_alarm_entity_days": 0
+    },
+    "zone_overcooled_unscheduled": {
+      "alarm_entity_days": 1160,
+      "false_alarm_entity_days": 650
+    },
+    "zone_too_cold": {
+      "alarm_entity_days": 796,
+      "false_alarm_entity_days": 298
+    }
+  },
+  "false_alarms": [
+    {
+      "rule": "ahu_cooling_ramadan_offhours",
+      "entity": "LIB-AHU-1",
+      "days": 8,
+      "first": "2024-03-16",
+      "last": "2025-03-22",
+      "by_season": {
+        "MAM": 8
+      },
+      "by_weekday": {
+        "Sat": 8
+      }
+    },
+    {
+      "rule": "ahu_cooling_ramadan_offhours",
+      "entity": "LIB-AHU-2",
+      "days": 8,
+      "first": "2024-03-16",
+      "last": "2025-03-22",
+      "by_season": {
+        "MAM": 8
+      },
+      "by_weekday": {
+        "Sat": 8
+      }
+    },
+    {
+      "rule": "ahu_sat_high_cooling_saturated",
+      "entity": "LIB-AHU-1",
+      "days": 1,
+      "first": "2024-06-22",
+      "last": "2024-06-22",
+      "by_season": {
+        "JJA": 1
+      },
+      "by_weekday": {
+        "Sat": 1
+      }
+    },
+    {
+      "rule": "ahu_sat_high_cooling_saturated",
+      "entity": "LIB-AHU-2",
+      "days": 1,
+      "first": "2024-06-22",
+      "last": "2024-06-22",
+      "by_season": {
+        "JJA": 1
+      },
+      "by_weekday": {
+        "Sat": 1
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "ENG-L0-Z1",
+      "days": 4,
+      "first": "2025-01-05",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 4
+      },
+      "by_weekday": {
+        "Tue": 1,
+        "Wed": 1,
+        "Sun": 2
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "ENG-L0-Z2",
+      "days": 4,
+      "first": "2025-01-06",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 4
+      },
+      "by_weekday": {
+        "Mon": 1,
+        "Tue": 1,
+        "Wed": 1,
+        "Sun": 1
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "ENG-L0-Z3",
+      "days": 4,
+      "first": "2024-12-23",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 4
+      },
+      "by_weekday": {
+        "Mon": 3,
+        "Sun": 1
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "ENG-L1-Z1",
+      "days": 37,
+      "first": "2024-01-22",
+      "last": "2025-12-25",
+      "by_season": {
+        "DJF": 37
+      },
+      "by_weekday": {
+        "Mon": 8,
+        "Tue": 6,
+        "Wed": 8,
+        "Thu": 7,
+        "Sun": 8
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "ENG-L1-Z2",
+      "days": 93,
+      "first": "2024-01-03",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 90,
+        "MAM": 3
+      },
+      "by_weekday": {
+        "Mon": 20,
+        "Tue": 19,
+        "Wed": 20,
+        "Thu": 16,
+        "Sun": 18
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "ENG-L1-Z4",
+      "days": 44,
+      "first": "2024-01-08",
+      "last": "2025-12-25",
+      "by_season": {
+        "DJF": 42,
+        "MAM": 2
+      },
+      "by_weekday": {
+        "Mon": 9,
+        "Tue": 7,
+        "Wed": 9,
+        "Thu": 7,
+        "Sun": 12
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "LH-L0-Z1",
+      "days": 68,
+      "first": "2024-01-03",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 65,
+        "MAM": 3
+      },
+      "by_weekday": {
+        "Mon": 12,
+        "Tue": 14,
+        "Wed": 16,
+        "Thu": 10,
+        "Sun": 16
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "LH-L0-Z2",
+      "days": 67,
+      "first": "2024-01-03",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 66,
+        "MAM": 1
+      },
+      "by_weekday": {
+        "Mon": 13,
+        "Tue": 14,
+        "Wed": 15,
+        "Thu": 10,
+        "Sun": 15
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "LH-L0-Z4",
+      "days": 62,
+      "first": "2024-01-03",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 61,
+        "MAM": 1
+      },
+      "by_weekday": {
+        "Mon": 11,
+        "Tue": 13,
+        "Wed": 15,
+        "Thu": 8,
+        "Sun": 15
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "LH-L1-Z1",
+      "days": 91,
+      "first": "2024-01-02",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 90,
+        "MAM": 1
+      },
+      "by_weekday": {
+        "Mon": 19,
+        "Tue": 18,
+        "Wed": 21,
+        "Thu": 17,
+        "Sun": 16
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "LH-L1-Z2",
+      "days": 92,
+      "first": "2024-01-03",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 88,
+        "MAM": 4
+      },
+      "by_weekday": {
+        "Mon": 20,
+        "Tue": 18,
+        "Wed": 22,
+        "Thu": 16,
+        "Sun": 16
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "LH-L1-Z3",
+      "days": 41,
+      "first": "2025-01-12",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 37,
+        "MAM": 4
+      },
+      "by_weekday": {
+        "Mon": 8,
+        "Tue": 7,
+        "Wed": 10,
+        "Thu": 7,
+        "Sun": 9
+      }
+    },
+    {
+      "rule": "zone_overcooled_unscheduled",
+      "entity": "LH-L1-Z4",
+      "days": 43,
+      "first": "2025-01-12",
+      "last": "2025-12-31",
+      "by_season": {
+        "DJF": 39,
+        "MAM": 4
+      },
+      "by_weekday": {
+        "Mon": 8,
+        "Tue": 9,
+        "Wed": 10,
+        "Thu": 7,
+        "Sun": 9
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "ADM-L0-Z1",
+      "days": 12,
+      "first": "2024-12-22",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 12
+      },
+      "by_weekday": {
+        "Mon": 4,
+        "Tue": 1,
+        "Wed": 1,
+        "Thu": 1,
+        "Sun": 5
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "ADM-L0-Z2",
+      "days": 1,
+      "first": "2025-12-21",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 1
+      },
+      "by_weekday": {
+        "Sun": 1
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "ADM-L1-Z2",
+      "days": 36,
+      "first": "2024-02-04",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 32,
+        "MAM": 4
+      },
+      "by_weekday": {
+        "Mon": 7,
+        "Tue": 7,
+        "Wed": 5,
+        "Thu": 5,
+        "Sun": 12
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "ENG-L0-Z4",
+      "days": 5,
+      "first": "2024-12-23",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 5
+      },
+      "by_weekday": {
+        "Mon": 2,
+        "Sun": 3
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "ENG-L1-Z1",
+      "days": 2,
+      "first": "2025-01-05",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 2
+      },
+      "by_weekday": {
+        "Sun": 2
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "ENG-L1-Z2",
+      "days": 25,
+      "first": "2024-02-04",
+      "last": "2025-12-25",
+      "by_season": {
+        "DJF": 24,
+        "MAM": 1
+      },
+      "by_weekday": {
+        "Mon": 4,
+        "Tue": 4,
+        "Wed": 4,
+        "Thu": 4,
+        "Sun": 9
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "ENG-L1-Z4",
+      "days": 3,
+      "first": "2025-01-05",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 3
+      },
+      "by_weekday": {
+        "Mon": 1,
+        "Sun": 2
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L0-Z1",
+      "days": 15,
+      "first": "2024-12-22",
+      "last": "2025-12-22",
+      "by_season": {
+        "DJF": 15
+      },
+      "by_weekday": {
+        "Mon": 3,
+        "Tue": 2,
+        "Wed": 2,
+        "Thu": 2,
+        "Sun": 6
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L0-Z2",
+      "days": 14,
+      "first": "2024-12-22",
+      "last": "2025-12-22",
+      "by_season": {
+        "DJF": 14
+      },
+      "by_weekday": {
+        "Mon": 3,
+        "Tue": 2,
+        "Wed": 2,
+        "Thu": 2,
+        "Sun": 5
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L0-Z3",
+      "days": 5,
+      "first": "2024-12-22",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 5
+      },
+      "by_weekday": {
+        "Mon": 1,
+        "Tue": 1,
+        "Sun": 3
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L0-Z4",
+      "days": 13,
+      "first": "2024-12-22",
+      "last": "2025-12-22",
+      "by_season": {
+        "DJF": 13
+      },
+      "by_weekday": {
+        "Mon": 3,
+        "Tue": 2,
+        "Wed": 2,
+        "Thu": 2,
+        "Sun": 4
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L1-Z1",
+      "days": 24,
+      "first": "2024-02-04",
+      "last": "2025-12-25",
+      "by_season": {
+        "DJF": 23,
+        "MAM": 1
+      },
+      "by_weekday": {
+        "Mon": 4,
+        "Tue": 4,
+        "Wed": 3,
+        "Thu": 4,
+        "Sun": 9
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L1-Z2",
+      "days": 23,
+      "first": "2024-02-04",
+      "last": "2025-12-25",
+      "by_season": {
+        "DJF": 22,
+        "MAM": 1
+      },
+      "by_weekday": {
+        "Mon": 4,
+        "Tue": 3,
+        "Wed": 4,
+        "Thu": 3,
+        "Sun": 9
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L1-Z3",
+      "days": 29,
+      "first": "2025-01-12",
+      "last": "2025-12-25",
+      "by_season": {
+        "DJF": 26,
+        "MAM": 3
+      },
+      "by_weekday": {
+        "Mon": 7,
+        "Tue": 5,
+        "Wed": 6,
+        "Thu": 4,
+        "Sun": 7
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L1-Z4",
+      "days": 29,
+      "first": "2025-01-12",
+      "last": "2025-12-25",
+      "by_season": {
+        "DJF": 27,
+        "MAM": 2
+      },
+      "by_weekday": {
+        "Mon": 6,
+        "Tue": 5,
+        "Wed": 6,
+        "Thu": 5,
+        "Sun": 7
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LH-L1-Z6",
+      "days": 22,
+      "first": "2024-02-04",
+      "last": "2025-12-22",
+      "by_season": {
+        "DJF": 22
+      },
+      "by_weekday": {
+        "Mon": 4,
+        "Tue": 3,
+        "Wed": 2,
+        "Thu": 4,
+        "Sun": 9
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LIB-L0-Z1",
+      "days": 2,
+      "first": "2025-01-05",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 2
+      },
+      "by_weekday": {
+        "Sun": 2
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LIB-L0-Z2",
+      "days": 2,
+      "first": "2025-01-05",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 2
+      },
+      "by_weekday": {
+        "Sun": 2
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LIB-L1-Z1",
+      "days": 1,
+      "first": "2025-01-05",
+      "last": "2025-01-05",
+      "by_season": {
+        "DJF": 1
+      },
+      "by_weekday": {
+        "Sun": 1
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LIB-L1-Z2",
+      "days": 2,
+      "first": "2025-01-05",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 2
+      },
+      "by_weekday": {
+        "Sun": 2
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LIB-L2-Z1",
+      "days": 9,
+      "first": "2024-12-22",
+      "last": "2025-12-22",
+      "by_season": {
+        "DJF": 9
+      },
+      "by_weekday": {
+        "Mon": 3,
+        "Tue": 2,
+        "Sun": 4
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LIB-L2-Z2",
+      "days": 7,
+      "first": "2024-12-22",
+      "last": "2025-12-21",
+      "by_season": {
+        "DJF": 7
+      },
+      "by_weekday": {
+        "Mon": 2,
+        "Tue": 2,
+        "Sun": 3
+      }
+    },
+    {
+      "rule": "zone_too_cold",
+      "entity": "LIB-L2-Z3",
+      "days": 17,
+      "first": "2024-12-22",
+      "last": "2025-12-22",
+      "by_season": {
+        "DJF": 16,
+        "MAM": 1
+      },
+      "by_weekday": {
+        "Mon": 4,
+        "Tue": 2,
+        "Wed": 2,
+        "Thu": 3,
+        "Sat": 1,
+        "Sun": 5
+      }
+    }
+  ],
+  "unbound_rules": [
+    "ahu_sat_below_mat_valve_closed",
+    "ahu_sat_above_mat_coil_off",
+    "ahu_oa_fraction_off_minimum",
+    "ahu_mat_not_oat_full_economizer",
+    "ahu_mat_outside_oa_ra_range",
+    "ahu_fan_on_unoccupied",
+    "ahu_cooling_valve_not_closing",
+    "ahu_cooling_valve_not_tracking",
+    "ahu_oa_damper_feedback_mismatch",
+    "vav_damper_feedback_mismatch"
+  ],
+  "no_data": []
+}
