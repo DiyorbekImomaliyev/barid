@@ -21,7 +21,7 @@ def test_outcome_and_backlog_queries(make_building: Callable[..., pd.DataFrame])
     db.execute(
         "CREATE (:Intervention {id: 'I1', action: 'standby', status: 'applied'}), "
         "(:Intervention {id: 'I2', action: 'reset', status: 'proposed'}), (:Zone {id: 'Z1'}), "
-        "(:Judgment {id: 'J1'})"
+        "(:Judgment {id: 'J1', model: 'test', claim: 'standby would save energy'})"
     ).consume()
     db.execute(
         "MATCH (i:Intervention {id: 'I1'}), (z:Zone {id: 'Z1'}), (i2:Intervention {id: 'I2'}), "
