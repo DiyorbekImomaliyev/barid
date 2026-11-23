@@ -10,6 +10,8 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from barid.fdd.campus import evaluate_campus, summarise_campus
+from barid.fdd.campus_report import write_campus_reports
 from barid.fdd.config import FddConfig
 from barid.fdd.engine import fault_records, run_rules
 from barid.fdd.evaluate import evaluate_lbnl, summarise
@@ -20,6 +22,7 @@ from barid.fdd.rules import rules_for
 from barid.fdd.series import ParquetSource
 from barid.fdd.writer import write_run
 from barid.store import open_store
+from barid.twin.scenario import load_scenario
 
 app = typer.Typer(
     no_args_is_help=True, add_completion=False, help="Run and evaluate the fault-detection rules."
@@ -27,6 +30,8 @@ app = typer.Typer(
 console = Console()
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+CAMPUS_STORE = REPO_ROOT / "stores" / "qa-doh-campus.rl"
+CAMPUS_SCENARIO = REPO_ROOT / "src" / "barid" / "twin" / "scenarios" / "doha_campus.yaml"
 
 
 @app.command()
@@ -49,7 +54,7 @@ def run(
     source = ParquetSource(
         series or REPO_ROOT / "stores" / "timeseries" / store.name.removesuffix(".rl"), tz=tz
     )
-    db = open_store(store)
+    db = open_store(store, read_only=not write)
     result = run_rules(db, source, config, rules=rules_for(rule), equipment=equipment)
     records = fault_records(result, config, scenario=scenario)
     if write:
@@ -119,3 +124,41 @@ def evaluate(
     if package and store:
         counts = build_lbnl_store(store, evaluation=evaluation, data_dir=data_dir)
         console.print(f"packaged {store} ({counts['points']} points, {counts['faults']} faults)")
+
+
+def _shown(path: Path) -> str:
+    """A path relative to the repository when it is inside it, for reports that are committed."""
+    resolved = path.resolve()
+    return str(resolved.relative_to(REPO_ROOT)) if resolved.is_relative_to(REPO_ROOT) else str(path)
+
+
+@app.command()
+def campus(
+    *,
+    store: Annotated[Path, typer.Option(help="The campus store (opened read-only).")] = CAMPUS_STORE,
+    series: Annotated[
+        Path | None,
+        typer.Option(help="Folder of long-form Parquet series [default: stores/timeseries/<store name>]."),
+    ] = None,
+    scenario_file: Annotated[
+        Path, typer.Option(help="Campus scenario YAML holding the planted faults.")
+    ] = CAMPUS_SCENARIO,
+    out: Annotated[Path, typer.Option(help="Where to write campus_scenarios.{json,md}.")] = REPO_ROOT
+    / "reports"
+    / "fdd",
+) -> None:
+    """Score the rules against the faults planted in the campus twin, without writing to the store."""
+    plan = load_scenario(scenario_file)
+    source = ParquetSource(series or REPO_ROOT / "stores" / "timeseries" / store.name.removesuffix(".rl"))
+    db = open_store(store, read_only=True)
+    evaluation = evaluate_campus(db, source, plan.scenarios, tz=plan.site.tz)
+    db.close()
+    summary = summarise_campus(evaluation, store=_shown(store), scenario_file=_shown(scenario_file))
+    for path in write_campus_reports(summary, out):
+        console.print(f"wrote {path}")
+    for fault in summary["faults"]:
+        score = fault["combined"]
+        console.print(
+            f"  {fault['id']} {fault['kind']:<32} P {score['precision']}  R {score['recall']}"
+            f"  first alarm {score['first_alarm']}"
+        )
