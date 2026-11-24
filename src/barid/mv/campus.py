@@ -24,7 +24,9 @@ import yaml
 
 from barid.features.calendar import QATAR, calendar_frame, hijri_date, islamic_year
 from barid.features.psychro import humidity_ratio
+from barid.mv.impact import KWH_TH_PER_TR_HOUR, MeterKind, impact
 from barid.mv.metrics import HOURLY
+from barid.mv.outcome import Measurement, baseline_meets_g14, outcome_properties
 from barid.mv.savings import BaselineEvidence, SavingsResult, verify_savings
 from barid.mv.svg import Svg, fmt, nice_ticks
 from barid.mv.towt import ModalTOWTFit, TOWTFit
@@ -52,6 +54,22 @@ class MVPlan:
     reporting: tuple[dt.date, dt.date]
     humidity: str = ""
     """Outdoor relative-humidity stream (%), for the humidity-ratio covariate."""
+    meter_kind: str = ""
+    """``chilledwater`` or ``electricity`` (Meter.kind); empty when unknown."""
+
+
+_KIND_SUFFIXES = {"-M-CHW": MeterKind.CHILLED_WATER, "-M-ELEC": MeterKind.ELECTRICITY}
+
+
+def meter_kind_for(meter: str, declared: object = None) -> str:
+    """The plan's meter kind: as declared in the scenario, else by the campus naming convention.
+
+    The twin names meters ``<building>-M-CHW`` and ``<building>-M-ELEC``; any other id with no
+    declared kind is left unknown (empty) rather than guessed.
+    """
+    if declared:
+        return str(MeterKind(str(declared)))
+    return next((str(kind) for suffix, kind in _KIND_SUFFIXES.items() if meter.endswith(suffix)), "")
 
 
 def _date(value: object) -> dt.date:
@@ -73,6 +91,7 @@ def plan_from_scenario(path: Path, intervention: str) -> MVPlan:
                 humidity=f"{raw['weather_station']['id']}.OA_RH",
                 baseline=(_date(mv["baseline"][0]), _date(mv["baseline"][1])),
                 reporting=(_date(mv["reporting"][0]), _date(mv["reporting"][1])),
+                meter_kind=meter_kind_for(str(mv["meter"]), mv.get("meter_kind")),
             )
     msg = f"{path}: no intervention {intervention!r}"
     raise LookupError(msg)
@@ -200,9 +219,7 @@ def _contains(result: SavingsResult, truth: float | None) -> bool | None:
 
 def _summary(result: SavingsResult, truth: float | None) -> dict[str, Any]:
     out = result.as_properties()
-    out["baseline_meets_g14"] = bool(
-        result.cv_rmse <= HOURLY.cv_rmse_pct and abs(result.nmbe) <= HOURLY.nmbe_pct
-    )
+    out["baseline_meets_g14"] = baseline_meets_g14(result)
     if truth is not None:
         out["true_in_interval"] = _contains(result, truth)
         out["error_vs_truth_pct"] = round(100.0 * (result.saved_kwh / truth - 1.0), 2)
@@ -229,6 +246,22 @@ class Verification:
     def truth_in_interval(self) -> bool | None:
         return _contains(self.result, self.true_saved_kwh)
 
+    def outcome(self, *, simulated: bool) -> dict[str, Any]:
+        """The Outcome properties (the ledger contract) for the recorded baseline."""
+        if not self.plan.meter_kind:
+            msg = f"meter kind of {self.plan.meter!r} is unknown; declare mv.meter_kind in the scenario"
+            raise ValueError(msg)
+        measurement = Measurement(
+            self.plan.meter, MeterKind(self.plan.meter_kind), self.plan.baseline, self.plan.reporting
+        )
+        return outcome_properties(
+            self.result,
+            measurement,
+            simulated=simulated,
+            selected_baseline=self.selected,
+            true_saved_kwh=self.true_saved_kwh,
+        )
+
     def as_dict(self, *, simulated: bool) -> dict[str, Any]:
         out: dict[str, Any] = {
             "intervention": self.plan.intervention,
@@ -249,6 +282,8 @@ class Verification:
         out["selection_rule"] = "lowest baseline CV(RMSE) with n - p among the declared candidates"
         out["candidates"] = {k: _summary(r, self.true_saved_kwh) for k, r in self.candidates.items()}
         out["sensitivity"] = {k: _summary(r, self.true_saved_kwh) for k, r in self.sensitivity.items()}
+        if self.plan.meter_kind:
+            out["outcome"] = self.outcome(simulated=simulated)
         return out
 
 
@@ -416,6 +451,63 @@ def _rows(results: Sequence[SavingsResult], truth: float | None) -> list[str]:
     return rows
 
 
+def _impact_section(v: Verification, *, simulated: bool) -> list[str]:
+    """The Outcome's verdict and the conversion chain from metered energy to CO2 and QAR."""
+    o = v.outcome(simulated=simulated)
+    r = v.result
+    unit = o["unit"]
+    chain = impact(1.0, o["meter_kind"])
+    per = chain.kwh_elec_per_kwh
+
+    def span(low: float, high: float, digits: int = 0) -> str:
+        return f"{low:,.{digits}f} to {high:,.{digits}f}"
+
+    lo, hi = r.ci_low * per, r.ci_high * per
+    lines = [
+        "",
+        "### Verdict and what the saving is worth",
+        "",
+        f"**Verdict: `{o['verdict']}`.** {o['verdict_reason']}",
+        "",
+        f"| Step | Factor | Saving | {100 * r.confidence:.0f} % interval |",
+        "|---|---|---:|---:|",
+        f"| Metered saving on `{o['meter']}` | | {r.saved_kwh:,.0f} {unit} | {span(r.ci_low, r.ci_high)} "
+        f"{unit} |",
+    ]
+    if "plant_kw_per_tr" in o:
+        lines.append(
+            f"| Plant electricity avoided | {o['plant_kw_per_tr']:.2f} kW/TR, i.e. {per:.4f} kWh per kWh_th "
+            f"(1 TR-hour = {KWH_TH_PER_TR_HOUR:.4f} kWh_th) | {o['saved_kwh_elec']:,.0f} kWh | "
+            f"{span(lo, hi)} kWh |"
+        )
+    factor = o["grid_kgco2_per_kwh"]
+    tariff = o["tariff_qar_per_kwh"]
+    lines += [
+        f"| CO2 avoided | {factor:.4f} kgCO2/kWh | {o['saved_tco2']:,.1f} t | "
+        f"{span(lo * factor / 1000.0, hi * factor / 1000.0, 1)} t |",
+        f"| Illustrative value | {tariff:.3f} QAR/kWh | QAR {o['saved_qar']:,.0f} | "
+        f"QAR {span(lo * tariff, hi * tariff)} |",
+        "",
+        f"{o['impact_assumptions']} The factors and their sources are in `barid.mv.impact`; they are "
+        "written onto the Outcome, so the agent and the explorer display these figures and never compute "
+        "them. The interval column scales the saving's interval by the same factors; the factors' own "
+        "uncertainty is not included.",
+    ]
+    if "plant_kw_per_tr" in o:
+        lines += [
+            "",
+            f"`{o['meter']}` meters chilled water, so the saving is thermal energy. Pricing it or turning it "
+            f"into CO2 with electricity factors directly would overstate both {1.0 / per:.1f}-fold.",
+        ]
+    if simulated:
+        lines += [
+            "",
+            "These are simulated savings, so the CO2 and QAR figures are simulated too: they show the "
+            "conversion, not a Doha result.",
+        ]
+    return lines
+
+
 def _sensitivity(v: Verification) -> list[str]:
     truth = v.true_saved_kwh
     known = truth is not None
@@ -519,6 +611,8 @@ def markdown(v: Verification, *, simulated: bool) -> str:
             "weather; in the twin the hall's load also follows its class timetable, which the baseline "
             "deliberately does not use. The Outcome records this (`baseline_meets_g14: false`).",
         ]
+    if v.plan.meter_kind:
+        lines += _impact_section(v, simulated=simulated)
     if v.sensitivity:
         lines += _sensitivity(v)
     lines += [

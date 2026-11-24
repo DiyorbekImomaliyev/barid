@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Annotated, Any
@@ -25,7 +26,9 @@ from barid.mv.campus import (
     true_saving,
     verify,
 )
+from barid.mv.impact import MeterKind
 from barid.mv.outcome import record_outcome
+from barid.schema import Label
 from barid.store import open_store
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -62,6 +65,20 @@ CAMPUS_SERIES = REPO_ROOT / "stores" / "timeseries" / "qa-doh-campus"
 CAMPUS_TRUTH = REPO_ROOT / "reports" / "twin" / "campus_ground_truth.json"
 
 
+def _store_meter_kind(store: Path | None, meter: str) -> str:
+    """``Meter.kind`` from the store, the source of truth when the meter is there."""
+    if store is None or not store.exists():
+        return ""
+    db = open_store(store, read_only=True)
+    try:
+        rows = db.execute(
+            f"MATCH (m:{Label.METER} {{id: $id}}) RETURN m.kind AS kind", {"id": meter}
+        ).fetchall()
+    finally:
+        db.close()
+    return str(rows[0]["kind"]) if rows and rows[0]["kind"] else ""
+
+
 @app.command("verify")
 def verify_command(
     intervention: Annotated[str, typer.Option(help="Intervention id, e.g. I1.")],
@@ -88,6 +105,10 @@ def verify_command(
     plain: Annotated[
         bool, typer.Option("--plain", help="Time-of-week TOWT only (no calendar or humidity candidates).")
     ] = False,
+    meter_kind: Annotated[
+        MeterKind | None,
+        typer.Option(help="Meter kind, when neither the store nor the scenario says (store wins)."),
+    ] = None,
     out: Annotated[Path, typer.Option(help="Report folder.")] = REPORTS,
 ) -> None:
     """Verify an intervention's saving with TOWT and Guideline 14 and write the report.
@@ -95,6 +116,11 @@ def verify_command(
     With ``--store``, also record the Outcome: ``(Intervention)-[:VERIFIED_BY]->(Outcome)``.
     """
     plan = plan_from_scenario(scenario, intervention)
+    kind = _store_meter_kind(store, plan.meter) or (str(meter_kind) if meter_kind else "") or plan.meter_kind
+    if not kind:
+        console.print(f"[red]meter kind of {plan.meter} is unknown[/red]: pass --meter-kind")
+        raise typer.Exit(1)
+    plan = dataclasses.replace(plan, meter_kind=kind)
     paths = series or [CAMPUS_SERIES / "meters.parquet", CAMPUS_SERIES / "weather.parquet"]
     missing = [p for p in paths if not p.exists()]
     if missing:
@@ -118,16 +144,9 @@ def verify_command(
     )
     outcome = "not recorded (no --store)"
     if store is not None:
-        extra: dict[str, object] = {"meter": plan.meter, "baseline_start": plan.baseline[0].isoformat()}
-        extra["reporting_end"] = plan.reporting[1].isoformat()
-        extra["selected_baseline"] = v.selected
-        extra["baseline_meets_g14"] = v.as_dict(simulated=simulated)["baseline_meets_g14"]
-        if v.true_saved_kwh is not None:
-            extra["true_saved_kwh"] = round(v.true_saved_kwh, 1)
-            extra["true_in_interval"] = v.truth_in_interval
         db = open_store(store)
         try:
-            outcome = record_outcome(db, intervention, v.result, simulated=simulated, extra=extra)
+            outcome = record_outcome(db, intervention, v.outcome(simulated=simulated))
         finally:
             db.close()
     out.mkdir(parents=True, exist_ok=True)

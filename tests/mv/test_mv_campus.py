@@ -93,11 +93,16 @@ def test_cli_records_the_outcome(campus: tuple[Path, Path, Path], tmp_path: Path
     db = open_store(store, read_only=True)
     rows = db.execute(
         "MATCH (:Intervention {id: 'I9'})-[:VERIFIED_BY]->(o:Outcome) "
-        "RETURN o.simulated AS sim, o.saved_kwh AS kwh"
+        "RETURN o.simulated AS sim, o.saved_kwh AS kwh, properties(o) AS p"
     ).fetchall()
     db.close()
     assert rows[0]["sim"] is True
     assert rows[0]["kwh"] > 0
+    stored = rows[0]["p"]
+    assert stored["meter_kind"] == "chilledwater" and stored["unit"] == "kWh_th"  # from the -M-CHW suffix
+    assert stored["plant_kw_per_tr"] == 0.9
+    assert stored["verdict"] in {"verified", "verified_not_g14_compliant"}
+    assert stored == report["outcome"] | {"id": "I9-outcome"}
     missing = CliRunner().invoke(
         app, [*args[:5], "--series", str(tmp_path / "none.parquet"), "--scenario", str(scenario)]
     )

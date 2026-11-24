@@ -25,6 +25,23 @@ Each candidate baseline is fitted to the baseline year and the one with the lowe
 
 **The recorded baseline does not meet the Guideline 14 hourly limits** (CV(RMSE) 38.9 % against 30 %). Under Guideline 14 this saving is not a compliant whole-building result. The remaining hour-to-hour scatter is not explained by calendar and weather; in the twin the hall's load also follows its class timetable, which the baseline deliberately does not use. The Outcome records this (`baseline_meets_g14: false`).
 
+### Verdict and what the saving is worth
+
+**Verdict: `verified_not_g14_compliant`.** The 90 % interval excludes zero, but baseline CV(RMSE) 38.9 % exceeds 30 % (Guideline 14 hourly).
+
+| Step | Factor | Saving | 90 % interval |
+|---|---|---:|---:|
+| Metered saving on `LH-M-CHW` | | 174,561 kWh_th | 152,224 to 196,898 kWh_th |
+| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | 44,672 kWh | 38,956 to 50,388 kWh |
+| CO2 avoided | 0.4606 kgCO2/kWh | 20.6 t | 17.9 to 23.2 t |
+| Illustrative value | 0.130 QAR/kWh | QAR 5,807 | QAR 5,064 to 6,550 |
+
+Thermal saving (kWh_th) to plant electricity at 0.90 kW/TR, COP 3.9 (KAHRAMAA district cooling planning figure (DC workshop, 2014)); electricity to CO2 at 0.4606 kg/kWh (IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors; generation, CO2 only); electricity to money at an illustrative 0.130 QAR/kWh (GlobalPetrolPrices.com, Qatar business electricity price, March 2026; KAHRAMAA's tariff depends on premises category and slab). The money values the plant electricity avoided, not a district-cooling bill, which is charged per TR-hour and contracted capacity. The factors and their sources are in `barid.mv.impact`; they are written onto the Outcome, so the agent and the explorer display these figures and never compute them. The interval column scales the saving's interval by the same factors; the factors' own uncertainty is not included.
+
+`LH-M-CHW` meters chilled water, so the saving is thermal energy. Pricing it or turning it into CO2 with electricity factors directly would overstate both 3.9-fold.
+
+These are simulated savings, so the CO2 and QAR figures are simulated too: they show the conversion, not a Doha result.
+
 ### How far to trust this
 
 The candidate list was not fixed blind. The humidity candidate was added after the two dry-bulb candidates overstated the simulated I1 saving: month by month against the twin's truth, the excess sat in the spring of 2025, which was markedly drier than the spring of 2024 at similar dry-bulb temperatures. The selection rule never sees the reporting period, but the list did, so a recorded figure is a demonstration of the method on simulated data, not a validation of it. Other reasonable ways to bring humidity in give different answers:

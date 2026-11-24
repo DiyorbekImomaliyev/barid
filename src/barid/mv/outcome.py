@@ -1,47 +1,234 @@
 """Record a verified saving in the judgment ledger: ``(Intervention)-[:VERIFIED_BY]->(Outcome)``.
 
-The Outcome node is what closes the loop from an agent's judgment to reality, so it carries
-the whole evidence trail: the saving and its interval, the baseline's Guideline 14 fitness
-and the method. ``simulated`` is mandatory, so a number from the simulated Doha campus can
-never be read later as a metered one.
+The Outcome node closes the loop from an agent's judgment to reality, so it carries the whole
+evidence trail. Its properties are a contract, :data:`OUTCOME_CONTRACT`: every name, meaning
+and unit is listed there, and :func:`check_outcome` refuses anything else, so the agent and
+the web views (which only display these values, never compute them) can rely on it.
+``simulated`` is mandatory, so a number from the simulated Doha campus can never be read
+later as a metered one.
+
+Verdict rules (:func:`verdict`), applied in order:
+
+``increased``
+    The whole interval is below zero: energy use rose beyond the baseline's uncertainty.
+``inconclusive``
+    The interval includes zero: the saving is not distinguishable from the baseline's scatter.
+``verified_not_g14_compliant``
+    The interval excludes zero, but the baseline fails the ASHRAE Guideline 14 hourly limits
+    (CV(RMSE) <= 30 %, |NMBE| <= 10 %) or the fractional savings uncertainty at 68 % is not
+    below 50 %. The saving is real by this model's own uncertainty, but not a compliant result.
+``verified``
+    The interval excludes zero and the baseline meets every Guideline 14 test above.
 """
 
 from __future__ import annotations
 
+import datetime as dt
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from types import MappingProxyType
 from typing import Any
 
 import relate
 
+from barid.mv.impact import DEFAULT_FACTORS, ImpactFactors, MeterKind, impact, meter_unit
+from barid.mv.metrics import HOURLY
 from barid.mv.savings import SavingsResult
 from barid.schema import Label, Rel
 
-__all__ = ["record_outcome"]
+__all__ = [
+    "OUTCOME_CONTRACT",
+    "Measurement",
+    "OutcomeField",
+    "Verdict",
+    "baseline_meets_g14",
+    "check_outcome",
+    "outcome_properties",
+    "record_outcome",
+    "verdict",
+]
 
-_OUTCOME_FIELDS = (
-    "saved_kwh",
-    "saved_pct",
-    "baseline_kwh",
-    "actual_kwh",
-    "ci_low",
-    "ci_high",
-    "confidence",
-    "fsu",
-    "fsu_68",
-    "meets_g14_fsu",
-    "cv_rmse",
-    "nmbe",
-    "r2",
-    "n_baseline",
-    "n_reporting",
-    "n_params",
-    "rho",
-    "method",
+
+class Verdict(StrEnum):
+    """Short machine verdict on an Outcome; the rules are in the module docstring."""
+
+    VERIFIED = "verified"
+    VERIFIED_NOT_G14_COMPLIANT = "verified_not_g14_compliant"
+    INCONCLUSIVE = "inconclusive"
+    INCREASED = "increased"
+
+
+@dataclass(frozen=True, slots=True)
+class OutcomeField:
+    meaning: str
+    unit: str = ""
+    """Unit, or empty for text, flags and counts. ``<unit>`` means the value of ``unit``."""
+    optional: bool = False
+
+
+_F = OutcomeField
+OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
+    {
+        # identity and provenance
+        "id": _F("Outcome id, '<intervention id>-outcome'."),
+        "simulated": _F(
+            "True when the data are simulated (the Doha campus twin); show it beside every number."
+        ),
+        "method": _F("Baseline model and uncertainty method, in words."),
+        "selected_baseline": _F(
+            "Name of the baseline model recorded, e.g. 'Calendar-aware TOWT + humidity'."
+        ),
+        "meter": _F("Id of the Meter the saving is measured on."),
+        "meter_kind": _F("'chilledwater' (thermal energy) or 'electricity', as Meter.kind."),
+        "unit": _F("Unit of every <unit> field: 'kWh_th' for chilled water, 'kWh' for electricity."),
+        "baseline_start": _F("First day of the baseline period, ISO date, inclusive."),
+        "baseline_end": _F("Last day of the baseline period, ISO date, inclusive."),
+        "reporting_start": _F("First day of the reporting period, ISO date, inclusive."),
+        "reporting_end": _F("Last day of the reporting period, ISO date, inclusive."),
+        # the saving
+        "saved_kwh": _F("Avoided energy over the reporting period: baseline_kwh - actual_kwh.", "<unit>"),
+        "saved_pct": _F("saved_kwh as a share of baseline_kwh.", "%"),
+        "baseline_kwh": _F("Adjusted baseline: the model projected over the reporting period.", "<unit>"),
+        "actual_kwh": _F("Metered energy over the same reporting hours.", "<unit>"),
+        "ci_low": _F("Lower bound of saved_kwh's interval at `confidence`.", "<unit>"),
+        "ci_high": _F("Upper bound of saved_kwh's interval at `confidence`.", "<unit>"),
+        "confidence": _F("Confidence level of ci_low and ci_high, e.g. 0.9.", "fraction"),
+        # baseline fitness (ASHRAE Guideline 14)
+        "cv_rmse": _F("Baseline CV(RMSE), in-sample with n - p.", "%"),
+        "nmbe": _F("Baseline NMBE, in-sample with n - p.", "%"),
+        "r2": _F("Baseline coefficient of determination.", "fraction"),
+        "n_baseline": _F("Baseline hours used.", "h"),
+        "n_reporting": _F("Reporting hours used.", "h"),
+        "n_params": _F("Baseline model parameters p."),
+        "rho": _F("Lag-1 autocorrelation of baseline residuals."),
+        "fsu": _F("Fractional savings uncertainty at `confidence`.", "fraction"),
+        "fsu_68": _F("Fractional savings uncertainty at 68 % (Guideline 14 asks below 0.5).", "fraction"),
+        "meets_g14_fsu": _F("fsu_68 < 0.5."),
+        "baseline_meets_g14": _F(
+            "Baseline within the Guideline 14 hourly limits: cv_rmse <= 30, |nmbe| <= 10."
+        ),
+        # verdict
+        "verdict": _F("One of 'verified', 'verified_not_g14_compliant', 'inconclusive', 'increased'."),
+        "verdict_reason": _F("One sentence saying why the verdict was given."),
+        # truth, known only in a simulation
+        "true_saved_kwh": _F(
+            "True saving from the twin's counterfactual run; simulations only.", "<unit>", True
+        ),
+        "true_in_interval": _F("true_saved_kwh lies within [ci_low, ci_high]; simulations only.", "", True),
+        # impact (barid.mv.impact; factors and sources in impact_assumptions)
+        "plant_kw_per_tr": _F(
+            "Cooling-plant electricity per ton of refrigeration; chilled water only.", "kW/TR", True
+        ),
+        "saved_kwh_elec": _F(
+            "Plant (or metered) electricity avoided; equals saved_kwh for electricity.", "kWh"
+        ),
+        "grid_kgco2_per_kwh": _F("Grid CO2 intensity used.", "kgCO2/kWh"),
+        "saved_tco2": _F("CO2 avoided: saved_kwh_elec x grid_kgco2_per_kwh / 1000.", "tCO2"),
+        "tariff_qar_per_kwh": _F("Illustrative electricity price used.", "QAR/kWh"),
+        "saved_qar": _F("Illustrative value of saved_kwh_elec at tariff_qar_per_kwh.", "QAR"),
+        "impact_assumptions": _F("The conversion chain in words, with its sources."),
+    }
 )
+"""Every Outcome property, its meaning and unit. Nothing else is written to an Outcome."""
+
+
+@dataclass(frozen=True, slots=True)
+class Measurement:
+    """What was measured, where and when: the context a SavingsResult needs to become an Outcome."""
+
+    meter: str
+    kind: MeterKind
+    baseline: tuple[dt.date, dt.date]
+    reporting: tuple[dt.date, dt.date]
+
+
+def baseline_meets_g14(result: SavingsResult) -> bool:
+    """The baseline is within the Guideline 14 hourly CV(RMSE) and NMBE limits."""
+    return bool(result.cv_rmse <= HOURLY.cv_rmse_pct and abs(result.nmbe) <= HOURLY.nmbe_pct)
+
+
+def verdict(result: SavingsResult) -> tuple[Verdict, str]:
+    """The machine verdict and its one-sentence reason (rules in the module docstring)."""
+    level = f"{100 * result.confidence:.0f} %"
+    if result.ci_high < 0:
+        return Verdict.INCREASED, f"The whole {level} interval is below zero: energy use rose."
+    if result.ci_low <= 0:
+        return Verdict.INCONCLUSIVE, f"The {level} interval includes zero."
+    failures = []
+    if result.cv_rmse > HOURLY.cv_rmse_pct:
+        failures.append(f"baseline CV(RMSE) {result.cv_rmse:.1f} % exceeds {HOURLY.cv_rmse_pct:.0f} %")
+    if abs(result.nmbe) > HOURLY.nmbe_pct:
+        failures.append(f"baseline |NMBE| {abs(result.nmbe):.1f} % exceeds {HOURLY.nmbe_pct:.0f} %")
+    if not result.meets_g14_fsu:
+        failures.append(f"FSU at 68 % is {100 * result.fsu_68:.0f} %, not below 50 %")
+    if failures:
+        return (
+            Verdict.VERIFIED_NOT_G14_COMPLIANT,
+            f"The {level} interval excludes zero, but " + " and ".join(failures) + " (Guideline 14 hourly).",
+        )
+    return Verdict.VERIFIED, f"The {level} interval excludes zero and the baseline meets Guideline 14."
+
+
+def outcome_properties(
+    result: SavingsResult,
+    measurement: Measurement,
+    *,
+    simulated: bool,
+    selected_baseline: str,
+    true_saved_kwh: float | None = None,
+    factors: ImpactFactors = DEFAULT_FACTORS,
+) -> dict[str, Any]:
+    """Every Outcome property for one verified saving, checked against the contract."""
+    props = result.as_properties()
+    decision, reason = verdict(result)
+    props |= {
+        "simulated": simulated,
+        "selected_baseline": selected_baseline,
+        "meter": measurement.meter,
+        "meter_kind": str(measurement.kind),
+        "unit": meter_unit(measurement.kind),
+        "baseline_start": measurement.baseline[0].isoformat(),
+        "baseline_end": measurement.baseline[1].isoformat(),
+        "reporting_start": measurement.reporting[0].isoformat(),
+        "reporting_end": measurement.reporting[1].isoformat(),
+        "baseline_meets_g14": baseline_meets_g14(result),
+        "verdict": str(decision),
+        "verdict_reason": reason,
+        **impact(result.saved_kwh, measurement.kind, factors).as_properties(),
+    }
+    if true_saved_kwh is not None:
+        props["true_saved_kwh"] = round(true_saved_kwh, 1)
+        props["true_in_interval"] = bool(result.ci_low <= true_saved_kwh <= result.ci_high)
+    check_outcome(props)
+    return props
+
+
+def check_outcome(props: Mapping[str, Any]) -> None:
+    """Raise ``ValueError`` unless ``props`` follow :data:`OUTCOME_CONTRACT` (``id`` aside)."""
+    unknown = sorted(set(props) - set(OUTCOME_CONTRACT))
+    missing = sorted(
+        name for name, f in OUTCOME_CONTRACT.items() if name != "id" and not f.optional and name not in props
+    )
+    problems = [f"unknown {unknown}"] if unknown else []
+    problems += [f"missing {missing}"] if missing else []
+    if "verdict" in props and props["verdict"] not in set(Verdict):
+        problems.append(f"verdict {props['verdict']!r} is not one of {[str(v) for v in Verdict]}")
+    if "meter_kind" in props and props["meter_kind"] not in set(MeterKind):
+        problems.append(f"meter_kind {props['meter_kind']!r} is not one of {[str(k) for k in MeterKind]}")
+    elif "meter_kind" in props and props.get("unit") != meter_unit(props["meter_kind"]):
+        problems.append(f"unit {props.get('unit')!r} does not match meter_kind {props['meter_kind']!r}")
+    if props.get("meter_kind") == MeterKind.CHILLED_WATER and "plant_kw_per_tr" not in props:
+        problems.append("a chilled-water saving needs plant_kw_per_tr (thermal energy is not electricity)")
+    if problems:
+        msg = "Outcome breaks its contract: " + "; ".join(problems)
+        raise ValueError(msg)
+
 
 _RECORD = (
     f"MATCH (i:{Label.INTERVENTION} {{id: $intervention}}) "
     f"MERGE (o:{Label.OUTCOME} {{id: $outcome}}) "
-    "SET o += $props "
+    "SET o = $props, o.id = $outcome "
     f"MERGE (i)-[:{Rel.VERIFIED_BY}]->(o) "
     "RETURN o.id AS id"
 )
@@ -50,23 +237,20 @@ _RECORD = (
 def record_outcome(
     db: relate.Connection,
     intervention_id: str,
-    result: SavingsResult,
+    props: Mapping[str, Any],
     *,
-    simulated: bool,
     outcome_id: str | None = None,
-    extra: dict[str, Any] | None = None,
 ) -> str:
-    """Write (or update) the Outcome of ``intervention_id``. Idempotent; returns the Outcome id.
+    """Write (or replace) the Outcome of ``intervention_id``. Idempotent; returns the Outcome id.
 
-    Raises ``LookupError`` when the intervention is not in the store: an outcome without
-    the intervention it verifies would be an orphan claim.
+    ``props`` come from :func:`outcome_properties` and are checked against the contract
+    again here. Raises ``LookupError`` when the intervention is not in the store: an outcome
+    without the intervention it verifies would be an orphan claim.
     """
-    props = {name: value for name, value in result.as_properties().items() if name in _OUTCOME_FIELDS}
-    props["simulated"] = simulated
-    props.update(extra or {})
+    check_outcome(props)
     target = outcome_id or f"{intervention_id}-outcome"
     rows = db.execute(
-        _RECORD, {"intervention": intervention_id, "outcome": target, "props": props}
+        _RECORD, {"intervention": intervention_id, "outcome": target, "props": dict(props)}
     ).fetchall()
     if not rows:
         msg = f"intervention {intervention_id!r} not found; create it before recording its outcome"

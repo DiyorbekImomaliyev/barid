@@ -2,13 +2,24 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from barid.mv.outcome import record_outcome
+from barid.mv.impact import MeterKind
+from barid.mv.outcome import (
+    OUTCOME_CONTRACT,
+    Measurement,
+    Verdict,
+    check_outcome,
+    outcome_properties,
+    record_outcome,
+    verdict,
+)
 from barid.mv.savings import BaselineEvidence, verify_savings
 from barid.schema import Label
 from barid.store import merge_nodes, open_store
@@ -69,24 +80,84 @@ def test_reporting_period_without_predictions_is_rejected(scenario: Scenario) ->
         verify_savings(baseline, reporting)
 
 
+MEASUREMENT = Measurement(
+    "B1-M-CHW",
+    MeterKind.CHILLED_WATER,
+    (dt.date(2016, 1, 1), dt.date(2016, 12, 31)),
+    (dt.date(2017, 1, 1), dt.date(2017, 4, 30)),
+)
+
+
 def test_record_outcome_links_intervention(scenario: Scenario) -> None:
     db = open_store(":memory:")
     merge_nodes(db, Label.INTERVENTION, [{"id": "I1", "action": "raise setpoint", "status": "applied"}])
     result, _ = verify_savings(*scenario(0.1))
-    assert record_outcome(db, "I1", result, simulated=True, extra={"store": "test"}) == "I1-outcome"
-    record_outcome(db, "I1", result, simulated=True)  # idempotent
+    props = outcome_properties(result, MEASUREMENT, simulated=True, selected_baseline="TOWT")
+    assert record_outcome(db, "I1", props) == "I1-outcome"
+    record_outcome(db, "I1", props)  # idempotent
     row = db.execute(
         "MATCH (:Intervention {id: 'I1'})-[:VERIFIED_BY]->(o:Outcome) "
-        "RETURN count(o) AS n, o.saved_kwh AS kwh, o.simulated AS sim, o.method AS method, o.store AS store"
+        "RETURN count(o) AS n, properties(o) AS p"
     ).single()
-    assert row["n"] == 1 and row["sim"] is True and row["store"] == "test"
-    assert row["kwh"] == pytest.approx(result.saved_kwh, rel=1e-6)
-    assert "TOWT" in row["method"]
+    assert row["n"] == 1
+    stored = row["p"]
+    assert stored["simulated"] is True and "TOWT" in stored["method"]
+    assert stored["saved_kwh"] == pytest.approx(result.saved_kwh, rel=1e-6)
+    assert set(stored) <= set(OUTCOME_CONTRACT)  # nothing outside the contract reaches the ledger
+    assert stored["verdict"] == "verified" and stored["unit"] == "kWh_th"
 
 
 def test_record_outcome_requires_the_intervention(scenario: Scenario) -> None:
     db = open_store(":memory:")
     result, _ = verify_savings(*scenario(0.1))
+    props = outcome_properties(result, MEASUREMENT, simulated=False, selected_baseline="TOWT")
     with pytest.raises(LookupError):
-        record_outcome(db, "missing", result, simulated=False)
+        record_outcome(db, "missing", props)
     assert db.execute("MATCH (o:Outcome) RETURN count(o) AS n").single()["n"] == 0
+
+
+def test_outcome_contract_is_complete_and_enforced(scenario: Scenario) -> None:
+    result, _ = verify_savings(*scenario(0.1))
+    props = outcome_properties(
+        result, MEASUREMENT, simulated=True, selected_baseline="TOWT", true_saved_kwh=result.saved_kwh
+    )
+    required = {k for k, f in OUTCOME_CONTRACT.items() if not f.optional} - {"id"}
+    assert required <= set(props) <= set(OUTCOME_CONTRACT)
+    assert all(f.meaning.strip() for f in OUTCOME_CONTRACT.values())
+    for name in ("saved_kwh", "ci_low", "ci_high", "baseline_kwh", "actual_kwh", "true_saved_kwh"):
+        assert OUTCOME_CONTRACT[name].unit == "<unit>"
+    assert props["baseline_start"] == "2016-01-01" and props["reporting_end"] == "2017-04-30"
+    assert props["meter"] == "B1-M-CHW" and props["meter_kind"] == "chilledwater"
+    with pytest.raises(ValueError, match="unknown"):
+        check_outcome({**props, "saved_kwh_lo": 1.0})
+    with pytest.raises(ValueError, match="missing"):
+        check_outcome({k: v for k, v in props.items() if k != "verdict"})
+    with pytest.raises(ValueError, match="does not match"):
+        check_outcome({**props, "unit": "kWh"})
+    with pytest.raises(ValueError, match="plant_kw_per_tr"):
+        check_outcome({k: v for k, v in props.items() if k != "plant_kw_per_tr"})
+    with pytest.raises(ValueError, match="verdict"):
+        check_outcome({**props, "verdict": "great"})
+    electric = outcome_properties(
+        result, replace(MEASUREMENT, kind=MeterKind.ELECTRICITY), simulated=True, selected_baseline="TOWT"
+    )
+    assert electric["unit"] == "kWh" and "plant_kw_per_tr" not in electric
+    assert electric["saved_kwh_elec"] == pytest.approx(result.saved_kwh, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        ({}, Verdict.VERIFIED),
+        ({"cv_rmse": 38.9}, Verdict.VERIFIED_NOT_G14_COMPLIANT),
+        ({"nmbe": -12.0}, Verdict.VERIFIED_NOT_G14_COMPLIANT),
+        ({"meets_g14_fsu": False, "fsu_68": 0.55}, Verdict.VERIFIED_NOT_G14_COMPLIANT),
+        ({"ci_low": -5.0}, Verdict.INCONCLUSIVE),
+        ({"ci_low": -50.0, "ci_high": -1.0, "saved_kwh": -20.0}, Verdict.INCREASED),
+    ],
+)
+def test_verdict_rules(scenario: Scenario, change: dict[str, float | bool], expected: Verdict) -> None:
+    result, _ = verify_savings(*scenario(0.1))
+    decision, reason = verdict(replace(result, **change))  # pyright: ignore[reportArgumentType]
+    assert decision is expected
+    assert reason.endswith(".")
