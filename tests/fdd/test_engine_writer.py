@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 import pandas as pd
 import relate
 
+from barid.catalog import Catalog
 from barid.fdd.config import FddConfig
 from barid.fdd.engine import fault_records, run_rules
 from barid.fdd.rules import rules_for
@@ -15,6 +17,7 @@ from barid.fdd.writer import downstream_zones, iso_datetime, write_run
 
 Frame = Callable[..., pd.DataFrame]
 CONFIG = FddConfig()
+CATALOG = Catalog.load(Path(__file__).resolve().parents[2] / "queries")
 
 
 def _capacity_fault(frame: pd.DataFrame) -> pd.DataFrame:
@@ -42,7 +45,7 @@ def test_faults_are_written_with_links_zones_and_zoned_times(
     result = run_rules(campus, FrameSource(_capacity_fault(frame_factory())), CONFIG, rules=rules)
     records = fault_records(result, CONFIG)
     assert [r.rule.id for r in records] == ["ahu_sat_high_cooling_saturated"]
-    assert records[0].status == "open"
+    assert records[0].status == "open" and records[0].resolved_at is None
     assert write_run(campus, result, records, CONFIG) == {"rules": 2, "faults": 1}
 
     row = campus.execute(
@@ -92,6 +95,17 @@ def test_old_cases_are_resolved(campus: relate.Connection, frame_factory: Frame)
     result = run_rules(campus, FrameSource(frame, tz="Asia/Qatar"), CONFIG, rules=rules)
     (record,) = fault_records(result, CONFIG)
     assert record.status == "resolved"
+    assert record.resolved_at == record.case.last_seen + pd.Timedelta(minutes=1)
+    write_run(campus, result, [record], CONFIG)
+    row = campus.execute(
+        "MATCH (f:Fault) RETURN f.status AS status, f.resolved_at > f.last_seen AS after, "
+        "f.resolved_at.timezone AS tz"
+    ).single()
+    assert dict(row) == {"status": "resolved", "after": True, "tz": "Asia/Qatar"}
+    check = CATALOG.get("check_fault_resolution").statement
+    assert campus.execute(check).fetchall() == []
+    campus.execute("MATCH (f:Fault) SET f.status = 'open'").consume()
+    assert len(campus.execute(check).fetchall()) == 1, "an open fault must not carry resolved_at"
 
 
 def test_downstream_zones_and_iso(campus: relate.Connection) -> None:

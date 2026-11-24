@@ -74,7 +74,8 @@ MERGE (x:`{Label.FAULT}` {{id: f.id}})
 SET x += f.props,
     x.first_seen = datetime(f.first_seen),
     x.last_seen = datetime(f.last_seen),
-    x.detected_at = datetime(f.detected_at)
+    x.detected_at = datetime(f.detected_at),
+    x.resolved_at = CASE WHEN f.resolved_at IS NULL THEN null ELSE datetime(f.resolved_at) END
 MERGE (x)-[:`{Rel.DETECTED_BY}`]->(r)
 MERGE (x)-[:`{Rel.ON}`]->(eq)
 WITH x, f
@@ -142,6 +143,7 @@ def _fault_row(record: FaultRecord, zones: Sequence[str]) -> dict[str, object]:
         "first_seen": iso_datetime(case.first_seen),
         "last_seen": iso_datetime(case.last_seen),
         "detected_at": iso_datetime(case.detected_at),
+        "resolved_at": iso_datetime(record.resolved_at) if record.resolved_at is not None else None,
         "zones": list(zones),
         "props": {
             "rule_id": record.rule.id,

@@ -90,6 +90,7 @@ def run(
                 "first_seen": r.case.first_seen.isoformat(),
                 "last_seen": r.case.last_seen.isoformat(),
                 "detected_at": r.case.detected_at.isoformat(),
+                "resolved_at": r.resolved_at.isoformat() if r.resolved_at is not None else None,
                 "active_minutes": r.case.active_minutes,
                 "episodes": [[e.start.isoformat(), e.end.isoformat()] for e in r.case.episodes],
                 "severity": r.severity,

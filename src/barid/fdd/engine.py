@@ -64,6 +64,8 @@ class FaultRecord:
     severity_level: str
     status: str
     scenario: str | None = None
+    resolved_at: pd.Timestamp | None = None
+    """When a resolved case's condition last cleared (the sample after its last episode); None while open."""
 
     @property
     def id(self) -> str:
@@ -118,7 +120,7 @@ def fault_records(result: RunResult, config: FddConfig, *, scenario: str | None 
     """Group each detection's episodes into cases and grade them.
 
     A case is ``open`` when it was still recurring within ``case_gap_hours`` of the end of
-    the data, ``resolved`` otherwise.
+    the data, ``resolved`` otherwise; a resolved case records when its condition cleared.
     """
     gap = dt.timedelta(hours=config.case_gap_hours)
     records: list[FaultRecord] = []
@@ -136,6 +138,7 @@ def fault_records(result: RunResult, config: FddConfig, *, scenario: str | None 
                     severity_level=severity_level(score),
                     status="open" if recent else "resolved",
                     scenario=scenario,
+                    resolved_at=None if recent else case.last_seen + detection.step,
                 )
             )
     return records
