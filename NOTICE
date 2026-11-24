@@ -19,6 +19,9 @@ verifies checksums. Full citations are in docs/data.md.
 * ERA5 hourly reanalysis (Hersbach et al., 2020; Copernicus Climate Change
   Service), accessed through the Open-Meteo historical API, CC BY 4.0.
 * Brick Schema ontology (https://brickschema.org), BSD 3-Clause.
+  src/barid/twin/brick_classes.json is a class table derived from the Brick
+  1.2.1, 1.4.4 and 1.5.0 release files, which include RealEstateCore (REC)
+  classes (https://github.com/RealEstateCore/rec, BSD licence since REC 4.0).
 
 -------------------------------------------------------------------------------
 Third-party ideas
