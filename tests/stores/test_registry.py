@@ -52,6 +52,7 @@ def test_campus_store_is_registered() -> None:
         "write_campus_interventions",
         "detect_campus_faults",
         "verify_campus_interventions",
+        "write_agent_ledger",  # last: it replays recorded sessions against the finished store
     ]
 
 
@@ -92,4 +93,8 @@ def test_build_packages_a_bundle(tiny_store: str, tmp_path: Path) -> None:
     db = open_store(result.bundle, read_only=True)
     rows = db.execute("MATCH (s:Site) RETURN s.id AS id, s.checked AS checked").fetchall()
     assert rows == [{"id": "tiny-site", "checked": True}]  # the hook ran before packaging
+    stamp = db.execute(
+        "MATCH (b:Bundle) RETURN b.id AS id, b.licence AS licence, b.sources AS sources"
+    ).fetchall()
+    assert stamp == [{"id": "tiny", "licence": "test", "sources": []}]  # the bundle states its own licence
     db.close()

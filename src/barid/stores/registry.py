@@ -24,7 +24,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from barid.store import clone
+import relate
+
+from barid import __version__
+from barid.schema import SCHEMA_VERSION, Label
+from barid.store import clone, open_store
 
 __all__ = [
     "STORES",
@@ -106,6 +110,7 @@ STORES: dict[str, StoreSpec] = {
                 "barid.twin.build:write_campus_interventions",
                 "barid.twin.build:detect_campus_faults",
                 "barid.twin.build:verify_campus_interventions",
+                "barid.agent.build:write_agent_ledger",
             ),
         ),
         *(
@@ -157,6 +162,26 @@ def bundle_path(root: Path, store_id: str) -> Path:
     return root / "stores" / f"{store_id}.rl"
 
 
+_STAMP = f"MERGE (b:{Label.BUNDLE} {{id: $id}}) SET b += $props"
+
+
+def stamp_bundle(store: Path, spec: StoreSpec) -> None:
+    """Write the store's provenance into it, so a bundle passed on alone still states its licence."""
+    props = {
+        "title": spec.title,
+        "licence": spec.licence,
+        "sources": list(spec.sources),
+        "schema_version": SCHEMA_VERSION,
+        "barid_version": __version__,
+        "relate_version": relate.__version__,
+    }
+    db = open_store(store)
+    try:
+        db.execute(_STAMP, {"id": spec.id, "props": props}).consume()
+    finally:
+        db.close()
+
+
 def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = None) -> BuildResult:
     """Build one store from scratch and package it as ``stores/<id>.rl``."""
     spec = STORES.get(store_id)
@@ -173,6 +198,7 @@ def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = No
     counts = dict(spec.load_builder()(ctx))
     for hook in spec.load_hooks():
         counts |= hook(ctx)
+    stamp_bundle(work, spec)
     bundle = clone(work, bundle_path(root, store_id), overwrite=True)
     size = (
         sum(p.stat().st_size for p in bundle.rglob("*") if p.is_file())

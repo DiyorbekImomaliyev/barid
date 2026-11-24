@@ -45,6 +45,9 @@ ALTER CURRENT GRAPH TYPE SET {
     ramadan_start_min :: LIST<INTEGER NOT NULL> NOT NULL, ramadan_end_min :: LIST<INTEGER NOT NULL> NOT NULL,
     term_start_min :: LIST<INTEGER NOT NULL> NOT NULL, term_end_min :: LIST<INTEGER NOT NULL> NOT NULL,
     break_start_min :: LIST<INTEGER NOT NULL> NOT NULL, break_end_min :: LIST<INTEGER NOT NULL> NOT NULL}),
+  // Provenance of a packaged store, written by the store registry just before packaging.
+  (bundle:Bundle => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,
+    sources :: LIST<STRING NOT NULL> NOT NULL, schema_version :: STRING NOT NULL}),
   // Imported Brick entities with no Barid-specific label keep their Brick category.
   (equipment:Equipment => {id :: STRING IS KEY}),
   (location:Location => {id :: STRING IS KEY}),

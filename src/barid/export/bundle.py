@@ -102,14 +102,19 @@ def _catalog(db: relate.Connection, root: Path | None) -> tuple[list[dict[str, J
     return entries, skipped
 
 
+_BUNDLE_LICENCE = f"MATCH (b:`{Label.BUNDLE}`) RETURN b.licence AS licence ORDER BY b.id LIMIT 1"
+
+
 def _store_facts(db: relate.Connection) -> dict[str, Any]:
     rows = [dict(row) for row in db.execute(_STORE_FLAGS).fetchall()]
     site = rows[0] if rows else {}
+    stamped = db.execute(_BUNDLE_LICENCE).fetchall()
     return {
         "name": site.get("name"),
         "simulated": any(row["simulated"] is True for row in rows),
         "source": site.get("source"),
-        "licence": site.get("licence"),
+        # The registry stamps the licence on the Bundle node; a Site's own licence is the fallback.
+        "licence": (stamped[0]["licence"] if stamped else None) or site.get("licence"),
     }
 
 

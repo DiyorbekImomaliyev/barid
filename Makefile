@@ -44,8 +44,7 @@ demo: ## Run the end-to-end demo against the committed stores (no API key needed
 
 web-data: ## Re-export the committed stores as browser bundles (run after any store or catalogue change)
 	uv run barid export stores/qa-doh-campus.rl --out web/public/data/qa-doh-campus \
-		--mv-series reports/mv/campus_I1_daily.csv \
-		--licence "Apache-2.0 (Barid-authored twin); ERA5 weather inputs CC BY 4.0"
+		--mv-series reports/mv/campus_I1_daily.csv
 	uv run barid export --sample --out web/public/data/sample
 
 web: web-data ## Build the browser explorer

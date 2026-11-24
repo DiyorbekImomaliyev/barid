@@ -67,6 +67,9 @@ class Label(StrEnum):
     # Operating hours a building's equipment is meant to keep, by day type (term, Ramadan, ...)
     OPERATING_SCHEDULE = "OperatingSchedule"
 
+    # Provenance: one per packaged store, so a .rl file states its own licence and sources
+    BUNDLE = "Bundle"
+
 
 class Rel(StrEnum):
     """Relationship types.
