@@ -19,7 +19,7 @@ from __future__ import annotations
 import datetime as dt
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import pandas as pd
@@ -28,7 +28,7 @@ import relate
 from barid.fdd.binding import stream_units
 from barid.fdd.config import FddConfig
 from barid.fdd.context import to_timestamp
-from barid.fdd.engine import RunResult, run_rules
+from barid.fdd.engine import RunResult, evaluate_bindings, run_rules
 from barid.fdd.evaluate import operating_days
 from barid.fdd.series import SeriesSource, to_si
 from barid.schema import Label
@@ -53,6 +53,10 @@ EXPECTED_RULES: Mapping[str, tuple[str, ...]] = {
     "ramadan_schedule_not_updated": ("ahu_cooling_ramadan_offhours",),
 }
 """Which rules are meant to find each kind of planted fault, by the diagnosis each rule names."""
+
+SCHEDULE_PARAM = "schedule"
+"""The binding param that carries a unit's ``OperatingSchedule``; rules that read it fall back to
+the fixed calendar (weekend, closures, Ramadan event hours) when it is absent."""
 
 CAPACITY_EVIDENCE = (2.0, 0.95)
 """The twin's stated evidence of a fouled coil: supply air more than 2 K above its setpoint with
@@ -161,6 +165,12 @@ class CampusEvaluation:
     unexplained: Mapping[str, set[Unit]]
     """Per rule, alarms on no entity-day of any planted fault the rule is meant for."""
     tz: str
+    covered: Mapping[str, frozenset[Unit]]
+    """Per rule, the active entity-days of every planted fault the rule is meant for."""
+    scheduled: Mapping[str, tuple[str, ...]]
+    """Per schedule-reading rule, the units it judged by their operating schedule."""
+    fallback: Mapping[str, set[Unit]]
+    """The same rules' alarms with every schedule withheld: the fixed-calendar behaviour."""
 
 
 def _active_units(
@@ -232,6 +242,20 @@ def _capacity_evidence(
     return frozenset(units & active)
 
 
+def _without_schedules(
+    db: relate.Connection, source: SeriesSource, result: RunResult, config: FddConfig
+) -> tuple[dict[str, tuple[str, ...]], RunResult]:
+    """Re-judge every binding that carried a schedule as if the unit had none."""
+    scheduled = [d.binding for d in result.detections if d.binding.params.get(SCHEDULE_PARAM) is not None]
+    units: dict[str, list[str]] = {}
+    for binding in scheduled:
+        units.setdefault(binding.rule.id, []).append(binding.equipment_id)
+    withheld = [
+        replace(b, params={k: v for k, v in b.params.items() if k != SCHEDULE_PARAM}) for b in scheduled
+    ]
+    return {r: tuple(sorted(u)) for r, u in units.items()}, evaluate_bindings(db, source, withheld, config)
+
+
 def evaluate_campus(
     db: relate.Connection,
     source: SeriesSource,
@@ -262,6 +286,8 @@ def evaluate_campus(
         for rule in expected:
             covered.setdefault(rule, set()).update(active)
     unexplained = {rule: found - covered.get(rule, set()) for rule, found in alarms.items()}
+    scheduled, withheld = _without_schedules(db, source, result, config)
+    fallback = alarm_units(withheld, tz)
 
     faults: list[FaultScore] = []
     for scenario, expected, observed, active in planted:
@@ -290,7 +316,17 @@ def evaluate_campus(
                 evidence_alarmed=len(evidence & any_alarm) if evidence is not None else 0,
             )
         )
-    return CampusEvaluation(config, result, tuple(faults), alarms, unexplained, tz)
+    return CampusEvaluation(
+        config,
+        result,
+        tuple(faults),
+        alarms,
+        unexplained,
+        tz,
+        covered={rule: frozenset(units) for rule, units in covered.items()},
+        scheduled=scheduled,
+        fallback={rule: fallback.get(rule, set()) for rule in scheduled},
+    )
 
 
 def _round(value: float | None) -> float | None:
@@ -354,6 +390,42 @@ def _false_alarm_groups(unexplained: Mapping[str, set[Unit]]) -> list[dict[str, 
     return groups
 
 
+def _days_summary(units: set[Unit]) -> dict[str, Any]:
+    weekdays = Counter(_WEEKDAYS[d.weekday()] for _, d in units)
+    return {
+        "entity_days": len(units),
+        "entities": sorted({e for e, _ in units}),
+        "by_weekday": {w: weekdays[w] for w in _WEEKDAYS if weekdays[w]},
+    }
+
+
+def _counts(alarms: set[Unit], covered: frozenset[Unit]) -> dict[str, int]:
+    return {"tp": len(alarms & covered), "fp": len(alarms - covered), "fn": len(covered - alarms)}
+
+
+def _schedule_summary(evaluation: CampusEvaluation) -> list[dict[str, Any]]:
+    """Per schedule-reading rule: its entity-day counts with the graph's schedules and without them."""
+    out: list[dict[str, Any]] = []
+    for rule, units in sorted(evaluation.scheduled.items()):
+        covered = evaluation.covered.get(rule, frozenset())
+        now, before = evaluation.alarms.get(rule, set()), evaluation.fallback[rule]
+        faults = [f.scenario.id for f in evaluation.faults if rule in EXPECTED_RULES.get(f.scenario.kind, ())]
+        out.append(
+            {
+                "rule": rule,
+                "faults": faults,
+                "units_with_schedule": list(units),
+                "without_schedules": _counts(before, covered),
+                "with_schedules": _counts(now, covered),
+                "false_alarms_removed": _days_summary((before - now) - covered),
+                "false_alarms_added": _days_summary((now - before) - covered),
+                "newly_missed": sorted(d.isoformat() for _, d in (before - now) & covered),
+                "newly_found": sorted(d.isoformat() for _, d in (now - before) & covered),
+            }
+        )
+    return out
+
+
 def summarise_campus(evaluation: CampusEvaluation, *, store: str, scenario_file: str) -> dict[str, Any]:
     """Everything the campus report shows, as plain JSON (deterministic: no run timestamp)."""
     result = evaluation.result
@@ -407,6 +479,7 @@ def summarise_campus(evaluation: CampusEvaluation, *, store: str, scenario_file:
         "faults": faults,
         "rules": per_rule,
         "false_alarms": _false_alarm_groups(evaluation.unexplained),
+        "operating_schedules": _schedule_summary(evaluation),
         "unbound_rules": list(result.unbound),
         "no_data": [
             {"rule": b.rule.id, "equipment": b.equipment_id, "reason": reason} for b, reason in result.no_data

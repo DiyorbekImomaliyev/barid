@@ -29,7 +29,15 @@ from barid.fdd.modes import infer_step, step_minutes
 from barid.fdd.rules import RuleInput, RuleSpec, rules_for
 from barid.fdd.series import MissingStreamError, SeriesSource, to_si
 
-__all__ = ["Detection", "FaultRecord", "RunResult", "detect", "fault_records", "run_rules"]
+__all__ = [
+    "Detection",
+    "FaultRecord",
+    "RunResult",
+    "detect",
+    "evaluate_bindings",
+    "fault_records",
+    "run_rules",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +105,18 @@ def run_rules(
     config = config or FddConfig()
     selected = tuple(rules) if rules is not None else rules_for()
     bindings = bind(db, selected, queries if queries is not None else rule_queries(), equipment=equipment)
+    return evaluate_bindings(db, source, bindings, config, selected=selected)
+
+
+def evaluate_bindings(
+    db: relate.Connection,
+    source: SeriesSource,
+    bindings: Sequence[Binding],
+    config: FddConfig,
+    *,
+    selected: Sequence[RuleSpec] = (),
+) -> RunResult:
+    """Judge already-bound rules over ``source``; ``selected`` rules that bound nothing are reported."""
     units = stream_units(db, [stream for b in bindings for stream in b.roles.values()])
     detections: list[Detection] = []
     no_data: list[tuple[Binding, str]] = []

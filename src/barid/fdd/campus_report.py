@@ -118,16 +118,18 @@ def _readings(summary: Mapping[str, Any]) -> list[str]:
             "separate the two: S1 held its zones at a 21 °C setpoint. That change has not been made, "
             "because it would be fitted to this result."
         )
-    ramadan = [g for g in groups if g["rule"] == "ahu_cooling_ramadan_offhours"]
-    if ramadan and all(set(g["by_weekday"]) == {"Sat"} for g in ramadan):
-        out.append(
-            f"- **Library Saturdays in Ramadan.** All {sum(g['days'] for g in ramadan)} false entity-days "
-            f"of the Ramadan rule are Saturdays on {', '.join(g['entity'] for g in ramadan)}. The "
-            "library's weekend is Friday only, so the rule treats Saturday as a working day with Ramadan "
-            "hours; the twin opens the library on term Saturdays, Ramadan included, until 17:00. Nothing "
-            "in the graph says so: library rooms carry no timetable and the AHU's `schedule` property is "
-            "only a name. Opening hours stored as graph data would let the rule honour them."
-        )
+    for row in summary.get("operating_schedules", []):
+        removed = row["false_alarms_removed"]
+        if row["rule"] == "ahu_cooling_ramadan_offhours" and set(removed["by_weekday"]) == {"Sat"}:
+            entities = ", ".join(removed["entities"])
+            out.append(
+                f"- **Library Saturdays in Ramadan.** Without schedules the Ramadan rule raised "
+                f"{removed['entity_days']} false entity-days, all Saturdays on {entities}: "
+                "the library's weekend is Friday only, so a fixed calendar treats its Saturdays in Ramadan "
+                "as working days with Ramadan hours. The library's schedule in the graph keeps Saturday "
+                "hours, and a term Saturday resolves to the `saturday` day type before `ramadan`, so those "
+                "days are no longer judged against Ramadan hours."
+            )
     saturated = [g for g in groups if g["rule"] == "ahu_sat_high_cooling_saturated"]
     if saturated and all(set(g["by_weekday"]) <= {"Sat", "Sun"} for g in saturated):
         dates = sorted({g["first"] for g in saturated} | {g["last"] for g in saturated})
@@ -138,6 +140,45 @@ def _readings(summary: Mapping[str, Any]) -> list[str]:
             "down a heat-soaked building for longer than APAR's 90 min start-up delay."
         )
     return out
+
+
+def _counts(counts: Mapping[str, int]) -> str:
+    return f"{counts['tp']} / {counts['fp']} / {counts['fn']}"
+
+
+def _schedules(summary: Mapping[str, Any]) -> list[str]:
+    rows: Sequence[Mapping[str, Any]] = summary.get("operating_schedules", [])
+    if not rows:
+        return []
+    lines = [
+        "## Operating schedules from the graph",
+        "",
+        "The two calendar rules read each AHU's `OperatingSchedule` (`FOLLOWS_SCHEDULE`) from the graph "
+        "and resolve every date to a day type (closed, saturday, ramadan, term or break) from the site's "
+        "closure, term and Ramadan events, through the function the twin runs its own schedules with. "
+        "*Without schedules* re-judges the same bindings with the schedule withheld, which is the fixed "
+        "calendar the rules used before: the building's weekend days, the closures, and the Ramadan "
+        "event's working hours. Counts are entity-days (true alarms / false alarms / missed).",
+        "",
+        "| Rule | Fault | AHUs on a schedule | Without schedules | With schedules | False alarms removed "
+        "| False alarms added | Newly missed |",
+        "|---|---|---:|---|---|---:|---:|---|",
+    ]
+    for row in rows:
+        missed = ", ".join(row["newly_missed"]) or "none"
+        lines.append(
+            f"| `{row['rule']}` | {', '.join(row['faults']) or '-'} | {len(row['units_with_schedule'])} "
+            f"| {_counts(row['without_schedules'])} | {_counts(row['with_schedules'])} "
+            f"| {row['false_alarms_removed']['entity_days']} | {row['false_alarms_added']['entity_days']} "
+            f"| {missed} |"
+        )
+    lines += [
+        "",
+        "Each fault note says which basis applied (the schedule's id, or the fallback) and, for the "
+        "Ramadan rule, how far the unit ran outside its schedule's Ramadan hours.",
+        "",
+    ]
+    return lines
 
 
 def _unbound(summary: Mapping[str, Any]) -> list[str]:
@@ -185,6 +226,7 @@ def campus_markdown(summary: Mapping[str, Any]) -> str:
         "",
         *_readings(summary),
         "",
+        *_schedules(summary),
     ]
     unbound = _unbound(summary)
     if unbound:

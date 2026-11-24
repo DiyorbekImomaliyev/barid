@@ -327,9 +327,9 @@
           "rule": "ahu_cooling_ramadan_offhours",
           "bound": true,
           "tp": 18,
-          "fp": 16,
+          "fp": 0,
           "fn": 2,
-          "precision": 0.5294,
+          "precision": 1.0,
           "recall": 0.9,
           "first_alarm": "2025-03-03",
           "days_to_first_alarm": 2
@@ -339,9 +339,9 @@
         "rule": "any",
         "bound": true,
         "tp": 18,
-        "fp": 16,
+        "fp": 0,
         "fn": 2,
-        "precision": 0.5294,
+        "precision": 1.0,
         "recall": 0.9,
         "first_alarm": "2025-03-03",
         "days_to_first_alarm": 2
@@ -359,8 +359,8 @@
       "false_alarm_entity_days": 0
     },
     "ahu_cooling_ramadan_offhours": {
-      "alarm_entity_days": 34,
-      "false_alarm_entity_days": 16
+      "alarm_entity_days": 18,
+      "false_alarm_entity_days": 0
     },
     "ahu_sat_high_cooling_saturated": {
       "alarm_entity_days": 12,
@@ -380,32 +380,6 @@
     }
   },
   "false_alarms": [
-    {
-      "rule": "ahu_cooling_ramadan_offhours",
-      "entity": "LIB-AHU-1",
-      "days": 8,
-      "first": "2024-03-16",
-      "last": "2025-03-22",
-      "by_season": {
-        "MAM": 8
-      },
-      "by_weekday": {
-        "Sat": 8
-      }
-    },
-    {
-      "rule": "ahu_cooling_ramadan_offhours",
-      "entity": "LIB-AHU-2",
-      "days": 8,
-      "first": "2024-03-16",
-      "last": "2025-03-22",
-      "by_season": {
-        "MAM": 8
-      },
-      "by_weekday": {
-        "Sat": 8
-      }
-    },
     {
       "rule": "ahu_sat_high_cooling_saturated",
       "entity": "LIB-AHU-1",
@@ -1018,6 +992,87 @@
         "Sat": 1,
         "Sun": 5
       }
+    }
+  ],
+  "operating_schedules": [
+    {
+      "rule": "ahu_cooling_on_weekend",
+      "faults": [
+        "S3"
+      ],
+      "units_with_schedule": [
+        "ADM-AHU-1",
+        "ENG-AHU-1",
+        "ENG-AHU-2",
+        "LH-AHU-1",
+        "LH-AHU-2",
+        "LIB-AHU-1",
+        "LIB-AHU-2"
+      ],
+      "without_schedules": {
+        "tp": 26,
+        "fp": 0,
+        "fn": 0
+      },
+      "with_schedules": {
+        "tp": 26,
+        "fp": 0,
+        "fn": 0
+      },
+      "false_alarms_removed": {
+        "entity_days": 0,
+        "entities": [],
+        "by_weekday": {}
+      },
+      "false_alarms_added": {
+        "entity_days": 0,
+        "entities": [],
+        "by_weekday": {}
+      },
+      "newly_missed": [],
+      "newly_found": []
+    },
+    {
+      "rule": "ahu_cooling_ramadan_offhours",
+      "faults": [
+        "S5"
+      ],
+      "units_with_schedule": [
+        "ADM-AHU-1",
+        "ENG-AHU-1",
+        "ENG-AHU-2",
+        "LH-AHU-1",
+        "LH-AHU-2",
+        "LIB-AHU-1",
+        "LIB-AHU-2"
+      ],
+      "without_schedules": {
+        "tp": 18,
+        "fp": 16,
+        "fn": 2
+      },
+      "with_schedules": {
+        "tp": 18,
+        "fp": 0,
+        "fn": 2
+      },
+      "false_alarms_removed": {
+        "entity_days": 16,
+        "entities": [
+          "LIB-AHU-1",
+          "LIB-AHU-2"
+        ],
+        "by_weekday": {
+          "Sat": 16
+        }
+      },
+      "false_alarms_added": {
+        "entity_days": 0,
+        "entities": [],
+        "by_weekday": {}
+      },
+      "newly_missed": [],
+      "newly_found": []
     }
   ],
   "unbound_rules": [

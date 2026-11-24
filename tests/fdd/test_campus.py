@@ -122,16 +122,30 @@ def test_report_reads_the_false_alarm_patterns(
     summary = _evaluate(campus, frame_factory)
     summary["false_alarms"] = [
         _group("zone_too_cold", "Z1", 9, by_season={"DJF": 9}, by_weekday={"Sun": 9}),
-        _group("ahu_cooling_ramadan_offhours", "L1", 4, by_season={"MAM": 4}, by_weekday={"Sat": 4}),
         _group("ahu_sat_high_cooling_saturated", "L1", 1, by_season={"JJA": 1}, by_weekday={"Sat": 1}),
     ]
     summary["unbound_rules"] = ["vav_damper_feedback_mismatch"]
+    counts = {"tp": 3, "fp": 4, "fn": 0}
+    summary["operating_schedules"] = [
+        {
+            "rule": "ahu_cooling_ramadan_offhours",
+            "faults": ["R"],
+            "units_with_schedule": ["L1"],
+            "without_schedules": counts,
+            "with_schedules": {**counts, "fp": 0},
+            "false_alarms_removed": {"entity_days": 4, "entities": ["L1"], "by_weekday": {"Sat": 4}},
+            "false_alarms_added": {"entity_days": 0, "entities": [], "by_weekday": {}},
+            "newly_missed": [],
+            "newly_found": [],
+        }
+    ]
     text = campus_markdown(summary)
     assert "**2 of 2 planted faults were detected.**" in text
     assert "| C | `ahu_sat_high_cooling_saturated` | 2 | 1 | 1 | 0 | 1.00 | 0.50 | 0 |" in text
     assert "| `zone_too_cold` | 9 | 1 | 100 % | Sun (100 %) |" in text
     assert "**Zone rules in winter.**" in text
-    assert "**Library Saturdays in Ramadan.** All 4 false entity-days" in text
+    assert "**Library Saturdays in Ramadan.** Without schedules the Ramadan rule raised 4 false" in text
+    assert "| `ahu_cooling_ramadan_offhours` | R | 1 | 3 / 4 / 0 | 3 / 0 / 0 | 4 | 0 | none |" in text
     assert "**Weekend pull-down.**" in text
     assert "`vav_damper_feedback_mismatch` needs damper_cmd, damper_pos, fan on the VAV" in text
     assert "Active days with no alarm: 2026-01-10." in text
@@ -153,3 +167,8 @@ def test_campus_command_scores_the_twin(tmp_path: Path) -> None:
     assert set(faults) == {"S1", "S2", "S3", "S4", "S5"}
     assert all(score["tp"] > 0 for score in faults.values()), "every planted fault is detected"
     assert faults["S3"]["precision"] == faults["S4"]["precision"] == 1.0
+    schedules = {row["rule"]: row for row in summary["operating_schedules"]}
+    ramadan = schedules["ahu_cooling_ramadan_offhours"]
+    assert ramadan["false_alarms_removed"]["entity_days"] > 0 and ramadan["newly_missed"] == []
+    assert ramadan["with_schedules"]["fp"] < ramadan["without_schedules"]["fp"]
+    assert "## Operating schedules from the graph" in (tmp_path / "campus_scenarios.md").read_text()
