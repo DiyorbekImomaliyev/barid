@@ -1,0 +1,12 @@
+{
+  "kind": "command",
+  "name": "brick-import",
+  "version": "0.1.0",
+  "protocol": "2025-06-18",
+  "positional": {"name": "file"},
+  "flags": [
+    {"kind": "string", "name": "building", "default": ""}
+  ],
+  "commit": "whole-import",
+  "executable": "brick_import.py"
+}
