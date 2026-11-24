@@ -58,6 +58,17 @@ _mount_stages()
 
 
 @app.command()
+def demo() -> None:
+    """Replay the flagship agent session against the committed campus store (offline, no API key)."""
+    try:
+        agent_cli = importlib.import_module("barid.agent.cli")
+    except ModuleNotFoundError as err:
+        console.print("[red]the demo needs the agent extra:[/] uv sync --extra agent")
+        raise typer.Exit(1) from err
+    agent_cli.demo_command(store=None)
+
+
+@app.command()
 def version() -> None:
     """Print the Barid and schema versions."""
     console.print(f"barid {__version__} (schema {SCHEMA_VERSION})")
