@@ -1,0 +1,355 @@
+{
+  "brick_releases": [
+    "1.2.1",
+    "1.4.4",
+    "1.5.0"
+  ],
+  "classes_in_table": 1847,
+  "sources": {
+    "mortar": {
+      "title": "Mortar (45 buildings, Brick 1.5)",
+      "licence": "none declared: aggregates only",
+      "models": 45,
+      "imported": 45,
+      "entities": 20215,
+      "entities_per_model_median": 169,
+      "known_class_pct": 99.8,
+      "case_resolved": 0,
+      "unknown_class": 44,
+      "in_release_pct": {
+        "1.2.1": 64.6,
+        "1.4.4": 100.0,
+        "1.5.0": 100.0
+      },
+      "labels": {
+        "AHU": 194,
+        "Building": 43,
+        "Chiller": 39,
+        "Entity": 44,
+        "Equipment": 845,
+        "Floor": 70,
+        "Location": 2236,
+        "Point": 12465,
+        "Room": 2025,
+        "VAV": 2254
+      },
+      "specific_label_pct": 84.5,
+      "relationships": {
+        "CHW_SUPPLIES": 169,
+        "FEEDS": 2242,
+        "HAS_PART": 4892,
+        "POINT_OF": 12646,
+        "SERVES": 2235,
+        "SUPPLIES": 4
+      },
+      "typed_hop_pct": 77.9,
+      "dangling_relationships": 0,
+      "unmapped_predicates": 0,
+      "points": 12465,
+      "points_with_stream_pct": 57.7,
+      "points_with_unit_pct": 0.0,
+      "points_lifted_from_parts": 639,
+      "ahus": 194,
+      "ahu_roles_pct": {
+        "supply_air_temp": 75.3,
+        "supply_air_temp_setpoint": 62.4,
+        "cooling_valve_command": 3.6,
+        "supply_fan_status": 0.0,
+        "mixed_air_temp": 29.4,
+        "outside_air_temp": 62.9,
+        "return_air_temp": 31.4,
+        "outside_damper_command": 0.0,
+        "core_roles": 0.0
+      },
+      "models_with_core_ahu": 0,
+      "zone_temperature_points_on": {
+        "AHU": 44,
+        "Chiller": 1,
+        "Location": 198,
+        "VAV": 2139
+      },
+      "checks": {
+        "check_building_without_cooling_source": {
+          "models_failing": 43,
+          "rows": 43
+        },
+        "check_day_profile_dimension": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_meter_unattached": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_point_without_stream": {
+          "models_failing": 40,
+          "rows": 1307
+        },
+        "check_room_without_zone": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_vav_without_zone": {
+          "models_failing": 29,
+          "rows": 1596
+        },
+        "check_zone_without_supply": {
+          "models_failing": 0,
+          "rows": 0
+        }
+      }
+    },
+    "bts": {
+      "title": "BTS sites A-C (Brick 1.2.1)",
+      "licence": "CC BY 4.0",
+      "models": 3,
+      "imported": 3,
+      "entities": 22471,
+      "entities_per_model_median": 9451,
+      "known_class_pct": 97.7,
+      "case_resolved": 1,
+      "unknown_class": 528,
+      "in_release_pct": {
+        "1.2.1": 100.0,
+        "1.4.4": 94.4,
+        "1.5.0": 94.4
+      },
+      "labels": {
+        "AHU": 51,
+        "Building": 2,
+        "Chiller": 6,
+        "Collection": 37,
+        "Entity": 528,
+        "Equipment": 1267,
+        "FCU": 122,
+        "Floor": 23,
+        "Location": 120,
+        "Meter": 173,
+        "Point": 19309,
+        "Room": 749,
+        "VAV": 50,
+        "Zone": 34
+      },
+      "specific_label_pct": 91.3,
+      "relationships": {
+        "FEEDS": 50,
+        "HAS_FLOOR": 4,
+        "HAS_PART": 1958,
+        "HAS_ROOM": 135,
+        "LOCATED_IN": 1097,
+        "POINT_OF": 18383,
+        "SERVES": 491,
+        "SUPPLIES": 2170
+      },
+      "typed_hop_pct": 78.5,
+      "dangling_relationships": 358,
+      "unmapped_predicates": 0,
+      "points": 19309,
+      "points_with_stream_pct": 100.0,
+      "points_with_unit_pct": 14.5,
+      "points_lifted_from_parts": 814,
+      "ahus": 51,
+      "ahu_roles_pct": {
+        "supply_air_temp": 76.5,
+        "supply_air_temp_setpoint": 60.8,
+        "cooling_valve_command": 0.0,
+        "supply_fan_status": 76.5,
+        "mixed_air_temp": 3.9,
+        "outside_air_temp": 11.8,
+        "return_air_temp": 17.6,
+        "outside_damper_command": 0.0,
+        "core_roles": 0.0
+      },
+      "models_with_core_ahu": 0,
+      "zone_temperature_points_on": {
+        "AHU": 79,
+        "Collection": 1,
+        "Entity": 16,
+        "Equipment": 14,
+        "FCU": 150,
+        "Floor": 2,
+        "Location": 84,
+        "Room": 323,
+        "VAV": 11
+      },
+      "checks": {
+        "check_building_without_cooling_source": {
+          "models_failing": 2,
+          "rows": 2
+        },
+        "check_day_profile_dimension": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_meter_unattached": {
+          "models_failing": 3,
+          "rows": 173
+        },
+        "check_point_without_stream": {
+          "models_failing": 1,
+          "rows": 100
+        },
+        "check_room_without_zone": {
+          "models_failing": 2,
+          "rows": 110
+        },
+        "check_vav_without_zone": {
+          "models_failing": 1,
+          "rows": 50
+        },
+        "check_zone_without_supply": {
+          "models_failing": 2,
+          "rows": 34
+        }
+      },
+      "per_model": [
+        {
+          "model": "Site_A",
+          "imported": true,
+          "entities": 9451,
+          "known_class": 9182,
+          "specific_label": 8791,
+          "points": 8149,
+          "unknown_classes": {
+            "Electrical_Energy_Sensor": 225,
+            "Electrical_Circuit": 41,
+            "Solar_Inverter": 1,
+            "Electrical_Generation_Meter": 1,
+            "ec2ab3b8_518f_41d7_81c4_3b396f0d9d23": 1
+          }
+        },
+        {
+          "model": "Site_B",
+          "imported": true,
+          "entities": 1115,
+          "known_class": 1061,
+          "specific_label": 924,
+          "points": 828,
+          "unknown_classes": {
+            "Electrical_Energy_Sensor": 17,
+            "Enclosed_space": 10,
+            "Open_space": 9,
+            "b1a78aa6_d50d_4c0a_920e_5ff7019ab663_Sensor": 6,
+            "Electrical_Circuit": 6,
+            "space_Kitchen": 3,
+            "Shared_space": 1,
+            "Solar_Inverter": 1,
+            "Electrical_Generation_Meter": 1
+          }
+        },
+        {
+          "model": "Site_C",
+          "imported": true,
+          "entities": 11905,
+          "known_class": 11700,
+          "specific_label": 10804,
+          "points": 10332,
+          "unknown_classes": {
+            "Electrical_Energy_Sensor": 108,
+            "Electrical_Circuit": 44,
+            "Locationoratory": 23,
+            "Electrical_Generation_Meter": 17,
+            "b3994f93_c635_404e_8d94_dabc23ddea12": 4,
+            "Electrical_Storage_Meter": 3,
+            "_Kitchen": 3,
+            "Room_Kitchen": 1,
+            "Open_": 1,
+            "Kitchen": 1
+          }
+        }
+      ]
+    },
+    "lbnl": {
+      "title": "LBNL SDAHU (Brick 1.2)",
+      "licence": "CC BY 4.0",
+      "models": 1,
+      "imported": 1,
+      "entities": 41,
+      "entities_per_model_median": 41,
+      "known_class_pct": 100.0,
+      "case_resolved": 2,
+      "unknown_class": 0,
+      "in_release_pct": {
+        "1.2.1": 97.6,
+        "1.4.4": 95.1,
+        "1.5.0": 95.1
+      },
+      "labels": {
+        "AHU": 1,
+        "Equipment": 5,
+        "Point": 30,
+        "Zone": 5
+      },
+      "specific_label_pct": 87.8,
+      "relationships": {
+        "HAS_PART": 5,
+        "POINT_OF": 30,
+        "SERVES": 5
+      },
+      "typed_hop_pct": 87.5,
+      "dangling_relationships": 0,
+      "unmapped_predicates": 0,
+      "points": 30,
+      "points_with_stream_pct": 0.0,
+      "points_with_unit_pct": 0.0,
+      "points_lifted_from_parts": 14,
+      "ahus": 1,
+      "ahu_roles_pct": {
+        "supply_air_temp": 100.0,
+        "supply_air_temp_setpoint": 100.0,
+        "cooling_valve_command": 100.0,
+        "supply_fan_status": 0.0,
+        "mixed_air_temp": 100.0,
+        "outside_air_temp": 100.0,
+        "return_air_temp": 100.0,
+        "outside_damper_command": 100.0,
+        "core_roles": 0.0
+      },
+      "models_with_core_ahu": 0,
+      "zone_temperature_points_on": {
+        "Zone": 5
+      },
+      "checks": {
+        "check_building_without_cooling_source": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_day_profile_dimension": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_meter_unattached": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_point_without_stream": {
+          "models_failing": 1,
+          "rows": 30
+        },
+        "check_room_without_zone": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_vav_without_zone": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_zone_without_supply": {
+          "models_failing": 1,
+          "rows": 5
+        }
+      },
+      "per_model": [
+        {
+          "model": "SDAHU",
+          "imported": true,
+          "entities": 41,
+          "known_class": 41,
+          "specific_label": 36,
+          "points": 30,
+          "unknown_classes": {}
+        }
+      ]
+    }
+  }
+}
