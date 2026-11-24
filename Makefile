@@ -5,7 +5,7 @@ export DO_NOT_TRACK := 1
 # Scripts must see full CLI output, even inside agent environments.
 export RELATE_AGENT_MODE := 0
 
-.PHONY: help setup relate check lint format types test data stores demo web clean
+.PHONY: help setup relate check lint format types test data stores demo web-data web clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[1m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -42,7 +42,13 @@ stores: ## Build every store from data/raw and package compacted .rl bundles
 demo: ## Run the end-to-end demo against the committed stores (no API key needed)
 	uv run barid demo
 
-web: ## Build the browser explorer
+web-data: ## Re-export the committed stores as browser bundles (run after any store or catalogue change)
+	uv run barid export stores/qa-doh-campus.rl --out web/public/data/qa-doh-campus \
+		--mv-series reports/mv/campus_I1_daily.csv \
+		--licence "Apache-2.0 (Barid-authored twin); ERA5 weather inputs CC BY 4.0"
+	uv run barid export --sample --out web/public/data/sample
+
+web: web-data ## Build the browser explorer
 	cd web && npm ci && npm run build
 
 clean: ## Remove caches and build outputs (never data/raw or stores/)
