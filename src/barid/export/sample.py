@@ -27,6 +27,10 @@ import numpy as np
 import relate
 
 from barid.export.series import MvPoint
+from barid.mv.impact import DEFAULT_FACTORS, MeterKind, meter_unit
+from barid.mv.metrics import fit_metrics, lag1_autocorrelation
+from barid.mv.outcome import Measurement, outcome_properties
+from barid.mv.savings import G14_FSU_CONFIDENCE, G14_MAX_FSU, BaselineEvidence, SavingsResult
 from barid.schema import BRICK_CLASS, DAY_PROFILE_DIM, Label, Rel
 from barid.store import merge_nodes, merge_relationships, open_store, transaction
 
@@ -34,10 +38,6 @@ __all__ = ["SAMPLE_ID", "Sample", "build_sample"]
 
 SAMPLE_ID = "sample"
 SITE_ID = "SMP-SITE"
-TARIFF_QAR_PER_KWH = 0.32
-"""Illustrative electricity price for the savings tile; not a quoted Kahramaa tariff."""
-KGCO2_PER_KWH = 0.49
-"""Illustrative grid emission factor for a gas-fired grid; not an official figure."""
 
 _TZ = ZoneInfo("Asia/Qatar")
 _START = dt.date(2026, 5, 1)
@@ -45,6 +45,14 @@ _DAYS = 120
 _INTERVENTION_DAY = 76  # 2026-07-16, the first day of the reporting period
 _WEEKEND = {5, 6}  # Friday and Saturday (ISO weekday numbers)
 _Z90 = 1.645
+_CONFIDENCE = 0.9
+_TRACKED_METER = "SMP-B2-EM"
+_BASELINE_PARAMS = 2  # the sample's daily baseline: an intercept and a temperature slope
+_SELECTED_BASELINE = "Daily temperature regression (sample)"
+_METHOD = (
+    "Daily temperature-regression baseline authored for the sample; savings uncertainty per "
+    "ASHRAE Guideline 14-2014 Annex B, computed on daily points"
+)
 
 _DAY_PROFILES = (
     f"UNWIND $rows AS r MERGE (d:`{Label.DAY_PROFILE}` {{id: r.id}}) "
@@ -112,6 +120,14 @@ class Sample:
 
     path: Path
     mv: list[MvPoint]
+
+
+@dataclass(frozen=True, slots=True)
+class _Metered:
+    profiles: list[dict[str, Any]]
+    mv: list[MvPoint]
+    true_saved_kwh: float
+    """What the planted intervention really saved on the tracked meter (known only here)."""
 
 
 def _brick(label: Label, **props: Any) -> dict[str, Any]:
@@ -321,33 +337,36 @@ def _points(w: _Writer, equipment: dict[str, tuple[Label, str]]) -> None:
             w.rel(Rel.POINT_OF, point, target)
 
 
-def _meters(w: _Writer, rng: np.random.Generator) -> tuple[list[dict[str, Any]], list[MvPoint]]:
+def _meters(w: _Writer, rng: np.random.Generator) -> _Metered:
     temp = _weather(rng)
     profiles: list[dict[str, Any]] = []
     mv: list[MvPoint] = []
+    true_saved = 0.0
     for b in _BUILDINGS:
         scale = b.area / 5000.0
         for kind, target, base, slope, night in (
-            ("electricity", (Label.BUILDING, b.id), 2600.0 * scale, 95.0 * scale, 0.35),
-            ("chilled_water", (Label.ETS, f"{b.id}-ETS"), 7800.0 * scale, 310.0 * scale, 0.55),
+            (MeterKind.ELECTRICITY, (Label.BUILDING, b.id), 2600.0 * scale, 95.0 * scale, 0.35),
+            (MeterKind.CHILLED_WATER, (Label.ETS, f"{b.id}-ETS"), 7800.0 * scale, 310.0 * scale, 0.55),
         ):
+            electric = kind is MeterKind.ELECTRICITY
             meter = (
                 Label.METER,
                 w.node(
                     Label.METER,
-                    f"{b.id}-{'EM' if kind == 'electricity' else 'CHW'}",
-                    kind=kind,
-                    unit="kWh",
-                    name=f"{b.name} {kind.replace('_', ' ')}",
+                    f"{b.id}-{'EM' if electric else 'CHW'}",
+                    kind=str(kind),
+                    unit=meter_unit(kind),
+                    name=f"{b.name} {'electricity' if electric else 'chilled water'}",
                 ),
             )
             w.rel(Rel.METERS, meter, target)
-            tracked = meter[1] == "SMP-B2-EM"
+            tracked = meter[1] == _TRACKED_METER
             for day, predicted, metered in _meter_days(rng, temp, base, slope):
                 actual = metered
                 if tracked and day >= _INTERVENTION_DAY:
                     ramp = min(1.0, (day - _INTERVENTION_DAY + 1) / 5.0)
                     actual = metered * (1.0 - 0.11 * ramp)
+                    true_saved += metered - actual
                 if tracked:
                     band = _Z90 * 0.04 * predicted
                     mv.append(
@@ -376,7 +395,7 @@ def _meters(w: _Writer, rng: np.random.Generator) -> tuple[list[dict[str, Any]],
                     }
                 )
                 w.rel(Rel.HAS_DAY, meter, (Label.DAY_PROFILE, profile_id))
-    return profiles, mv
+    return _Metered(profiles, mv, true_saved)
 
 
 def _faults(w: _Writer, equipment: dict[str, tuple[Label, str]]) -> None:
@@ -476,14 +495,48 @@ def _faults(w: _Writer, equipment: dict[str, tuple[Label, str]]) -> None:
             w.rel(Rel.SYMPTOM_IN, fault, equipment[zone])
 
 
-def _ledger(w: _Writer, equipment: dict[str, tuple[Label, str]], mv: list[MvPoint]) -> None:
-    """One judgment, graded by reality: evidence, approved intervention, verified outcome."""
+def _savings(mv: list[MvPoint]) -> SavingsResult:
+    """The sample's saving, measured as barid.mv measures one, on the sample's daily points."""
     baseline, reporting = mv[:_INTERVENTION_DAY], mv[_INTERVENTION_DAY:]
-    residuals = np.array([p.actual - p.baseline for p in baseline])
-    actual_mean = float(np.mean([p.actual for p in baseline]))
-    saved = float(sum(p.baseline - p.actual for p in reporting))
-    sigma = float(np.sqrt(np.sum(residuals**2) / (len(residuals) - 1)))
-    half_width = _Z90 * sigma * float(np.sqrt(len(reporting)))
+    actual = np.array([p.actual for p in baseline])
+    predicted = np.array([p.baseline for p in baseline])
+    goodness = fit_metrics(actual, predicted, n_params=_BASELINE_PARAMS)
+    rho = lag1_autocorrelation(actual - predicted)
+    baseline_kwh = float(sum(p.baseline for p in reporting))
+    actual_kwh = float(sum(p.actual for p in reporting))
+    saved = baseline_kwh - actual_kwh
+    fraction = saved / baseline_kwh
+    evidence = BaselineEvidence(
+        cv=goodness.cv_rmse_pct / 100.0, n=goodness.n, n_params=_BASELINE_PARAMS, m=len(reporting), rho=rho
+    )
+    half_width = evidence.relative_uncertainty(_CONFIDENCE) * baseline_kwh
+    fsu_68 = evidence.fsu(fraction, G14_FSU_CONFIDENCE)
+    return SavingsResult(
+        saved_kwh=saved,
+        saved_pct=100.0 * fraction,
+        baseline_kwh=baseline_kwh,
+        actual_kwh=actual_kwh,
+        ci_low=saved - half_width,
+        ci_high=saved + half_width,
+        confidence=_CONFIDENCE,
+        fsu=evidence.fsu(fraction, _CONFIDENCE),
+        fsu_68=fsu_68,
+        meets_g14_fsu=fsu_68 < G14_MAX_FSU,
+        cv_rmse=goodness.cv_rmse_pct,
+        nmbe=goodness.nmbe_pct,
+        r2=goodness.r2,
+        # The contract counts hours; these are the hours the daily points cover.
+        n_baseline=24 * len(baseline),
+        n_reporting=24 * len(reporting),
+        n_params=_BASELINE_PARAMS,
+        rho=rho,
+        method=_METHOD,
+    )
+
+
+def _ledger(w: _Writer, equipment: dict[str, tuple[Label, str]], metered: _Metered) -> None:
+    """One judgment, graded by reality: evidence, approved intervention, verified outcome."""
+    mv = metered.mv
     ahu = equipment["SMP-B2-AHU-1"]
 
     judgment = (
@@ -521,30 +574,21 @@ def _ledger(w: _Writer, equipment: dict[str, tuple[Label, str]], mv: list[MvPoin
     )
     w.rel(Rel.RECOMMENDS, judgment, intervention)
     w.rel(Rel.APPLIED_TO, intervention, ahu)
-    outcome = (
-        Label.OUTCOME,
-        w.node(
-            Label.OUTCOME,
-            "SMP-O-001",
-            meter="SMP-B2-EM",
-            verdict="confirmed" if saved - half_width > 0 else "inconclusive",
-            saved_kwh=round(saved, 0),
-            saved_kwh_lo=round(saved - half_width, 0),
-            saved_kwh_hi=round(saved + half_width, 0),
-            confidence=0.9,
-            saved_qar=round(saved * TARIFF_QAR_PER_KWH, 0),
-            saved_tco2=round(saved * KGCO2_PER_KWH / 1000.0, 2),
-            tariff_qar_per_kwh=TARIFF_QAR_PER_KWH,
-            kgco2_per_kwh=KGCO2_PER_KWH,
-            method="Weather-driven daily baseline; ASHRAE Guideline 14 metrics",
-            cv_rmse_pct=round(100.0 * sigma / actual_mean, 1),
-            nmbe_pct=round(100.0 * float(residuals.sum()) / ((len(residuals) - 1) * actual_mean), 2),
-            baseline_start=baseline[0].day,
-            baseline_end=baseline[-1].day,
-            reporting_start=reporting[0].day,
-            reporting_end=reporting[-1].day,
-        ),
+    measurement = Measurement(
+        meter=_TRACKED_METER,
+        kind=MeterKind.ELECTRICITY,
+        baseline=(mv[0].day, mv[_INTERVENTION_DAY - 1].day),
+        reporting=(mv[_INTERVENTION_DAY].day, mv[-1].day),
     )
+    props = outcome_properties(
+        _savings(mv),
+        measurement,
+        simulated=True,
+        selected_baseline=_SELECTED_BASELINE,
+        true_saved_kwh=metered.true_saved_kwh,
+        factors=DEFAULT_FACTORS,
+    )
+    outcome = (Label.OUTCOME, w.node(Label.OUTCOME, "SMP-I-001-outcome", **props))
     w.rel(Rel.VERIFIED_BY, intervention, outcome)
 
 
@@ -554,12 +598,12 @@ def build_sample(path: Path, *, seed: int = 7) -> Sample:
     writer = _Writer()
     equipment = _topology(writer)
     _points(writer, equipment)
-    profiles, mv = _meters(writer, rng)
+    metered = _meters(writer, rng)
     _faults(writer, equipment)
-    _ledger(writer, equipment, mv)
+    _ledger(writer, equipment, metered)
     db = open_store(path)
     try:
-        writer.flush(db, profiles)
+        writer.flush(db, metered.profiles)
     finally:
         db.close()
-    return Sample(path=path, mv=mv)
+    return Sample(path=path, mv=metered.mv)
