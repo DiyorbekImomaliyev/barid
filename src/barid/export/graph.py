@@ -152,6 +152,7 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
             props = encode_props(row["props"], types, where)
             relationships.append({"s": row["s"], "t": row["t"], "type": str(row["type"]), "props": props})
 
+    types.seal()
     tiers = {
         "core": {"exported": len(core), "budget": budget.max_nodes},
         "points": {"exported": len(points), "total": store_labels.get(Label.POINT, 0)},

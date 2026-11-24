@@ -51,19 +51,35 @@ class ExportError(ValueError):
     """The store cannot be exported faithfully (for example, inconsistent property types)."""
 
 
+_TEMPORAL_GROUPS = frozenset(_TEMPORAL_KINDS.values())
+
+
 @dataclass
 class TypeMap:
-    """Property keys whose values must be rebuilt as native types in the browser."""
+    """Property keys whose values must be rebuilt as native types in the browser.
+
+    A key normally has one kind across the whole graph. Temporal kinds may differ by entity
+    (an Event's ``start`` a datetime, an Intervention's a date): such a key is *mixed*, and
+    :meth:`seal` rewrites each of its values as ``{"kind": <group>, "text": <text>}`` so the
+    loader can pick the constructor per value. Every other disagreement is an error.
+    """
 
     kinds: dict[str, str] = field(default_factory=dict[str, str])
     vector_dims: dict[str, int] = field(default_factory=dict[str, int])
     plain: set[str] = field(default_factory=set[str])
     floats: set[str] = field(default_factory=set[str])
     non_numeric: set[str] = field(default_factory=set[str])
+    mixed: set[str] = field(default_factory=set[str])
+    _temporals: dict[str, list[tuple[dict[str, JsonValue], str]]] = field(
+        default_factory=dict[str, list[tuple[dict[str, JsonValue], str]]]
+    )
 
     def note_typed(self, key: str, kind: str, where: str) -> None:
         known = self.kinds.get(key)
         if known is not None and known != kind:
+            if known in _TEMPORAL_GROUPS and kind in _TEMPORAL_GROUPS:
+                self.mixed.add(key)
+                return
             msg = f"property {key!r} is {known} in one entity and {kind} in {where}"
             raise ExportError(msg)
         if key in self.plain:
@@ -94,11 +110,23 @@ class TypeMap:
             msg = f"property {key!r} holds floats elsewhere but a {type(value).__name__} in {where}"
             raise ExportError(msg)
 
+    def remember_temporal(self, encoded: dict[str, JsonValue], key: str, kind: str) -> None:
+        """Keep where a temporal value was written, in case its key turns out to be mixed."""
+        self._temporals.setdefault(key, []).append((encoded, kind))
+
+    def seal(self) -> None:
+        """Tag every value of a mixed temporal key with its kind. Call once, after encoding."""
+        for key in self.mixed:
+            for encoded, kind in self._temporals.get(key, []):
+                encoded[key] = {"kind": kind, "text": encoded[key]}
+        self._temporals.clear()
+
     def to_manifest(self) -> dict[str, Any]:
         """The ``types`` block of the manifest: the loader's third argument."""
         groups: dict[str, Any] = {"vectors": dict(sorted(self.vector_dims.items()))}
-        for kind in sorted(set(_TEMPORAL_KINDS.values()) | {"durations", "points"}):
-            groups[kind] = sorted(key for key, k in self.kinds.items() if k == kind)
+        for kind in sorted(_TEMPORAL_GROUPS | {"durations", "points"}):
+            groups[kind] = sorted(key for key, k in self.kinds.items() if k == kind and key not in self.mixed)
+        groups["mixed_temporals"] = sorted(self.mixed)
         groups["floats"] = sorted(self.floats)
         return groups
 
@@ -141,21 +169,21 @@ _TEMPORAL = (relate.Temporal, dt.date, dt.time)
 _TYPED = (relate.Vector, relate.Duration, relate.Point, *_TEMPORAL)
 
 
-def _encode_typed(key: str, value: Any, types: TypeMap, where: str) -> JsonValue:
-    """Encode one value of a ``_TYPED`` class and record its kind in ``types``."""
+def _encode_typed(key: str, value: Any, types: TypeMap, where: str) -> tuple[JsonValue, str | None]:
+    """Encode one value of a ``_TYPED`` class, record its kind, and return its temporal group."""
     if isinstance(value, relate.Vector):
         values = [round(float(v), VECTOR_DECIMALS) for v in value.values]
         types.note_vector(key, len(values), where)
-        return {"values": values}
+        return {"values": values}, None
     if isinstance(value, _TEMPORAL):
         kind, text = _temporal(value, key, where)
         types.note_typed(key, kind, where)
-        return text
+        return text, kind
     if isinstance(value, relate.Duration):
         types.note_typed(key, "durations", where)
-        return _duration_text(value)
+        return _duration_text(value), None
     types.note_typed(key, "points", where)
-    return _point_map(value)
+    return _point_map(value), None
 
 
 def _encode_plain(key: str, value: Any, where: str) -> JsonValue:
@@ -182,7 +210,9 @@ def encode_props(props: Mapping[str, Any], types: TypeMap, where: str) -> dict[s
     for key in sorted(props):
         value = props[key]
         if isinstance(value, _TYPED):
-            encoded[key] = _encode_typed(key, value, types, where)
+            encoded[key], temporal = _encode_typed(key, value, types, where)
+            if temporal is not None:
+                types.remember_temporal(encoded, key, temporal)
         else:
             types.note_plain(key, value, where)
             encoded[key] = _encode_plain(key, value, where)

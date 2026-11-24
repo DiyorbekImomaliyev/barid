@@ -73,7 +73,6 @@ def test_float_keys_accept_integers_but_not_text() -> None:
     [
         ({"k": dt.date(2026, 1, 1)}, {"k": "2026-01-01"}, "plain value"),
         ({"k": "text"}, {"k": dt.date(2026, 1, 1)}, "plain value elsewhere"),
-        ({"k": dt.date(2026, 1, 1)}, {"k": dt.datetime(2026, 1, 1, tzinfo=dt.UTC)}, "dates in one"),
     ],
 )
 def test_inconsistent_types_are_rejected(
@@ -83,6 +82,13 @@ def test_inconsistent_types_are_rejected(
     encode_props(first, types, "A a")
     with pytest.raises(ExportError, match=match):
         encode_props(second, types, "B b")
+
+
+def test_a_temporal_and_a_non_temporal_kind_never_mix() -> None:
+    types = TypeMap()
+    encode_props({"k": dt.date(2026, 1, 1)}, types, "A a")
+    with pytest.raises(ExportError, match="dates in one entity and durations"):
+        encode_props(_props("{k: duration('PT1H')}"), types, "B b")
 
 
 def test_vector_dimensions_must_agree() -> None:
@@ -95,3 +101,18 @@ def test_vector_dimensions_must_agree() -> None:
 def test_unsupported_values_are_rejected() -> None:
     with pytest.raises(ExportError, match="no browser encoding"):
         encode_props({"blob": b"\x00"}, TypeMap(), "A a")
+
+
+def test_temporal_kinds_may_differ_by_entity() -> None:
+    """An Event's start can be a datetime and an Intervention's a date: each value keeps its kind."""
+    types = TypeMap()
+    event = encode_props({"start": dt.datetime(2026, 3, 1, 18, tzinfo=dt.UTC)}, types, "Event e")
+    intervention = encode_props({"start": dt.date(2026, 3, 2)}, types, "Intervention i")
+    plain = encode_props({"day": dt.date(2026, 3, 3)}, types, "Probe p")
+    types.seal()
+    assert event["start"] == {"kind": "datetimes", "text": "2026-03-01T18:00:00+00:00"}
+    assert intervention["start"] == {"kind": "dates", "text": "2026-03-02"}
+    assert plain["day"] == "2026-03-03"
+    manifest = types.to_manifest()
+    assert manifest["mixed_temporals"] == ["start"]
+    assert (manifest["dates"], manifest["datetimes"]) == (["day"], [])

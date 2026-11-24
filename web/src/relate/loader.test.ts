@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { newDb, sampleBundle } from "@/test/relate";
 
 import { countGraph, prepareStore } from "./engine";
-import { CypherError, parseJsonl, run, typedKeys, typedSet } from "./loader";
+import { CypherError, loadGraph, parseJsonl, run, typedKeys, typedSet } from "./loader";
 import type { LoaderTypes } from "./types";
 
 const NO_TYPES: LoaderTypes = {
@@ -61,6 +61,29 @@ describe("loader", () => {
     expect(clause).toContain("point(row.tp.`loc`)");
     expect(clause).toContain("x.`kwh` = toFloat(row.tp.`kwh`)");
     expect(typedSet("x", NO_TYPES)).toBe("");
+  });
+
+  it("rebuilds a temporal key whose kind differs by entity, value by value", () => {
+    const db = newDb();
+    const types: LoaderTypes = { ...NO_TYPES, mixed_temporals: ["start"] };
+    loadGraph(
+      db,
+      {
+        nodes: [
+          { id: "E1", labels: ["Event"], props: { id: "E1", start: { kind: "datetimes", text: "2026-03-01T18:00:00+03:00" } } },
+          { id: "I1", labels: ["Intervention"], props: { id: "I1", start: { kind: "dates", text: "2026-03-02" } } },
+          { id: "X1", labels: ["Event"], props: { id: "X1" } },
+        ],
+        rels: [],
+      },
+      types,
+    );
+    const rows = run(db, "MATCH (n) RETURN n.id AS id, valueType(n.start) AS t ORDER BY id").rows;
+    expect(rows.map((r) => [r.id, r.t])).toEqual([
+      ["E1", "ZONED DATETIME NOT NULL"],
+      ["I1", "DATE NOT NULL"],
+      ["X1", "NULL"],
+    ]);
   });
 
   it("parses JSONL and skips blank lines", () => {

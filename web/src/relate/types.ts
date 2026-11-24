@@ -12,6 +12,11 @@ export interface LoaderTypes {
   local_times: string[];
   durations: string[];
   points: string[];
+  /**
+   * Temporal keys whose kind differs by entity (an Event's `start` a datetime, an
+   * Intervention's a date). Each value travels as `{kind, text}`; absent in older bundles.
+   */
+  mixed_temporals?: string[];
   /** Keys holding floats: JSON round trips turn 5200.0 into the integer 5200. */
   floats: string[];
 }

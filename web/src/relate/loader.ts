@@ -50,7 +50,7 @@ function quote(name: string): string {
   return "`" + name.replaceAll("`", "``") + "`";
 }
 
-const CONSTRUCTORS: [keyof Omit<LoaderTypes, "vectors" | "points" | "floats">, string][] = [
+const CONSTRUCTORS: [keyof Omit<LoaderTypes, "vectors" | "points" | "floats" | "mixed_temporals">, string][] = [
   ["dates", "date"],
   ["datetimes", "datetime"],
   ["local_datetimes", "localdatetime"],
@@ -59,11 +59,15 @@ const CONSTRUCTORS: [keyof Omit<LoaderTypes, "vectors" | "points" | "floats">, s
   ["durations", "duration"],
 ];
 
+/** The constructors a mixed temporal key can need (durations never mix). */
+const TEMPORAL_GROUPS = CONSTRUCTORS.filter(([group]) => group !== "durations");
+
 export function typedKeys(types: LoaderTypes): Set<string> {
   return new Set([
     ...Object.keys(types.vectors),
     ...CONSTRUCTORS.flatMap(([group]) => types[group]),
     ...types.points,
+    ...(types.mixed_temporals ?? []),
     ...types.floats,
   ]);
 }
@@ -79,6 +83,12 @@ export function typedSet(variable: string, types: LoaderTypes): string {
   }
   for (const [group, fn] of CONSTRUCTORS) {
     for (const key of types[group]) parts.push(`${variable}.${quote(key)} = ${fn}(row.tp.${quote(key)})`);
+  }
+  for (const key of types.mixed_temporals ?? []) {
+    // Each value says which temporal constructor rebuilds it: {kind: "dates", text: "2026-03-02"}.
+    const value = `row.tp.${quote(key)}`;
+    const cases = TEMPORAL_GROUPS.map(([group, fn]) => `WHEN '${group}' THEN ${fn}(${value}.text)`).join(" ");
+    parts.push(`${variable}.${quote(key)} = CASE ${value}.kind ${cases} END`);
   }
   for (const key of types.points) {
     const value = `row.tp.${quote(key)}`;

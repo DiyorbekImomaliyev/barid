@@ -205,6 +205,10 @@ def _typed_set(variable: str, types: dict[str, Any]) -> str:
     }
     for group, fn in constructors.items():
         parts += [f"{variable}.`{k}` = {fn}(row.tp.`{k}`)" for k in types[group]]
+    temporal = [(g, fn) for g, fn in constructors.items() if g != "durations"]
+    for k in types.get("mixed_temporals", []):
+        cases = " ".join(f"WHEN '{g}' THEN {fn}(row.tp.`{k}`.text)" for g, fn in temporal)
+        parts.append(f"{variable}.`{k}` = CASE row.tp.`{k}`.kind {cases} END")
     parts += [f"{variable}.`{k}` = point(row.tp.`{k}`)" for k in types["points"]]
     parts += [f"{variable}.`{k}` = toFloat(row.tp.`{k}`)" for k in types["floats"]]
     return "SET " + ", ".join(parts) if parts else ""
