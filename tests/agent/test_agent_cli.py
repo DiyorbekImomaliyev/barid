@@ -41,6 +41,14 @@ def test_help_lists_every_command() -> None:
         assert command in out
 
 
+def test_replay_of_a_missing_session_says_how_to_make_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("barid.agent.replay.SESSIONS", tmp_path)
+    result = invoke(cli.app, ["demo"])
+    assert result.exit_code == 1 and "barid agent record" in result.output
+
+
 def test_ask_stops_when_not_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(runner, "auth_status", lambda: False)
     result = invoke(cli.app, ["ask", "Is anything wrong?"])

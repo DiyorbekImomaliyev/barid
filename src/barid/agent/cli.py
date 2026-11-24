@@ -117,7 +117,11 @@ def _replay(name: str, store: Path | None, *, ledger: bool = False) -> bool:
     """Replay a session and render it; with ``ledger``, a clean replay also writes its judgments."""
     from barid.agent.mcp import McpExecutor  # noqa: PLC0415 - the MCP client is slow to import
 
-    record = load_session(resolve_session(name))
+    try:
+        record = load_session(resolve_session(name))
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}; record it with `barid agent record`[/red]")
+        raise typer.Exit(1) from exc
     target = resolve_store(record, store)
     db = _harness(target, write=ledger)
 
