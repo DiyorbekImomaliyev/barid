@@ -91,6 +91,8 @@ class Outcome:
     final_models: dict[str, Params] = field(default_factory=dict)
     model_bytes: int = 0
     n_params: int = 0
+    data_variant: str = ""
+    """BDG2 variant the experiment ran on (``zenodo-v1.0`` for anything committed)."""
 
 
 Log = Callable[[str], None]

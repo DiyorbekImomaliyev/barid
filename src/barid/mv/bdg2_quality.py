@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from barid.federated.bdg2 import TEST_YEAR, TRAIN_YEAR, Bdg2
+from barid.federated.bdg2 import PROVENANCE, TEST_YEAR, TRAIN_YEAR, Bdg2
 from barid.mv.metrics import HOURLY, FitMetrics, fit_metrics
 from barid.mv.towt import fit_towt
 
@@ -124,8 +124,10 @@ def summarise(results: list[MeterQuality], meters_considered: int) -> dict[str, 
     fit_cv = rows["fit_cv_rmse_pct"].to_numpy(dtype=float)
     return {
         "method": (
-            "TOWT (LBNL), fitted on 2016 with each site's own weather; ASHRAE Guideline 14 hourly limits"
+            "TOWT (LBNL), fitted on 2016 with each site's own weather and predictions floored at zero; "
+            "ASHRAE Guideline 14 hourly limits"
         ),
+        "data": {"source": PROVENANCE.source, "licence": PROVENANCE.licence},
         "thresholds": {"cv_rmse_pct": HOURLY.cv_rmse_pct, "abs_nmbe_pct": HOURLY.nmbe_pct},
         "dof_convention": (
             "in-sample (2016): n - p with p = rank of the TOWT design; out-of-sample (2017): p = 0"
@@ -153,7 +155,10 @@ def markdown(summary: dict[str, Any]) -> str:
         "TOWT (LBNL time-of-week-and-temperature) is fitted to 2016 with each site's own weather and scored "
         "against the ASHRAE Guideline 14 hourly limits (CV(RMSE) <= 30 %, |NMBE| <= 10 %): in-sample on 2016 "
         "(n - p, the Guideline 14 baseline test) and out-of-sample on 2017 (p = 0, what a reporting period "
-        "asks of a baseline).",
+        "asks of a baseline). As on the campus, predictions are floored at zero, with the coefficients "
+        "fitted by least squares on the floored predictions (see `barid.mv.towt`).",
+        "",
+        f"Data: {summary['data']['source']} Licence: {summary['data']['licence']}.",
         "",
         f"**{overall['fit_meets_g14']} of {overall['meters']} meters "
         f"({overall['fit_meets_g14_pct']} %) pass in-sample; {overall['test_meets_g14']} "

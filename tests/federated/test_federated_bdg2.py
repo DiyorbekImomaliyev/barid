@@ -56,7 +56,11 @@ def test_client_store_and_signature(bdg2: Bdg2, tmp_path: Path) -> None:
     rows = db.execute(
         "MATCH (m:Meter)-[:HAS_DAY]->(d:DayProfile) RETURN count(DISTINCT m) AS meters, count(d) AS days"
     ).fetchall()
+    site = db.execute("MATCH (s:Site) RETURN s.licence AS licence, s.source AS source").fetchall()
     db.close()
+    # Built from the Zenodo v1.0 release, not the CC BY-SA GitHub copy.
+    assert site[0]["licence"] == "CC BY 4.0"
+    assert "zenodo.3887306" in site[0]["source"]
     assert rows[0]["meters"] == 21
     assert rows[0]["days"] == summary.day_profiles
     signature = read_signature(tmp_path / "bdg2-panther")

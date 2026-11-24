@@ -13,7 +13,7 @@ import typer
 import yaml
 from rich.console import Console
 
-from barid.federated.bdg2 import Bdg2
+from barid.federated.bdg2 import Bdg2, require_zenodo
 from barid.mv import bdg2_quality
 from barid.mv.campus import (
     CANDIDATES,
@@ -45,6 +45,7 @@ def bdg2_quality_command(
 ) -> None:
     """Fit TOWT to every usable BDG2 chilled-water meter and score it against Guideline 14."""
     data = Bdg2()
+    require_zenodo(data.root)  # the report is committed: CC BY 4.0 data only
     meters = data.usable_meters(site)
     console.print(f"fitting TOWT to {len(meters)} chilled-water meters")
     summary = bdg2_quality.summarise(bdg2_quality.assess_meters(data, meters), len(meters))

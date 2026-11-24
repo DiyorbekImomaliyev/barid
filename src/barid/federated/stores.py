@@ -26,7 +26,15 @@ import pandas as pd
 import relate
 
 from barid.features import calendar_frame, us_region
-from barid.federated.bdg2 import CACHE_DIR, SITE_TIMEZONES, TRAIN_YEAR, Bdg2, ClientSpec, unit_of
+from barid.federated.bdg2 import (
+    CACHE_DIR,
+    SITE_TIMEZONES,
+    TRAIN_YEAR,
+    Bdg2,
+    ClientSpec,
+    require_zenodo,
+    unit_of,
+)
 from barid.schema import DAY_PROFILE_DIM, Label, Rel
 from barid.store import merge_nodes, merge_relationships, open_store, transaction
 
@@ -131,7 +139,11 @@ def _write_day_profiles(db: relate.Connection, rows: list[dict[str, Any]]) -> No
 
 
 def build_client_store(data: Bdg2, spec: ClientSpec, path: Path) -> StoreSummary:
-    """Build (or refresh) the ``bdg2-<client>`` store at ``path`` and its Parquet series."""
+    """Build (or refresh) the ``bdg2-<client>`` store at ``path`` and its Parquet series.
+
+    Refuses BDG2 data that is not the CC BY 4.0 Zenodo release (:func:`require_zenodo`).
+    """
+    provenance = require_zenodo(data.root)
     meters = data.client_meters(spec)
     meta = data.metadata.loc[meters]
     weather = data.site_weather(spec.site)
@@ -154,7 +166,8 @@ def build_client_store(data: Bdg2, spec: ClientSpec, path: Path) -> StoreSummary
                     "id": sid,
                     "name": f"BDG2 {spec.site}",
                     "tz": SITE_TIMEZONES[spec.site],
-                    "source": "BDG2",
+                    "source": provenance.source,
+                    "licence": provenance.licence,
                     "client": spec.id,
                     "climate": spec.climate,
                     **({"lat": float(lat), "lon": float(lng)} if pd.notna(lat) and pd.notna(lng) else {}),

@@ -9,6 +9,11 @@ Selection rule (data card, section 10): a chilled-water meter is usable when at 
 its hours are missing in the cleaned file. A meter must also have a positive mean in the
 training year, because every target is normalised by that mean.
 
+Licence: only the Zenodo v1.0 release is CC BY 4.0 (the later GitHub copy is CC BY-SA 4.0
+and differs in ``weather.csv``). :func:`require_zenodo` checks the files this package reads
+against the Zenodo pins before anything is built for commit, and :data:`PROVENANCE` is what
+the stores record about their source.
+
 Units: BDG2 labels every meter kWh, but Eagle's chilled-water values are about 250 times
 larger than any other site's, so they are not kWh. Nothing downstream compares raw values
 across meters; targets are divided by each meter's own training-year mean.
@@ -16,6 +21,7 @@ across meters; targets are divided by each meter's own training-year mean.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -23,16 +29,21 @@ from typing import Any
 
 import pandas as pd
 
+from barid.data.registry import DATASETS, verify
 from barid.features import relative_humidity_from_dew_point
 
 __all__ = [
     "BDG2_DIR",
     "CACHE_DIR",
     "CLIENTS",
+    "PROVENANCE",
     "SPAN",
+    "ZENODO_VARIANT",
     "Bdg2",
     "ClientSpec",
+    "Provenance",
     "client",
+    "require_zenodo",
     "unit_of",
 ]
 
@@ -105,6 +116,46 @@ def _cached(csv: Path, parquet: Path, **read_csv: Any) -> pd.DataFrame:
     parquet.parent.mkdir(parents=True, exist_ok=True)
     frame.to_parquet(parquet)
     return frame
+
+
+ZENODO_VARIANT = "zenodo-v1.0"
+USED_FILES = ("metadata/metadata.csv", "weather/weather.csv", "meters/cleaned/chilledwater_cleaned.csv")
+"""The BDG2 files this package reads; the ones the licence check verifies by checksum."""
+
+
+@dataclass(frozen=True, slots=True)
+class Provenance:
+    source: str
+    licence: str
+
+
+PROVENANCE = Provenance(
+    source=(
+        "Building Data Genome 2 v1.0, Zenodo record 3887306 (doi:10.5281/zenodo.3887306); Miller C. et al. "
+        "(2020), Scientific Data 7, 368, doi:10.1038/s41597-020-00712-x. Real metered buildings."
+    ),
+    licence=DATASETS["D001"].variant(ZENODO_VARIANT).licence,
+)
+"""What every BDG2-derived store records as its source and licence (CC BY 4.0)."""
+
+
+@functools.cache
+def require_zenodo(root: Path = BDG2_DIR) -> Provenance:
+    """Check, by checksum, that the BDG2 files this package reads are the Zenodo v1.0 release.
+
+    Sizes cannot tell the variants apart (both ``weather.csv`` copies are 19,457,782 bytes),
+    so the used files are hashed. Raises ``RuntimeError`` naming the files that differ.
+    """
+    dataset = DATASETS["D001"]
+    statuses = verify(dataset, root.parent, variant=ZENODO_VARIANT)
+    bad = [f"{s.path} ({s.status})" for s in statuses if s.path in USED_FILES and s.status != "ok"]
+    if bad:
+        msg = (
+            f"BDG2 under {root} is not the CC BY 4.0 {ZENODO_VARIANT} release: {', '.join(bad)}. "
+            f"Run `barid data fetch D001 --variant {ZENODO_VARIANT}` before building stores to commit."
+        )
+        raise RuntimeError(msg)
+    return PROVENANCE
 
 
 class Bdg2:

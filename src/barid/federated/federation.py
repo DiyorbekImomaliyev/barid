@@ -121,6 +121,7 @@ def write_federation(
     metrics: Mapping[str, Mapping[str, float]] | None = None,
     uses: Mapping[str, str] | None = None,
     similar_k: int = 3,
+    provenance: Mapping[str, str] | None = None,
 ) -> None:
     """Write the whole federation graph in one transaction (idempotent: everything MERGEs)."""
     dim = len(SIGNATURE_FEATURES)
@@ -141,6 +142,7 @@ def write_federation(
                     "signature_mean": standardiser.mean.round(6).tolist(),
                     "signature_scale": standardiser.scale.round(6).tolist(),
                     "n_clusters": n_clusters,
+                    **(provenance or {}),
                 }
             ],
         )

@@ -20,7 +20,15 @@ import numpy as np
 import typer
 from rich.console import Console
 
-from barid.federated.bdg2 import CACHE_DIR, CLIENTS, REPO_ROOT, Bdg2
+from barid.federated.bdg2 import (
+    CACHE_DIR,
+    CLIENTS,
+    PROVENANCE,
+    REPO_ROOT,
+    ZENODO_VARIANT,
+    Bdg2,
+    require_zenodo,
+)
 from barid.federated.dataset import ClientData, build_client_data
 from barid.federated.experiment import ExperimentConfig, Outcome, client_records, run_experiment
 from barid.federated.federation import ModelRecord, model_id, round_scope, write_federation
@@ -106,6 +114,11 @@ def build_federation_store(clients: list[ClientData], outcome: Outcome, path: Pa
             models=personalised,
             metrics=metrics,
             uses={c.id: f"clustered_fedavg/personalised/{c.id}" for c in clients},
+            provenance={
+                "source": f"Derived from {PROVENANCE.source}",
+                "licence": PROVENANCE.licence,
+                "data_variant": outcome.data_variant,
+            },
         )
     finally:
         db.close()
@@ -149,11 +162,13 @@ def run_command(
     """Run the whole federated experiment and write stores, report and charts."""
     started = time.time()
     data = Bdg2()
+    require_zenodo(data.root)  # reports/fl and stores/federation.rl are committed: CC BY 4.0 data only
     paths = build_stores(data, stores)
     signatures = {cid: read_signature(path) for cid, path in paths.items()}
     clients = [build_client_data(data, spec) for spec in CLIENTS]
     config = ExperimentConfig(seeds=_parse_seeds(seeds), cold_start=cold_start)
     outcome = run_experiment(clients, signatures, config, log=lambda m: _log(m, started))
+    outcome.data_variant = ZENODO_VARIANT
     OUTCOME.parent.mkdir(parents=True, exist_ok=True)
     with OUTCOME.open("wb") as handle:
         pickle.dump((config, outcome), handle)

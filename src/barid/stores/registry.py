@@ -118,7 +118,7 @@ STORES: dict[str, StoreSpec] = {
                 id=f"bdg2-{client}",
                 title=f"BDG2 federation client {client}: buildings, chilled-water meters, typical days",
                 builder=f"barid.federated.build:build_bdg2_{client}",
-                licence="CC BY 4.0 (Building Data Genome 2, Miller et al. 2020)",
+                licence="CC BY 4.0 (BDG2 v1.0, Zenodo 10.5281/zenodo.3887306; Miller et al. 2020)",
                 sources=("D001",),
             )
             for client in (
@@ -135,7 +135,7 @@ STORES: dict[str, StoreSpec] = {
             id="federation",
             title="BDG2 federation: clients, rounds, model versions and lineage (no data, no weights)",
             builder="barid.federated.build:build_federation",
-            licence="CC BY 4.0 (derived from Building Data Genome 2)",
+            licence="CC BY 4.0 (derived from Building Data Genome 2 v1.0, Zenodo 10.5281/zenodo.3887306)",
             sources=("D001",),
         ),
         StoreSpec(

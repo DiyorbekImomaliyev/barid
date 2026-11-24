@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol
 
-from barid.federated.bdg2 import CLIENTS, Bdg2
+from barid.federated.bdg2 import CLIENTS, ZENODO_VARIANT, Bdg2, require_zenodo
 from barid.federated.dataset import build_client_data
 from barid.federated.experiment import ExperimentConfig, Outcome, run_experiment
 from barid.federated.signature import read_signature
@@ -78,10 +78,14 @@ def build_federation(ctx: Context) -> Mapping[str, int]:
 
     data = Bdg2(ctx.data_dir / "D001_bdg2")
     clients = [build_client_data(data, spec) for spec in CLIENTS]
+    require_zenodo(data.root)
+    outcome: object = None
     if OUTCOME.exists():
         with OUTCOME.open("rb") as handle:
             _, outcome = pickle.load(handle)  # noqa: S301 - our own cache, written by `barid federated run`
-    else:
+        if getattr(outcome, "data_variant", "") != ZENODO_VARIANT:
+            outcome = None  # computed on other BDG2 data: recompute rather than commit it
+    if outcome is None:
         signatures = {}
         for spec in CLIENTS:
             client_store = ctx.work_dir.parent / f"bdg2-{spec.id}"
@@ -89,6 +93,7 @@ def build_federation(ctx: Context) -> Mapping[str, int]:
                 build_client_store(data, spec, client_store)
             signatures[spec.id] = read_signature(client_store)
         outcome = run_experiment(clients, signatures, ExperimentConfig())
+        outcome.data_variant = ZENODO_VARIANT
     if not isinstance(outcome, Outcome):
         msg = f"unexpected cached outcome type {type(outcome).__name__}"
         raise TypeError(msg)
