@@ -1,0 +1,165 @@
+"""Rich terminal rendering of a Diagnosis and of a replay.
+
+Each finding shows the claim with what code attached to it: the rule-derived severity, the
+graph path from the cooling plant, the query runs that back it (catalogue id, row count,
+digest), the estimate and any measured Outcome, each with its label, so a reader can tell
+the model's judgment from the graph's facts at a glance.
+"""
+
+from __future__ import annotations
+
+from rich.console import Console, Group
+from rich.panel import Panel
+from rich.table import Table
+from rich.text import Text
+
+from barid.agent.diagnosis import Diagnosis, Finding
+from barid.agent.digest import canonical
+from barid.agent.replay import ReplayResult
+from barid.agent.session import SessionRecord
+
+__all__ = ["render_diagnosis", "render_ledger", "render_replay", "render_usage"]
+
+_LEVEL_STYLE = {"critical": "bold red", "high": "red", "medium": "yellow", "low": "green"}
+
+
+def render_diagnosis(console: Console, diagnosis: Diagnosis) -> None:
+    title = Text.assemble(("Barid diagnosis", "bold"), "  ", (diagnosis.building or "", "cyan"))
+    header = Group(
+        Text(diagnosis.question.strip(), style="italic"),
+        Text(""),
+        Text(diagnosis.summary or "(no summary)"),
+        Text(""),
+        Text.assemble(("SIMULATED DATA", "black on yellow"), "  model ", (diagnosis.model, "dim")),
+    )
+    console.print(Panel(header, title=title, title_align="left", border_style="cyan"))
+    for number, finding in enumerate(diagnosis.findings, start=1):
+        console.print(_finding_panel(number, finding))
+    for issue in diagnosis.issues:
+        console.print(Text(f"! {issue}", style="yellow"))
+    if diagnosis.open_questions:
+        console.print(Text("Open questions", style="bold"))
+        for question in diagnosis.open_questions:
+            console.print(Text(f"  ? {question}"))
+
+
+def _finding_panel(number: int, finding: Finding) -> Panel:
+    rows = Table.grid(padding=(0, 1))
+    rows.add_column(style="dim", no_wrap=True)
+    rows.add_column()
+    if finding.severity is not None:
+        level = finding.severity_level or ""
+        rows.add_row(
+            "severity",
+            Text.assemble(
+                (f"{level} {finding.severity:.2f}", _LEVEL_STYLE.get(level, "")), (" from the rules", "dim")
+            ),
+        )
+    else:
+        rows.add_row("severity", Text("no rule fired for the cited ids", style="dim"))
+    rows.add_row("confidence", f"{finding.confidence:.2f} (the model's)")
+    if finding.path:
+        rows.add_row("graph path", Text(" -> ".join(finding.path), style="cyan"))
+    if finding.fault_ids:
+        rows.add_row("faults", ", ".join(finding.fault_ids))
+    for evidence in finding.evidence:
+        if evidence.call is None:
+            rows.add_row("evidence", Text(f"{evidence.query_id} (not run in this session)", style="yellow"))
+        else:
+            digest = (evidence.digest or "").removeprefix("sha256:")[:12]
+            rows.add_row(
+                "evidence",
+                Text.assemble(
+                    (evidence.query_id, "green"),
+                    (f"({_params(evidence.params)})", "dim"),
+                    f"  {evidence.row_count} rows  ",
+                    (f"#{evidence.call} {digest}", "dim"),
+                ),
+            )
+    rows.add_row("action", finding.recommended_action)
+    saving = finding.saving
+    if saving is not None:
+        if saving.kwh is None:
+            rows.add_row("saving", Text(f"no estimate: {saving.reason}", style="dim"))
+        else:
+            rows.add_row(
+                "saving",
+                Text.assemble(
+                    (f"~{saving.kwh:,.0f} {saving.unit}", "bold"),
+                    f" ({saving.kwh_low:,.0f} to {saving.kwh_high:,.0f}), {saving.period}",
+                    (f"  {saving.label}, {saving.measure}", "dim"),
+                    ("  simulated" if saving.simulated else "", "yellow"),
+                ),
+            )
+    for outcome in finding.outcomes:
+        rows.add_row(
+            "measured",
+            Text.assemble(
+                (f"{outcome.intervention}: {outcome.verdict or 'no verdict'}", "bold magenta"),
+                f"  {outcome.saved_kwh or 0:,.0f} {outcome.unit or ''}",
+                (f"  {outcome.verdict_reason or ''}", "dim"),
+            ),
+        )
+    for issue in (*finding.issues, *(f"not in the graph: {i}" for i in finding.unknown_ids)):
+        rows.add_row("issue", Text(issue, style="yellow"))
+    return Panel(rows, title=f"{number}. {finding.claim}", title_align="left", border_style="white")
+
+
+def _params(params: dict[str, object]) -> str:
+    shown = {k: v for k, v in params.items() if v is not None}
+    text = ", ".join(f"{k}={canonical(v)}" for k, v in shown.items())
+    return text if len(text) <= 80 else text[:77] + "..."
+
+
+def render_usage(console: Console, record: SessionRecord) -> None:
+    usage = record.usage
+    denied = sum(1 for c in record.tool_calls if c.decision == "deny")
+    cost = "n/a" if usage.cost_usd is None else f"${usage.cost_usd:.3f}"
+    console.print(
+        Text(
+            f"{len(record.tool_calls)} tool calls ({denied} denied), {usage.num_turns} turns, "
+            f"{usage.input_tokens + usage.cache_read_tokens + usage.cache_creation_tokens:,} input and "
+            f"{usage.output_tokens:,} output tokens, {usage.duration_ms / 1000:.1f} s, {cost}",
+            style="dim",
+        )
+    )
+
+
+def render_replay(console: Console, result: ReplayResult) -> None:
+    table = Table(title=f"Replay of {result.record.id}", title_justify="left")
+    table.add_column("#", justify="right")
+    table.add_column("tool")
+    table.add_column("check")
+    table.add_column("ok")
+    for check in result.checks:
+        table.add_row(
+            str(check.n), check.tool, check.note, "yes" if check.ok else Text("NO", style="bold red")
+        )
+    console.print(table)
+    verdict = "matches" if result.diagnosis_matches else "DIFFERS from"
+    style = "green" if result.ok else "bold red"
+    console.print(Text(f"Re-resolved diagnosis {verdict} the recording.", style=style))
+
+
+_LEDGER_COLUMNS = (
+    "model",
+    "judgments",
+    "approved",
+    "graded",
+    "verified",
+    "verified_g14",
+    "inconclusive",
+    "refuted",
+    "accuracy",
+    "estimated_kwh",
+    "measured_kwh",
+)
+
+
+def render_ledger(console: Console, rows: list[dict[str, object]]) -> None:
+    table = Table(title="Judgment ledger accuracy", title_justify="left")
+    for column in _LEDGER_COLUMNS:
+        table.add_column(column)
+    for row in rows:
+        table.add_row(*("" if row.get(c) is None else str(row.get(c)) for c in _LEDGER_COLUMNS))
+    console.print(table)

@@ -1,0 +1,365 @@
+"""``barid agent``: ask, replay, demo, approve, grade, ledger and eval.
+
+``ask`` is the only command that calls a model. Everything else works offline: replay and
+eval re-run recorded sessions against the store, and the ledger commands read and write
+the store's judgment ledger.
+
+``barid`` imports every stage's CLI on start, and the Claude Agent SDK and MCP client take
+over half a second to import, so the runner and the MCP client are imported only by the
+commands that use them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+import tempfile
+from pathlib import Path
+from typing import Annotated
+
+import relate
+import typer
+from rich.console import Console
+
+from barid.agent.diagnosis import Diagnosis
+from barid.agent.eval import evaluate, load_questions, summarise, write_report
+from barid.agent.ledger import approve, grade, write_judgments
+from barid.agent.render import render_diagnosis, render_ledger, render_replay, render_usage
+from barid.agent.replay import ReplayResult, replay, resolve_session, resolve_store
+from barid.agent.session import SessionRecord, load_session, save_session
+from barid.agent.settings import (
+    CAMPUS_BUNDLE,
+    QUERIES,
+    REPORTS,
+    SESSIONS,
+    AgentSettings,
+    model_from_env,
+    store_label,
+)
+from barid.catalog import Catalog
+from barid.store import clone, open_store
+from barid.twin.scenario import load_scenario
+
+app = typer.Typer(add_completion=False, no_args_is_help=True)
+console = Console()
+
+StoreOption = Annotated[Path, typer.Option(help="Store: a folder store, or a .rl bundle (read-only).")]
+WritableStore = Annotated[Path, typer.Option(help="Folder store holding the judgment ledger.")]
+
+
+def _harness(store: Path, *, write: bool) -> relate.Connection:
+    """The harness's own connection: a writer on a folder store when the ledger is written."""
+    if write:
+        if store.suffix == ".rl":
+            msg = f"{store} is a read-only bundle; clone it to a folder store first (relate clone)"
+            raise typer.BadParameter(msg)
+        return open_store(store)
+    return relate.connect(str(store), read_only=True)
+
+
+@app.command("ask")
+def ask_command(
+    question: Annotated[str, typer.Argument(help="The question, as a facility manager would ask it.")],
+    *,
+    store: StoreOption = CAMPUS_BUNDLE,
+    explore: Annotated[bool, typer.Option(help="Allow free read-only Cypher (server in --safe).")] = False,
+    record: Annotated[bool, typer.Option(help="Save the session to the packaged recordings.")] = False,
+    ledger: Annotated[bool, typer.Option(help="Write the judgments to a folder store's ledger.")] = True,
+    question_id: Annotated[
+        str | None, typer.Option(help="Session id, e.g. s1 (default: ask-<time>).")
+    ] = None,
+    max_turns: Annotated[int, typer.Option(help="Turn cap.")] = 40,
+    budget: Annotated[float, typer.Option(help="Spend cap per session, USD.")] = 3.0,
+) -> None:
+    """Ask the guarded agent a question (calls the model; the model comes from BARID_AGENT_MODEL)."""
+    from barid.agent.runner import auth_status, run_session  # noqa: PLC0415 - the SDK is slow to import
+
+    settings = AgentSettings(
+        model=model_from_env(), explore=explore, max_turns=max_turns, max_budget_usd=budget
+    )
+    if not auth_status():
+        console.print(
+            "[red]Claude Code is not logged in: run `claude auth login` or set ANTHROPIC_API_KEY.[/red]"
+        )
+        raise typer.Exit(2)
+    if explore:
+        console.print(
+            "[bold yellow]EXPLORE MODE[/]: free read-only Cypher is allowed; the server runs with --safe."
+        )
+    write = ledger and store.suffix != ".rl"
+    db = _harness(store, write=write)
+    try:
+        session = asyncio.run(
+            run_session(
+                question,
+                store=store,
+                db=db,
+                catalog=Catalog.load(QUERIES),
+                settings=settings,
+                question_id=question_id,
+            )
+        )
+        render_diagnosis(console, session.diagnosis)
+        render_usage(console, session)
+        if record:
+            console.print(f"recorded {save_session(session, SESSIONS)}")
+        if write:
+            ids = write_judgments(db, session)
+            console.print(f"wrote {len(ids)} judgments to the ledger of {store}: {', '.join(ids)}")
+        elif ledger:
+            console.print(f"[dim]{store} is read-only; no judgments written.[/dim]")
+    finally:
+        db.close()
+
+
+def _replay(name: str, store: Path | None, *, ledger: bool = False) -> bool:
+    """Replay a session and render it; with ``ledger``, a clean replay also writes its judgments."""
+    from barid.agent.mcp import McpExecutor  # noqa: PLC0415 - the MCP client is slow to import
+
+    record = load_session(resolve_session(name))
+    target = resolve_store(record, store)
+    db = _harness(target, write=ledger)
+
+    async def run() -> ReplayResult:
+        async with McpExecutor.open(target, explore=record.explore) as executor:
+            return await replay(record, db=db, catalog=Catalog.load(QUERIES), executor=executor)
+
+    try:
+        result = asyncio.run(run())
+        render_diagnosis(console, result.diagnosis)
+        render_replay(console, result)
+        if ledger and result.ok:
+            ids = write_judgments(db, record)
+            console.print(f"wrote {len(ids)} judgments to the ledger of {target}: {', '.join(ids)}")
+    finally:
+        db.close()
+    return result.ok
+
+
+@app.command("replay")
+def replay_command(
+    session: Annotated[
+        str, typer.Argument(help="Session id (packaged recording) or path to a session JSON.")
+    ],
+    *,
+    store: Annotated[
+        Path | None, typer.Option(help="Store to replay against (default: the recorded one).")
+    ] = None,
+    ledger: Annotated[
+        bool, typer.Option(help="After a clean replay, write the judgments to the (folder) store's ledger.")
+    ] = False,
+) -> None:
+    """Re-run a recorded session against the store and verify every result digest (no API key)."""
+    if not _replay(session, store, ledger=ledger):
+        raise typer.Exit(1)
+
+
+@app.command("demo")
+def demo_command(store: Annotated[Path | None, typer.Option(help="Store to replay against.")] = None) -> None:
+    """Replay the flagship session: the whole loop, offline."""
+    if not _replay("flagship", store):
+        raise typer.Exit(1)
+
+
+@app.command("approve")
+def approve_command(
+    judgment: Annotated[str, typer.Argument(help="Judgment id, e.g. J-1a2b3c4d5e6f.")],
+    *,
+    store: WritableStore,
+    by: Annotated[str, typer.Option(help="Who approves (a role, not a personal name).")] = "facility-manager",
+    applied_on: Annotated[str | None, typer.Option(help="Date the work was applied, YYYY-MM-DD.")] = None,
+    work_order: Annotated[str | None, typer.Option(help="Id the work is verified under, e.g. I1.")] = None,
+) -> None:
+    """Record a person's approval of a judgment's recommendation."""
+
+    db = _harness(store, write=True)
+    try:
+        day = None if applied_on is None else dt.date.fromisoformat(applied_on)
+        target = approve(db, judgment, by=by, applied_on=day, work_order=work_order)
+    except LookupError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    finally:
+        db.close()
+    console.print(f"approved {judgment}: intervention {target}")
+
+
+@app.command("grade")
+def grade_command(store: WritableStore) -> None:
+    """Copy each M&V Outcome's verdict onto the judgments that recommended it."""
+
+    db = _harness(store, write=True)
+    try:
+        grades = grade(db)
+        for item in grades:
+            verdict = item.verdict or "not graded"
+            measured = "" if item.measured_kwh is None else f", {item.measured_kwh:,.0f} {item.unit}"
+            console.print(f"{item.judgment} via {item.intervention}: {verdict}{measured}. {item.reason}")
+        if not grades:
+            console.print("no judgment recommends an intervention with an Outcome yet")
+        accuracy = Catalog.load(QUERIES).get("agent_ledger_accuracy").statement
+        render_ledger(console, [dict(r) for r in db.execute(accuracy, {"model": None}).fetchall()])
+    finally:
+        db.close()
+
+
+@app.command("ledger")
+def ledger_command(
+    store: StoreOption = CAMPUS_BUNDLE,
+    judgment: Annotated[str | None, typer.Option(help="Show this judgment's full trail.")] = None,
+) -> None:
+    """Show the ledger's accuracy per model, or one judgment's trail from claim to outcome."""
+
+    catalog = Catalog.load(QUERIES)
+    db = _harness(store, write=False)
+    try:
+        if judgment is None:
+            rows = db.execute(catalog.get("agent_ledger_accuracy").statement, {"model": None}).fetchall()
+            render_ledger(console, [dict(r) for r in rows])
+            return
+        rows = db.execute(catalog.get("agent_judgment_trace").statement, {"judgment": judgment}).fetchall()
+        if not rows:
+            console.print(f"[red]no judgment {judgment}[/red]")
+            raise typer.Exit(1)
+        console.print_json(json.dumps(dict(rows[0]), default=str))
+    finally:
+        db.close()
+
+
+def _ship_ledger(store: Path) -> dict[str, int]:
+    """Write the packaged sessions' ledger into ``store``; a .rl bundle is rebuilt from a working copy."""
+    from barid.agent.build import ledger_from_sessions  # noqa: PLC0415 - replays need the slow MCP client
+
+    if store.suffix != ".rl":
+        return ledger_from_sessions(store, SESSIONS)
+    with tempfile.TemporaryDirectory(prefix="barid-agent-ledger-") as scratch:
+        work = clone(store, Path(scratch) / "campus")
+        counts = ledger_from_sessions(work, SESSIONS)
+        clone(work, store, overwrite=True)
+    return counts
+
+
+def _record(store: Path, only: list[str] | None, *, budget: float) -> None:
+    """Record each evaluation question with the configured model into the packaged sessions."""
+    from barid.agent.runner import auth_status, run_session  # noqa: PLC0415 - the SDK is slow to import
+
+    questions = [q for q in load_questions() if not only or q.id in only]
+    unknown = sorted(set(only or ()) - {q.id for q in questions})
+    if unknown:
+        msg = f"unknown question ids {unknown}"
+        raise typer.BadParameter(msg)
+    if not auth_status():
+        console.print("[red]Claude Code is not logged in; not recording.[/red]")
+        raise typer.Exit(2)
+    model = model_from_env()
+    catalog = Catalog.load(QUERIES)
+    db = _harness(store, write=False)
+    try:
+        for question in questions:
+            settings = AgentSettings(model=model, max_budget_usd=budget)
+            session = asyncio.run(
+                run_session(
+                    question.question.strip(),
+                    store=store,
+                    db=db,
+                    catalog=catalog,
+                    settings=settings,
+                    question_id=question.id,
+                )
+            )
+            path = save_session(session, SESSIONS)
+            findings, calls = len(session.diagnosis.findings), len(session.tool_calls)
+            console.print(
+                f"{question.id}: {findings} findings, {calls} calls, {session.stop_reason}, "
+                f"${session.usage.cost_usd or 0:.3f} -> {path}"
+            )
+    finally:
+        db.close()
+
+
+def _evaluate(store: Path, out: Path) -> None:
+    from barid.agent.mcp import McpExecutor  # noqa: PLC0415 - the MCP client is slow to import
+
+    catalog = Catalog.load(QUERIES)
+    db = _harness(store, write=False)
+
+    async def replayer(record: SessionRecord) -> tuple[Diagnosis, bool]:
+        async with McpExecutor.open(store, explore=record.explore) as executor:
+            result = await replay(record, db=db, catalog=catalog, executor=executor)
+        return result.diagnosis, result.ok
+
+    try:
+        scores = asyncio.run(
+            evaluate(
+                load_questions(), SESSIONS, campus=load_scenario(), db=db, catalog=catalog, replayer=replayer
+            )
+        )
+    finally:
+        db.close()
+    if not scores:
+        console.print("[red]no recorded sessions to evaluate; run `barid agent record` first[/red]")
+        raise typer.Exit(1)
+    models = sorted({load_session(SESSIONS / f"{s.id}.json").model for s in scores})
+    summary = summarise(scores, model=", ".join(models), store=store_label(store))
+    paths = write_report(summary, out)
+    head = summary["headline"]
+    console.print(
+        f"{summary['replayed_ok']}/{summary['questions']} replayed; precision {head['precision']}, recall "
+        f"{head['recall']}, compliance {head['compliance']}, evidence {head['evidence_completeness']}, "
+        f"hallucinated {head['hallucination_rate']}; wrote {paths[0]} and {paths[1]}"
+    )
+    if summary["replayed_ok"] != summary["questions"]:
+        raise typer.Exit(1)
+
+
+@app.command("record")
+def record_command(
+    *,
+    store: StoreOption = CAMPUS_BUNDLE,
+    only: Annotated[
+        list[str] | None, typer.Option(help="Record only these question ids (repeatable).")
+    ] = None,
+    ledger: Annotated[bool, typer.Option(help="Ship the sessions' judgments inside the store.")] = True,
+    budget: Annotated[float, typer.Option(help="Spend cap per session, USD.")] = 3.0,
+    out: Annotated[Path, typer.Option(help="Report folder.")] = REPORTS,
+) -> None:
+    """Record the evaluation sessions with the model (costs money), ship their ledger, replay and score.
+
+    One command for the whole step: each question of questions.yaml is asked against ``store``
+    and saved under src/barid/agent/sessions; the judgments of every session that replays
+    cleanly are written into the store (a .rl bundle is rebuilt from a working copy); then every
+    session is replayed against the result and scored into reports/agent/eval.{json,md}.
+    """
+    _record(store, only, budget=budget)
+    if ledger:
+        counts = _ship_ledger(store)
+        console.print(f"ledger in {store}: {counts}")
+    _evaluate(store, out)
+
+
+@app.command("ship-ledger")
+def ship_ledger_command(store: StoreOption = CAMPUS_BUNDLE) -> None:
+    """Replace the store's agent ledger with the packaged sessions' judgments (no model)."""
+    counts = _ship_ledger(store)
+    console.print(f"ledger in {store}: {counts}")
+    if counts["agent_sessions_stale"]:
+        console.print(
+            f"[yellow]{counts['agent_sessions_stale']} sessions no longer replay; record them again.[/]"
+        )
+
+
+@app.command("eval")
+def eval_command(
+    *,
+    store: StoreOption = CAMPUS_BUNDLE,
+    live: Annotated[
+        bool, typer.Option(help="Record every question first: the same as `barid agent record`.")
+    ] = False,
+    out: Annotated[Path, typer.Option(help="Report folder.")] = REPORTS,
+) -> None:
+    """Score the recorded sessions against the planted scenarios by replay; writes eval.{json,md}."""
+    if live:
+        record_command(store=store, out=out)
+        return
+    _evaluate(store, out)

@@ -1,0 +1,43 @@
+# The agent's evaluation set: one question per planted scenario of the simulated Doha campus
+# (src/barid/twin/scenarios/doha_campus.yaml), phrased the way a facility manager would ask
+# it, without naming the equipment or the fault. Ground truth comes from the scenario file.
+#
+#   scenarios: whose entities count as correct (precision); buildings and the site always do.
+#   core:      whose equipment and zones the answer should name (recall).
+#   interventions: intervention ids that also count as correct and as core.
+- id: s1
+  question: >
+    Teachers say some first-floor classrooms in the Lecture Hall are freezing even on days with
+    no classes. What is going on, and what should we change?
+  scenarios: [S1]
+  core: [S1]
+- id: s2
+  question: >
+    Library staff complain that the second floor is warm and stuffy on Saturday mornings in the
+    summer. Is the air conditioning keeping up there?
+  scenarios: [S2]
+  core: [S2]
+- id: s3
+  question: >
+    Engineering's chilled-water use looked high in the autumn of 2024. Was anything running while
+    the building was closed?
+  scenarios: [S3]
+  core: [S3]
+- id: s4
+  question: >
+    The district cooling operator says the Administration building is a poor chilled-water
+    customer. Is something wrong at its energy transfer station?
+  scenarios: [S4]
+  core: [S4]
+- id: s5
+  question: >
+    Did the Administration building's cooling follow Ramadan working hours this year?
+  scenarios: [S5]
+  core: [S5]
+- id: flagship
+  question: >
+    Where is the campus wasting the most cooling energy, what should we fix first, and did the
+    classroom standby we approved last January actually save anything?
+  scenarios: [S1, S2, S3, S4, S5]
+  core: [S1]
+  interventions: [I1]

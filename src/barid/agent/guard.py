@@ -1,0 +1,214 @@
+"""The catalogue guard: which tool calls the agent may make (ADR-006).
+
+The model never writes Cypher of its own. ``read_cypher`` passes only when its statement is
+a catalogue entry the agent may use, given by id or by exact text, with exactly the entry's
+declared parameters; the guard then hands the server the catalogue's own text. Everything
+else is denied with a message that says what would have been allowed, so a denial teaches
+the model instead of stalling it.
+
+Which entries the agent may use:
+
+* kind ``catalog`` with an ``agent_``, ``fdd_`` or ``mv_`` id (the federated ``fl_`` queries
+  read a different store);
+* not marked ``audience: harness`` (those feed Barid's own code: severity lookup, entity
+  checks, estimator inputs);
+* not reading the agent's own judgments (Judgment, QueryRun and their relationships). The
+  agent judges from the twin's facts and M&V's verified Outcomes, not from earlier
+  judgments, and a session that read its own ledger could not be replayed once it grew.
+
+The explicit ``--explore`` mode also lets free statements through. The server then runs
+with ``--safe`` (bounded results) and read-only, and every such call is flagged in the
+session record.
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+from barid.catalog import Catalog, Query, normalise
+from barid.schema import Label, Rel
+
+__all__ = [
+    "AGENT_PREFIXES",
+    "ALLOWED_TOOLS",
+    "ESTIMATE_SAVING",
+    "GET_SCHEMA",
+    "LIST_QUERIES",
+    "READ_CYPHER",
+    "STRUCTURED_OUTPUT",
+    "Decision",
+    "Guard",
+    "agent_queries",
+    "reads_judgments",
+    "short_name",
+]
+
+READ_CYPHER = "mcp__relate__read_cypher"
+GET_SCHEMA = "mcp__relate__get_schema"
+LIST_QUERIES = "mcp__barid__list_queries"
+ESTIMATE_SAVING = "mcp__barid__estimate_saving"
+STRUCTURED_OUTPUT = "StructuredOutput"
+"""The SDK's synthetic tool that carries the final structured answer."""
+
+ALLOWED_TOOLS = (READ_CYPHER, GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING)
+AGENT_PREFIXES = ("agent_", "fdd_", "mv_")
+BOUNDS = {"limit": 500, "k": 50}
+"""Parameters that bound a result, with their largest accepted value."""
+
+JUDGMENT_NAMES = (Label.JUDGMENT, Label.QUERY_RUN, Rel.ABOUT, Rel.EVIDENCED_BY, Rel.RECOMMENDS)
+"""The agent's own part of the ledger. Interventions and Outcomes are M&V's, and readable."""
+_JUDGMENTS = re.compile(r"[:|]\s*`?(" + "|".join(sorted(JUDGMENT_NAMES)) + r")`?\b")
+
+
+def reads_judgments(statement: str) -> bool:
+    """True when the statement names a Judgment or QueryRun label or their relationship types."""
+    return bool(_JUDGMENTS.search(statement))
+
+
+def agent_queries(catalog: Catalog) -> dict[str, Query]:
+    """The catalogue entries the diagnosing agent may run, by id."""
+    return {
+        q.id: q
+        for q in catalog
+        if q.kind == "catalog"
+        and q.id.startswith(AGENT_PREFIXES)
+        and q.meta.get("audience") != "harness"
+        and not reads_judgments(q.statement)
+    }
+
+
+def short_name(tool: str) -> str:
+    """``mcp__relate__read_cypher`` -> ``read_cypher``."""
+    return tool.rsplit("__", 1)[-1]
+
+
+@dataclass(frozen=True, slots=True)
+class Decision:
+    """The guard's verdict on one tool call."""
+
+    tool: str
+    allow: bool
+    reason: str
+    query_id: str | None = None
+    params: dict[str, Any] | None = None
+    updated_input: dict[str, Any] | None = None
+    explore: bool = False
+    fingerprint: str | None = None
+
+
+@dataclass(slots=True)
+class Guard:
+    """Decides tool calls against the catalogue. Pure: no I/O, so it is tested directly."""
+
+    catalog: Catalog
+    explore: bool = False
+    queries: dict[str, Query] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.queries = agent_queries(self.catalog)
+
+    def decide(self, tool: str, tool_input: dict[str, Any]) -> Decision:
+        if tool in (GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING, STRUCTURED_OUTPUT):
+            return Decision(tool, allow=True, reason="read-only tool")
+        if tool != READ_CYPHER:
+            return Decision(tool, allow=False, reason=f"{tool} is not available; only {_tool_list()} are.")
+        return self._read_cypher(tool_input)
+
+    def _read_cypher(self, tool_input: dict[str, Any]) -> Decision:
+        statement = str(tool_input.get("statement") or "").strip()
+        params: Any = tool_input.get("parameters") or {}
+        if not isinstance(params, dict):
+            return Decision(READ_CYPHER, allow=False, reason="parameters must be a JSON object.")
+        params = dict[str, Any](params)
+        by_id = self.queries.get(statement)
+        query = by_id or self.catalog.match_statement(statement) or self._any_entry(statement)
+        if query is not None and query.id not in self.queries:
+            return Decision(
+                READ_CYPHER,
+                allow=False,
+                reason=f"Catalogue entry {query.id!r} is for Barid's own code. {self._hint(statement)}",
+            )
+        if query is None:
+            if self.explore:
+                return Decision(
+                    READ_CYPHER, allow=True, reason="explore mode: free read-only statement", explore=True
+                )
+            return Decision(
+                READ_CYPHER,
+                allow=False,
+                reason=f"read_cypher only runs catalogue queries. {self._hint(statement)}",
+            )
+        problems = check_params(query, params)
+        if problems:
+            return Decision(
+                READ_CYPHER,
+                allow=False,
+                reason=f"{query.id}: {'; '.join(problems)}. Declared parameters: {_describe(query)}.",
+                query_id=query.id,
+            )
+        updated = {"statement": query.statement, "parameters": params} if by_id is not None else None
+        return Decision(
+            READ_CYPHER,
+            allow=True,
+            reason=f"catalogue entry {query.id}",
+            query_id=query.id,
+            params=params,
+            updated_input=updated,
+            fingerprint=query.fingerprint,
+        )
+
+    def _any_entry(self, query_id: str) -> Query | None:
+        return next((q for q in self.catalog if q.id == query_id), None)
+
+    def _hint(self, statement: str) -> str:
+        close = self.close_ids(statement)
+        named = ", ".join(f"{q} ({self.queries[q].title})" for q in close)
+        return (
+            "Pass a catalogue id as `statement` (for example "
+            f"{close[0]!r}) with exactly its declared parameters. Closest entries: {named}. "
+            "Call list_queries for the full catalogue."
+        )
+
+    def close_ids(self, statement: str, n: int = 3) -> list[str]:
+        """Catalogue ids nearest to what the model tried: by id spelling, else by statement text."""
+        ids = sorted(self.queries)
+        by_name = difflib.get_close_matches(statement, ids, n=n, cutoff=0.5)
+        if by_name:
+            return by_name
+        text = normalise(statement).lower()
+        scored = sorted(
+            ids,
+            key=lambda i: (
+                -difflib.SequenceMatcher(None, text, normalise(self.queries[i].statement).lower()).ratio()
+            ),
+        )
+        return scored[:n]
+
+
+def check_params(query: Query, params: dict[str, Any]) -> list[str]:
+    """Problems with ``params`` for ``query``: missing, unexpected or out-of-bounds values."""
+    problems: list[str] = []
+    missing = sorted(set(query.params) - set(params))
+    extra = sorted(set(params) - set(query.params))
+    if missing:
+        problems.append(f"missing parameters {missing} (pass null where the description allows it)")
+    if extra:
+        problems.append(f"unexpected parameters {extra}")
+    for name, largest in BOUNDS.items():
+        if name not in query.params or name not in params:
+            continue
+        value = params[name]
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= largest:
+            problems.append(f"{name} must be an integer from 1 to {largest}")
+    return problems
+
+
+def _describe(query: Query) -> str:
+    return "; ".join(f"{name}: {text.rstrip('.')}" for name, text in query.params.items()) or "none"
+
+
+def _tool_list() -> str:
+    return ", ".join(short_name(t) for t in ALLOWED_TOOLS)

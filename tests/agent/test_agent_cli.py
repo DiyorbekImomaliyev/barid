@@ -1,0 +1,298 @@
+"""``barid agent`` end to end. Commands that spawn ``relate serve`` are marked ``cli``."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+import relate
+from typer.testing import CliRunner
+
+from barid.agent import build, cli, runner
+from barid.agent.guard import ESTIMATE_SAVING, LIST_QUERIES, READ_CYPHER
+from barid.agent.mcp import McpExecutor
+from barid.agent.runner import run_session
+from barid.agent.session import SessionRecord, load_session, save_session
+from barid.agent.settings import SESSIONS, AgentSettings
+from barid.catalog import Catalog
+from barid.store import clone, open_store
+from barid.stores.registry import BuildContext
+
+invoke = CliRunner().invoke
+needs_relate = pytest.mark.skipif(shutil.which("relate") is None, reason="relate CLI not on PATH")
+FAULTS = {
+    "building": "QA-DOH-LH",
+    "rule": "zone_overcooled_unscheduled",
+    "status": None,
+    "since": None,
+    "until": None,
+    "limit": 50,
+}
+
+
+def test_help_lists_every_command() -> None:
+    out = invoke(cli.app, ["--help"]).output
+    for command in ("ask", "replay", "demo", "approve", "grade", "ledger", "eval"):
+        assert command in out
+
+
+def test_ask_stops_when_not_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner, "auth_status", lambda: False)
+    result = invoke(cli.app, ["ask", "Is anything wrong?"])
+    assert result.exit_code == 2 and "not logged in" in result.output
+
+
+def test_ask_renders_and_writes_the_ledger_of_a_folder_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, scripted: Callable[..., Any], ledger_graph: str
+) -> None:
+    store = tmp_path / "store"
+    db = open_store(store)
+    db.execute(ledger_graph).consume()
+    db.close()
+    report = {
+        "building": "B",
+        "summary": "Z1 is cooled while empty (simulated).",
+        "open_questions": ["Who decides?"],
+        "findings": [
+            {
+                "claim": "Z1 is cooled while empty.",
+                "fault_ids": ["zone_overcooled_unscheduled:Z1:1"],
+                "entity_ids": ["Z1"],
+                "evidence": [{"query_id": "agent_faults", "params": {}}],
+                "recommended_action": "Standby.",
+                "estimate_id": None,
+                "confidence": 0.7,
+            }
+        ],
+    }
+    model = scripted([(LIST_QUERIES, {})], report)
+
+    async def fake(question: str, **kwargs: Any) -> SessionRecord:
+        return await run_session(question, backend=model, **kwargs)
+
+    monkeypatch.setattr(runner, "auth_status", lambda: True)
+    monkeypatch.setattr(runner, "run_session", fake)
+    monkeypatch.setattr(cli, "SESSIONS", tmp_path / "sessions")
+    result = invoke(cli.app, ["ask", "Why is Z1 cold?", "--store", str(store), "--record", "--explore"])
+    assert result.exit_code == 0, result.output
+    assert "EXPLORE MODE" in result.output and "Z1 is cooled while empty." in result.output
+    assert "high 0.70" in result.output and "not run in this session" in result.output
+    assert "wrote 1 judgments" in result.output and list((tmp_path / "sessions").glob("ask-*.json"))
+    check = relate.connect(str(store), read_only=True)
+    assert check.execute("MATCH (j:Judgment) RETURN count(j) AS n").fetchall()[0]["n"] == 1
+    check.close()
+
+
+def test_ledger_commands_on_a_folder_store(tmp_path: Path, ledger_graph: str, catalog: Catalog) -> None:
+    store = tmp_path / "store"
+    db = open_store(store)
+    db.execute(ledger_graph).consume()
+    db.execute(
+        "CREATE (:Judgment {id: 'J-1', model: 'claude-opus-5-5', claim: 'c', status: 'proposed'})"
+        "-[:RECOMMENDS]->(:Intervention {id: 'INT-1', action: 'a', status: 'proposed'})"
+    ).consume()
+    db.close()
+    assert "no judgment recommends" in invoke(cli.app, ["grade", "--store", str(store)]).output
+    approved = invoke(
+        cli.app, ["approve", "J-1", "--store", str(store), "--work-order", "I1", "--applied-on", "2025-01-12"]
+    )
+    assert approved.exit_code == 0 and "intervention I1" in approved.output
+    graded = invoke(cli.app, ["grade", "--store", str(store)])
+    assert "J-1 via I1: verified_not_g14_compliant, 174,561 kWh_th" in graded.output
+    shown = invoke(cli.app, ["ledger", "--store", str(store)])
+    assert "claude-opus-5-5" in shown.output and "1.0" in shown.output
+    trace = invoke(cli.app, ["ledger", "--store", str(store), "--judgment", "J-1"])
+    assert trace.exit_code == 0 and '"verdict": "verified_not_g14_compliant"' in trace.output
+    assert invoke(cli.app, ["ledger", "--store", str(store), "--judgment", "J-0"]).exit_code == 1
+    assert invoke(cli.app, ["approve", "J-0", "--store", str(store)]).exit_code == 1
+    assert invoke(cli.app, ["grade", "--store", "stores/qa-doh-campus.rl"]).exit_code != 0
+
+
+async def _over_mcp(
+    question: str, *, store: Path, db: relate.Connection, catalog: Catalog, model: Any, question_id: str
+) -> SessionRecord:
+    """Run a scripted session whose Cypher goes through the real Relate MCP server on ``store``."""
+    async with McpExecutor.open(store) as executor:
+        model.executor = executor
+        return await run_session(
+            question,
+            store=store,
+            db=db,
+            catalog=catalog,
+            settings=AgentSettings(),
+            backend=model,
+            question_id=question_id,
+        )
+
+
+def _model(scripted: Callable[..., Any], fault: str) -> Any:
+    steps = [
+        (READ_CYPHER, {"statement": "agent_faults", "parameters": FAULTS}),
+        (READ_CYPHER, {"statement": "agent_fault_detail", "parameters": {"fault": fault}}),
+        (ESTIMATE_SAVING, {"fault_ids": [fault]}),
+    ]
+
+    def report(model: Any) -> dict[str, Any]:
+        return {
+            "building": "QA-DOH-LH",
+            "summary": "s",
+            "open_questions": [],
+            "findings": [
+                {
+                    "claim": "LH-L1-Z3 is cooled with no classes.",
+                    "fault_ids": [fault],
+                    "entity_ids": ["LH-L1-Z3", "LH-AHU-2"],
+                    "evidence": [{"query_id": "agent_fault_detail", "params": {"fault": fault}}],
+                    "recommended_action": "Standby.",
+                    "estimate_id": model.estimates[0]["estimate_id"],
+                    "confidence": 0.8,
+                }
+            ],
+        }
+
+    return scripted(steps, report)
+
+
+def _record_with_mcp(
+    bundle: Path, catalog: Catalog, scripted: Callable[..., Any], fault: str
+) -> SessionRecord:
+    db = relate.connect(str(bundle), read_only=True)
+    model = _model(scripted, fault)
+    return asyncio.run(
+        _over_mcp(
+            "Why is LH-L1-Z3 cold?", store=bundle, db=db, catalog=catalog, model=model, question_id="s1"
+        )
+    )
+
+
+def _count(store: Path, label: str) -> int:
+    db = relate.connect(str(store), read_only=True)
+    try:
+        return int(db.execute(f"MATCH (n:{label}) RETURN count(n) AS n").fetchall()[0]["n"])
+    finally:
+        db.close()
+
+
+@pytest.mark.cli
+@needs_relate
+def test_record_ships_the_ledger_inside_a_bundle_that_still_replays(
+    tmp_path: Path,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    bundle: Path,
+    scripted: Callable[..., Any],
+    fault_of: Callable[..., str],
+) -> None:
+    shipped = tmp_path / "campus.rl"
+    shutil.copy(bundle, shipped)
+    sessions = tmp_path / "sessions"
+    fault = fault_of("zone_overcooled_unscheduled", "LH-L1-Z3")
+
+    async def fake(question: str, **kwargs: Any) -> SessionRecord:
+        kwargs.pop("settings")
+        return await _over_mcp(question, model=_model(scripted, fault), **kwargs)
+
+    monkeypatch.setattr(runner, "auth_status", lambda: True)
+    monkeypatch.setattr(runner, "run_session", fake)
+    monkeypatch.setattr(cli, "SESSIONS", sessions)
+    assert invoke(cli.app, ["record", "--only", "nope"]).exit_code != 0
+    result = invoke(
+        cli.app, ["record", "--store", str(shipped), "--only", "s1", "--out", str(tmp_path / "report")]
+    )
+    assert result.exit_code == 0, result.output
+    assert "'Judgment': 1" in result.output and "'agent_sessions_stale': 0" in result.output
+    assert (sessions / "s1.json").exists() and load_session(sessions / "s1.json").store == str(shipped)
+    assert _count(shipped, "Judgment") == 1 and _count(shipped, "QueryRun") == 1
+    assert _count(shipped, "Intervention") == _count(bundle, "Intervention") + 1
+    summary = json.loads((tmp_path / "report" / "eval.json").read_text())
+    assert summary["replayed_ok"] == 1 and summary["headline"]["compliance"] == 1.0
+
+    # the shipped ledger does not disturb replay, and shipping again changes nothing
+    assert invoke(cli.app, ["replay", str(sessions / "s1.json"), "--store", str(shipped)]).exit_code == 0
+    assert "'Judgment': 1" in invoke(cli.app, ["ship-ledger", "--store", str(shipped)]).output
+    assert _count(shipped, "Judgment") == 1 and _count(shipped, "QueryRun") == 1
+
+    stale = load_session(sessions / "s1.json")
+    stale.tool_calls[0].digest = "sha256:stale"
+    save_session(stale.model_copy(update={"id": "stale"}), sessions)
+    shipped_again = invoke(cli.app, ["ship-ledger", "--store", str(shipped)])
+    assert "1 sessions no longer replay" in shipped_again.output and _count(shipped, "Judgment") == 1
+
+
+@pytest.mark.cli
+@needs_relate
+def test_replay_eval_and_the_ledger_loop_through_relate_serve(
+    tmp_path: Path,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    bundle: Path,
+    catalog: Catalog,
+    scripted: Callable[..., Any],
+    fault_of: Callable[..., str],
+) -> None:
+    record = _record_with_mcp(bundle, catalog, scripted, fault_of("zone_overcooled_unscheduled", "LH-L1-Z3"))
+    sessions = tmp_path / "sessions"
+    path = save_session(record, sessions)
+    replayed = invoke(cli.app, ["replay", str(path)])
+    assert replayed.exit_code == 0, replayed.output
+    assert "Re-resolved diagnosis matches the recording." in replayed.output
+
+    monkeypatch.setattr(cli, "SESSIONS", sessions)
+    scored = invoke(cli.app, ["eval", "--out", str(tmp_path / "report")])
+    assert scored.exit_code == 0, scored.output
+    summary = json.loads((tmp_path / "report" / "eval.json").read_text())
+    assert (
+        summary["questions"] == 1 and summary["replayed_ok"] == 1 and summary["headline"]["compliance"] == 1.0
+    )
+
+    folder = clone(bundle, tmp_path / "campus")
+    written = invoke(cli.app, ["replay", str(path), "--store", str(folder), "--ledger"])
+    assert written.exit_code == 0 and "wrote 1 judgments" in written.output, written.output
+    judgment = (
+        relate.connect(str(folder), read_only=True).execute("MATCH (j:Judgment) RETURN j.id AS id").fetchall()
+    )
+    assert (
+        invoke(
+            cli.app, ["approve", str(judgment[0]["id"]), "--store", str(folder), "--work-order", "I1"]
+        ).exit_code
+        == 0
+    )
+    assert "via I1" in invoke(cli.app, ["grade", "--store", str(folder)]).output
+
+    tampered = load_session(path).model_copy(update={"question": "x"})
+    tampered.tool_calls[0].digest = "sha256:stale"
+    stale = save_session(tampered.model_copy(update={"id": "stale"}), sessions)
+    failed = invoke(cli.app, ["replay", str(stale)])
+    assert failed.exit_code == 1 and "different result" in failed.output
+
+
+@pytest.mark.cli
+@needs_relate
+@pytest.mark.parametrize("session", sorted(SESSIONS.glob("*.json")), ids=lambda p: p.stem)
+def test_committed_sessions_replay_against_the_committed_bundle(session: Path) -> None:
+    result = invoke(cli.app, ["replay", str(session)])
+    assert result.exit_code == 0, result.output
+
+
+@pytest.mark.cli
+@needs_relate
+def test_the_post_build_hook_writes_no_ledger_without_sessions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ledger_graph: str
+) -> None:
+    store = tmp_path / "work"
+    db = open_store(store)
+    db.execute(ledger_graph).consume()
+    db.close()
+    monkeypatch.setattr(build, "SESSIONS", tmp_path / "none")
+    context = BuildContext(store_id="x", root=tmp_path, work_dir=store, data_dir=tmp_path)
+    assert build.write_agent_ledger(context) == {
+        "Judgment": 0,
+        "QueryRun": 0,
+        "agent_sessions": 0,
+        "agent_sessions_stale": 0,
+    }

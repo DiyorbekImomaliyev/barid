@@ -1,0 +1,195 @@
+"""Evaluation metrics against the scenario file, and the report they produce."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+import relate
+
+from barid.agent.diagnosis import Diagnosis, Evidence, Finding
+from barid.agent.eval import (
+    Question,
+    evaluate,
+    load_questions,
+    markdown,
+    score,
+    summarise,
+    truth,
+    write_report,
+)
+from barid.agent.guard import READ_CYPHER
+from barid.agent.session import SessionRecord, ToolCall, Usage, save_session
+from barid.catalog import Catalog
+from barid.twin.scenario import CampusScenario, load_scenario
+
+
+@pytest.fixture(scope="module")
+def campus() -> CampusScenario:
+    return load_scenario()
+
+
+def test_the_question_set_covers_every_scenario(campus: CampusScenario) -> None:
+    questions = load_questions()
+    assert [q.id for q in questions] == ["s1", "s2", "s3", "s4", "s5", "flagship"]
+    assert {s for q in questions for s in q.scenarios} == {s.id for s in campus.scenarios}
+    for question in questions:
+        for scenario_id in (*question.scenarios, *question.core):
+            campus.scenario(scenario_id)
+        assert "AHU" not in question.question and "ETS-" not in question.question  # asked, not answered
+
+
+def test_truth_comes_from_the_scenario_file(campus: CampusScenario) -> None:
+    s1 = truth(Question(id="s1", question="q", scenarios=["S1"], core=["S1"]), campus)
+    assert {"LH-L1-Z3", "LH-R107", "LH-AHU-2", "QA-DOH-LH", "QA-DOH", "QA-DOH-ENG"} <= s1.correct
+    assert s1.core == {"LH-L1-Z3", "LH-L1-Z4", "LH-AHU-2", "LH-L1-Z3-VAV", "LH-L1-Z4-VAV"}
+    flagship = truth(
+        Question(id="f", question="q", scenarios=["S1"], core=["S1"], interventions=["I1"]), campus
+    )
+    assert "I1" in flagship.core and "I1" in flagship.correct
+
+
+def _finding(entity_ids: list[str], fault_ids: list[str], *, backed: bool, unknown: list[str]) -> Finding:
+    return Finding(
+        claim="c",
+        fault_ids=fault_ids,
+        entity_ids=entity_ids,
+        evidence=[Evidence(query_id="q", params={}, call=1 if backed else None, row_count=1, digest="d")],
+        recommended_action="a",
+        confidence=0.5,
+        severity=None,
+        severity_level=None,
+        saving=None,
+        outcomes=[],
+        path=[],
+        unknown_ids=unknown,
+        issues=[],
+    )
+
+
+def _record(diagnosis: Diagnosis, calls: list[ToolCall]) -> SessionRecord:
+    return SessionRecord(
+        id="s3",
+        question_id="s3",
+        question="q",
+        model="m",
+        prompt_hash="h",
+        store="stores/qa-doh-campus.rl",
+        explore=False,
+        created_at="t",
+        sdk_version="0",
+        tool_calls=calls,
+        estimates=[],
+        report=None,
+        diagnosis=diagnosis,
+        usage=Usage(input_tokens=10, output_tokens=5, cache_read_tokens=85, duration_ms=12_300, cost_usd=0.5),
+    )
+
+
+def _call(n: int, decision: str, *, explore: bool = False) -> ToolCall:
+    return ToolCall(
+        n=n,
+        tool=READ_CYPHER,
+        input={},
+        decision=decision,
+        reason="",  # type: ignore[arg-type]
+        query_id=None if explore else "agent_faults",
+        explore=explore,
+    )
+
+
+def test_scores(
+    bundle_db: relate.Connection, catalog: Catalog, campus: CampusScenario, fault_of: Any
+) -> None:
+    fault = fault_of("ahu_cooling_on_weekend", "ENG-AHU-1")
+    diagnosis = Diagnosis(
+        question="q",
+        model="m",
+        building="QA-DOH-ENG",
+        summary="s",
+        open_questions=[],
+        issues=[],
+        findings=[
+            _finding(["ENG-L0-Z1", "LIB-AHU-2"], [fault], backed=True, unknown=[]),
+            _finding(["GHOST-1"], [], backed=False, unknown=["GHOST-1"]),
+        ],
+    )
+    calls = [_call(1, "allow"), _call(2, "deny"), _call(3, "allow", explore=True), _call(4, "allow")]
+    question = Question(id="s3", question="q", scenarios=["S3"], core=["S3"])
+    result = score(
+        question,
+        _record(diagnosis, calls),
+        diagnosis=diagnosis,
+        expected=truth(question, campus),
+        db=bundle_db,
+        catalog=catalog,
+        replay_ok=True,
+    )
+    assert result.named == ["ENG-AHU-1", "ENG-L0-Z1", "GHOST-1", "LIB-AHU-2"]  # the fault adds its equipment
+    assert result.precision == 0.5 and result.false_positives == ["GHOST-1", "LIB-AHU-2"]
+    assert result.recall == 0.4 and result.missed == ["ENG-L0-Z2", "ENG-L0-Z3", "ENG-L1-Z1"]
+    assert result.compliance == round(2 / 3, 3) and result.first_try_compliance == 0.75
+    assert result.evidence_completeness == 0.5
+    assert result.hallucination_rate == round(1 / 6, 3) and result.unknown == ["GHOST-1"]
+    assert (result.tool_calls, result.denied, result.latency_s, result.input_tokens) == (4, 1, 12.3, 95)
+
+    summary = summarise([result], model="m", store="stores/qa-doh-campus.rl")
+    assert summary["headline"]["evidence_completeness"] == 0.5 and summary["replayed_ok"] == 1
+    text = markdown(summary)
+    assert (
+        "| s3 | 2 | 50 % | 40 % | 67 %" in text
+        and "Not in the graph: GHOST-1." in text
+        and "simulated" in text
+    )
+
+
+def test_empty_answers_have_no_ratios(
+    bundle_db: relate.Connection, catalog: Catalog, campus: CampusScenario
+) -> None:
+    diagnosis = Diagnosis(
+        question="q", model="m", building=None, summary="", findings=[], open_questions=[], issues=["stopped"]
+    )
+    question = Question(id="s4", question="q", scenarios=["S4"], core=["S4"])
+    result = score(
+        question,
+        _record(diagnosis, []),
+        diagnosis=diagnosis,
+        expected=truth(question, campus),
+        db=bundle_db,
+        catalog=catalog,
+        replay_ok=False,
+    )
+    assert (result.precision, result.recall, result.compliance, result.evidence_completeness) == (
+        None,
+        0.0,
+        None,
+        None,
+    )
+    assert "n/a" in markdown(summarise([result], model=None, store="x"))
+
+
+def test_evaluate_replays_each_recorded_question(
+    tmp_path: Path, bundle_db: relate.Connection, catalog: Catalog, campus: CampusScenario
+) -> None:
+    diagnosis = Diagnosis(
+        question="q", model="m", building="QA-DOH-ENG", summary="s", findings=[], open_questions=[], issues=[]
+    )
+    save_session(_record(diagnosis, []), tmp_path)
+    seen: list[str] = []
+
+    async def replayer(record: SessionRecord) -> tuple[Diagnosis, bool]:
+        seen.append(record.id)
+        return record.diagnosis, True
+
+    questions = load_questions()
+    scores = asyncio.run(
+        evaluate(questions, tmp_path, campus=campus, db=bundle_db, catalog=catalog, replayer=replayer)
+    )
+    assert seen == ["s3"] and [s.id for s in scores] == ["s3"]
+    paths = write_report(summarise(scores, model="m", store="x"), tmp_path / "report")
+    assert json.loads(paths[0].read_text())["questions"] == 1 and paths[1].read_text().startswith(
+        "# Agent evaluation"
+    )

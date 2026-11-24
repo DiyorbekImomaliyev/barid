@@ -1,0 +1,161 @@
+"""The record of one agent session, and how a tool result is reduced to a checkable fact.
+
+A session is saved as JSON: the question, the model, the hash of the prompt, every tool
+call in order (what the model asked for, what the guard decided, what ran, and a digest of
+what came back), the model's report and the Diagnosis. Replay re-runs each call and
+compares digests, so a recording is a claim about the graph that anyone can check without
+an API key.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from barid.agent.diagnosis import AgentReport, Diagnosis
+from barid.agent.digest import digest, rows_digest, schema_digest
+from barid.agent.guard import GET_SCHEMA, READ_CYPHER
+from barid.agent.savings import SavingEstimate
+
+__all__ = [
+    "FORMAT",
+    "ResultFacts",
+    "SessionRecord",
+    "ToolCall",
+    "Usage",
+    "content_text",
+    "load_session",
+    "result_facts",
+    "save_session",
+]
+
+FORMAT = 1
+
+
+class ToolCall(BaseModel):
+    """One tool call: the request, the guard's decision and a digest of the result."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    n: int
+    tool: str
+    input: dict[str, Any] = Field(description="The arguments as the model sent them.")
+    decision: Literal["allow", "deny"]
+    reason: str
+    query_id: str | None = None
+    params: dict[str, Any] | None = None
+    fingerprint: str | None = Field(default=None, description="Catalogue fingerprint of the statement run.")
+    statement: str | None = Field(default=None, description="Free statement (explore mode only).")
+    explore: bool = False
+    row_count: int | None = None
+    digest: str | None = None
+    error: str | None = None
+
+
+class Usage(BaseModel):
+    """What the session cost, as the SDK reports it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_creation_tokens: int = 0
+    cost_usd: float | None = None
+    duration_ms: int = 0
+    duration_api_ms: int = 0
+    num_turns: int = 0
+
+
+class SessionRecord(BaseModel):
+    """A complete, replayable session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    format: int = FORMAT
+    id: str
+    question_id: str | None
+    question: str
+    model: str
+    prompt_hash: str
+    store: str
+    explore: bool
+    created_at: str
+    sdk_version: str
+    tool_calls: list[ToolCall]
+    estimates: list[SavingEstimate]
+    report: AgentReport | None
+    report_error: str | None = None
+    diagnosis: Diagnosis
+    usage: Usage
+    stop_reason: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ResultFacts:
+    """What a tool result says, reduced to what replay can compare."""
+
+    row_count: int | None
+    digest: str | None
+    error: str | None
+    model_text: str | None
+    """A compact text for the model, or None to pass the result through unchanged."""
+
+
+def content_text(content: Any) -> str:
+    """The text of an MCP result, whether given as blocks, a CallToolResult dict or a string."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict) and "content" in content:
+        return content_text(content["content"])
+    if isinstance(content, list):
+        return "".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    return str(content)
+
+
+def result_facts(tool: str, content: Any) -> ResultFacts:
+    """Digest a tool result. For ``read_cypher`` only columns and rows count (not timings)."""
+    text = content_text(content)
+    try:
+        data: Any = json.loads(text)
+    except json.JSONDecodeError:
+        return ResultFacts(row_count=None, digest=digest(text), error=None, model_text=None)
+    if tool == READ_CYPHER and isinstance(data, dict):
+        error = data.get("error")
+        columns = [str(c) for c in data.get("columns") or []]
+        rows: list[Any] = list(data.get("rows") or [])
+        compact: dict[str, Any] = {"row_count": len(rows), "columns": columns, "rows": rows}
+        if error:
+            compact["error"] = error
+        return ResultFacts(
+            row_count=len(rows),
+            digest=rows_digest(columns, rows),
+            error=str(error) if error else None,
+            model_text=json.dumps(compact, ensure_ascii=False, default=str),
+        )
+    if tool == GET_SCHEMA and isinstance(data, dict):
+        return ResultFacts(row_count=len(data), digest=schema_digest(data), error=None, model_text=None)
+    error = data.get("error") if isinstance(data, dict) else None
+    count = len(data) if isinstance(data, list) else 1
+    return ResultFacts(
+        row_count=None if error else count,
+        digest=digest(data),
+        error=str(error) if error else None,
+        model_text=None,
+    )
+
+
+def save_session(record: SessionRecord, directory: Path) -> Path:
+    """Write ``record`` as ``<id>.json`` (indented, stable key order) and return the path."""
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{record.id}.json"
+    path.write_text(record.model_dump_json(indent=1) + "\n", encoding="utf-8")
+    return path
+
+
+def load_session(path: Path) -> SessionRecord:
+    return SessionRecord.model_validate_json(path.read_text(encoding="utf-8"))

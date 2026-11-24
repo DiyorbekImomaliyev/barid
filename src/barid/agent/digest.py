@@ -1,0 +1,54 @@
+"""Content digests that make a recorded session checkable.
+
+A digest covers only what is a fact about the graph: the columns and rows of a query, or
+the payload of a Barid tool. Relate's MCP response also carries timings and a query plan,
+which change from run to run, so they are left out. The schema digest drops the ledger's
+own labels and relationship types, so a replay still verifies after the harness has added
+judgments to the store.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+from barid.schema import Label, Rel
+
+__all__ = ["LEDGER_LABELS", "LEDGER_RELS", "canonical", "digest", "rows_digest", "schema_digest"]
+
+LEDGER_LABELS = frozenset({Label.JUDGMENT, Label.QUERY_RUN, Label.INTERVENTION, Label.OUTCOME})
+LEDGER_RELS = frozenset({Rel.ABOUT, Rel.EVIDENCED_BY, Rel.RECOMMENDS, Rel.APPLIED_TO, Rel.VERIFIED_BY})
+
+
+def canonical(value: Any) -> str:
+    """JSON with sorted keys and no insignificant whitespace: equal values give equal text."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+
+
+def digest(value: Any) -> str:
+    """``sha256:`` plus the hex digest of the canonical JSON of ``value``."""
+    return "sha256:" + hashlib.sha256(canonical(value).encode()).hexdigest()
+
+
+def rows_digest(columns: list[str], rows: list[Any]) -> str:
+    """Digest of a query result: its column names and rows, in order."""
+    return digest({"columns": columns, "rows": rows})
+
+
+def schema_digest(schema: dict[str, Any]) -> str:
+    """Digest of ``get_schema`` output with the ledger removed (it grows as the agent works).
+
+    Relate lists each label's outgoing relationship types under ``relationships``; dropping
+    the ledger labels and the ledger relationship types leaves the twin's own schema.
+    """
+    kept: dict[str, Any] = {}
+    for label, entry in schema.items():
+        if label in LEDGER_LABELS:
+            continue
+        if isinstance(entry, dict) and isinstance(entry.get("relationships"), dict):
+            rels: dict[str, Any] = entry["relationships"]
+            kept[label] = {**entry, "relationships": {k: v for k, v in rels.items() if k not in LEDGER_RELS}}
+        else:
+            kept[label] = entry
+    return digest(kept)
