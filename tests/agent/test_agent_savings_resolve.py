@@ -18,6 +18,7 @@ from barid.agent.resolve import cited_ids, resolve
 from barid.agent.savings import STANDBY_FRACTION, STANDBY_RANGE, EstimateError, estimate
 from barid.agent.session import ToolCall
 from barid.catalog import Catalog
+from barid.store import open_store
 
 
 def test_zone_standby_is_area_share_times_fraction(
@@ -66,6 +67,85 @@ def test_ramadan_schedule_compares_ramadan_working_days(
     result = estimate(bundle_db, catalog, [fault_of("ahu_cooling_ramadan_offhours", "ADM-AHU-1")])
     assert result.measure == "ramadan_schedule" and "Ramadan working days" in result.method
     assert result.kwh is not None and result.kwh >= 0
+
+
+# Two AHUs in one building: A1 follows a schedule with Saturday hours, A2 one closed on
+# Saturdays. Inside the March window are two closed days at 500 kWh and two term Saturdays at
+# 900 kWh; outside it, five closed days at 100 kWh and five Saturdays at 800 kWh.
+SCHEDULED_GRAPH = """
+CREATE (s:Site {id: 'S', weekend_dows: [5, 6], simulated: true}), (b:Building {id: 'B'})-[:LOCATED_AT]->(s),
+       (b)-[:HAS_FLOOR]->(:Floor {id: 'F'})-[:HAS_ZONE]->(z:Zone {id: 'Z'}),
+       (m:Meter {id: 'M', kind: 'chilledwater', unit: 'kWh_th'})-[:METERS]->(b)
+WITH z, b, m
+UNWIND [['A1', [540], [1020]], ['A2', [], []]] AS unit
+CREATE (a:AHU {id: unit[0]})-[:FEEDS]->(:VAV {id: unit[0] + '-V'})-[:SERVES]->(z),
+       (f:Fault {id: 'ahu_cooling_on_weekend:' + unit[0], rule_id: 'ahu_cooling_on_weekend', status: 'open',
+                 severity: 0.5, first_seen: localdatetime('2025-03-07T07:00'),
+                 last_seen: localdatetime('2025-03-15T18:00')}),
+       (f)-[:ON]->(a), (f)-[:SYMPTOM_IN]->(z),
+       (a)-[:FOLLOWS_SCHEDULE]->(:OperatingSchedule {
+         id: 'B:SCHEDULE:' + unit[0], name: unit[0], building: 'B',
+         precedence: ['closed', 'saturday', 'ramadan', 'term', 'break'],
+         closed_start_min: [], closed_end_min: [], saturday_start_min: unit[1], saturday_end_min: unit[2],
+         ramadan_start_min: [540], ramadan_end_min: [840], term_start_min: [420], term_end_min: [1200],
+         break_start_min: [450], break_end_min: [930]})
+WITH DISTINCT m
+UNWIND [['2025-03-07', 5, 'closed', 500.0], ['2025-03-14', 5, 'closed', 500.0],
+        ['2025-03-08', 6, 'saturday', 900.0], ['2025-03-15', 6, 'saturday', 900.0],
+        ['2025-01-03', 5, 'closed', 100.0], ['2025-01-10', 5, 'closed', 100.0],
+        ['2025-01-17', 5, 'closed', 100.0], ['2025-01-24', 5, 'closed', 100.0],
+        ['2025-01-31', 5, 'closed', 100.0],
+        ['2025-01-04', 6, 'saturday', 800.0], ['2025-01-11', 6, 'saturday', 800.0],
+        ['2025-01-18', 6, 'saturday', 800.0], ['2025-01-25', 6, 'saturday', 800.0],
+        ['2025-02-01', 6, 'saturday', 800.0]] AS d
+CREATE (m)-[:HAS_DAY]->(:DayProfile {id: 'M:' + d[0], day: date(d[0]), dow: d[1], day_type: d[2],
+                                     season: 'cool', kwh: d[3],
+                                     shape: vector([h IN range(1, 24) | 1.0 / 24], 24, FLOAT32)})
+"""
+
+
+def test_weekend_schedule_judges_the_days_the_units_schedule_keeps_closed(catalog: Catalog) -> None:
+    db = open_store(":memory:")
+    db.execute(SCHEDULED_GRAPH).consume()
+    with_saturdays = estimate(db, catalog, ["ahu_cooling_on_weekend:A1"])
+    assert with_saturdays.inputs["schedule"] == "B:SCHEDULE:A1"
+    assert with_saturdays.inputs["affected_days"] == 2 and with_saturdays.inputs["comparison_days"] == 5
+    assert with_saturdays.kwh == 2 * (500 - 100)
+    assert any("keeps no hours for: closed." in a for a in with_saturdays.assumptions)
+
+    closed_saturdays = estimate(db, catalog, ["ahu_cooling_on_weekend:A2"])
+    assert closed_saturdays.inputs["affected_days"] == 4 and closed_saturdays.inputs["comparison_days"] == 10
+    assert closed_saturdays.kwh == 2 * (500 - 450) + 2 * (900 - 450)  # median of 100s and 800s is 450
+    with pytest.raises(EstimateError, match="different operating schedules"):
+        estimate(db, catalog, ["ahu_cooling_on_weekend:A1", "ahu_cooling_on_weekend:A2"])
+
+    db.execute("MATCH (:AHU)-[r:FOLLOWS_SCHEDULE]->() DELETE r").consume()
+    fallback = estimate(db, catalog, ["ahu_cooling_on_weekend:A1"])
+    assert fallback.inputs["schedule"] is None and fallback.kwh == closed_saturdays.kwh
+    assert any("follows no operating schedule" in a for a in fallback.assumptions)
+
+
+def test_fault_detail_shows_the_schedule_the_unit_is_judged_by(
+    catalog: Catalog, bundle_db: relate.Connection, fault_of: Callable[..., str]
+) -> None:
+    db = open_store(":memory:")
+    db.execute(SCHEDULED_GRAPH).consume()
+    detail = catalog.get("agent_fault_detail").statement
+    [row] = db.execute(detail, {"fault": "ahu_cooling_on_weekend:A1"}).fetchall()
+    [schedule] = row["schedules"]
+    assert schedule["unit"] == "A1" and schedule["schedule"] == "B:SCHEDULE:A1"
+    hours = {h["day_type"]: h["hours"] for h in schedule["hours"]}
+    assert [h["day_type"] for h in schedule["hours"]] == ["closed", "saturday", "ramadan", "term", "break"]
+    assert hours["closed"] == [] and hours["saturday"] == ["09:00-17:00"]
+    assert hours["break"] == ["07:30-15:30"]
+
+    zone = fault_of("zone_overcooled_unscheduled", "LH-L1-Z3")
+    serving = bundle_db.execute(
+        "MATCH (u)-[:FEEDS|SERVES*1..2]->(:Zone {id: 'LH-L1-Z3'}) MATCH (u)-[:FOLLOWS_SCHEDULE]->() "
+        "RETURN DISTINCT u.id AS id ORDER BY id"
+    ).fetchall()
+    [row] = bundle_db.execute(detail, {"fault": zone}).fetchall()
+    assert [s["unit"] for s in row["schedules"]] == [r["id"] for r in serving]
 
 
 @pytest.mark.parametrize("rule", ["ets_low_delta_t", "ahu_sat_high_cooling_saturated"])

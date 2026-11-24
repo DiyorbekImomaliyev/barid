@@ -4,8 +4,10 @@
 // description: >
 //   Everything the graph knows about one fault: the rule that found it (source, symptom and
 //   likely causes), the full note, how far beyond its threshold it went, the chain of cooling
-//   supply from the district plant down to the faulted equipment, and each symptom zone with
-//   its rooms and how many class meetings a week each room has in the timetable.
+//   supply from the district plant down to the faulted equipment, each symptom zone with its
+//   rooms and how many class meetings a week each room has in the timetable, and the operating
+//   schedule that the faulted unit (or, for a zone, the units serving it) follows. The weekend
+//   and Ramadan rules judge a unit against that schedule's hours for the day's type.
 // params:
 //   fault: Fault id.
 // returns:
@@ -24,6 +26,10 @@
 //   note: Human-readable account of the fault.
 //   supply_path: Ids from the cooling plant down to the equipment.
 //   zones: Symptom zones, each with its rooms and their weekly scheduled meetings.
+//   schedules: Operating schedules, each {unit, schedule, hours}. hours lists every day type in
+//     the order that decides a date's type (closed, saturday, ramadan, term, break) with its
+//     local opening hours as HH:MM-HH:MM; an empty list means the unit should be off all day.
+//     Closed days are Fridays, Saturdays outside term, public holidays and Eid closures.
 // ---
 MATCH (f:Fault {id: $fault})-[:ON]->(eq)
 OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
@@ -51,5 +57,16 @@ RETURN f.id AS fault,
                    weekly_meetings: COUNT { MATCH (room)<-[s:SCHEDULED_IN]-(:Course) WHERE s.regime = 'regular' }}
            ORDER BY room.id
          }} ORDER BY z.id
-       } AS zones
+       } AS zones,
+       COLLECT {
+         MATCH (u)-[:FEEDS|SERVES*0..2]->(eq)
+         MATCH (u)-[:FOLLOWS_SCHEDULE]->(s:OperatingSchedule)
+         RETURN DISTINCT {unit: u.id, schedule: s.id, hours: [k IN s.precedence | {day_type: k, hours: [
+           i IN range(0, size(s[k + '_start_min']) - 1) |
+           right('0' + toString(s[k + '_start_min'][i] / 60), 2) + ':'
+           + right('0' + toString(s[k + '_start_min'][i] % 60), 2) + '-'
+           + right('0' + toString(s[k + '_end_min'][i] / 60), 2) + ':'
+           + right('0' + toString(s[k + '_end_min'][i] % 60), 2)
+         ]}]} AS unit ORDER BY unit.unit
+       } AS schedules
 LIMIT 1

@@ -20,9 +20,12 @@ The campus. Four buildings on one site (QA-DOH) take chilled water from a distri
 through an energy transfer station (ETS) each. AHUs, VAV boxes and fan-coil units serve zones; \
 zones contain rooms; courses are timetabled in rooms; the calendar holds terms, Ramadan, Eid and \
 holidays. Daily chilled-water use per building is in DayProfile nodes. Fault nodes are what Barid's \
-fault-detection rules recorded, each with a severity. The weekend is Friday and Saturday. Times are \
-local (Asia/Qatar). The data covers 2024-01-01 to 2025-12-31; today is 2025-12-31. All of it is \
-SIMULATED by Barid's twin, not metered: say so when you quote numbers.
+fault-detection rules recorded, each with a severity. The weekend is Friday and Saturday. Each AHU, \
+and some fan-coil units, follows an operating schedule with opening hours per day type (closed, \
+saturday, ramadan, term, break); the weekend and Ramadan rules judge a unit against those hours, \
+and agent_fault_detail shows them. Times are local (Asia/Qatar). The data covers 2024-01-01 to \
+2025-12-31; today is 2025-12-31. All of it is SIMULATED by Barid's twin, not metered: say so when \
+you quote numbers.
 
 How you read the graph.
 - read_cypher runs catalogue queries only. Put the catalogue id in `statement` (for example \

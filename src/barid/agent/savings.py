@@ -19,10 +19,11 @@ Measures, by the rule that found the fault:
     recent episode cannot move the year onto data after a fix.
 
 ``weekend_schedule`` (ahu_cooling_on_weekend)
-    Cooling on days the building is closed. Saving = for each closed day inside the fault's
-    window, its chilled-water use above the median of closed days of the same season outside
-    the window, summed and clamped at zero. The 25th and 75th percentile baselines give the
-    range.
+    Cooling on days the unit should be off: the day types its operating schedule keeps no
+    hours for, as the rule judges them, or the weekend and campus closures for a unit with
+    no schedule. Saving = for each such day inside the fault's window, its chilled-water use
+    above the median of the same kind of day of the same season outside the window, summed
+    and clamped at zero. The 25th and 75th percentile baselines give the range.
 
 ``ramadan_schedule`` (ahu_cooling_ramadan_offhours)
     The normal schedule kept in Ramadan. The same comparison, on Ramadan working days inside
@@ -253,13 +254,22 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
     if len(buildings) > 1:
         msg = f"these faults are in different buildings ({', '.join(sorted(buildings))}); estimate each alone"
         raise EstimateError(msg)
+    schedules = {(r["schedule"], _off_day_types(r)) for r in rows}
+    if len(schedules) > 1:
+        names = sorted(str(r["schedule"] or "none") for r in rows)
+        msg = (
+            f"these faults' units follow different operating schedules ({', '.join(names)}); "
+            "estimate each alone"
+        )
+        raise EstimateError(msg)
+    schedule, off = schedules.pop()
     weekend = {int(d) for d in rows[0]["weekend_dows"] or []}
     days: dict[str, dict[str, Any]] = {}
     for row in rows:
         for day in row["days"]:
             held = days.setdefault(str(day["day"]), dict(day))
             held["inside"] = bool(held["inside"]) or bool(day["inside"])
-    relevant = [d for d in days.values() if _counts(measure, d, weekend)]
+    relevant = [d for d in days.values() if _counts(measure, d, weekend, off)]
     inside = [d for d in relevant if d["inside"]]
     outside = [d for d in relevant if not d["inside"]]
     if not inside or not outside:
@@ -297,6 +307,7 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
         method=f"excess over the seasonal median of {kind} outside the window",
         inputs={
             "meter": rows[0]["meter"],
+            "schedule": schedule,
             "affected_days": len(inside),
             "comparison_days": len(outside),
             "inside_kwh": round(sum(float(d["kwh"]) for d in inside)),
@@ -304,6 +315,7 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
         },
         assumptions=[
             f"{kind.capitalize()} outside the window show what the building uses when the schedule is right.",
+            _closed_days(measure, schedule, off),
             "Weather differences between the compared days are not modelled.",
             "Saving counts only the observed window; a recurring fault would cost more.",
         ],
@@ -311,7 +323,27 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
     )
 
 
-def _counts(measure: str, day: dict[str, Any], weekend: set[int]) -> bool:
-    """Whether ``day`` is the kind of day the measure is about."""
+def _off_day_types(row: dict[str, Any]) -> frozenset[str] | None:
+    off = row["off_day_types"]
+    return None if off is None else frozenset(str(t) for t in off)
+
+
+def _counts(measure: str, day: dict[str, Any], weekend: set[int], off: frozenset[str] | None) -> bool:
+    """Whether ``day`` is the kind of day the measure is about.
+
+    A closed day is one the unit's operating schedule keeps no hours for, as the weekend rule
+    judges it; a unit without a schedule falls back, as the rule does, to the weekend and the
+    campus closures.
+    """
     closed = int(day["dow"]) in weekend or day["day_type"] == "closed"
-    return closed if measure == "weekend_schedule" else not closed
+    if measure == "weekend_schedule":
+        return closed if off is None else day["day_type"] in off
+    return not closed
+
+
+def _closed_days(measure: str, schedule: str | None, off: frozenset[str] | None) -> str:
+    if measure != "weekend_schedule":
+        return "Ramadan working days are Ramadan days that are not a weekend day or a closure."
+    if off is None:
+        return "The unit follows no operating schedule, so closed days are weekend days and campus closures."
+    return f"Closed days are the day types schedule {schedule} keeps no hours for: {', '.join(sorted(off))}."
