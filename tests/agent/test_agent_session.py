@@ -75,6 +75,12 @@ def test_schema_digest_ignores_the_ledger() -> None:
     assert facts.digest == schema_digest(grown) and facts.row_count == 3 and facts.model_text is None
 
 
+def test_schema_digest_ignores_the_bundle_provenance_node() -> None:
+    twin = {"Zone": {"count": 2, "relationships": {}, "type": "node"}}
+    stamped = {**twin, "Bundle": {"count": 1, "properties": {"licence": {"type": "String"}}, "type": "node"}}
+    assert schema_digest(stamped) == schema_digest(twin)
+
+
 def test_barid_tool_results_and_plain_text() -> None:
     listing = result_facts(LIST_QUERIES, _mcp([{"id": "a"}, {"id": "b"}]))
     assert listing.row_count == 2 and listing.digest == digest([{"id": "a"}, {"id": "b"}])

@@ -14,14 +14,14 @@ import relate
 from typer.testing import CliRunner
 
 from barid.agent import build, cli, runner
-from barid.agent.guard import ESTIMATE_SAVING, LIST_QUERIES, READ_CYPHER
+from barid.agent.guard import ESTIMATE_SAVING, GET_SCHEMA, LIST_QUERIES, READ_CYPHER
 from barid.agent.mcp import McpExecutor
 from barid.agent.runner import run_session
 from barid.agent.session import SessionRecord, load_session, save_session
 from barid.agent.settings import SESSIONS, AgentSettings
 from barid.catalog import Catalog
 from barid.store import clone, open_store
-from barid.stores.registry import BuildContext
+from barid.stores.registry import STORES, BuildContext, stamp_bundle
 
 invoke = CliRunner().invoke
 needs_relate = pytest.mark.skipif(shutil.which("relate") is None, reason="relate CLI not on PATH")
@@ -138,8 +138,9 @@ async def _over_mcp(
         )
 
 
-def _model(scripted: Callable[..., Any], fault: str) -> Any:
+def _model(scripted: Callable[..., Any], fault: str, *, schema: bool = False) -> Any:
     steps = [
+        *([(GET_SCHEMA, {})] if schema else []),
         (READ_CYPHER, {"statement": "agent_faults", "parameters": FAULTS}),
         (READ_CYPHER, {"statement": "agent_fault_detail", "parameters": {"fault": fault}}),
         (ESTIMATE_SAVING, {"fault_ids": [fault]}),
@@ -154,7 +155,7 @@ def _model(scripted: Callable[..., Any], fault: str) -> Any:
                 {
                     "claim": "LH-L1-Z3 is cooled with no classes.",
                     "fault_ids": [fault],
-                    "entity_ids": ["LH-L1-Z3", "LH-AHU-2"],
+                    "entity_ids": ["LH-L1-Z3", "LH-AHU-2", *(["qa-doh-campus"] if schema else [])],
                     "evidence": [{"query_id": "agent_fault_detail", "params": {"fault": fault}}],
                     "recommended_action": "Standby.",
                     "estimate_id": model.estimates[0]["estimate_id"],
@@ -167,10 +168,10 @@ def _model(scripted: Callable[..., Any], fault: str) -> Any:
 
 
 def _record_with_mcp(
-    bundle: Path, catalog: Catalog, scripted: Callable[..., Any], fault: str
+    bundle: Path, catalog: Catalog, scripted: Callable[..., Any], fault: str, *, schema: bool = False
 ) -> SessionRecord:
     db = relate.connect(str(bundle), read_only=True)
-    model = _model(scripted, fault)
+    model = _model(scripted, fault, schema=schema)
     return asyncio.run(
         _over_mcp(
             "Why is LH-L1-Z3 cold?", store=bundle, db=db, catalog=catalog, model=model, question_id="s1"
@@ -230,6 +231,31 @@ def test_record_ships_the_ledger_inside_a_bundle_that_still_replays(
     save_session(stale.model_copy(update={"id": "stale"}), sessions)
     shipped_again = invoke(cli.app, ["ship-ledger", "--store", str(shipped)])
     assert "1 sessions no longer replay" in shipped_again.output and _count(shipped, "Judgment") == 1
+
+
+@pytest.mark.cli
+@needs_relate
+def test_a_session_recorded_on_the_stamped_bundle_verifies_on_the_unstamped_work_store(
+    tmp_path: Path,
+    *,
+    bundle: Path,
+    catalog: Catalog,
+    scripted: Callable[..., Any],
+    fault_of: Callable[..., str],
+) -> None:
+    """The registry stamps the Bundle node after the ledger hook, so the hook sees a store without it."""
+    stamped = clone(bundle, tmp_path / "stamped")
+    stamp_bundle(stamped, STORES["qa-doh-campus"])
+    work = clone(bundle, tmp_path / "work")
+    db = open_store(work)
+    db.execute("MATCH (b:Bundle) DETACH DELETE b").consume()
+    db.close()
+    fault = fault_of("zone_overcooled_unscheduled", "LH-L1-Z3")
+    record = _record_with_mcp(stamped, catalog, scripted, fault, schema=True)
+    assert record.tool_calls[0].tool == GET_SCHEMA and record.tool_calls[0].digest
+    save_session(record, tmp_path / "sessions")
+    counts = build.ledger_from_sessions(work, tmp_path / "sessions")
+    assert counts["agent_sessions"] == 1 and counts["agent_sessions_stale"] == 0, counts
 
 
 @pytest.mark.cli

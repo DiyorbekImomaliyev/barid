@@ -4,7 +4,8 @@ A digest covers only what is a fact about the graph: the columns and rows of a q
 the payload of a Barid tool. Relate's MCP response also carries timings and a query plan,
 which change from run to run, so they are left out. The schema digest drops the ledger's
 own labels and relationship types, so a replay still verifies after the harness has added
-judgments to the store.
+judgments to the store, and the bundle's provenance node, which the store registry stamps
+after the ledger is written and just before packaging.
 """
 
 from __future__ import annotations
@@ -15,10 +16,19 @@ from typing import Any
 
 from barid.schema import Label, Rel
 
-__all__ = ["LEDGER_LABELS", "LEDGER_RELS", "canonical", "digest", "rows_digest", "schema_digest"]
+__all__ = [
+    "LEDGER_LABELS",
+    "LEDGER_RELS",
+    "PROVENANCE_LABELS",
+    "canonical",
+    "digest",
+    "rows_digest",
+    "schema_digest",
+]
 
 LEDGER_LABELS = frozenset({Label.JUDGMENT, Label.QUERY_RUN, Label.INTERVENTION, Label.OUTCOME})
 LEDGER_RELS = frozenset({Rel.ABOUT, Rel.EVIDENCED_BY, Rel.RECOMMENDS, Rel.APPLIED_TO, Rel.VERIFIED_BY})
+PROVENANCE_LABELS = frozenset({Label.BUNDLE})
 
 
 def canonical(value: Any) -> str:
@@ -37,14 +47,17 @@ def rows_digest(columns: list[str], rows: list[Any]) -> str:
 
 
 def schema_digest(schema: dict[str, Any]) -> str:
-    """Digest of ``get_schema`` output with the ledger removed (it grows as the agent works).
+    """Digest of ``get_schema`` output with the ledger and provenance removed.
 
-    Relate lists each label's outgoing relationship types under ``relationships``; dropping
-    the ledger labels and the ledger relationship types leaves the twin's own schema.
+    The ledger grows as the agent works, and the ``Bundle`` node exists only in a packaged
+    store, so a session recorded against the bundle must still verify against the work store
+    that the build replays it on. Relate lists each label's outgoing relationship types under
+    ``relationships``; dropping those labels and the ledger relationship types leaves the
+    twin's own schema.
     """
     kept: dict[str, Any] = {}
     for label, entry in schema.items():
-        if label in LEDGER_LABELS:
+        if label in LEDGER_LABELS or label in PROVENANCE_LABELS:
             continue
         if isinstance(entry, dict) and isinstance(entry.get("relationships"), dict):
             rels: dict[str, Any] = entry["relationships"]
