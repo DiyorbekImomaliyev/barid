@@ -1,0 +1,55 @@
+// ---
+// id: agent_fault_detail
+// title: One fault in full - its rule, its equipment, the supply path to it and the rooms it affects
+// description: >
+//   Everything the graph knows about one fault: the rule that found it (source, symptom and
+//   likely causes), the full note, how far beyond its threshold it went, the chain of cooling
+//   supply from the district plant down to the faulted equipment, and each symptom zone with
+//   its rooms and how many class meetings a week each room has in the timetable.
+// params:
+//   fault: Fault id.
+// returns:
+//   fault: Fault id.
+//   rule: The rule, with its source, symptom and likely causes.
+//   equipment: The equipment or zone the fault is on.
+//   severity: Rule-derived severity score in [0, 1].
+//   severity_level: low, medium, high or critical.
+//   status: open or resolved.
+//   first_seen: Start of the first episode.
+//   last_seen: End of the last episode.
+//   hours: Hours the condition held.
+//   magnitude: Mean excess beyond the threshold, in unit.
+//   peak: Peak excess beyond the threshold, in unit.
+//   unit: Unit of magnitude and peak.
+//   note: Human-readable account of the fault.
+//   supply_path: Ids from the cooling plant down to the equipment.
+//   zones: Symptom zones, each with its rooms and their weekly scheduled meetings.
+// ---
+MATCH (f:Fault {id: $fault})-[:ON]->(eq)
+OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
+OPTIONAL MATCH path = (:CoolingPlant)-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES*0..4]->(eq)
+WITH f, eq, r, path ORDER BY length(path) DESC LIMIT 1
+RETURN f.id AS fault,
+       r {.id, .code, .title, .source, .symptom, .causes} AS rule,
+       {id: eq.id, label: labels(eq)[0], name: eq.name} AS equipment,
+       f.severity AS severity,
+       f.severity_level AS severity_level,
+       f.status AS status,
+       toString(f.first_seen) AS first_seen,
+       toString(f.last_seen) AS last_seen,
+       round(f.active_minutes / 60.0, 1) AS hours,
+       f.magnitude AS magnitude,
+       f.peak AS peak,
+       f.unit AS unit,
+       f.note AS note,
+       CASE WHEN path IS NULL THEN [eq.id] ELSE [n IN nodes(path) | n.id] END AS supply_path,
+       COLLECT {
+         MATCH (f)-[:SYMPTOM_IN]->(z:Zone)
+         RETURN {zone: z.id, rooms: COLLECT {
+           MATCH (z)-[:HAS_ROOM]->(room:Room)
+           RETURN {room: room.id, name: room.name, use: room.use,
+                   weekly_meetings: COUNT { MATCH (room)<-[s:SCHEDULED_IN]-(:Course) WHERE s.regime = 'regular' }}
+           ORDER BY room.id
+         }} ORDER BY z.id
+       } AS zones
+LIMIT 1
