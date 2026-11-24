@@ -31,6 +31,7 @@ __all__ = [
     "Meeting",
     "Regime",
     "campus_closures",
+    "classify_day",
     "day_calendar",
     "generate_courses",
     "iso_dow",
@@ -147,6 +148,22 @@ def _ramadan_days(campus: CampusScenario) -> set[dt.date]:
     return days
 
 
+def classify_day(dow: int, *, closed: bool, in_term: bool, in_ramadan: bool) -> DayType:
+    """The day type of one date, from its ISO weekday and three calendar facts.
+
+    This is the one statement of the precedence the operating schedules declare (closed,
+    saturday, ramadan, term, break): the scenario calendar below resolves days through it,
+    and so do the fault rules, which read the same facts back from the graph's events.
+    """
+    if closed or dow == 5 or (dow == 6 and not in_term):
+        return "closed"
+    if dow == 6:
+        return "saturday"
+    if in_ramadan:
+        return "ramadan"
+    return "term" if in_term else "break"
+
+
 def day_calendar(campus: CampusScenario) -> list[DayInfo]:
     """Classify every day of the scenario period."""
     closures = campus_closures(campus)
@@ -157,16 +174,11 @@ def day_calendar(campus: CampusScenario) -> list[DayInfo]:
         term = next((t for t in campus.academic_terms if t.start <= day <= t.end), None)
         dow = iso_dow(day)
         closure = closures.get(day)
-        day_type: DayType
-        if closure is not None or dow == 5 or (dow == 6 and term is None):
-            day_type = "closed"
+        day_type = classify_day(
+            dow, closed=closure is not None, in_term=term is not None, in_ramadan=day in ramadan
+        )
+        if day_type == "closed":
             closure = closure or ("Friday" if dow == 5 else "Saturday")
-        elif dow == 6:
-            day_type = "saturday"
-        elif day in ramadan:
-            day_type = "ramadan"
-        else:
-            day_type = "term" if term is not None else "break"
         out.append(
             DayInfo(
                 day=day,
