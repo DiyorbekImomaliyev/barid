@@ -106,11 +106,12 @@ def fault_note(record: FaultRecord, zones: Sequence[str]) -> str:
     case, rule = record.case, record.rule
     hours = case.active_minutes / 60.0
     where = ", ".join(zones) if zones else "none mapped"
+    context = f"{record.context} " if record.context else ""
     return (
         f"{rule.code} {rule.title} on {record.equipment_id}: {rule.symptom}. "
         f"Beyond the threshold by {case.magnitude:.2f} {rule.unit} on average (peak {case.peak:.2f}) "
         f"for {hours:.1f} h over {len(case.episodes)} episode(s), "
-        f"{case.first_seen:%Y-%m-%d %H:%M} to {case.last_seen:%Y-%m-%d %H:%M}. "
+        f"{case.first_seen:%Y-%m-%d %H:%M} to {case.last_seen:%Y-%m-%d %H:%M}. {context}"
         f"Likely causes: {'; '.join(rule.causes)}. Zones showing symptoms: {where}. "
         f"Diagnosis: {rule.diagnosis.replace('_', ' ')}."
     )

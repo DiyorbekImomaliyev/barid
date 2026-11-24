@@ -3,17 +3,21 @@
 // title: Bind the Ramadan rule (cooling outside Ramadan working hours with nothing scheduled)
 // description: >
 //   One row per AHU that has a supply-fan status and serves a building at a site affected
-//   by at least one Ramadan event. Each event contributes its date window and, when it
-//   carries them, its working hours (work_start_min, work_end_min); the rule falls back to
-//   the configured Qatar working window otherwise. The weekly timetable of every room the
-//   AHU serves (with its Ramadan or regular regime and the academic terms it runs in) exempts
-//   classes that run outside those hours.
+//   by at least one Ramadan event. It gathers the AHU's operating schedule (the first it
+//   FOLLOWS_SCHEDULE, by id) and the calendar its day types resolve from (closures, academic
+//   terms, Ramadan): the rule judges the days that resolve to the ramadan day type against
+//   the schedule's Ramadan hours. An AHU with no schedule falls back to each Ramadan event's
+//   working hours (work_start_min, work_end_min, else the configured Qatar window) on every
+//   non-weekend Ramadan day. The weekly timetable of every room the AHU serves (with its
+//   Ramadan or regular regime and the academic terms it runs in) exempts classes that run
+//   outside those hours.
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:
 //   equipment: AHU id.
 //   roles: Role to Point.stream_id; ccv_cmd is null when the AHU has no cooling-valve command.
-//   params: tz, weekend_dows, ramadan [{start, end, work_start_min, work_end_min}], slots
+//   params: tz, schedule (the OperatingSchedule's properties, or null), weekend_dows, closures
+//     [{start, end, name}], ramadan [{start, end, work_start_min, work_end_min}], slots
 //     [{dow, start_min, end_min, regime, summer}] and terms [{start, end, kind}].
 // ---
 MATCH (ahu:AHU)-[:FEEDS]->(:VAV)-[:SERVES]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)-[:LOCATED_AT]->(site:Site)
@@ -33,14 +37,21 @@ WITH ahu, b, site, COLLECT {
 } AS ramadan, COLLECT {
   MATCH (e:Event {kind: 'academic_term'})-[:AFFECTS]->(site)
   RETURN {start: e.start, end: e.end, kind: e.term_kind}
-} AS terms
-WITH ahu, b, site, slots, ramadan, terms,
+} AS terms, COLLECT {
+  MATCH (e:Event)-[:AFFECTS]->(site)
+  WHERE e.kind IN ['public_holiday', 'holiday', 'eid']
+  RETURN {start: e.start, end: e.end, name: e.name} ORDER BY e.kind DESC, e.start
+} AS closures, COLLECT {
+  MATCH (ahu)-[:FOLLOWS_SCHEDULE]->(s:OperatingSchedule)
+  RETURN properties(s) AS schedule ORDER BY s.id LIMIT 1
+} AS schedules
+WITH ahu, b, site, slots, ramadan, terms, closures, schedules,
   head([p IN points WHERE p.brick_class IN ['Fan_On_Off_Status', 'Fan_Status', 'On_Off_Status', 'Run_Status'] AND p.part IN ['', 'Supply_Fan'] | p.stream_id]) AS fan,
   head([p IN points WHERE p.brick_class IN ['Valve_Position_Command', 'Valve_Command'] AND p.part IN ['', 'Chilled_Water_Coil', 'Cooling_Coil'] | p.stream_id]) AS ccv_cmd
 WHERE fan IS NOT NULL
 RETURN ahu.id AS equipment,
        {fan: fan, ccv_cmd: ccv_cmd} AS roles,
-       {tz: site.tz, weekend_dows: coalesce(b.weekend_dows, site.weekend_dows), ramadan: ramadan, slots: slots,
-        terms: terms} AS params
+       {tz: site.tz, schedule: head(schedules), weekend_dows: coalesce(b.weekend_dows, site.weekend_dows),
+        closures: closures, ramadan: ramadan, slots: slots, terms: terms} AS params
 ORDER BY equipment
 LIMIT 1000

@@ -66,6 +66,8 @@ class FaultRecord:
     scenario: str | None = None
     resolved_at: pd.Timestamp | None = None
     """When a resolved case's condition last cleared (the sample after its last episode); None while open."""
+    context: str = ""
+    """The rule's account of this case in its graph context (e.g. the schedule it was judged by)."""
 
     @property
     def id(self) -> str:
@@ -125,7 +127,7 @@ def fault_records(result: RunResult, config: FddConfig, *, scenario: str | None 
     gap = dt.timedelta(hours=config.case_gap_hours)
     records: list[FaultRecord] = []
     for detection in result.detections:
-        rule = detection.binding.rule
+        rule, params = detection.binding.rule, detection.binding.params
         for case in group_cases(detection.episodes, gap):
             score = severity_score(case.magnitude, rule.scale, case.active_minutes)
             recent = result.end is not None and result.end - case.last_seen <= gap
@@ -139,6 +141,7 @@ def fault_records(result: RunResult, config: FddConfig, *, scenario: str | None 
                     status="open" if recent else "resolved",
                     scenario=scenario,
                     resolved_at=None if recent else case.last_seen + detection.step,
+                    context=rule.explain(params, config, case) if rule.explain is not None else "",
                 )
             )
     return records
