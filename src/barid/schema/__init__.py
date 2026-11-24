@@ -20,7 +20,7 @@ __all__ = [
     "split_statements",
 ]
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
 """Bumped on any breaking change to labels, relationship types or required properties."""
 
 # Order matters: the graph type (which owns every key) first, then indexes.

@@ -25,6 +25,29 @@ def test_split_statements_drops_comments() -> None:
     assert split_statements(script) == ["CREATE (a)", "MATCH (n) RETURN n"]
 
 
+_DAY_TYPES = ("closed", "saturday", "ramadan", "term", "break")
+_SCHEDULE = (
+    "{id: 'S', name: 'office', building: 'B', "
+    + f"precedence: {list(_DAY_TYPES)}, "
+    + ", ".join(f"{d}_start_min: [], {d}_end_min: []" for d in _DAY_TYPES)
+    + "}"
+)
+
+
+def test_operating_schedule_is_accepted(db: relate.Connection) -> None:
+    db.execute(
+        f"CREATE (:Building {{id: 'B'}})-[:HAS_OPERATING_SCHEDULE]->(:OperatingSchedule {_SCHEDULE})"
+    ).consume()
+    db.execute("MATCH (s:OperatingSchedule) SET s.term_start_min = [360], s.term_end_min = [1230]").consume()
+    db.execute(
+        "CREATE (:Intervention {id: 'I', action: 'a', status: 'approved', start: date('2025-01-12')})"
+    ).consume()
+    row = db.execute(
+        "MATCH (:Building)-[:HAS_OPERATING_SCHEDULE]->(s:OperatingSchedule) RETURN s.term_start_min[0] AS m"
+    ).single()
+    assert row["m"] == 360
+
+
 def test_valid_topology_is_accepted(db: relate.Connection) -> None:
     db.execute(
         f"CREATE (:{Label.AHU} {{id: 'AHU-1'}})-[:{Rel.FEEDS}]->(:{Label.VAV} {{id: 'VAV-1'}})"
@@ -41,6 +64,21 @@ def test_valid_topology_is_accepted(db: relate.Connection) -> None:
             "CREATE (:DayProfile {id: 'D', day: date('2026-07-01'), shape: vector([1.0, 2.0], 2, FLOAT32)})",
             id="wrong-vector-dim",
         ),
+        pytest.param(
+            "CREATE (:Intervention {id: 'I', action: 'a', status: 'approved', start: '2025-01-12'})",
+            id="intervention-start-not-a-date",
+        ),
+        pytest.param(
+            f"CREATE (:OperatingSchedule {_SCHEDULE[:-1]}, term_start_min: ['six']}})",
+            id="schedule-minutes-not-integers",
+        ),
+        pytest.param(
+            "CREATE (:OperatingSchedule {id: 'S', name: 'office', building: 'B'})", id="schedule-incomplete"
+        ),
+        pytest.param(
+            f"CREATE (:Zone {{id: 'Z'}})-[:HAS_OPERATING_SCHEDULE]->(:OperatingSchedule {_SCHEDULE})",
+            id="schedule-owned-by-zone",
+        ),
     ],
 )
 def test_graph_type_rejects_invalid_writes(db: relate.Connection, statement: str) -> None:
@@ -56,6 +94,11 @@ def test_graph_type_rejects_invalid_writes(db: relate.Connection, statement: str
         ("Course", ""),
         ("QueryRun", ", query_id: 'q'"),
         ("Client", ""),
+        ("OperatingSchedule", ", " + _SCHEDULE[1:-1].split(", ", 1)[1]),
+        ("Equipment", ""),
+        ("Location", ""),
+        ("Collection", ""),
+        ("Entity", ""),
     ],
 )
 def test_unique_ids_are_enforced_after_reapply(db: relate.Connection, label: str, props: str) -> None:
