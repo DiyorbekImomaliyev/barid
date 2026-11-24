@@ -208,7 +208,7 @@ OPTIONAL MATCH (i)-[:VERIFIED_BY]->(o:Outcome)
 RETURN j.id AS id, j.claim AS claim, j.model AS model, j.confidence AS confidence, j.status AS status,
        toString(j.created_at) AS created_at,
        COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, name: coalesce(x.name, x.code, x.id), label: labels(x)[0]} } AS about,
-       COLLECT { MATCH (j)-[:EVIDENCED_BY]->(q:QueryRun) RETURN {id: q.id, query_id: q.query_id, rows: q.rows, ran_at: toString(q.ran_at)} } AS evidence,
+       COLLECT { MATCH (j)-[:EVIDENCED_BY]->(q:QueryRun) RETURN {id: q.id, query_id: q.query_id, rows: q.row_count, ran_at: toString(q.at)} } AS evidence,
        CASE WHEN i IS NULL THEN NULL ELSE {id: i.id, action: i.action, status: i.status, approved_by: i.approved_by,
          applied_on: toString(coalesce(i.applied_on, i.start))} END AS intervention,
        COLLECT { MATCH (i)-[:APPLIED_TO]->(t) RETURN coalesce(t.name, t.id) } AS applied_to,

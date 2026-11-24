@@ -559,7 +559,7 @@ def _ledger(w: _Writer, equipment: dict[str, tuple[Label, str]], metered: _Meter
     # Query ids match the browser explorer's, so each piece of evidence opens in its console.
     evidence = (("SMP-QR-001", "fault_blast_radius", 3), ("SMP-QR-002", "fault_evidence_path", 4))
     for qid, query_id, rows in evidence:
-        run = (Label.QUERY_RUN, w.node(Label.QUERY_RUN, qid, query_id=query_id, rows=rows, ran_at=_at(61, 9)))
+        run = (Label.QUERY_RUN, w.node(Label.QUERY_RUN, qid, query_id=query_id, row_count=rows, at=_at(61, 9)))
         w.rel(Rel.EVIDENCED_BY, judgment, run)
     intervention = (
         Label.INTERVENTION,
