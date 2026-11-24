@@ -12,7 +12,13 @@ import relate
 
 from barid.catalog import Catalog
 from barid.store import open_store
-from barid.twin.campus import _runs, campus_events, day_profile_rows, season  # pyright: ignore[reportPrivateUsage]
+from barid.twin.campus import (
+    _runs,  # pyright: ignore[reportPrivateUsage]
+    campus_events,
+    day_profile_rows,
+    season,
+    write_interventions,
+)
 from barid.twin.scenario import CampusScenario
 from barid.twin.simulate import SimulationResult
 
@@ -133,3 +139,42 @@ def test_idle_days_get_a_flat_shape(result: SimulationResult) -> None:
     idle = [r for r in rows if r["props"]["idle"]]
     for row in idle:
         assert np.allclose(row["shape"], 1 / 24)
+
+
+def test_every_unit_follows_its_building_schedule(db: relate.Connection) -> None:
+    rows = db.execute(
+        "MATCH (u) WHERE u:AHU OR u:FCU "
+        "OPTIONAL MATCH (u)-[:FOLLOWS_SCHEDULE]->(s:OperatingSchedule)"
+        "<-[:HAS_OPERATING_SCHEDULE]-(b:Building) "
+        "RETURN u.id AS unit, u.schedule AS wanted, collect(s.name) AS names, collect(b.id) AS buildings"
+    ).fetchall()
+    assert rows and all(r["names"] == [r["wanted"]] and len(r["buildings"]) == 1 for r in rows)
+
+
+def test_library_schedule_keeps_saturday_hours_in_ramadan(db: relate.Connection) -> None:
+    (row,) = db.execute(
+        "MATCH (:AHU {id: 'LIB-AHU-2'})-[:FOLLOWS_SCHEDULE]->(s:OperatingSchedule) RETURN s"
+    ).fetchall()
+    schedule = row["s"]
+    assert schedule["name"] == "library" and schedule["building"] == "QA-DOH-LIB"
+    assert (schedule["saturday_start_min"], schedule["saturday_end_min"]) == ([540], [1020])
+    assert (schedule["ramadan_start_min"], schedule["ramadan_end_min"]) == ([540], [840])
+    assert schedule["closed_start_min"] == []
+    assert schedule["precedence"].index("saturday") < schedule["precedence"].index("ramadan")
+
+
+def test_interventions_are_written_approved(campus: CampusScenario, tmp_path: Path) -> None:
+    conn = open_store(tmp_path / "store")
+    conn.execute(
+        "CREATE (:Zone {id: 'LH-L1-Z3'}), (:Zone {id: 'LH-L1-Z4'}), (:Building {id: 'QA-DOH-LH'})"
+    ).consume()
+    assert write_interventions(conn, campus) == {"Intervention": 1}
+    (row,) = conn.execute(
+        "MATCH (i:Intervention {id: 'I1'})-[:APPLIED_TO]->(z:Zone) "
+        "RETURN i.status AS status, i.start AS start, i.fixes AS fixes, i.mv_meter AS meter, "
+        "i.mv_baseline_start AS baseline, collect(z.id) AS zones"
+    ).fetchall()
+    conn.close()
+    assert row["status"] == "approved" and row["fixes"] == "S1" and row["meter"] == "LH-M-CHW"
+    assert row["start"] == dt.date(2025, 1, 12) and row["baseline"] == "2024-01-12"
+    assert sorted(row["zones"]) == ["LH-L1-Z3", "LH-L1-Z4"]

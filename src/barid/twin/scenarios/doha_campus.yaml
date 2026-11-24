@@ -55,6 +55,9 @@ plant:
 # Outside these windows the HVAC is off and zones float (no night or weekend setback), so
 # any cooling on a weekend, holiday or after hours is a planted fault. Ramadan windows match
 # Qatar's 09:00-14:00 working day (the Ramadan Event's work_start_min / work_end_min).
+# The graph carries the intended hours as OperatingSchedule nodes, one per building and
+# schedule, which every AHU and FCU FOLLOWS_SCHEDULE; a planted schedule fault (S3, S5) is
+# the equipment departing from them.
 schedules:
   teaching:
     term: [["06:00", "20:30"]]
@@ -397,9 +400,13 @@ scenarios:
     kind: ahu_cooling_capacity_fault
     title: LIB-AHU-2 cannot meet its supply-air setpoint (fouled coil)
     description: >
-      The second-floor library AHU loses 60 % of its coil capacity. In the afternoons the
-      supply-air temperature rises well above setpoint while the chilled-water valve sits
-      at or near 100 %, and the zones it serves drift warm.
+      The second-floor library AHU loses 60 % of its coil capacity. On ordinary weekdays the
+      reduced coil still keeps up; it falls behind when it has to pull the floor down after
+      the building has been shut. On Saturdays (the library reopens after the Friday
+      closure), on Sunday mornings and on the first day after the Eid al-Adha closure the
+      supply-air temperature stays more than 2 K above setpoint with the chilled-water valve
+      fully open, and the zones it serves drift warm (2025 run: 66 of 472 fan-on hours, 36 of
+      them on Saturdays, none on a Monday-Thursday other than 11 June).
     building: QA-DOH-LIB
     entities:
       equipment: [LIB-AHU-2]
@@ -461,8 +468,9 @@ scenarios:
     params: {schedule: [["06:30", "15:30"]]}
     evidence: Equipment runs 06:30-15:30 on Ramadan workdays; Ramadan 2024 ran 08:30-14:30.
 
-# The operational fix whose effect M&V must verify. Not written to the graph: the ledger
-# records interventions when the agent recommends them and an operator approves them.
+# The operational fix whose effect M&V must verify. The store build writes it as an
+# approved Intervention APPLIED_TO its zones (the twin plays the operator), then M&V
+# records its Outcome; the agent's ledger links its own judgments to it.
 interventions:
   - id: I1
     fixes: S1

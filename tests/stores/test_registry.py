@@ -23,9 +23,23 @@ def tiny_builder(ctx: BuildContext) -> dict[str, int]:
     return {"Site": 1}
 
 
+def tiny_hook(ctx: BuildContext) -> dict[str, int]:
+    """A post-build hook for tests: reads what the builder wrote, so it must run after it."""
+    db = open_store(ctx.work_dir)
+    sites = db.execute("MATCH (s:Site) SET s.checked = true RETURN count(s) AS n").fetchall()[0]["n"]
+    db.close()
+    return {"checked": int(sites)}
+
+
 @pytest.fixture
 def tiny_store(monkeypatch: pytest.MonkeyPatch) -> str:
-    spec = StoreSpec(id="tiny", title="Tiny test store", builder=f"{__name__}:tiny_builder", licence="test")
+    spec = StoreSpec(
+        id="tiny",
+        title="Tiny test store",
+        builder=f"{__name__}:tiny_builder",
+        licence="test",
+        post_build=(f"{__name__}:tiny_hook",),
+    )
     monkeypatch.setitem(STORES, spec.id, spec)
     return spec.id
 
@@ -34,6 +48,11 @@ def test_campus_store_is_registered() -> None:
     spec = STORES["qa-doh-campus"]
     assert spec.builder == "barid.twin.build:build_campus_store"
     assert callable(spec.load_builder())
+    assert [h.__name__ for h in spec.load_hooks()] == [
+        "write_campus_interventions",
+        "detect_campus_faults",
+        "verify_campus_interventions",
+    ]
 
 
 def test_unknown_store_is_rejected(tmp_path: Path) -> None:
@@ -68,8 +87,9 @@ def test_build_packages_a_bundle(tiny_store: str, tmp_path: Path) -> None:
     stale.write_text("left over from an earlier build")
     result = build(tiny_store, root=tmp_path)
     assert result.bundle == registry.bundle_path(tmp_path, tiny_store)
-    assert result.bytes > 0 and result.counts == {"Site": 1}
+    assert result.bytes > 0 and result.counts == {"Site": 1, "checked": 1}
     assert not stale.exists()
     db = open_store(result.bundle, read_only=True)
-    assert db.execute("MATCH (s:Site) RETURN s.id AS id").fetchall() == [{"id": "tiny-site"}]
+    rows = db.execute("MATCH (s:Site) RETURN s.id AS id, s.checked AS checked").fetchall()
+    assert rows == [{"id": "tiny-site", "checked": True}]  # the hook ran before packaging
     db.close()

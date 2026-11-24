@@ -58,6 +58,15 @@ class Label(StrEnum):
     MODEL_VERSION = "ModelVersion"
     FEDERATION = "Federation"  # the signature definition and standardiser clients share
 
+    # Imported Brick models: entities with no Barid-specific label keep their Brick category
+    EQUIPMENT = "Equipment"  # any other brick:Equipment (fans, pumps, coils, dampers, ...)
+    LOCATION = "Location"  # any other brick:Location or rec:Space
+    COLLECTION = "Collection"  # brick:Collection (systems, loops)
+    ENTITY = "Entity"  # typed with a class outside the Brick and REC hierarchies
+
+    # Operating hours a building's equipment is meant to keep, by day type (term, Ramadan, ...)
+    OPERATING_SCHEDULE = "OperatingSchedule"
+
 
 class Rel(StrEnum):
     """Relationship types.
@@ -109,6 +118,15 @@ class Rel(StrEnum):
     USES_MODEL = "USES_MODEL"  # Client -> ModelVersion
     SIMILAR_TO = "SIMILAR_TO"  # Client -> Client {score}
     MEMBER_OF = "MEMBER_OF"  # Client -> Federation
+
+    # Imported Brick models: the hops that have no Barid-specific type
+    HAS_PART = "HAS_PART"  # brick:hasPart between entities other than the place hierarchy
+    LOCATED_IN = "LOCATED_IN"  # brick:hasLocation, equipment or point -> location
+    SUPPLIES = "SUPPLIES"  # brick:feeds between entities other than the hops above
+
+    # Operating hours
+    HAS_OPERATING_SCHEDULE = "HAS_OPERATING_SCHEDULE"  # Building -> OperatingSchedule
+    FOLLOWS_SCHEDULE = "FOLLOWS_SCHEDULE"  # AHU | FCU -> OperatingSchedule
 
 
 BRICK = "https://brickschema.org/schema/Brick#"

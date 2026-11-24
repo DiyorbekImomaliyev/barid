@@ -34,7 +34,7 @@ def db() -> relate.Connection:
     return conn
 
 
-def _rows(db: relate.Connection, check: str) -> list[dict[str, object]]:
+def _rows(db: relate.Connection, check: str) -> list[relate.Record]:
     return db.execute(CHECKS[check].statement).fetchall()
 
 

@@ -1,13 +1,18 @@
 """Which stores Barid builds, and how.
 
-A store is built in two steps: a *builder* writes a working folder store under
-``stores/work/<id>/`` (and may write time series and reports next to it), then
-``relate clone`` compacts it into the distributable ``stores/<id>.rl``.
+A store is built in three steps: a *builder* writes a working folder store under
+``stores/work/<id>/`` (and may write time series and reports next to it), the store's
+*post-build hooks* run on that folder in order (stages that read the finished graph and
+write their results into it, such as fault detection), then ``relate clone`` compacts it
+into the distributable ``stores/<id>.rl``.
 
 To add a store, append a :class:`StoreSpec` to ``STORES``. The builder is named as
 ``"package.module:function"`` and imported only when that store is built, so a store whose
 extras are not installed never breaks the others. A builder takes a :class:`BuildContext`,
 writes into ``ctx.work_dir`` through the ``barid.store`` helpers and returns node counts.
+Hooks are named the same way, take the same context and return counts too; the registry
+knows nothing about what they do, so a stage plugs into a store without the stores
+module importing it.
 """
 
 from __future__ import annotations
@@ -73,10 +78,19 @@ class StoreSpec:
     licence: str
     sources: tuple[str, ...] = field(default=())
     """Dataset ids (``D00x``) or files the store is built from."""
+    post_build: tuple[str, ...] = field(default=())
+    """``"package.module:function"`` hooks run in order on the working store before packaging."""
 
     def load_builder(self) -> Builder:
-        module_name, _, attr = self.builder.partition(":")
-        return cast("Builder", getattr(importlib.import_module(module_name), attr))
+        return _load(self.builder)
+
+    def load_hooks(self) -> list[Builder]:
+        return [_load(name) for name in self.post_build]
+
+
+def _load(name: str) -> Builder:
+    module_name, _, attr = name.partition(":")
+    return cast("Builder", getattr(importlib.import_module(module_name), attr))
 
 
 STORES: dict[str, StoreSpec] = {
@@ -88,6 +102,11 @@ STORES: dict[str, StoreSpec] = {
             builder="barid.twin.build:build_campus_store",
             licence="CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)",
             sources=("src/barid/twin/scenarios/doha_campus.yaml", "D005"),
+            post_build=(
+                "barid.twin.build:write_campus_interventions",
+                "barid.twin.build:detect_campus_faults",
+                "barid.twin.build:verify_campus_interventions",
+            ),
         ),
         *(
             StoreSpec(
@@ -151,7 +170,9 @@ def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = No
     ctx = BuildContext(
         store_id=store_id, root=root, work_dir=work, data_dir=data_dir or root / "data" / "raw"
     )
-    counts = spec.load_builder()(ctx)
+    counts = dict(spec.load_builder()(ctx))
+    for hook in spec.load_hooks():
+        counts |= hook(ctx)
     bundle = clone(work, bundle_path(root, store_id), overwrite=True)
     size = (
         sum(p.stat().st_size for p in bundle.rglob("*") if p.is_file())

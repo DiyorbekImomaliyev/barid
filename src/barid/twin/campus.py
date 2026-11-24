@@ -18,6 +18,12 @@ Conventions other stages rely on
       ``end_min``, ``regime``), so the store helpers' MERGE-by-endpoints is not used for it.
     * DayProfile ``shape`` is the day's hourly chilled-water use divided by its total (24
       values); a day with no use gets a flat shape and ``idle: true``.
+    * Every AHU and FCU ``FOLLOWS_SCHEDULE`` an OperatingSchedule its building
+      ``HAS_OPERATING_SCHEDULE``: the hours it is meant to run, as ``<day type>_start_min`` /
+      ``<day type>_end_min`` lists (minutes after local midnight, one entry per window, empty
+      when off) for the day types ``term``, ``break``, ``ramadan``, ``saturday`` and ``closed``.
+      A date takes the first day type of ``precedence`` that applies to it (see
+      :data:`DAY_TYPE_PRECEDENCE`), so a term Saturday in Ramadan keeps Saturday hours.
 
 What the graph deliberately does NOT contain: the planted scenarios S1-S5 and intervention
 I1 (they are the evaluation's answers) and any raw time series (ADR-002).
@@ -41,7 +47,16 @@ from barid.twin.scenario import CampusScenario
 from barid.twin.simulate import TR_KW, SimulationResult, StreamInfo
 from barid.twin.timetable import DayInfo, campus_closures
 
-__all__ = ["PROVENANCE", "build_graph", "campus_events", "day_profile_rows", "season"]
+__all__ = [
+    "DAY_TYPE_PRECEDENCE",
+    "PROVENANCE",
+    "build_graph",
+    "campus_events",
+    "day_profile_rows",
+    "operating_schedule_rows",
+    "season",
+    "write_interventions",
+]
 
 Row = dict[str, Any]
 
@@ -590,12 +605,109 @@ def _day_profiles(db: relate.Connection, result: SimulationResult) -> dict[str, 
     return {"DayProfile": len(rows)}
 
 
+# --------------------------------------------------------------------------- operating hours
+
+DAY_TYPE_PRECEDENCE = ("closed", "saturday", "ramadan", "term", "break")
+"""How a date resolves to a day type (as :func:`barid.twin.timetable.day_calendar` does):
+``closed`` for Fridays, holidays, campus closures and Saturdays outside term; ``saturday`` for
+term Saturdays, Ramadan included; ``ramadan`` for other Ramadan days; then ``term`` or
+``break`` by the academic calendar."""
+
+
+def operating_schedule_rows(campus: CampusScenario) -> tuple[list[Row], list[Row], list[tuple[Label, Row]]]:
+    """Schedule nodes, building links and equipment links for every schedule in use.
+
+    One node per building and schedule name, because a building's AHUs can keep different
+    hours (the engineering laboratories against its classrooms).
+    """
+    nodes: dict[str, Row] = {}
+    owns: list[Row] = []
+    follows: list[tuple[Label, Row]] = []
+    for b in campus.buildings:
+        users: list[tuple[Label, str, str]] = [(Label.AHU, a.id, a.schedule) for a in b.ahus]
+        users += [(Label.FCU, z.terminal_id, z.schedule or "office") for _, z in b.zones() if z.is_fcu]
+        for label, unit, name in users:
+            sid = f"{b.id}:SCHEDULE:{name}"
+            if sid not in nodes:
+                table = campus.schedules[name]
+                row: Row = {
+                    "id": sid,
+                    "name": name,
+                    "building": b.id,
+                    "precedence": list(DAY_TYPE_PRECEDENCE),
+                }
+                for day_type in DAY_TYPE_PRECEDENCE:
+                    windows = table.windows(day_type)
+                    row[f"{day_type}_start_min"] = [w[0] for w in windows]
+                    row[f"{day_type}_end_min"] = [w[1] for w in windows]
+                nodes[sid] = row
+                owns.append({"src": b.id, "dst": sid})
+            follows.append((label, {"src": unit, "dst": sid}))
+    return list(nodes.values()), owns, follows
+
+
+def _operating_schedules(db: relate.Connection, campus: CampusScenario) -> dict[str, int]:
+    nodes, owns, follows = operating_schedule_rows(campus)
+    merge_nodes(db, Label.OPERATING_SCHEDULE, nodes)
+    merge_relationships(db, Rel.HAS_OPERATING_SCHEDULE, Label.BUILDING, Label.OPERATING_SCHEDULE, owns)
+    for label in (Label.AHU, Label.FCU):
+        rows = [row for owner, row in follows if owner == label]
+        merge_relationships(db, Rel.FOLLOWS_SCHEDULE, label, Label.OPERATING_SCHEDULE, rows)
+    return {"OperatingSchedule": len(nodes)}
+
+
+# --------------------------------------------------------------------------- interventions
+
+_INTERVENTION_STATEMENT = (
+    "UNWIND $rows AS r MERGE (i:Intervention {id: r.id}) SET i += r.props, i.start = date(r.start)"
+)
+
+
+def write_interventions(db: relate.Connection, campus: CampusScenario) -> dict[str, int]:
+    """Write each scenario intervention as approved, ``APPLIED_TO`` the zones it changes.
+
+    The twin plays the operator: the fix was approved and applied on its date, which is
+    what M&V then verifies (``Intervention -[:VERIFIED_BY]-> Outcome``).
+    """
+    rows: list[Row] = []
+    applied: dict[Label, list[Row]] = {Label.ZONE: [], Label.BUILDING: []}
+    for item in campus.interventions:
+        mv = {k: v for k, v in item.mv.items() if isinstance(v, str)}
+        windows = {k: v for k, v in item.mv.items() if not isinstance(v, str)}
+        props: Row = {
+            "title": item.title,
+            "action": " ".join(item.action.split()),
+            "status": "approved",
+            "fixes": item.fixes,
+            "building": item.building,
+            "simulated": True,
+            **{f"param_{k}": v for k, v in item.params.items()},
+            **{f"mv_{k}": v for k, v in mv.items()},
+            **{
+                f"mv_{k}_{edge}": d.isoformat()
+                for k, w in windows.items()
+                for edge, d in zip(("start", "end"), w, strict=True)
+            },
+        }
+        rows.append({"id": item.id, "start": item.date.isoformat(), "props": props})
+        zones = item.entities.get("zones", ())
+        if zones:
+            applied[Label.ZONE] += [{"src": item.id, "dst": z} for z in zones]
+        else:
+            applied[Label.BUILDING].append({"src": item.id, "dst": item.building})
+    _batched(db, _INTERVENTION_STATEMENT, rows)
+    for label, links in applied.items():
+        merge_relationships(db, Rel.APPLIED_TO, Label.INTERVENTION, label, links)
+    return {"Intervention": len(rows)}
+
+
 def build_graph(db: relate.Connection, result: SimulationResult) -> dict[str, int]:
     """Write the whole campus into ``db`` (idempotent: every write is a MERGE on ``id``)."""
     campus = result.campus
     counts: dict[str, int] = {}
     counts |= _places(db, campus, result)
     counts |= _hvac(db, campus, result)
+    counts |= _operating_schedules(db, campus)
     counts |= _points_and_meters(db, campus, result)
     counts |= _courses(db, result)
     counts |= _events(db, campus)
