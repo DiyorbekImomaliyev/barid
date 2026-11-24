@@ -59,9 +59,12 @@ jobs:
         with:
           path: web/dist
 
+  # Pages is only available for public repositories on GitHub Free, so the explorer is
+  # built and tested on every push but deployed only once the repository is public.
   deploy:
     name: Deploy to GitHub Pages
     needs: build
+    if: github.event.repository.visibility == 'public'
     runs-on: ubuntu-latest
     permissions:
       pages: write
