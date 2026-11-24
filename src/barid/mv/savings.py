@@ -118,7 +118,7 @@ def _residual_series(index: pd.DatetimeIndex, residuals: npt.NDArray[np.float64]
 
 
 def fit_baseline(
-    baseline: pd.DataFrame, *, periods: Mapping[str, int] | None = None
+    baseline: pd.DataFrame, *, periods: Mapping[str, int] | None = None, floor: float | None = 0.0
 ) -> TOWTFit | ModalTOWTFit:
     """TOWT, or a modal TOWT when the frame has a ``mode`` column (an operating calendar).
 
@@ -130,9 +130,9 @@ def fit_baseline(
     t, y = baseline["temperature_c"], baseline["load_kwh"]
     if "mode" in baseline.columns:
         return fit_modal_towt(
-            index, t, y, baseline["mode"], periods=periods, covariates=cov, covariate_names=names
+            index, t, y, baseline["mode"], periods=periods, covariates=cov, covariate_names=names, floor=floor
         )
-    return fit_towt(index, t, y, covariates=cov, covariate_names=names)
+    return fit_towt(index, t, y, covariates=cov, covariate_names=names, floor=floor)
 
 
 def verify_savings(
@@ -143,15 +143,17 @@ def verify_savings(
     model: TOWTFit | ModalTOWTFit | None = None,
     periods: Mapping[str, int] | None = None,
     method: str = METHOD,
+    floor: float | None = 0.0,
 ) -> tuple[SavingsResult, TOWTFit | ModalTOWTFit]:
     """Fit TOWT on ``baseline`` and measure avoided energy use over ``reporting``.
 
     Both frames are hourly, indexed by local timestamp, with ``temperature_c`` and ``load_kwh``
     (and ``mode`` for a modal TOWT; ``periods`` as in :func:`~barid.mv.towt.fit_modal_towt`).
-    Pass ``model`` to reuse a fitted baseline. Returns the result and the fitted model (for
-    plotting the counterfactual).
+    Pass ``model`` to reuse a fitted baseline. Predictions are floored at ``floor`` (energy
+    is non-negative; see :mod:`barid.mv.towt`); ``None`` fits plain least squares. Returns
+    the result and the fitted model (for plotting the counterfactual).
     """
-    fitted = model or fit_baseline(baseline, periods=periods)
+    fitted = model or fit_baseline(baseline, periods=periods, floor=floor)
     base_index = pd.DatetimeIndex(baseline.index)
     base_pred = fitted.predict_frame(baseline)
     base_actual = baseline["load_kwh"].to_numpy(dtype=float)

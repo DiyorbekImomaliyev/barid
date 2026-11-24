@@ -25,6 +25,17 @@ Further independent variables (*covariates*, such as outdoor humidity ratio, whi
 the latent cooling load that dry-bulb temperature misses in a humid climate) enter linearly,
 with separate slopes for occupied and unoccupied hours. In a frame they are the columns
 named ``x_<name>``.
+
+Energy is non-negative, so the model predicts ``max(linear model, 0)`` (``floor``; ``None``
+for a load that can be negative, such as net-metered electricity, gives plain least squares).
+An additive model otherwise predicts negative cooling in the hours when a chiller-fed
+building's cooling is effectively off (cool evenings in term, for instance): there the
+hour-of-week intercept plus a steep temperature segment falls below zero. The floor is part
+of the model, not a correction after it: the coefficients are fitted by least squares on the
+floored predictions (:func:`_fit_floored`), because flooring an ordinary least-squares fit
+after the fact leaves the remaining hours biased high. Every use of the model (the
+Guideline 14 fit statistics, the projected baseline and its uncertainty) sees the same
+non-negative predictions; ``n_params`` stays the rank of the full design.
 """
 
 from __future__ import annotations
@@ -125,6 +136,8 @@ class TOWTFit:
     period: int = HOURS_PER_WEEK
     covariates: tuple[str, ...] = ()
     """Names of the extra independent variables, in design order."""
+    floor: float | None = 0.0
+    """Lower bound on predictions: 0 because energy is non-negative; None for no bound."""
 
     def design(
         self, index: pd.DatetimeIndex, temperature: npt.ArrayLike, covariates: npt.ArrayLike | None = None
@@ -149,6 +162,8 @@ class TOWTFit:
             raise ValueError(msg)
         full = self.design(index, temperature, covariates)
         out = full[:, self.columns] @ self.coef
+        if self.floor is not None:
+            out = np.maximum(out, self.floor)  # NaN (missing weather) stays NaN
         tow = time_of_week(index, self.period)
         out[~self.seen_bins[tow]] = np.nan
         return out
@@ -202,6 +217,7 @@ def fit_towt(
     period: int = HOURS_PER_WEEK,
     covariates: npt.ArrayLike | None = None,
     covariate_names: Sequence[str] = (),
+    floor: float | None = 0.0,
 ) -> TOWTFit:
     """Fit TOWT to hourly load. Rows with missing temperature, load or covariates are ignored."""
     t_all = np.asarray(temperature, dtype=float)
@@ -221,6 +237,8 @@ def fit_towt(
     full = _design(tow, t, occupied=occupied, knots=knots, period=period, covariates=x)
     columns = np.any(full != 0.0, axis=0)
     coef, _, rank, _ = np.linalg.lstsq(full[:, columns], y, rcond=None)
+    if floor is not None:
+        coef = _fit_floored(full[:, columns], y, coef, floor)
     return TOWTFit(
         knots_c=knots,
         occupied=occupied,
@@ -230,7 +248,42 @@ def fit_towt(
         seen_bins=np.bincount(tow, minlength=period) > 0,
         period=period,
         covariates=tuple(covariate_names),
+        floor=floor,
     )
+
+
+FLOORED_FIT_MAX_ITERATIONS = 50
+
+
+def _fit_floored(design: FloatArray, y: FloatArray, start: FloatArray, floor: float) -> FloatArray:
+    """Least squares for the model as used, ``max(design @ coef, floor)``.
+
+    An hour predicted at or below the floor contributes ``(y - floor)**2`` whatever the
+    coefficients, so the minimiser is ordinary least squares on the hours predicted above
+    the floor; iterate until that set stops changing, keeping the best iterate. Coefficients
+    with no support among those hours keep their previous value (their hours stay floored).
+    """
+    coef = start.copy()
+
+    def loss(c: FloatArray) -> float:
+        return float(np.sum((y - np.maximum(design @ c, floor)) ** 2))
+
+    best, best_loss = coef.copy(), loss(coef)
+    active = design @ coef > floor
+    for _ in range(FLOORED_FIT_MAX_ITERATIONS):
+        if not active.any():
+            break
+        identifiable = np.any(design[active] != 0.0, axis=0)
+        target = y[active] - design[active][:, ~identifiable] @ coef[~identifiable]
+        coef[identifiable], *_ = np.linalg.lstsq(design[active][:, identifiable], target, rcond=None)
+        current = loss(coef)
+        if current < best_loss:
+            best, best_loss = coef.copy(), current
+        following = design @ coef > floor
+        if np.array_equal(following, active):
+            break
+        active = following
+    return best
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,6 +332,7 @@ def fit_modal_towt(
     covariate_names: Sequence[str] = (),
     knots_c: Sequence[float] = DEFAULT_KNOTS_C,
     min_segment_points: int = MIN_SEGMENT_POINTS,
+    floor: float | None = 0.0,
 ) -> ModalTOWTFit:
     """Fit a TOWT per mode. ``periods`` gives 24 for modes without a weekly pattern (default 168)."""
     t = np.asarray(temperature, dtype=float)
@@ -299,6 +353,7 @@ def fit_modal_towt(
                 period=period,
                 covariates=x[rows],
                 covariate_names=covariate_names,
+                floor=floor,
             )
         except ValueError as error:
             msg = f"mode {name!r}: {error}"

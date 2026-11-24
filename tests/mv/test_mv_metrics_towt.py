@@ -125,3 +125,29 @@ def test_modal_towt_and_covariates(make_building: Callable[..., pd.DataFrame]) -
         fit_towt(index, frame["temperature_c"], load, period=12)
     with pytest.raises(ValueError, match="mode 'x'"):
         fit_modal_towt(index[:10], frame["temperature_c"][:10], load[:10], ["x"] * 10)
+
+
+def test_baseline_predictions_are_never_negative() -> None:
+    # A cooling load that is off below 20 degC and scheduled: the additive model goes negative there.
+    rng = np.random.default_rng(5)
+    index = pd.date_range("2016-01-01", periods=24 * 200, freq="h")
+    hours = index.hour.to_numpy()
+    temperature = (
+        22 + 10 * np.sin(np.arange(index.size) * 2 * np.pi / (24 * 200)) + 3 * np.sin(hours / 24 * 2 * np.pi)
+    )
+    occupied = (hours >= 8) & (hours < 18)
+    load = np.maximum(temperature - 20, 0) * (8.0 * occupied + 1.0) + rng.normal(0, 0.3, index.size).clip(0)
+    plain = fit_towt(index, temperature, load, floor=None)
+    floored = fit_towt(index, temperature, load)
+    assert np.nanmin(plain.predict(index, temperature)) < 0  # the problem this guards against
+    cold = temperature - 8.0  # colder than anything in training: extrapolation must stay non-negative
+    assert np.nanmin(floored.predict(index, temperature)) >= 0.0
+    assert np.nanmin(floored.predict(index, cold)) >= 0.0
+    modes = np.where(occupied, "on", "off")
+    modal = fit_modal_towt(index, temperature, load, modes)
+    assert np.nanmin(modal.predict(index, temperature, modes)) >= 0.0
+    assert np.nanmin(modal.predict(index, cold, modes)) >= 0.0
+    # Fitted for the floored model, so it beats flooring an ordinary fit after the fact.
+    post_hoc = np.maximum(plain.predict(index, temperature), 0.0)
+    assert np.sum((load - floored.predict(index, temperature)) ** 2) <= np.sum((load - post_hoc) ** 2)
+    assert floored.n_params == plain.n_params

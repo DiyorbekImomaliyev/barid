@@ -149,6 +149,8 @@ class Candidate:
     """Weather stream suffix used in place of dry-bulb temperature (``OA_WBT``), or empty."""
     selectable: bool = True
     """False for sensitivity variants: reported beside the result, never recorded."""
+    floor: bool = True
+    """Predictions floored at zero (energy is non-negative); False only to show the difference."""
 
     @property
     def method(self) -> str:
@@ -159,6 +161,11 @@ class Candidate:
             parts.append("one TOWT per operating mode from the academic and Qatar public calendars")
         if self.humidity:
             parts.append("outdoor humidity ratio as a covariate")
+        parts.append(
+            "least squares on predictions floored at zero"
+            if self.floor
+            else "no zero floor (plain least squares)"
+        )
         return "; ".join(parts) + "; savings uncertainty per ASHRAE Guideline 14-2014 Annex B"
 
 
@@ -175,6 +182,13 @@ the simulated I1 saving."""
 SENSITIVITY = (
     Candidate("Time-of-week TOWT + humidity", humidity=True, selectable=False),
     Candidate("Calendar-aware TOWT on wet-bulb", calendar=True, driver="OA_WBT", selectable=False),
+    Candidate(
+        "Calendar-aware TOWT + humidity, no zero floor",
+        calendar=True,
+        humidity=True,
+        floor=False,
+        selectable=False,
+    ),
 )
 """Other reasonable ways to bring humidity in, reported to show how much the answer depends on
 that choice; never recorded."""
@@ -383,7 +397,12 @@ def verify(
             baseline = baseline.assign(mode=modes(pd.DatetimeIndex(baseline.index)))
             reporting = reporting.assign(mode=modes(pd.DatetimeIndex(reporting.index)))
         result, model = verify_savings(
-            baseline, reporting, confidence=confidence, periods=MODE_PERIODS, method=candidate.method
+            baseline,
+            reporting,
+            confidence=confidence,
+            periods=MODE_PERIODS,
+            method=candidate.method,
+            floor=0.0 if candidate.floor else None,
         )
         if candidate.selectable:
             fitted_candidates[candidate.name] = (result, model, baseline, reporting)
@@ -508,6 +527,35 @@ def _impact_section(v: Verification, *, simulated: bool) -> list[str]:
     return lines
 
 
+NO_FLOOR = SENSITIVITY[-1].name
+
+
+def _floor_note(v: Verification) -> list[str]:
+    """Why every baseline predicts max(model, 0), and what that changed."""
+    lines = [
+        "",
+        "**Revision: baseline predictions are floored at zero.** The first published version fitted each "
+        "TOWT by ordinary least squares. An additive model then predicts negative cooling in the hours when "
+        "the hall's cooling is effectively off (cool term evenings, where the hour-of-week intercept plus a "
+        "steep temperature segment falls below zero), and its daily baseline went below zero on cool days "
+        "in January and February 2025, which no chilled-water meter can read. Every baseline now predicts "
+        "max(model, 0), with the coefficients fitted by least squares on those floored predictions, so the "
+        "Guideline 14 statistics, the projection and the interval all describe the model as used. Flooring "
+        "an ordinary fit after the fact was tried first and rejected because it left the baseline year "
+        "biased high. The choice was made on the baseline year alone: the floored fit lowers every "
+        "candidate's baseline CV(RMSE).",
+    ]
+    unfloored = v.sensitivity.get(NO_FLOOR)
+    if unfloored is not None:
+        lines[-1] += (
+            f" Without the floor the recorded model would estimate {unfloored.saved_kwh:,.0f} kWh_th "
+            f"(baseline CV(RMSE) {unfloored.cv_rmse:.1f} %) instead of {v.result.saved_kwh:,.0f} "
+            f"({v.result.cv_rmse:.1f} %). Its negative hours offset over-prediction elsewhere, so an "
+            "earlier result inside the interval owed part of its accuracy to that cancellation."
+        )
+    return lines
+
+
 def _sensitivity(v: Verification) -> list[str]:
     truth = v.true_saved_kwh
     known = truth is not None
@@ -594,6 +642,7 @@ def markdown(v: Verification, *, simulated: bool) -> str:
             "that dry-bulb temperature does not see, so the third candidate adds outdoor humidity ratio as a "
             f"covariate. **Recorded: {v.selected}.**",
         ]
+    lines += _floor_note(v)
     header = " | ".join(f"{n}{' (recorded)' if n == v.selected and len(names) > 1 else ''}" for n in names)
     lines += [
         "",
@@ -610,6 +659,16 @@ def markdown(v: Verification, *, simulated: bool) -> str:
             "whole-building result. The remaining hour-to-hour scatter is not explained by calendar and "
             "weather; in the twin the hall's load also follows its class timetable, which the baseline "
             "deliberately does not use. The Outcome records this (`baseline_meets_g14: false`).",
+        ]
+    if v.true_saved_kwh is not None and v.truth_in_interval is False and baseline_meets_g14(r):
+        gap = v.true_saved_kwh - r.saved_kwh
+        lines += [
+            "",
+            f"**The truth lies outside the interval although the baseline meets Guideline 14.** The estimate "
+            f"is {abs(gap):,.0f} kWh_th {'below' if gap > 0 else 'above'} the true saving "
+            f"({100.0 * (r.saved_kwh / v.true_saved_kwh - 1.0):+.1f} %). The interval covers the baseline "
+            "model's scatter, not a bias in how the reporting year differs from the baseline year, so a "
+            "compliant baseline still does not guarantee coverage.",
         ]
     if v.plan.meter_kind:
         lines += _impact_section(v, simulated=simulated)
@@ -674,7 +733,7 @@ def chart(v: Verification, *, simulated: bool) -> str:
     rx = x(xs[reporting])
     svg.band(
         list(zip(rx, y(baseline[reporting] + band[reporting]), strict=True)),
-        list(zip(rx, y(baseline[reporting] - band[reporting]), strict=True)),
+        list(zip(rx, y(np.maximum(baseline[reporting] - band[reporting], 0.0)), strict=True)),
         "s2",
     )
     start = pd.DatetimeIndex([pd.Timestamp(v.plan.reporting[0])])

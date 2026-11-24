@@ -133,6 +133,8 @@ def test_candidates_are_selected_by_baseline_fit(campus: tuple[Path, Path, Path]
         return np.where(index.day_of_week < 5, "weekday", "closed").astype(object)
 
     v = verify(read_series(series), plan, modes=modes, candidates=CANDIDATES)
+    assert np.min(v.daily["baseline_kwh"].to_numpy(dtype=float)) >= 0.0
+    assert np.min(v.weekly["baseline_kwh"].to_numpy(dtype=float)) >= 0.0
     assert set(v.candidates) == {"Time-of-week TOWT", "Calendar-aware TOWT"}  # no humidity stream
     assert v.selected == min(v.candidates, key=lambda k: v.candidates[k].cv_rmse)
     assert v.as_dict(simulated=True)["selected_baseline"] == v.selected

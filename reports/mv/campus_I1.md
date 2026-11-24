@@ -10,31 +10,33 @@ The baseline is fitted to 2024-01-12 to 2025-01-11 (8784 hours) with `WS-ERA5-DO
 
 Each candidate baseline is fitted to the baseline year and the one with the lowest baseline CV(RMSE) is recorded, so the choice never sees the reporting period or the truth. *Time-of-week TOWT* is the LBNL model as published (168 hour-of-week bins, piecewise dry-bulb temperature). A lecture hall follows the academic calendar more than the week, so *calendar-aware TOWT* fits one TOWT per operating mode (`break`, `closed`, `ramadan_term`, `regular_term`, `summer_term`), each hour's mode taken from the published academic terms, the Eid closures and the Qatar public calendar (weekend, public holidays, Ramadan); no timetable, occupancy count or simulator internals are used. Doha's humid months add a latent cooling load that dry-bulb temperature does not see, so the third candidate adds outdoor humidity ratio as a covariate. **Recorded: Calendar-aware TOWT + humidity.**
 
+**Revision: baseline predictions are floored at zero.** The first published version fitted each TOWT by ordinary least squares. An additive model then predicts negative cooling in the hours when the hall's cooling is effectively off (cool term evenings, where the hour-of-week intercept plus a steep temperature segment falls below zero), and its daily baseline went below zero on cool days in January and February 2025, which no chilled-water meter can read. Every baseline now predicts max(model, 0), with the coefficients fitted by least squares on those floored predictions, so the Guideline 14 statistics, the projection and the interval all describe the model as used. Flooring an ordinary fit after the fact was tried first and rejected because it left the baseline year biased high. The choice was made on the baseline year alone: the floored fit lowers every candidate's baseline CV(RMSE). Without the floor the recorded model would estimate 174,561 kWh_th (baseline CV(RMSE) 38.9 %) instead of 146,843 (24.1 %). Its negative hours offset over-prediction elsewhere, so an earlier result inside the interval owed part of its accuracy to that cancellation.
+
 | Quantity | Time-of-week TOWT | Calendar-aware TOWT | Calendar-aware TOWT + humidity (recorded) |
 |---|---:|---:|---:|
 | Parameters p | 173 | 430 | 440 |
-| Baseline CV(RMSE), n - p | 83.1 % (fails G14 hourly) | 46.7 % (fails G14 hourly) | 38.9 % (fails G14 hourly) |
-| Baseline NMBE, n - p | 0.00 % | 0.00 % | -0.00 % |
-| Adjusted baseline, reporting period | 1,318,359 kWh | 1,344,908 kWh | 1,253,562 kWh |
+| Baseline CV(RMSE), n - p | 79.2 % (fails G14 hourly) | 37.8 % (fails G14 hourly) | 24.1 % (meets G14 hourly) |
+| Baseline NMBE, n - p | 5.16 % | 1.48 % | 1.61 % |
+| Adjusted baseline, reporting period | 1,256,158 kWh | 1,345,957 kWh | 1,225,844 kWh |
 | Actual, reporting period | 1,079,001 kWh | 1,079,001 kWh | 1,079,001 kWh |
-| Avoided energy | **239,358 kWh (18.2 %)** | **265,907 kWh (19.8 %)** | **174,561 kWh (13.9 %)** |
-| 90 % interval | 181,020 to 297,696 kWh | 231,179 to 300,635 kWh | 152,224 to 196,898 kWh |
-| FSU at 68 % (G14 asks < 50 %) | 14.7 % | 7.9 % | 7.7 % |
-| Residual lag-1 autocorrelation | 0.70 | 0.72 | 0.61 |
-| Error vs true saving | +43.0 %, truth outside the interval | +58.9 %, truth outside the interval | +4.3 %, truth inside the interval |
+| Avoided energy | **177,156 kWh (14.1 %)** | **266,956 kWh (19.8 %)** | **146,843 kWh (12.0 %)** |
+| 90 % interval | 123,521 to 230,792 kWh | 230,128 to 303,784 kWh | 130,796 to 162,889 kWh |
+| FSU at 68 % (G14 asks < 50 %) | 18.3 % | 8.3 % | 6.6 % |
+| Residual lag-1 autocorrelation | 0.70 | 0.82 | 0.71 |
+| Error vs true saving | +5.8 %, truth inside the interval | +59.5 %, truth outside the interval | -12.3 %, truth outside the interval |
 
-**The recorded baseline does not meet the Guideline 14 hourly limits** (CV(RMSE) 38.9 % against 30 %). Under Guideline 14 this saving is not a compliant whole-building result. The remaining hour-to-hour scatter is not explained by calendar and weather; in the twin the hall's load also follows its class timetable, which the baseline deliberately does not use. The Outcome records this (`baseline_meets_g14: false`).
+**The truth lies outside the interval although the baseline meets Guideline 14.** The estimate is 20,543 kWh_th below the true saving (-12.3 %). The interval covers the baseline model's scatter, not a bias in how the reporting year differs from the baseline year, so a compliant baseline still does not guarantee coverage.
 
 ### Verdict and what the saving is worth
 
-**Verdict: `verified_not_g14_compliant`.** The 90 % interval excludes zero, but baseline CV(RMSE) 38.9 % exceeds 30 % (Guideline 14 hourly).
+**Verdict: `verified`.** The 90 % interval excludes zero and the baseline meets Guideline 14.
 
 | Step | Factor | Saving | 90 % interval |
 |---|---|---:|---:|
-| Metered saving on `LH-M-CHW` | | 174,561 kWh_th | 152,224 to 196,898 kWh_th |
-| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | 44,672 kWh | 38,956 to 50,388 kWh |
-| CO2 avoided | 0.4606 kgCO2/kWh | 20.6 t | 17.9 to 23.2 t |
-| Illustrative value | 0.130 QAR/kWh | QAR 5,807 | QAR 5,064 to 6,550 |
+| Metered saving on `LH-M-CHW` | | 146,843 kWh_th | 130,796 to 162,889 kWh_th |
+| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | 37,579 kWh | 33,472 to 41,685 kWh |
+| CO2 avoided | 0.4606 kgCO2/kWh | 17.3 t | 15.4 to 19.2 t |
+| Illustrative value | 0.130 QAR/kWh | QAR 4,885 | QAR 4,351 to 5,419 |
 
 Thermal saving (kWh_th) to plant electricity at 0.90 kW/TR, COP 3.9 (KAHRAMAA district cooling planning figure (DC workshop, 2014)); electricity to CO2 at 0.4606 kg/kWh (IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors; generation, CO2 only); electricity to money at an illustrative 0.130 QAR/kWh (GlobalPetrolPrices.com, Qatar business electricity price, March 2026; KAHRAMAA's tariff depends on premises category and slab). The money values the plant electricity avoided, not a district-cooling bill, which is charged per TR-hour and contracted capacity. The factors and their sources are in `barid.mv.impact`; they are written onto the Outcome, so the agent and the explorer display these figures and never compute them. The interval column scales the saving's interval by the same factors; the factors' own uncertainty is not included.
 
@@ -48,11 +50,10 @@ The candidate list was not fixed blind. The humidity candidate was added after t
 
 | Baseline | Baseline CV(RMSE) | Avoided energy | 90 % interval | Error vs true saving |
 |---|---:|---:|---:|---:|
-| Calendar-aware TOWT + humidity (recorded) | 38.9 % | 174,561 kWh | 152,224 to 196,898 kWh | +4.3 %, truth inside |
-| Time-of-week TOWT + humidity | 76.8 % | 150,775 kWh | 104,430 to 197,121 kWh | -9.9 %, truth inside |
-| Calendar-aware TOWT on wet-bulb | 38.6 % | 140,252 kWh | 119,347 to 161,157 kWh | -16.2 %, truth outside |
-
-A variant fits the baseline year better than the recorded model (CV(RMSE) 38.6 % against 38.9 %); had it been a candidate, the rule would have chosen it. Baseline fit alone does not pick the right humidity term.
+| Calendar-aware TOWT + humidity (recorded) | 24.1 % | 146,843 kWh | 130,796 to 162,889 kWh | -12.3 %, truth outside |
+| Time-of-week TOWT + humidity | 72.3 % | 84,205 kWh | 42,591 to 125,820 kWh | -49.7 %, truth outside |
+| Calendar-aware TOWT on wet-bulb | 28.9 % | 126,502 kWh | 106,376 to 146,628 kWh | -24.4 %, truth outside |
+| Calendar-aware TOWT + humidity, no zero floor | 38.9 % | 174,561 kWh | 152,224 to 196,898 kWh | +4.3 %, truth inside |
 
 ![Weekly baseline and actual for LH-M-CHW](campus_I1.svg)
 
