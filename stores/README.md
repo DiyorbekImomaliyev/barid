@@ -66,40 +66,42 @@ occupancy, and five planted faults (S1 to S5).
   `meters.parquet`, `weather.parquet`, and `streams.csv` (the stream index).
 * **Build:** `barid stores build qa-doh-campus`.
 
-### `bdg2-<client>.rl` (seven bundles, 0.36 to 1.01 MB)
+### `bdg2-<client>.rl` (seven bundles, 0.40 to 1.05 MB)
 
 There is one store per federation client: `bull_edu`, `bull_other`, `cockatoo`, `eagle`,
 `fox_edu`, `fox_other` and `panther`. Each is a Site with its buildings, the
 chilled-water meter and ETS of each building, and typical-day load-shape vectors. Each
 store is the privacy boundary of one client: no store holds another client's data.
 
-* **Source:** Building Data Genome 2 (D001; Miller et al. 2020, *Scientific Data* 7, 368).
-* **Licence:** the registry records CC BY 4.0, which is the licence of the Zenodo release.
-  The bundles in this commit were built from the GitHub copy of BDG2, which is CC BY-SA
-  4.0. Rebuild them from the Zenodo release before redistributing:
-  `barid data fetch D001 --variant zenodo-v1.0`, then
+* **Source:** Building Data Genome 2 v1.0, Zenodo record 3887306 (D001, variant
+  `zenodo-v1.0`; doi:10.5281/zenodo.3887306; Miller et al. 2020, *Scientific Data* 7, 368).
+  Each store's Site node records the same source and licence.
+* **Licence:** CC BY 4.0, the licence of the Zenodo release. The later GitHub copy of BDG2
+  is CC BY-SA 4.0 and its `weather.csv` differs, so the builders verify the files they
+  read against the Zenodo checksums and refuse any other copy.
+* **Build:** `barid data fetch D001 --variant zenodo-v1.0`, then
   `barid stores build bdg2-<client>`.
-* **Build:** `barid stores build bdg2-<client>`.
 
 | Bundle | Size | Buildings | Day profiles |
 |---|---|---|---|
-| `bdg2-bull_edu.rl` | 0.74 MB | 55 | 1,320 |
-| `bdg2-bull_other.rl` | 0.58 MB | 40 | 959 |
-| `bdg2-cockatoo.rl` | 0.79 MB | 63 | 1,504 |
-| `bdg2-eagle.rl` | 1.01 MB | 85 | 2,038 |
-| `bdg2-fox_edu.rl` | 0.68 MB | 51 | 1,221 |
-| `bdg2-fox_other.rl` | 0.65 MB | 46 | 1,102 |
-| `bdg2-panther.rl` | 0.36 MB | 21 | 504 |
+| `bdg2-bull_edu.rl` | 0.78 MB | 55 | 1,320 |
+| `bdg2-bull_other.rl` | 0.62 MB | 40 | 959 |
+| `bdg2-cockatoo.rl` | 0.84 MB | 63 | 1,504 |
+| `bdg2-eagle.rl` | 1.05 MB | 85 | 2,038 |
+| `bdg2-fox_edu.rl` | 0.72 MB | 51 | 1,221 |
+| `bdg2-fox_other.rl` | 0.69 MB | 46 | 1,102 |
+| `bdg2-panther.rl` | 0.40 MB | 21 | 504 |
 
-### `federation.rl` (0.30 MB)
+### `federation.rl` (0.35 MB)
 
 This store records how the federation ran, with no client data and no model weights:
 * the 7 clients and the federation they are members of
 * 500 training rounds
 * 507 model versions, with their lineage, and the similarity between clients
 
-* **Source:** derived from the BDG2 client runs (D001).
-* **Licence:** CC BY 4.0, derived from BDG2. The BDG2 variant note above applies here too.
+* **Source:** derived from the BDG2 client runs on the Zenodo v1.0 release (D001); the
+  Federation node records the source, licence and data variant.
+* **Licence:** CC BY 4.0, derived from BDG2 v1.0 (Zenodo).
 * **Build:** `barid stores build federation`.
 
 ### `lbnl-ahu.rl` (0.21 MB)
