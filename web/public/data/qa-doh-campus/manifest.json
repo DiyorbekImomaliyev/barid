@@ -15,8 +15,8 @@
     "relate": "1.2.0"
   },
   "counts": {
-    "nodes": 706,
-    "relationships": 1628,
+    "nodes": 875,
+    "relationships": 2138,
     "labels": {
       "AHU": 7,
       "Building": 4,
@@ -26,10 +26,15 @@
       "ETS": 4,
       "Event": 28,
       "FCU": 6,
+      "Fault": 153,
       "Floor": 9,
+      "Intervention": 1,
       "Meter": 10,
+      "OperatingSchedule": 8,
+      "Outcome": 1,
       "Point": 110,
       "Room": 82,
+      "Rule": 6,
       "Site": 1,
       "ThermalStorage": 1,
       "VAV": 26,
@@ -38,21 +43,28 @@
     },
     "types": {
       "AFFECTS": 28,
+      "APPLIED_TO": 2,
       "BUFFERS": 1,
       "CHW_SUPPLIES": 13,
+      "DETECTED_BY": 153,
       "FEEDS": 26,
+      "FOLLOWS_SCHEDULE": 13,
       "HAS_DAY": 150,
       "HAS_FLOOR": 9,
+      "HAS_OPERATING_SCHEDULE": 8,
       "HAS_ROOM": 82,
       "HAS_ZONE": 32,
       "LOCATED_AT": 4,
       "METERS": 10,
       "NEAREST_STATION": 1,
+      "ON": 153,
       "POINT_OF": 110,
       "SCHEDULED_IN": 1122,
       "SERVES": 32,
       "SERVES_BUILDING": 4,
-      "SUPPLIES_ETS": 4
+      "SUPPLIES_ETS": 4,
+      "SYMPTOM_IN": 180,
+      "VERIFIED_BY": 1
     }
   },
   "store_counts": {
@@ -65,10 +77,15 @@
       "ETS": 4,
       "Event": 28,
       "FCU": 6,
+      "Fault": 153,
       "Floor": 9,
+      "Intervention": 1,
       "Meter": 10,
+      "OperatingSchedule": 8,
+      "Outcome": 1,
       "Point": 110,
       "Room": 82,
+      "Rule": 6,
       "Site": 1,
       "ThermalStorage": 1,
       "VAV": 26,
@@ -77,26 +94,33 @@
     },
     "types": {
       "AFFECTS": 28,
+      "APPLIED_TO": 2,
       "BUFFERS": 1,
       "CHW_SUPPLIES": 13,
+      "DETECTED_BY": 153,
       "FEEDS": 26,
+      "FOLLOWS_SCHEDULE": 13,
       "HAS_DAY": 3655,
       "HAS_FLOOR": 9,
+      "HAS_OPERATING_SCHEDULE": 8,
       "HAS_ROOM": 82,
       "HAS_ZONE": 32,
       "LOCATED_AT": 4,
       "METERS": 10,
       "NEAREST_STATION": 1,
+      "ON": 153,
       "POINT_OF": 110,
       "SCHEDULED_IN": 1122,
       "SERVES": 32,
       "SERVES_BUILDING": 4,
-      "SUPPLIES_ETS": 4
+      "SUPPLIES_ETS": 4,
+      "SYMPTOM_IN": 180,
+      "VERIFIED_BY": 1
     }
   },
   "subset": {
     "core": {
-      "exported": 446,
+      "exported": 615,
       "budget": 3000
     },
     "points": {
@@ -119,8 +143,10 @@
       "last_day"
     ],
     "datetimes": [
+      "detected_at",
       "end",
-      "start"
+      "first_seen",
+      "last_seen"
     ],
     "durations": [],
     "local_datetimes": [],
@@ -129,24 +155,52 @@
       "location"
     ],
     "times": [],
+    "mixed_temporals": [
+      "start"
+    ],
     "floats": [
+      "active_minutes",
+      "actual_kwh",
       "area_m2",
+      "baseline_kwh",
       "capacity_kwh_th",
       "capacity_tr",
       "capacity_tr_h",
+      "ci_high",
+      "ci_low",
+      "confidence",
       "contracted_tr",
       "cooling_capacity_kw",
+      "cv_rmse",
       "design_delta_t_c",
       "design_flow_m3_s",
       "design_supply_c",
       "floor_area_m2",
+      "fsu",
+      "fsu_68",
+      "grid_kgco2_per_kwh",
       "kwh",
       "lat",
       "lon",
+      "magnitude",
       "max_rate_kw_th",
       "net_area_m2",
+      "nmbe",
+      "param_standby_setpoint_c",
+      "peak",
       "peak_kwh",
+      "plant_kw_per_tr",
+      "r2",
+      "rho",
+      "saved_kwh",
+      "saved_kwh_elec",
+      "saved_pct",
+      "saved_qar",
+      "saved_tco2",
       "setpoint_c",
+      "severity",
+      "tariff_qar_per_kwh",
+      "true_saved_kwh",
       "unoccupied_setpoint_c"
     ]
   },
@@ -167,5 +221,5 @@
     "catalog": "catalog.json",
     "series": "series.json"
   },
-  "digest": "sha256:7da03a9c5ab7b813323d9fb49bdce59d53e9658806b49cda6d231215e7304072"
+  "digest": "sha256:f01a06c6d9812aab67196734cf60c46e6d75445524c93179fc0a18e72b4b30bf"
 }

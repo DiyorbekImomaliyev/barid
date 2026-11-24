@@ -41,11 +41,17 @@ RETURN COUNT { MATCH (:Building) } AS buildings,
   savings: query({
     id: "verified_savings",
     title: "Verified savings",
-    description: "Outcomes that measured an approved intervention against its baseline, summed.",
+    description:
+      "Outcomes whose interval excludes zero, summed as the electricity they avoid: thermal (kWh_th) and electrical (kWh) savings do not add, their plant-electricity equivalents do.",
     statement: `
 MATCH (:Intervention)-[:VERIFIED_BY]->(o:Outcome)
-RETURN count(o) AS outcomes, sum(o.saved_kwh) AS kwh, sum(o.saved_qar) AS qar, sum(o.saved_tco2) AS tco2
+WHERE o.verdict IN $verdicts
+RETURN count(o) AS outcomes, count(CASE WHEN o.verdict = 'verified' THEN 1 END) AS compliant,
+       sum(o.saved_kwh_elec) AS kwh_elec, sum(o.saved_tco2) AS tco2, sum(o.saved_qar) AS qar,
+       collect(DISTINCT o.unit) AS units
 LIMIT 1`,
+    params: { verdicts: "Verdicts counted as a saving" },
+    defaults: { verdicts: ["verified", "verified_not_g14_compliant"] },
   }),
 
   sitePlan: query({
@@ -164,8 +170,8 @@ MATCH (f:Fault)
 OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
 OPTIONAL MATCH (f)-[:ON]->(e)
 RETURN f.id AS id, f.code AS code, f.note AS note, f.severity AS severity, f.status AS status,
-       f.detected_at.epochMillis AS detected_ms, f.valid_from.epochMillis AS valid_ms,
-       f.resolved_at.epochMillis AS resolved_ms,
+       f.detected_at.epochMillis AS detected_ms, coalesce(f.valid_from, f.first_seen).epochMillis AS valid_ms,
+       f.resolved_at.epochMillis AS resolved_ms, f.last_seen.epochMillis AS last_seen_ms,
        r.id AS rule_id, r.title AS rule, r.source AS rule_source,
        e.id AS equipment, coalesce(e.name, e.id) AS equipment_name, labels(e)[0] AS equipment_label,
        COLLECT { MATCH (f)-[:SYMPTOM_IN]->(z:Zone) RETURN {id: z.id, name: coalesce(z.name, z.id)} } AS zones,
@@ -204,10 +210,11 @@ RETURN j.id AS id, j.claim AS claim, j.model AS model, j.confidence AS confidenc
        COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, name: coalesce(x.name, x.code, x.id), label: labels(x)[0]} } AS about,
        COLLECT { MATCH (j)-[:EVIDENCED_BY]->(q:QueryRun) RETURN {id: q.id, query_id: q.query_id, rows: q.rows, ran_at: toString(q.ran_at)} } AS evidence,
        CASE WHEN i IS NULL THEN NULL ELSE {id: i.id, action: i.action, status: i.status, approved_by: i.approved_by,
-         applied_on: toString(i.applied_on)} END AS intervention,
+         applied_on: toString(coalesce(i.applied_on, i.start))} END AS intervention,
        COLLECT { MATCH (i)-[:APPLIED_TO]->(t) RETURN coalesce(t.name, t.id) } AS applied_to,
-       CASE WHEN o IS NULL THEN NULL ELSE {id: o.id, saved_kwh: o.saved_kwh, saved_kwh_lo: o.saved_kwh_lo,
-         saved_kwh_hi: o.saved_kwh_hi, confidence: o.confidence, verdict: o.verdict} END AS outcome
+       CASE WHEN o IS NULL THEN NULL ELSE {id: o.id, unit: o.unit, saved_kwh: o.saved_kwh, ci_low: o.ci_low,
+         ci_high: o.ci_high, confidence: o.confidence, saved_kwh_elec: o.saved_kwh_elec, verdict: o.verdict,
+         verdict_reason: o.verdict_reason} END AS outcome
 ORDER BY j.created_at DESC, j.id LIMIT $limit`,
     params: { limit: "Maximum judgments" },
     defaults: { limit: 200 },
@@ -216,19 +223,28 @@ ORDER BY j.created_at DESC, j.id LIMIT $limit`,
   outcomes: query({
     id: "outcomes",
     title: "Measured outcomes",
-    description: "Verified interventions with the M&V method, periods, fit metrics and savings.",
+    description:
+      "Measured interventions with the verdict, the saving in the meter's own unit, its restatement as plant electricity, CO2 and money, and the baseline's Guideline 14 fitness.",
     statement: `
 MATCH (i:Intervention)-[:VERIFIED_BY]->(o:Outcome)
 OPTIONAL MATCH (j:Judgment)-[:RECOMMENDS]->(i)
-RETURN o.id AS id, o.saved_kwh AS saved_kwh, o.saved_kwh_lo AS saved_kwh_lo, o.saved_kwh_hi AS saved_kwh_hi,
-       o.confidence AS confidence, o.saved_qar AS saved_qar, o.saved_tco2 AS saved_tco2,
-       o.tariff_qar_per_kwh AS tariff, o.kgco2_per_kwh AS emission_factor, o.method AS method,
-       o.cv_rmse_pct AS cv_rmse_pct, o.nmbe_pct AS nmbe_pct, o.verdict AS verdict, o.meter AS meter,
+RETURN o.id AS id, o.verdict AS verdict, o.verdict_reason AS verdict_reason, o.simulated AS simulated,
+       o.meter AS meter, o.meter_kind AS meter_kind, o.unit AS unit,
+       o.saved_kwh AS saved_kwh, o.saved_pct AS saved_pct, o.baseline_kwh AS baseline_kwh, o.actual_kwh AS actual_kwh,
+       o.ci_low AS ci_low, o.ci_high AS ci_high, o.confidence AS confidence,
+       o.plant_kw_per_tr AS plant_kw_per_tr, o.saved_kwh_elec AS saved_kwh_elec,
+       o.grid_kgco2_per_kwh AS grid_kgco2_per_kwh, o.saved_tco2 AS saved_tco2,
+       o.tariff_qar_per_kwh AS tariff_qar_per_kwh, o.saved_qar AS saved_qar, o.impact_assumptions AS impact_assumptions,
+       o.method AS method, o.selected_baseline AS selected_baseline,
+       o.cv_rmse AS cv_rmse, o.nmbe AS nmbe, o.r2 AS r2, o.baseline_meets_g14 AS baseline_meets_g14,
+       o.fsu_68 AS fsu_68, o.meets_g14_fsu AS meets_g14_fsu,
+       o.true_saved_kwh AS true_saved_kwh, o.true_in_interval AS true_in_interval,
        toString(o.baseline_start) AS baseline_start, toString(o.baseline_end) AS baseline_end,
        toString(o.reporting_start) AS reporting_start, toString(o.reporting_end) AS reporting_end,
-       i.id AS intervention, i.action AS action, toString(i.applied_on) AS applied_on, j.id AS judgment,
+       i.id AS intervention, i.title AS title, i.action AS action, toString(coalesce(i.applied_on, i.start)) AS applied_on,
+       j.id AS judgment,
        COLLECT { MATCH (i)-[:APPLIED_TO]->(t) RETURN coalesce(t.name, t.id) } AS applied_to
-ORDER BY saved_kwh DESC LIMIT $limit`,
+ORDER BY o.saved_kwh_elec DESC LIMIT $limit`,
     params: { limit: "Maximum outcomes" },
     defaults: { limit: 50 },
   }),

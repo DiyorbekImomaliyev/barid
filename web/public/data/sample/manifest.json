@@ -131,11 +131,7 @@
     },
     "dates": [
       "applied_on",
-      "baseline_end",
-      "baseline_start",
-      "day",
-      "reporting_end",
-      "reporting_start"
+      "day"
     ],
     "datetimes": [
       "created_at",
@@ -151,27 +147,37 @@
       "loc"
     ],
     "times": [],
+    "mixed_temporals": [],
     "floats": [
+      "actual_kwh",
       "area_m2",
+      "baseline_kwh",
       "capacity_tr",
       "capacity_tr_h",
+      "ci_high",
+      "ci_low",
       "confidence",
       "contracted_tr",
-      "cv_rmse_pct",
+      "cv_rmse",
       "floor_area_m2",
-      "kgco2_per_kwh",
+      "fsu",
+      "fsu_68",
+      "grid_kgco2_per_kwh",
       "kwh",
       "last_value",
       "mean_temp_c",
-      "nmbe_pct",
+      "nmbe",
+      "r2",
+      "rho",
       "saved_kwh",
-      "saved_kwh_hi",
-      "saved_kwh_lo",
+      "saved_kwh_elec",
+      "saved_pct",
       "saved_qar",
       "saved_tco2",
       "setpoint_c",
       "severity",
-      "tariff_qar_per_kwh"
+      "tariff_qar_per_kwh",
+      "true_saved_kwh"
     ]
   },
   "schema": [
@@ -191,5 +197,5 @@
     "catalog": "catalog.json",
     "series": "series.json"
   },
-  "digest": "sha256:2f45785205f5e4dfda8479268217da9c40a4faa8b8159e5839da901d5f0071b4"
+  "digest": "sha256:5f99d82e8d51cab3af518acfa6b95cd3bb3b161c48177371e0dd5aca0b95f58f"
 }

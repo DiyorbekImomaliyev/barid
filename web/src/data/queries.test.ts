@@ -78,7 +78,8 @@ describe("explorer queries on the sample campus", () => {
     const [judgment] = rows("judgments");
     expect(judgment?.evidence).toHaveLength(2);
     expect((judgment?.intervention as { status: string }).status).toBe("verified");
-    expect((judgment?.outcome as { verdict: string }).verdict).toBe("confirmed");
+    expect((judgment?.outcome as { verdict: string; unit: string }).verdict).toBe("verified");
+    expect((judgment?.outcome as { unit: string }).unit).toBe("kWh");
     expect(rows("outcomes")[0]?.applied_to).toEqual(["Engineering AHU-1"]);
   });
 

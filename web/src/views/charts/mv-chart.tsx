@@ -29,15 +29,18 @@ const TOKENS = {
 
 interface MvChartProps {
   days: MvDay[];
+  /** First day of the reporting period: the rule that splits baseline from reporting. */
   intervention: Date | null;
+  /** The Outcome's energy unit, kWh_th or kWh. */
+  unit: string;
   label: string;
 }
 
 /**
  * Measured against counterfactual: the metered line, the adjusted baseline (dashed) with its
- * uncertainty band, and the day the intervention went in. One axis, kWh per day.
+ * uncertainty band, and the day the intervention went in. One axis, in the meter's own unit per day.
  */
-export default function MvChart({ days, intervention, label }: MvChartProps) {
+export default function MvChart({ days, intervention, unit, label }: MvChartProps) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const c = useColors(TOKENS);
   const build = useMemo(() => {
@@ -45,6 +48,9 @@ export default function MvChart({ days, intervention, label }: MvChartProps) {
     const narrow = width < 560;
     const banded = days.filter((d) => d.lower != null && d.upper != null);
     const last = days.at(-1);
+    // Split the chart only when it shows both periods; a reporting-only series has no divider.
+    const first = days[0]?.date;
+    const split = intervention && first && intervention > first ? intervention : null;
     return () =>
       Plot.plot({
         width,
@@ -55,17 +61,17 @@ export default function MvChart({ days, intervention, label }: MvChartProps) {
         marginBottom: 28,
         style: { background: "transparent", color: c.text, fontFamily: "inherit", fontSize: "11px", overflow: "visible" },
         x: { type: "utc", label: null, ticks: narrow ? 4 : 7 },
-        y: { label: "kWh per day", labelAnchor: "top", labelArrow: "none", nice: true, ticks: 5, tickFormat: (d: number) => compact.format(d) },
+        y: { label: `${unit} per day`, labelAnchor: "top", labelArrow: "none", nice: true, ticks: 5, tickFormat: (d: number) => compact.format(d) },
         marks: [
           Plot.gridY({ stroke: c.grid, strokeOpacity: 1, ticks: 5 }),
           Plot.areaY(banded, { x: "date", y1: "lower", y2: "upper", fill: c.baseline, fillOpacity: 0.16, curve: "monotone-x" }),
           Plot.lineY(days, { x: "date", y: "baseline", stroke: c.baseline, strokeWidth: 1.75, strokeDasharray: "5 4", curve: "monotone-x" }),
           Plot.lineY(days, { x: "date", y: "actual", stroke: c.metered, strokeWidth: 2, curve: "monotone-x" }),
-          ...(intervention
+          ...(split
             ? [
-                Plot.ruleX([intervention], { stroke: c.label, strokeWidth: 1.25, strokeDasharray: "2 3" }),
-                Plot.text([intervention], { x: (d: Date) => d, frameAnchor: "top", dy: -16, dx: -6, textAnchor: "end", text: () => "Baseline period", fill: c.text }),
-                Plot.text([intervention], { x: (d: Date) => d, frameAnchor: "top", dy: -16, dx: 6, textAnchor: "start", text: () => "Reporting period", fill: c.label, fontWeight: 600 }),
+                Plot.ruleX([split], { stroke: c.label, strokeWidth: 1.25, strokeDasharray: "2 3" }),
+                Plot.text([split], { x: (d: Date) => d, frameAnchor: "top", dy: -16, dx: -6, textAnchor: "end", text: () => "Baseline period", fill: c.text }),
+                Plot.text([split], { x: (d: Date) => d, frameAnchor: "top", dy: -16, dx: 6, textAnchor: "start", text: () => "Reporting period", fill: c.label, fontWeight: 600 }),
               ]
             : []),
           ...(last && !narrow
@@ -88,9 +94,9 @@ export default function MvChart({ days, intervention, label }: MvChartProps) {
               title: (d: MvDay) =>
                 [
                   formatDay(d.day),
-                  `Metered   ${formatNumber(d.actual)} kWh`,
-                  `Baseline  ${formatNumber(d.baseline)} kWh`,
-                  `Avoided   ${formatNumber(d.baseline - d.actual)} kWh`,
+                  `Metered   ${formatNumber(d.actual)} ${unit}`,
+                  `Baseline  ${formatNumber(d.baseline)} ${unit}`,
+                  `Avoided   ${formatNumber(d.baseline - d.actual)} ${unit}`,
                   d.lower != null && d.upper != null ? `Band      ${formatNumber(d.lower)} to ${formatNumber(d.upper)}` : "",
                 ]
                   .filter(Boolean)
@@ -99,7 +105,7 @@ export default function MvChart({ days, intervention, label }: MvChartProps) {
           ),
         ],
       });
-  }, [width, days, intervention, c]);
+  }, [width, days, intervention, unit, c]);
   usePlot(ref, build);
   return <div ref={ref} role="img" aria-label={label} className="min-h-[260px] w-full" />;
 }

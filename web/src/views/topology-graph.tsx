@@ -234,7 +234,20 @@ export default function TopologyGraph({ layout, faults, selected, highlight, sou
     });
     if (highlight?.size) {
       const lit = instance.nodes().filter((n) => highlight.has(n.id()));
-      if (lit.length) instance.animate({ fit: { eles: lit, padding: 48 } }, { duration: 300 });
+      if (lit.length) {
+        const box = lit.boundingBox();
+        const fits = Math.min((instance.width() - 96) / box.w, (instance.height() - 96) / box.h) >= LEGIBLE_ZOOM;
+        const sourceNode = source ? lit.filter((n) => n.id() === source) : instance.collection();
+        const anchor = (sourceNode.nonempty() ? sourceNode : lit).boundingBox();
+        if (fits) instance.animate({ fit: { eles: lit, padding: 48 } }, { duration: 300 });
+        else {
+          // Too wide to read whole (a phone): start at the source, downstream running off to the right.
+          instance.animate(
+            { zoom: LEGIBLE_ZOOM, pan: { x: PADDING - anchor.x1 * LEGIBLE_ZOOM, y: instance.height() / 2 - ((anchor.y1 + anchor.y2) / 2) * LEGIBLE_ZOOM } },
+            { duration: 300 },
+          );
+        }
+      }
     } else if (selected) {
       const node = instance.getElementById(selected);
       if (node.nonempty()) {

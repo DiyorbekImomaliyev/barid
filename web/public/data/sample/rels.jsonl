@@ -323,4 +323,4 @@
 {"props":{},"s":"SMP-F-002","t":"SMP-B2-Z6","type":"SYMPTOM_IN"}
 {"props":{},"s":"SMP-F-003","t":"SMP-B1-Z2","type":"SYMPTOM_IN"}
 {"props":{},"s":"SMP-F-004","t":"SMP-B3-Z1","type":"SYMPTOM_IN"}
-{"props":{},"s":"SMP-I-001","t":"SMP-O-001","type":"VERIFIED_BY"}
+{"props":{},"s":"SMP-I-001","t":"SMP-I-001-outcome","type":"VERIFIED_BY"}

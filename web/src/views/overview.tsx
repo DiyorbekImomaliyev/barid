@@ -52,7 +52,7 @@ function useEnergyKind(): { kind: string; label: string; params: Record<string, 
 
 function Kpis() {
   const overview = useCypher(Q.overview.statement, Q.overview.defaults);
-  const savings = useCypher(Q.savings.statement);
+  const savings = useCypher(Q.savings.statement, Q.savings.defaults);
   const faults = useCypher(Q.faults.statement, Q.faults.defaults);
   const energy = useEnergyKind();
   const plan = useCypher(Q.sitePlan.statement, energy.params);
@@ -60,6 +60,7 @@ function Kpis() {
   const row = overview.result?.rows[0];
   const saved = savings.result?.rows[0];
   const verified = (num(saved?.outcomes) ?? 0) > 0;
+  const compliant = verified && num(saved?.compliant) === num(saved?.outcomes);
   const open = (faults.result?.rows ?? []).filter((r) => r.status === "open");
   const levels = ["critical", "high", "medium", "low"]
     .map((level) => [level, open.filter((r) => severityLevel(num(r.severity)) === level).length] as const)
@@ -103,12 +104,12 @@ function Kpis() {
       <Stat
         className="col-span-2 md:col-span-1"
         label="Verified savings"
-        value={verified ? formatCompact(num(saved?.kwh)) : "–"}
-        unit={verified ? "kWh" : undefined}
-        tone={verified ? "good" : "default"}
+        value={verified ? formatCompact(num(saved?.kwh_elec)) : "–"}
+        unit={verified ? "kWh elec." : undefined}
+        tone={compliant ? "good" : "default"}
         detail={
           verified
-            ? `${formatNumber(num(saved?.qar))} QAR · ${formatNumber(num(saved?.tco2), 1)} tCO₂ (illustrative)`
+            ? `${formatNumber(num(saved?.tco2), 1)} tCO₂ · ${compliant ? `${formatNumber(num(saved?.qar))} QAR, illustrative` : "not G14-compliant"}`
             : "No verified outcome yet"
         }
         loading={savings.loading}

@@ -12,7 +12,7 @@ import {
   Search,
   Wrench,
 } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { EntityLink } from "@/components/entity";
@@ -24,12 +24,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
+import { VerdictBadge } from "@/components/verdict";
 import { ViewHeader } from "@/components/view-header";
 import { useCypher } from "@/data/hooks";
 import { EXPLORER_QUERIES, Q } from "@/data/queries";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatDay, formatNumber, pluralise } from "@/lib/format";
 import { consoleHref, faultHref, topologyHref } from "@/lib/links";
+import { energyUnit } from "@/lib/outcome";
 import { entities, map, maps, num, str, strings, type WireMap } from "@/lib/rows";
 import type { Row } from "@/relate/types";
 
@@ -100,11 +102,7 @@ export default function Faults() {
               ))}
             </div>
           ) : shown.length ? (
-            <ul className="border-t border-border" aria-label="Faults">
-              {shown.map((r) => (
-                <FaultRow key={str(r.id)} row={r} selected={str(r.id) === selectedId} onSelect={(id) => set({ fault: id })} />
-              ))}
-            </ul>
+            <FaultList key={filter} rows={shown} selectedId={selectedId} onSelect={(id) => set({ fault: id })} />
           ) : (
             counts.all ? (
               <EmptyState icon={<CircleCheck />} title={filter === "open" ? "No open faults" : "Nothing here"}>
@@ -123,6 +121,34 @@ export default function Faults() {
         </div>
       </div>
       <Ledger />
+    </>
+  );
+}
+
+const PAGE = 40;
+
+/** A long campus history stays usable: one scroll region on desktop, revealed a page at a time. */
+function FaultList({ rows, selectedId, onSelect }: { rows: Row[]; selectedId: string | null; onSelect: (id: string) => void }) {
+  const at = rows.findIndex((r) => str(r.id) === selectedId);
+  const [limit, setLimit] = useState(() => Math.max(PAGE, at + 1));
+  const visible = rows.slice(0, limit);
+  return (
+    <>
+      <ul className="scrollbar-thin border-t border-border lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto" aria-label="Faults">
+        {visible.map((r) => (
+          <FaultRow key={str(r.id)} row={r} selected={str(r.id) === selectedId} onSelect={onSelect} />
+        ))}
+      </ul>
+      {rows.length > visible.length ? (
+        <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-fg-3">
+          <span className="tabular">
+            Showing {formatNumber(visible.length)} of {formatNumber(rows.length)}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => setLimit((n) => n + PAGE)}>
+            Show {formatNumber(Math.min(PAGE, rows.length - visible.length))} more
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -167,6 +193,7 @@ function FaultDetail({ row }: { row: Row }) {
   const detected = num(row.detected_ms);
   const resolved = num(row.resolved_ms);
   const valid = num(row.valid_ms);
+  const lastSeen = num(row.last_seen_ms);
 
   return (
     <Card>
@@ -217,9 +244,12 @@ function FaultDetail({ row }: { row: Row }) {
           )}
         </Field>
         <Field term="Timeline">
-          <span className="block tabular">Valid from {formatDateTime(valid)}</span>
+          <span className="block tabular">From {formatDateTime(valid)}</span>
           <span className="block tabular text-fg-2">Detected {formatDateTime(detected)}</span>
-          <span className="block tabular text-fg-2">{resolved ? `Resolved ${formatDateTime(resolved)}` : "Still open"}</span>
+          {lastSeen != null ? <span className="block tabular text-fg-2">Last seen {formatDateTime(lastSeen)}</span> : null}
+          <span className="block tabular text-fg-2">
+            {resolved ? `Resolved ${formatDateTime(resolved)}` : str(row.status) === "resolved" ? "Resolved" : "Still open"}
+          </span>
         </Field>
       </dl>
 
@@ -421,20 +451,25 @@ function EvidenceItem({ run, fault, entity }: { run: WireMap; fault: string | un
 }
 
 function OutcomeSummary({ outcome }: { outcome: WireMap }) {
-  const kwh = num(outcome.saved_kwh);
-  const lo = num(outcome.saved_kwh_lo);
-  const hi = num(outcome.saved_kwh_hi);
+  const unit = energyUnit(str(outcome.unit));
+  const lo = num(outcome.ci_low);
+  const hi = num(outcome.ci_high);
   const confidence = num(outcome.confidence);
+  const elec = num(outcome.saved_kwh_elec);
   return (
     <>
       <p className="text-sm text-fg">
-        <span className="text-xl font-semibold text-good-text tabular">{formatNumber(kwh)}</span> kWh avoided
+        <span className="text-xl font-semibold text-fg tabular">{formatNumber(num(outcome.saved_kwh))}</span> {unit} avoided
       </p>
       {lo != null && hi != null ? (
         <p className="mt-0.5 text-xs text-fg-3 tabular">
-          {formatNumber(lo)} to {formatNumber(hi)} kWh at {confidence == null ? "stated" : `${formatNumber(confidence * 100)} %`} confidence
+          {formatNumber(lo)} to {formatNumber(hi)} {unit} at {confidence == null ? "the stated" : `${formatNumber(confidence * 100)} %`} confidence
         </p>
       ) : null}
+      {elec != null && unit !== "kWh" ? (
+        <p className="mt-0.5 text-xs text-fg-3 tabular">{formatNumber(elec)} kWh of plant electricity</p>
+      ) : null}
+      {str(outcome.verdict_reason) ? <p className="mt-2 text-xs text-fg-2">{str(outcome.verdict_reason)}</p> : null}
       <Link to="/savings" className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-accent-text hover:underline">
         Baseline, method and the metered data <ArrowRight className="size-3" />
       </Link>
@@ -491,10 +526,4 @@ function StatusBadge({ status }: { status: string | null }) {
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </Badge>
   );
-}
-
-function VerdictBadge({ verdict }: { verdict: string | null }) {
-  if (!verdict) return null;
-  const tone = verdict === "confirmed" ? "good" : verdict === "refuted" ? "critical" : "warning";
-  return <Badge tone={tone}>{verdict.charAt(0).toUpperCase() + verdict.slice(1)}</Badge>;
 }
