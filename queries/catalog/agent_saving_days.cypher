@@ -20,6 +20,7 @@
 //   weekend_dows: ISO weekdays of the building's weekend.
 //   window: First and last local day of the fault.
 //   days: Day profiles [{day, dow, day_type, season, kwh, inside}].
+//   simulated: True when the site's data is simulated.
 // ---
 MATCH (f:Fault {id: $fault})-[:ON]->(eq)
 MATCH (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)-[:LOCATED_AT]->(s:Site)
@@ -39,5 +40,6 @@ RETURN f.id AS fault,
          RETURN {day: toString(d.day), dow: d.dow, day_type: d.day_type, season: d.season, kwh: d.kwh,
                  inside: d.day >= first AND d.day <= last}
          ORDER BY d.day
-       } AS days
+       } AS days,
+       coalesce(s.simulated, false) AS simulated
 LIMIT 1

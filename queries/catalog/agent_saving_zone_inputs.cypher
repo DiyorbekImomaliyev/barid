@@ -12,6 +12,7 @@
 // returns:
 //   fault: Fault id.
 //   rule: Rule id.
+//   hours: Hours the fault was active.
 //   zone: Zone id.
 //   zone_area_m2: Zone floor area in m2.
 //   unscheduled_area_m2: Floor area of the zone's teaching rooms with no class in the timetable.
@@ -23,15 +24,17 @@
 //   window_end: Last local day of the 365-day window.
 //   days: Days of data in the window.
 //   building_kwh: Chilled-water energy of the building over the window, kWh thermal.
+//   simulated: True when the site's data is simulated.
 // ---
-MATCH (f:Fault {id: $fault})-[:ON]->(z:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)
+MATCH (f:Fault {id: $fault})-[:ON]->(z:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)-[:LOCATED_AT]->(s:Site)
 MATCH (b)<-[:METERS]-(m:Meter {kind: 'chilledwater'})
-WITH f, z, b, m, date(f.last_seen) AS window_end
+WITH f, z, b, s, m, date(f.last_seen) AS window_end
 OPTIONAL MATCH (m)-[:HAS_DAY]->(d:DayProfile)
 WHERE d.day <= window_end AND d.day > window_end - duration({days: 365})
-WITH f, z, b, m, window_end, count(d) AS days, sum(d.kwh) AS building_kwh
+WITH f, z, b, s, m, window_end, count(d) AS days, sum(d.kwh) AS building_kwh
 RETURN f.id AS fault,
        f.rule_id AS rule,
+       f.active_minutes / 60.0 AS hours,
        z.id AS zone,
        z.area_m2 AS zone_area_m2,
        reduce(total = 0.0, r IN COLLECT {
@@ -47,5 +50,6 @@ RETURN f.id AS fault,
        m.id AS meter,
        toString(window_end) AS window_end,
        days,
-       building_kwh
+       building_kwh,
+       coalesce(s.simulated, false) AS simulated
 LIMIT 1
