@@ -22,7 +22,7 @@ from barid.twin.layout import USES, Layout
 from barid.twin.scenario import CampusScenario, DayType, Window, ZoneSpec
 from barid.twin.timetable import Course, DayInfo, iso_dow
 
-__all__ = ["HOURS", "Occupancy", "build_occupancy", "hour_coverage", "hours_on"]
+__all__ = ["HOURS", "DrawBlock", "Occupancy", "build_occupancy", "draw_blocks", "hour_coverage", "hours_on"]
 
 FloatArray = npt.NDArray[np.float64]
 BoolArray = npt.NDArray[np.bool_]
@@ -81,12 +81,31 @@ def _day_type_matrix(
     return np.vstack(rows)
 
 
+DrawBlock = tuple[IntArray, np.random.Generator]
+
+
+def draw_blocks(campus: CampusScenario, days: Sequence[DayInfo], rng: np.random.Generator) -> list[DrawBlock]:
+    """The days each random generator draws for: the design period from ``rng``, each later year
+    from its own ``(seed, year)`` generator.
+
+    Every generator draws its days in order, so a longer period appends draws to new
+    generators and leaves those of the design period exactly as they were.
+    """
+    index = np.arange(len(days))
+    design = np.array([d.day <= campus.design_end for d in days], dtype=bool)
+    blocks: list[DrawBlock] = [(index[design], rng)]
+    for year in sorted({d.day.year for d in days if d.day > campus.design_end}):
+        later = np.array([d.day > campus.design_end and d.day.year == year for d in days], dtype=bool)
+        blocks.append((index[later], np.random.default_rng([campus.seed, year])))
+    return blocks
+
+
 def _teaching_people(
     campus: CampusScenario,
     layout: Layout,
     days: Sequence[DayInfo],
     courses: Sequence[Course],
-    rng: np.random.Generator,
+    blocks: Sequence[DrawBlock],
 ) -> FloatArray:
     """People in timetabled rooms, summed per zone: (days, 24, zones)."""
     room_zone = {
@@ -112,11 +131,13 @@ def _teaching_people(
                 base[(regime, summer, dow)] = grid
     low, high = campus.timetable.attendance
     out = np.zeros((len(days), HOURS, layout.n_zones))
-    for d, info in enumerate(days):
-        if not info.teaching:
-            continue
-        grid = base[(info.regime, info.term_kind == "summer", iso_dow(info.day))]
-        out[d] = grid * rng.uniform(low, high, size=layout.n_zones)
+    for selection, rng in blocks:
+        for d in selection:
+            info = days[d]
+            if not info.teaching:
+                continue
+            grid = base[(info.regime, info.term_kind == "summer", iso_dow(info.day))]
+            out[d] = grid * rng.uniform(low, high, size=layout.n_zones)
     return out
 
 
@@ -129,7 +150,10 @@ def build_occupancy(
     *,
     rng: np.random.Generator,
 ) -> Occupancy:
-    """People per zone and the nominal BMS schedule for every hour of ``index``."""
+    """People per zone and the nominal BMS schedule for every hour of ``index``.
+
+    ``rng`` draws the design period's randomness (see :func:`draw_blocks`).
+    """
     if len(index) != len(days) * HOURS:
         msg = f"index has {len(index)} hours, expected {len(days) * HOURS} for {len(days)} days"
         raise ValueError(msg)
@@ -137,6 +161,7 @@ def build_occupancy(
     on = np.zeros((n_days, HOURS, layout.n_zones), dtype=bool)
     presence = np.zeros((n_days, HOURS, layout.n_zones))
     zones = {z.id: z for b in campus.buildings for _, z in b.zones()}
+    blocks = draw_blocks(campus, days, rng)
     for z, zone_id in enumerate(layout.zone_ids):
         schedule = layout.zone_schedule[z]
         on[:, :, z] = _day_type_matrix(campus, days, schedule, 0) >= 0.5
@@ -145,9 +170,11 @@ def build_occupancy(
         people = sum(USES[room.use].presence * room.capacity for room in zone.rooms)
         break_scale = BREAK_PRESENCE.get(_dominant_use(zone), 1.0)
         term_scale = np.array([break_scale if d.day_type == "break" else 1.0 for d in days])
-        daily = np.clip(rng.normal(1.0, 0.08, size=n_days), 0.6, 1.3)
+        daily = np.empty(n_days)
+        for selection, generator in blocks:
+            daily[selection] = np.clip(generator.normal(1.0, 0.08, size=len(selection)), 0.6, 1.3)
         presence[:, :, z] = open_hours * (people * term_scale * daily)[:, None]
-    teaching = _teaching_people(campus, layout, days, courses, rng)
+    teaching = _teaching_people(campus, layout, days, courses, blocks)
     total = presence + teaching
     return Occupancy(
         index=index,

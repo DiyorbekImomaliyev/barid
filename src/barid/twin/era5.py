@@ -16,7 +16,8 @@ mutually consistent.
 from __future__ import annotations
 
 import datetime as dt
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -30,10 +31,13 @@ from barid.features.psychro import (
 )
 from barid.features.psychro import wet_bulb_c as _wet_bulb
 
-__all__ = ["ERA5_FILE", "Weather", "load_weather", "weather_from_frame"]
+__all__ = ["ERA5_FILES", "Weather", "load_weather", "weather_from_frame"]
 
-ERA5_FILE = "D005_doha_weather/doha_hourly_era5_2023_2025.csv"
-"""Path of the Open-Meteo ERA5 extract below ``data/raw``."""
+ERA5_FILES = (
+    "D005_doha_weather/doha_hourly_era5_2023_2025.csv",
+    "D005_doha_weather/doha_hourly_era5_2026.csv",
+)
+"""Paths of the Open-Meteo ERA5 extracts below ``data/raw``, oldest first."""
 
 FloatArray = npt.NDArray[np.float64]
 
@@ -57,6 +61,12 @@ class Weather:
     """Moist-air enthalpy, kJ/kg dry air."""
     t_wb: FloatArray
     """Thermodynamic wet-bulb temperature, degC."""
+
+    def until(self, horizon: dt.date) -> Weather:
+        """The drivers through the end of local day ``horizon``: what a run ending there reads."""
+        hours = int((self.index.date <= horizon).sum())
+        changes = {f.name: getattr(self, f.name)[:hours] for f in fields(self) if f.name != "index"}
+        return replace(self, index=self.index[:hours], **changes)
 
     def frame(self) -> pd.DataFrame:
         """The drivers as a frame (what ``weather.parquet`` stores)."""
@@ -98,10 +108,19 @@ def weather_from_frame(
     )
 
 
-def load_weather(path: str | Path, start: dt.date, end: dt.date, tz: str = "Asia/Qatar") -> Weather:
-    """Read the ERA5 CSV and return drivers for every local hour of ``start``..``end``."""
-    raw = pd.read_csv(path)
+def load_weather(
+    paths: Sequence[str | Path], start: dt.date, end: dt.date, tz: str = "Asia/Qatar"
+) -> Weather:
+    """Read the ERA5 CSVs and return drivers for every local hour of ``start``..``end``.
+
+    The extracts cover consecutive periods. A local hour needs the UTC samples at both of
+    its ends, so the hours at a file boundary read from both files.
+    """
+    raw = pd.concat([pd.read_csv(path) for path in paths], ignore_index=True)
     raw.index = pd.DatetimeIndex(pd.to_datetime(raw["timestamp_utc"], utc=True))
+    if raw.index.has_duplicates:
+        msg = f"{', '.join(map(str, paths))}: the extracts overlap"
+        raise ValueError(msg)
     index = pd.date_range(
         pd.Timestamp(start, tz=tz), pd.Timestamp(end, tz=tz) + pd.Timedelta(hours=23), freq="h"
     )
@@ -110,7 +129,7 @@ def load_weather(path: str | Path, start: dt.date, end: dt.date, tz: str = "Asia
     needed = hours.union(nxt)
     missing = needed.difference(raw.index)
     if len(missing):
-        msg = f"{path}: weather does not cover {missing.min()} .. {missing.max()}"
+        msg = f"{', '.join(map(str, paths))}: weather does not cover {missing.min()} .. {missing.max()}"
         raise ValueError(msg)
 
     def mid(column: str) -> FloatArray:

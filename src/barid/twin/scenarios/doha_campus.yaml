@@ -15,7 +15,15 @@
 id: qa-doh-campus
 version: 1
 seed: 20241
+# The simulated horizon. Two stores are cut from the one run: qa-doh-campus-2025, the campus
+# as it stood on 2025-12-31 (what the recorded agent sessions judged), and qa-doh-campus,
+# which carries on to 2026-10-31 with intervention I2. Equipment is sized over the design
+# period, and its days draw their randomness from the seed alone; later days draw from a
+# (seed, year) stream, so extending the horizon never changes a value of 2024-2025.
 period:
+  start: 2024-01-01
+  end: 2026-10-31
+design_period:
   start: 2024-01-01
   end: 2025-12-31
 
@@ -79,6 +87,14 @@ schedules:
     break: [["07:00", "17:00"]]
     ramadan: [["09:00", "14:00"]]
     saturday: []
+  # Intervention I2 (from 2026-01-04): the teaching schedule without its break-day block. The
+  # AHUs that follow it stay off on break days and their zones float, as on weekends; the
+  # campus has no room bookings that could call them on.
+  teaching_break_standby:
+    term: [["06:00", "20:30"]]
+    break: []
+    ramadan: [["09:00", "14:00"]]
+    saturday: []
   always:
     term: [["00:00", "24:00"]]
     break: [["00:00", "24:00"]]
@@ -98,9 +114,15 @@ academic_terms:
   - {id: TERM-2025-SPRING, name: Spring 2025, start: 2025-01-12, end: 2025-05-22, kind: regular}
   - {id: TERM-2025-SUMMER, name: Summer 2025, start: 2025-06-01, end: 2025-07-24, kind: summer}
   - {id: TERM-2025-FALL, name: Fall 2025, start: 2025-08-24, end: 2025-12-18, kind: regular}
+  - {id: TERM-2026-SPRING, name: Spring 2026, start: 2026-01-11, end: 2026-05-21, kind: regular}
+  - {id: TERM-2026-SUMMER, name: Summer 2026, start: 2026-05-31, end: 2026-07-23, kind: summer}
+  - {id: TERM-2026-FALL, name: Fall 2026, start: 2026-08-23, end: 2026-12-17, kind: regular}
 
 # Campus closures around each Eid, as day offsets from the first day of Eid (inclusive).
-# Every Qatar public holiday is also a closure day.
+# Every Qatar public holiday is also a closure day. Eid dates are those of
+# barid.features.calendar: announced Qatari dates where it has them (every Eid of 2024-2025,
+# Ramadan and Eid al-Fitr 2026), else Umm al-Qura. Eid al-Adha 1447 (27 May 2026) is the
+# computed Umm al-Qura date, not a confirmed announcement.
 eid_closure_offsets:
   eid_al_fitr: [-2, 5]
   eid_al_adha: [-1, 4]
@@ -468,11 +490,13 @@ scenarios:
     params: {schedule: [["06:30", "15:30"]]}
     evidence: Equipment runs 06:30-15:30 on Ramadan workdays; Ramadan 2024 ran 08:30-14:30.
 
-# The operational fix whose effect M&V must verify. The store build writes it as an
-# approved Intervention APPLIED_TO its zones (the twin plays the operator), then M&V
-# records its Outcome; the agent's ledger links its own judgments to it.
+# The operational fixes whose effect M&V must verify. A store build writes each one dated on
+# or before its horizon as an approved Intervention APPLIED_TO what it changes (the twin
+# plays the operator), then M&V records its Outcome; the agent's ledger links its own
+# judgments to it.
 interventions:
   - id: I1
+    kind: zone_standby
     fixes: S1
     title: Put unscheduled classrooms into standby
     action: >
@@ -487,4 +511,28 @@ interventions:
     mv:
       baseline: [2024-01-12, 2025-01-11]
       reporting: [2025-01-12, 2025-12-31]
+      meter: LH-M-CHW
+
+  # The agent's break-day finding (finding 2 of the flagship and s1 sessions), approved as a
+  # work order: it repairs no planted fault, but a weakness of the teaching schedule itself.
+  # The graph shows it as a schedule version: the two AHUs FOLLOWS_SCHEDULE teaching until
+  # 2026-01-03 and teaching_break_standby from 2026-01-04. The baseline is the year after I1.
+  - id: I2
+    kind: schedule_change
+    title: Break-day standby for the Lecture Hall AHUs
+    action: >
+      LH-AHU-1 and LH-AHU-2 no longer run the teaching schedule's flat 07:00-15:00 block on
+      break days: with no classes or bookings they stay off, as on weekends, and their zones
+      float. The Foyer (LH-L0-Z3) keeps a few visitors on break days and floats with them.
+      Term, Ramadan and closed-day hours are unchanged.
+    building: QA-DOH-LH
+    date: 2026-01-04
+    entities:
+      equipment: [LH-AHU-1, LH-AHU-2]
+      zones: [LH-L0-Z1, LH-L0-Z2, LH-L0-Z3, LH-L0-Z4, LH-L1-Z1, LH-L1-Z2, LH-L1-Z3, LH-L1-Z4, LH-L1-Z6]
+      meters: [LH-M-CHW]
+    params: {schedule: teaching_break_standby, replaces: teaching}
+    mv:
+      baseline: [2025-01-12, 2026-01-03]
+      reporting: [2026-01-04, 2026-10-31]
       meter: LH-M-CHW

@@ -207,7 +207,8 @@ def _signatures(result: SimulationResult) -> dict[str, dict[str, float]]:
 
 
 def ground_truth(result: SimulationResult) -> dict[str, Any]:
-    """Exact energy impact of every planted scenario and of the intervention (simulated)."""
+    """Exact energy impact of every planted scenario, and of each intervention over its M&V
+    reporting window, the window M&V counts its saving over (simulated)."""
     campus, layout = result.campus, result.layout
     signatures = _signatures(result)
     scenarios: list[dict[str, Any]] = []
@@ -231,7 +232,8 @@ def ground_truth(result: SimulationResult) -> dict[str, Any]:
     for fix in campus.interventions:
         b = layout.building_ids.index(fix.building)
         alt = result.counterfactuals[fix.id]
-        mask = window_hours(result, fix.date, campus.end)
+        first, last = fix.reporting
+        mask = window_hours(result, first, last)
         monthly = (
             pd.DataFrame(
                 {"actual": result.actual.building_chw_w[:, b], "counterfactual": alt.building_chw_w[:, b]},
@@ -246,11 +248,17 @@ def ground_truth(result: SimulationResult) -> dict[str, Any]:
         interventions.append(
             {
                 "id": fix.id,
+                "kind": fix.kind,
                 "fixes": fix.fixes,
                 "building": fix.building,
                 "date": fix.date.isoformat(),
                 "meter": fix.mv.get("meter"),
-                "counterfactual": f"{fix.fixes} carries on to {campus.end.isoformat()}",
+                "reporting": [first.isoformat(), last.isoformat()],
+                "counterfactual": (
+                    f"{fix.fixes} carries on to {campus.end.isoformat()}"
+                    if fix.fixes
+                    else f"{fix.id} withheld: the campus carries on as before {fix.date.isoformat()}"
+                ),
                 "savings": {k: -v for k, v in saved.items()},
                 "monthly_chw_savings_kwh_th": {
                     stamp.strftime("%Y-%m"): round(float(row.counterfactual - row.actual), 1)

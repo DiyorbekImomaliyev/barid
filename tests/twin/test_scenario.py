@@ -25,8 +25,9 @@ def test_campus_is_fictional_and_complete(campus: CampusScenario) -> None:
     assert campus.id == "qa-doh-campus"
     assert [b.code for b in campus.buildings] == ["LH", "LIB", "ENG", "ADM"]
     assert {s.id for s in campus.scenarios} == SCENARIO_IDS
-    assert [i.id for i in campus.interventions] == ["I1"]
-    assert (campus.start, campus.end) == (dt.date(2024, 1, 1), dt.date(2025, 12, 31))
+    assert [i.id for i in campus.interventions] == ["I1", "I2"]
+    assert (campus.start, campus.end) == (dt.date(2024, 1, 1), dt.date(2026, 10, 31))
+    assert campus.design_end == dt.date(2025, 12, 31)
 
 
 def test_every_scenario_entity_exists_and_window_is_inside_the_period(campus: CampusScenario) -> None:
@@ -39,9 +40,45 @@ def test_every_scenario_entity_exists_and_window_is_inside_the_period(campus: Ca
 
 def test_intervention_follows_the_fault_it_fixes(campus: CampusScenario) -> None:
     fix = campus.interventions[0]
+    assert fix.fixes is not None
     fault = campus.scenario(fix.fixes)
     assert fix.date == fault.end + dt.timedelta(days=1)
     assert set(fix.entities["zones"]) == set(fault.entities["zones"])
+
+
+def test_schedule_change_names_a_schedule_and_every_zone_its_units_serve(campus: CampusScenario) -> None:
+    fix = campus.interventions[1]
+    assert (fix.kind, fix.fixes, fix.date) == ("schedule_change", None, dt.date(2026, 1, 4))
+    assert fix.text("schedule") in campus.schedules and fix.text("replaces") in campus.schedules
+    assert fix.reporting == (dt.date(2026, 1, 4), dt.date(2026, 10, 31))
+    assert not campus.schedules[fix.text("schedule")].windows("break")
+
+
+def test_schedule_change_missing_a_served_zone_is_rejected() -> None:
+    raw = _raw()
+    raw["interventions"][1]["entities"]["zones"] = raw["interventions"][1]["entities"]["zones"][1:]
+    with pytest.raises(ValidationError, match="I2"):
+        CampusScenario.model_validate(raw)
+
+
+def test_design_period_must_start_with_the_scenario_period() -> None:
+    raw = _raw()
+    raw["design_period"]["start"] = dt.date(2024, 2, 1)
+    with pytest.raises(ValidationError, match="design"):
+        CampusScenario.model_validate(raw)
+
+
+def test_until_keeps_what_had_happened_by_the_horizon(campus: CampusScenario) -> None:
+    snapshot = campus.until(dt.date(2025, 12, 31))
+    assert (snapshot.start, snapshot.end, snapshot.design_end) == (
+        dt.date(2024, 1, 1),
+        dt.date(2025, 12, 31),
+        dt.date(2025, 12, 31),
+    )
+    assert [i.id for i in snapshot.interventions] == ["I1"]
+    assert max(t.end for t in snapshot.academic_terms) <= dt.date(2026, 1, 10)
+    assert all(t.start <= snapshot.end for t in snapshot.academic_terms)
+    assert campus.until(dt.date(2024, 6, 30)).design_end == dt.date(2024, 6, 30)
 
 
 def test_unknown_entity_is_rejected() -> None:

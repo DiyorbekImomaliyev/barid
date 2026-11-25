@@ -1,6 +1,6 @@
 """Hourly simulation of the QA-DOH campus (simulated data, driven by real Doha weather).
 
-The model is a lumped, zone-level heat balance stepped hourly over 2024-2025, coupled to
+The model is a lumped, zone-level heat balance stepped hourly over the scenario period, coupled to
 AHUs, fan-coil units, one energy transfer station (ETS) per building and a district
 cooling plant with chilled-water storage. It is deliberately simple: the goal is a twin
 whose meters and BMS points respond to weather, the Gulf calendar and occupancy the way a
@@ -47,8 +47,9 @@ Assumptions and sources (every number below is a model input, not a finding)
       fall in the bands of reports/twin/campus_calibration.md.
     * Room air at the setpoint and 50 % RH (ASHRAE 55 summer range) for ventilation loads.
     * Supply air 13 degC, reset to 14.5 degC below 22 degC outdoors (common Gulf VAV design).
-    * Coil capacity 1.15 x the 99.5th-percentile load of a fault-free, unconstrained run,
-      which is how simulation tools autosize.
+    * Coil capacity 1.15 x the 99.5th-percentile load of a fault-free, unconstrained run
+      over the design period (2024-2025), which is how simulation tools autosize: equipment
+      is sized once, so a longer horizon does not resize it.
     * Fans: 1.5 kW per m3/s at design flow (EN 16798-3 class SFP 4), power following
       flow^2.5 with a 35 % VAV minimum; fan coils 0.018 kW per kW of cooling capacity.
     * Secondary pumps: 0.012 kW per kW of building design load, following flow^2.5.
@@ -69,16 +70,22 @@ Assumptions and sources (every number below is a model input, not a finding)
 Outputs are hourly, local time (Asia/Qatar), each value covering ``[t, t + 1 h)``.
 Meters are energies per hour (chilled water in kWh_th, electricity in kWh); points are
 instantaneous values. Counterfactual runs (each planted scenario switched off in turn,
-and the intervention withheld) give the exact energy impact of every scenario, which the
+and each intervention withheld) give the exact energy impact of every scenario, which the
 M&V and diagnostic evaluations use as ground truth.
+
+The run is causal: nothing in an hour depends on a later hour, and sizing and random draws
+are fixed by the design period. :meth:`SimulationResult.until` therefore cuts a shorter
+horizon out of a long run, and that cut is exactly what a run ending there would give.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import zlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import numpy.typing as npt
@@ -90,6 +97,9 @@ from barid.twin.layout import AIR_DENSITY_KG_M3, Layout, build_layout
 from barid.twin.occupancy import HOURS, Occupancy, build_occupancy, hours_on
 from barid.twin.scenario import CampusScenario, Intervention, Scenario
 from barid.twin.timetable import Course, DayInfo, day_calendar, generate_courses
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 __all__ = [
     "Run",
@@ -228,6 +238,41 @@ class SimulationResult:
     def index(self) -> pd.DatetimeIndex:
         return self.weather.index
 
+    def until(self, horizon: dt.date) -> SimulationResult:
+        """The result cut at ``horizon`` (inclusive): the campus as it stood that day.
+
+        Interventions dated after ``horizon`` drop out with their counterfactuals; every
+        remaining array keeps its first hours. Because the run is causal and its sizing and
+        random draws are fixed by the design period, the cut equals a run that ended there.
+        """
+        hours = int(window_hours(self, self.campus.start, horizon).sum())
+        campus = self.campus.until(horizon)
+        kept = {s.id for s in campus.scenarios} | {i.id for i in campus.interventions}
+        return SimulationResult(
+            campus=campus,
+            layout=self.layout,
+            weather=self.weather.until(horizon),
+            days=tuple(d for d in self.days if d.day <= horizon),
+            courses=self.courses,
+            sizing=self.sizing,
+            actual=_head(self.actual, hours),
+            counterfactuals={k: _head(v, hours) for k, v in self.counterfactuals.items() if k in kept},
+            streams={k: v[:hours] for k, v in self.streams.items()},
+            stream_info=self.stream_info,
+        )
+
+
+def _head[D: DataclassInstance](record: D, hours: int) -> D:
+    """A dataclass of hourly arrays (nested ones included) cut to its first ``hours``."""
+    changes: dict[str, Any] = {}
+    for f in dataclasses.fields(record):
+        value = getattr(record, f.name)
+        if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            changes[f.name] = _head(value, hours)
+        elif isinstance(value, np.ndarray | pd.Index):
+            changes[f.name] = value[:hours]
+    return dataclasses.replace(record, **changes)
+
 
 # --------------------------------------------------------------------------- controls
 
@@ -303,13 +348,37 @@ SCHEDULE_KINDS = frozenset({"ahu_after_hours_operation", "ramadan_schedule_not_u
 """Kinds that change when zones run; they are applied before setpoints are set."""
 
 
-def _apply_intervention(i: Intervention, layout: Layout, occ: Occupancy, c: Controls) -> None:
+def _zone_standby(
+    campus: CampusScenario, i: Intervention, layout: Layout, occ: Occupancy, c: Controls
+) -> None:
     when = occ.day_mask(i.date, occ.days[-1].day)
     for z in _zones_of(layout, i.entities["zones"]):
         mask = when & c.on[:, z]
         c.setpoint[mask, z] = float(i.params["standby_setpoint_c"])
         if not i.params.get("outdoor_air", True):
             c.oa[mask, z] = 0.0
+
+
+def _schedule_change(
+    campus: CampusScenario, i: Intervention, layout: Layout, occ: Occupancy, c: Controls
+) -> None:
+    """From ``i.date`` on, the zones of ``i.entities.equipment`` run on the new schedule's hours."""
+    table = campus.schedules[i.text("schedule")]
+    by_type = {d.day_type: hours_on(table.windows(d.day_type)) for d in occ.days}
+    hours = np.concatenate([by_type[d.day_type] for d in occ.days])
+    when = occ.day_mask(i.date, occ.days[-1].day)
+    for z in _zones_of(layout, i.entities["equipment"]):
+        c.on[when, z] = hours[when]
+
+
+InterventionEffect = Callable[[CampusScenario, Intervention, Layout, Occupancy, Controls], None]
+
+INTERVENTION_EFFECTS: dict[str, InterventionEffect] = {
+    "zone_standby": _zone_standby,
+    "schedule_change": _schedule_change,
+}
+"""How each intervention ``kind`` changes the BMS; a schedule change runs with the schedule faults,
+before setpoints follow the on/off state, and a standby after them."""
 
 
 def controls(
@@ -337,17 +406,21 @@ def controls(
     def when(s: Scenario) -> BoolArray:
         return occ.day_mask(s.start, campus.end if s.id in extended else s.end)
 
+    fixes = [i for i in campus.interventions if i.id in active]
     for s in planted:  # schedule faults first: setpoints and outdoor air follow the on/off state
         if s.kind in SCHEDULE_KINDS:
             SCENARIO_EFFECTS[s.kind](s, layout, occ, c, when(s))
+    for i in fixes:
+        if i.kind == "schedule_change":
+            INTERVENTION_EFFECTS[i.kind](campus, i, layout, occ, c)
     c.setpoint[:] = np.where(c.on, campus.setpoints.occupied_c, campus.setpoints.unoccupied_c)
     c.oa[:] = np.where(c.on, layout.zone_oa[None, :], 0.0)
     for s in planted:
         if s.kind not in SCHEDULE_KINDS:
             SCENARIO_EFFECTS[s.kind](s, layout, occ, c, when(s))
-    for i in campus.interventions:
-        if i.id in active:
-            _apply_intervention(i, layout, occ, c)
+    for i in fixes:
+        if i.kind != "schedule_change":
+            INTERVENTION_EFFECTS[i.kind](campus, i, layout, occ, c)
     return c
 
 
@@ -557,10 +630,14 @@ def _plant(
     return production, production / plant_cop(weather.t_wb, plr), socs
 
 
-def size_equipment(layout: Layout, sizing_run: Run) -> Sizing:
-    """Capacities from the unconstrained, fault-free run (1.15 x the 99.5th percentile)."""
-    req = np.where(sizing_run.unit_required_w > 0, sizing_run.unit_required_w, np.nan)
-    sens = np.where(sizing_run.unit_sensible_w > 0, sizing_run.unit_sensible_w, np.nan)
+def size_equipment(layout: Layout, sizing_run: Run, design: BoolArray | None = None) -> Sizing:
+    """Capacities from the unconstrained, fault-free run (1.15 x the 99.5th percentile).
+
+    Only the ``design`` hours count (all hours when omitted): equipment is sized once.
+    """
+    hours = np.ones(len(sizing_run.unit_required_w), dtype=bool) if design is None else design
+    req = np.where(sizing_run.unit_required_w[hours] > 0, sizing_run.unit_required_w[hours], np.nan)
+    sens = np.where(sizing_run.unit_sensible_w[hours] > 0, sizing_run.unit_sensible_w[hours], np.nan)
     capacity = SIZING_MARGIN * np.nanpercentile(req, SIZING_PERCENTILE, axis=0)
     design_sens = np.nanpercentile(sens, SIZING_PERCENTILE, axis=0)
     flow = design_sens / (AIR_DENSITY_KG_M3 * CP_AIR_J_KG_K * (24.0 - SAT_DESIGN_C))
@@ -568,7 +645,7 @@ def size_equipment(layout: Layout, sizing_run: Run) -> Sizing:
         np.bincount(layout.zone_unit, weights=layout.zone_oa, minlength=layout.n_units) / AIR_DENSITY_KG_M3
     )
     flow = np.where(layout.unit_full_oa, np.maximum(flow, oa_flow), flow)
-    building = SIZING_MARGIN * np.percentile(sizing_run.building_chw_w, SIZING_PERCENTILE, axis=0)
+    building = SIZING_MARGIN * np.percentile(sizing_run.building_chw_w[hours], SIZING_PERCENTILE, axis=0)
     return Sizing(
         unit_capacity_w=capacity,
         unit_design_flow_m3_s=np.where(layout.unit_is_ahu, flow, 0.0),
@@ -781,7 +858,8 @@ def simulate(campus: CampusScenario, weather: Weather, *, counterfactuals: bool 
     """Simulate the campus over the weather index with every planted scenario active.
 
     With ``counterfactuals``, also re-run with each scenario switched off in turn, and each
-    intervention withheld (its fault carrying on), so every exact energy impact is known.
+    intervention withheld (the fault it repairs, if any, carrying on), so every exact energy
+    impact is known.
     """
     expected = pd.date_range(
         pd.Timestamp(campus.start, tz=campus.site.tz),
@@ -796,7 +874,8 @@ def simulate(campus: CampusScenario, weather: Weather, *, counterfactuals: bool 
     days = tuple(day_calendar(campus))
     courses = tuple(generate_courses(campus, rng))
     occ = build_occupancy(campus, layout, days, courses, weather.index, rng=rng)
-    sizing = size_equipment(layout, run(campus, layout, occ, weather, active=frozenset(), sizing=None))
+    sizing_run = run(campus, layout, occ, weather, active=frozenset(), sizing=None)
+    sizing = size_equipment(layout, sizing_run, occ.day_mask(campus.start, campus.design_end))
     everything = frozenset(s.id for s in campus.scenarios) | frozenset(i.id for i in campus.interventions)
     actual = run(campus, layout, occ, weather, active=everything, sizing=sizing)
     alternatives: dict[str, Run] = {}
@@ -813,7 +892,7 @@ def simulate(campus: CampusScenario, weather: Weather, *, counterfactuals: bool 
                 weather,
                 active=everything - {fix.id},
                 sizing=sizing,
-                extended=frozenset({fix.fixes}),
+                extended=frozenset({fix.fixes} if fix.fixes else ()),
             )
     streams = _streams(campus, layout, weather, actual)
     return SimulationResult(

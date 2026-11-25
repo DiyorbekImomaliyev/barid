@@ -56,7 +56,7 @@ def ground_truth_markdown(truth: dict[str, Any]) -> str:
     for fix in truth["interventions"]:
         savings = fix["savings"]
         out += [
-            f"\n## Intervention {fix['id']} (fixes {fix['fixes']}, from {fix['date']})\n\n",
+            f"\n## Intervention {fix['id']} ({_repairs(fix)}, from {fix['date']})\n\n",
             f"Counterfactual: {fix['counterfactual']}. Savings on {fix['meter']}: "
             f"{savings['chw_kwh_th']:,.0f} kWh_th ({savings['chw_pct_of_counterfactual']:.1f} %) "
             "of chilled water and "
@@ -67,6 +67,10 @@ def ground_truth_markdown(truth: dict[str, Any]) -> str:
             ),
         ]
     return "".join(out)
+
+
+def _repairs(fix: dict[str, Any]) -> str:
+    return f"fixes {fix['fixes']}" if fix.get("fixes") else "repairs no planted fault"
 
 
 def calibration_markdown(calib: dict[str, Any]) -> str:

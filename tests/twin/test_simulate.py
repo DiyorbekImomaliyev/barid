@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
+from typing import Any
 
 import numpy as np
 import pytest
 
 from barid.twin.era5 import Weather
+from barid.twin.occupancy import draw_blocks
 from barid.twin.scenario import CampusScenario
 from barid.twin.simulate import SimulationResult, plant_cop, simulate, window_hours
+from barid.twin.timetable import day_calendar
+
+SNAPSHOT = dt.date(2025, 12, 31)
 
 
 def _window(result: SimulationResult, scenario_id: str) -> np.ndarray:
@@ -18,7 +24,7 @@ def _window(result: SimulationResult, scenario_id: str) -> np.ndarray:
 
 
 def test_streams_cover_every_hour_and_are_finite(result: SimulationResult) -> None:
-    assert len(result.index) == 731 * 24
+    assert len(result.index) == 1035 * 24
     for stream, values in result.streams.items():
         assert values.shape == (len(result.index),), stream
         assert np.isfinite(values).all(), stream
@@ -52,6 +58,63 @@ def test_wrong_weather_index_is_rejected(campus: CampusScenario, weather: Weathe
     short = type(weather)(**{k: v[:-1] for k, v in vars(weather).items()})
     with pytest.raises(ValueError, match="every local hour"):
         simulate(campus, short, counterfactuals=False)
+
+
+def _assert_same_arrays(left: Any, right: Any, where: str) -> None:
+    """Every array field of two dataclasses (nested ones included) is bit-identical."""
+    for f in dataclasses.fields(left):
+        a, b = getattr(left, f.name), getattr(right, f.name)
+        if dataclasses.is_dataclass(a):
+            _assert_same_arrays(a, b, f"{where}.{f.name}")
+        elif isinstance(a, np.ndarray):
+            np.testing.assert_array_equal(a, b, err_msg=f"{where}.{f.name}")
+
+
+@pytest.fixture(scope="module")
+def snapshot_run(campus: CampusScenario, weather: Weather) -> SimulationResult:
+    """The campus simulated as if its period had ended on 2025-12-31."""
+    return simulate(campus.until(SNAPSHOT), weather.until(SNAPSHOT))
+
+
+def test_full_run_cut_at_2025_equals_a_run_that_ended_there(
+    result: SimulationResult, snapshot_run: SimulationResult
+) -> None:
+    """The 2025 store is the truncation of the full-horizon run, stream by stream.
+
+    Sizing over the fixed design period, separate random generators for later years and a
+    causal hourly loop make every 2024-2025 value independent of how far the run goes on.
+    """
+    cut = result.until(SNAPSHOT)
+    assert cut.index.equals(snapshot_run.index) and len(cut.index) == 731 * 24
+    assert cut.campus == snapshot_run.campus and cut.days == snapshot_run.days
+    _assert_same_arrays(cut.sizing, snapshot_run.sizing, "sizing")
+    _assert_same_arrays(cut.weather, snapshot_run.weather, "weather")
+    _assert_same_arrays(cut.actual, snapshot_run.actual, "actual")
+    assert (
+        cut.counterfactuals.keys()
+        == snapshot_run.counterfactuals.keys()
+        == {"S1", "S2", "S3", "S4", "S5", "I1"}
+    )
+    for key, alternative in snapshot_run.counterfactuals.items():
+        _assert_same_arrays(cut.counterfactuals[key], alternative, key)
+    assert cut.streams.keys() == snapshot_run.streams.keys()
+    for stream, values in snapshot_run.streams.items():
+        np.testing.assert_array_equal(cut.streams[stream], values, err_msg=stream)
+    assert cut.stream_info == snapshot_run.stream_info
+
+
+def test_each_later_year_draws_from_its_own_generator(campus: CampusScenario) -> None:
+    days = tuple(day_calendar(campus))
+    rng = np.random.default_rng(campus.seed)
+    blocks = draw_blocks(campus, days, rng)
+    assert blocks[0][1] is rng
+    covered = np.concatenate([selection for selection, _ in blocks])
+    np.testing.assert_array_equal(np.sort(covered), np.arange(len(days)))
+    assert days[blocks[0][0][-1]].day == campus.design_end
+    ((later, generator),) = blocks[1:]
+    assert {days[i].day.year for i in later} == {2026}
+    expected = np.random.default_rng([campus.seed, 2026]).random(3)
+    np.testing.assert_array_equal(generator.random(3), expected)
 
 
 def test_counterfactual_matches_before_the_fault_starts(result: SimulationResult) -> None:

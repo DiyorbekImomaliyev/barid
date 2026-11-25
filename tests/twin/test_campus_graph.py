@@ -91,12 +91,13 @@ def test_ramadan_event_carries_working_hours(db: relate.Connection) -> None:
     assert [(r["first"], r["last"], r["ws"]) for r in rows] == [
         (dt.date(2024, 3, 11), dt.date(2024, 4, 9), 540),
         (dt.date(2025, 3, 1), dt.date(2025, 3, 29), 540),
+        (dt.date(2026, 2, 18), dt.date(2026, 3, 19), 540),
     ]
 
 
 def test_day_profiles_are_normalised(db: relate.Connection, result: SimulationResult) -> None:
     rows = day_profile_rows(result)
-    assert len(rows) == 5 * 731
+    assert len(rows) == 5 * 1035
     for row in rows[:50]:
         assert len(row["shape"]) == 24
         assert sum(row["shape"]) == pytest.approx(1.0, abs=1e-4)
@@ -168,7 +169,7 @@ def test_interventions_are_written_approved(campus: CampusScenario, tmp_path: Pa
     conn.execute(
         "CREATE (:Zone {id: 'LH-L1-Z3'}), (:Zone {id: 'LH-L1-Z4'}), (:Building {id: 'QA-DOH-LH'})"
     ).consume()
-    assert write_interventions(conn, campus) == {"Intervention": 1}
+    assert write_interventions(conn, campus.until(dt.date(2025, 12, 31))) == {"Intervention": 1}
     (row,) = conn.execute(
         "MATCH (i:Intervention {id: 'I1'})-[:APPLIED_TO]->(z:Zone) "
         "RETURN i.status AS status, i.start AS start, i.fixes AS fixes, i.mv_meter AS meter, "

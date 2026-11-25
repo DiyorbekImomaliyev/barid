@@ -17,13 +17,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from barid.fdd.cli import run as fdd_run
 from barid.mv.cli import verify_command as mv_verify
 from barid.schema import Label, Rel
 from barid.store import open_store, transaction
 from barid.stores.registry import BuildContext
 from barid.twin.campus import build_graph, write_interventions
-from barid.twin.era5 import ERA5_FILE, load_weather
+from barid.twin.era5 import ERA5_FILES, load_weather
 from barid.twin.outputs import (
     bdg2_reference,
     calibration,
@@ -50,18 +52,32 @@ __all__ = [
 WEATHER_FILE = "weather.parquet"
 
 
+def _covers(path: Path, campus: CampusScenario) -> bool:
+    """Whether ``weather.parquet`` holds exactly the scenario period's local hours."""
+    stamps = pd.DatetimeIndex(pd.read_parquet(path, columns=["timestamp"])["timestamp"])
+    first = pd.Timestamp(campus.start, tz=campus.site.tz)
+    last = pd.Timestamp(campus.end, tz=campus.site.tz) + pd.Timedelta(hours=23)
+    return bool(len(stamps)) and stamps.min() == first and stamps.max() == last
+
+
 def prepare_weather(
     campus: CampusScenario, data_dir: Path, timeseries_dir: Path, *, force: bool = False
 ) -> Path:
-    """Write ``weather.parquet`` from the ERA5 download, unless it already exists."""
+    """Write ``weather.parquet`` from the ERA5 downloads, unless it already covers the period.
+
+    A copy for a shorter period is rewritten whole; the hours it had come out identical,
+    because they are derived from the same pinned extracts by the same code.
+    """
     target = timeseries_dir / WEATHER_FILE
-    if target.exists() and not force:
+    if target.exists() and not force and _covers(target, campus):
         return target
-    source = data_dir / ERA5_FILE
-    if not source.exists():
-        msg = f"{target} is missing and so is {source}; run `barid data fetch D005` first"
+    sources = [data_dir / name for name in ERA5_FILES]
+    missing = [str(p) for p in sources if not p.exists()]
+    if missing:
+        msg = f"{target} does not cover the scenario period and {', '.join(missing)} is missing; "
+        msg += "run `barid data fetch D005` first"
         raise FileNotFoundError(msg)
-    weather = load_weather(source, campus.start, campus.end, campus.site.tz)
+    weather = load_weather(sources, campus.start, campus.end, campus.site.tz)
     write_weather(campus.weather_station.id, weather, target)
     return target
 
@@ -76,9 +92,13 @@ def simulate_campus(
 
 
 def write_campus_reports(result: SimulationResult, reports_dir: Path, data_dir: Path) -> dict[str, Any]:
-    """Write ``reports/twin/campus_calibration`` and ``campus_ground_truth`` (JSON + MD)."""
+    """Write ``reports/twin/campus_calibration`` and ``campus_ground_truth`` (JSON + MD).
+
+    Calibration covers the design period: the campus was tuned to those two full years, and
+    a part year would skew annual intensities with its season.
+    """
     truth = ground_truth(result)
-    calib = calibration(result, bdg2_reference(data_dir))
+    calib = calibration(result.until(result.campus.design_end), bdg2_reference(data_dir))
     write_report(truth, reports_dir / "twin" / "campus_ground_truth.json", ground_truth_markdown(truth))
     write_report(calib, reports_dir / "twin" / "campus_calibration.json", calibration_markdown(calib))
     return {"ground_truth": truth, "calibration": calib}

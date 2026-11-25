@@ -27,6 +27,7 @@ __all__ = [
     "EidName",
     "FloorSpec",
     "Intervention",
+    "InterventionKind",
     "RoomSpec",
     "RoomUse",
     "Scenario",
@@ -321,11 +322,21 @@ class Scenario(_Model):
         raise TypeError(msg)
 
 
+InterventionKind = Literal["zone_standby", "schedule_change"]
+
+
 class Intervention(_Model):
-    """A fix applied on ``date``; M&V compares the baseline and reporting windows."""
+    """A fix applied on ``date``; M&V compares the baseline and reporting windows.
+
+    ``zone_standby`` raises the setpoint of ``entities.zones`` (and may close their outdoor air)
+    whenever they run. ``schedule_change`` moves the units in ``entities.equipment`` onto the
+    operating schedule ``params.schedule``, so it changes when their zones run at all.
+    """
 
     id: str
-    fixes: str
+    kind: InterventionKind
+    fixes: str | None = None
+    """The planted scenario it repairs, if any; a fix for a design weakness repairs none."""
     title: str
     action: str
     building: str
@@ -333,6 +344,22 @@ class Intervention(_Model):
     entities: dict[str, tuple[str, ...]]
     params: dict[str, float | bool | str]
     mv: dict[str, tuple[dt.date, dt.date] | str]
+
+    def text(self, name: str) -> str:
+        value = self.params[name]
+        if isinstance(value, str):
+            return value
+        msg = f"{self.id}: parameter {name!r} must be a string"
+        raise TypeError(msg)
+
+    @property
+    def reporting(self) -> tuple[dt.date, dt.date]:
+        """The M&V reporting window: the period the saving is counted over."""
+        window = self.mv["reporting"]
+        if isinstance(window, str):
+            msg = f"{self.id}: mv.reporting must be [start, end]"
+            raise TypeError(msg)
+        return window
 
 
 class CampusScenario(_Model):
@@ -342,6 +369,12 @@ class CampusScenario(_Model):
     version: int
     seed: int
     period: dict[Literal["start", "end"], dt.date]
+    design_period: dict[Literal["start", "end"], dt.date]
+    """The period equipment is sized over and whose random draws come from ``seed`` alone.
+
+    Days after it draw from their own ``(seed, year)`` streams, so extending ``period`` adds
+    days without changing a single value of the design period.
+    """
     site: Place
     weather_station: Place
     plant: Plant
@@ -361,6 +394,26 @@ class CampusScenario(_Model):
     @property
     def end(self) -> dt.date:
         return self.period["end"]
+
+    @property
+    def design_end(self) -> dt.date:
+        return self.design_period["end"]
+
+    def until(self, horizon: dt.date) -> CampusScenario:
+        """The campus as known on ``horizon``: the period ends there, and later terms,
+        planted faults and interventions are not yet part of it."""
+        if not self.start <= horizon <= self.end:
+            msg = f"horizon {horizon} is outside the scenario period {self.start} .. {self.end}"
+            raise ValueError(msg)
+        return self.model_copy(
+            update={
+                "period": {"start": self.start, "end": horizon},
+                "design_period": {"start": self.start, "end": min(self.design_end, horizon)},
+                "academic_terms": tuple(t for t in self.academic_terms if t.start <= horizon),
+                "scenarios": tuple(s for s in self.scenarios if s.start <= horizon),
+                "interventions": tuple(i for i in self.interventions if i.date <= horizon),
+            }
+        )
 
     @cached_property
     def entity_ids(self) -> frozenset[str]:
@@ -391,8 +444,17 @@ class CampusScenario(_Model):
         msg = f"unknown scenario {scenario_id!r}"
         raise KeyError(msg)
 
-    @model_validator(mode="after")
-    def _references_resolve(self) -> CampusScenario:
+    def _schedule_change_problems(self, item: Intervention) -> list[str]:
+        """A schedule change names a known schedule and lists exactly the zones its units serve."""
+        problems: list[str] = []
+        if item.params.get("schedule") not in self.schedules:
+            problems.append(f"{item.id}: unknown schedule {item.params.get('schedule')!r}")
+        units = item.entities.get("equipment", ())
+        if set(item.entities.get("zones", ())) != _served_zones(self, units):
+            problems.append(f"{item.id}: entities.zones must be exactly the zones {list(units)} serve")
+        return problems
+
+    def _topology_problems(self) -> list[str]:
         problems: list[str] = []
         for building in self.buildings:
             ahus = {ahu.id for ahu in building.ahus}
@@ -404,6 +466,18 @@ class CampusScenario(_Model):
                     problems.append(f"{zone.id}: FCU zones need a known schedule")
                 if not zone.is_fcu and zone.served_by not in ahus:
                     problems.append(f"{zone.id}: served by unknown AHU {zone.served_by!r}")
+        return problems
+
+    @model_validator(mode="after")
+    def _references_resolve(self) -> CampusScenario:
+        problems = self._topology_problems()
+        if self.design_period["start"] != self.start or not self.start <= self.design_end <= self.end:
+            problems.append("design_period must start with the period and end inside it")
+        for item in self.interventions:
+            if item.fixes is not None and item.fixes not in {s.id for s in self.scenarios}:
+                problems.append(f"{item.id}: fixes unknown scenario {item.fixes!r}")
+            if item.kind == "schedule_change":
+                problems += self._schedule_change_problems(item)
         known = self.entity_ids
         for item in (*self.scenarios, *self.interventions):
             if item.building not in {b.id for b in self.buildings}:
@@ -417,6 +491,10 @@ class CampusScenario(_Model):
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+
+def _served_zones(campus: CampusScenario, units: tuple[str, ...]) -> set[str]:
+    return {zone.id for b in campus.buildings for _, zone in b.zones() if zone.served_by in units}
 
 
 def load_scenario(path: str | Path | None = None) -> CampusScenario:
