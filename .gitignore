@@ -17,7 +17,8 @@ data/raw/
 data/interim/
 data/processed/
 
-# Generated stores (the curated demo stores in stores/ are committed)
+# Working stores (only the compacted stores/*.rl bundles are committed)
+stores/work/
 *.rl.tmp
 artifacts/runs/
 
