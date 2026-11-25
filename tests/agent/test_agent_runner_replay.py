@@ -14,6 +14,7 @@ import relate
 
 from barid.agent import runner
 from barid.agent.guard import ALLOWED_TOOLS, ESTIMATE_SAVING, GET_SCHEMA, LIST_QUERIES, READ_CYPHER, Guard
+from barid.agent.horizon import store_horizon
 from barid.agent.replay import replay, resolve_session, resolve_store
 from barid.agent.runner import Recorder, build_options, run_session
 from barid.agent.session import SessionRecord, ToolCall, load_session, save_session
@@ -92,7 +93,9 @@ def session(
     return record, model
 
 
-def test_the_record_holds_every_call_and_decision(session: tuple[SessionRecord, Any]) -> None:
+def test_the_record_holds_every_call_and_decision(
+    session: tuple[SessionRecord, Any], bundle_db: relate.Connection, catalog: Catalog
+) -> None:
     record, model = session
     calls = record.tool_calls
     assert [c.decision for c in calls] == [
@@ -115,7 +118,8 @@ def test_the_record_holds_every_call_and_decision(session: tuple[SessionRecord, 
     assert set(text) == {"row_count", "columns", "rows"}
     assert model.decisions[2]["updatedInput"]["statement"].startswith("MATCH (f:Fault)")
     assert record.id == "scripted" and record.store == "stores/qa-doh-campus.rl"
-    assert record.as_of == "2025-12-31"  # the bundle's last day, not when it was recorded
+    horizon = store_horizon(bundle_db, catalog)
+    assert horizon is not None and record.as_of == horizon.last_day.isoformat()  # not when recorded
     assert (
         record.usage.input_tokens,
         record.usage.cache_read_tokens,

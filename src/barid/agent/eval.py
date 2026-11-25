@@ -222,8 +222,13 @@ def _estimates(diagnosis: Diagnosis) -> list[str]:
     return [line for _, line in best.values()]
 
 
-def summarise(scores: list[Score], *, model: str | None, store: str) -> dict[str, Any]:
-    """Headline numbers over all questions, plus the per-question scores."""
+def summarise(
+    scores: list[Score], *, model: str | None, store: str, as_of: str | None = None
+) -> dict[str, Any]:
+    """Headline numbers over all questions, plus the per-question scores.
+
+    ``as_of`` is the day the sessions judged the campus on: the last day of their store.
+    """
 
     def mean(values: list[float | None]) -> float | None:
         present = [v for v in values if v is not None]
@@ -234,6 +239,7 @@ def summarise(scores: list[Score], *, model: str | None, store: str) -> dict[str
         "mode": "replay",
         "model": model,
         "store": store,
+        "as_of": as_of,
         "simulated": True,
         "questions": len(scores),
         "replayed_ok": sum(1 for s in scores if s.replay_ok),
@@ -297,7 +303,9 @@ def markdown(summary: dict[str, Any]) -> str:
     lines = [
         "# Agent evaluation",
         "",
-        f"Replay of the recorded sessions against `{summary['store']}` (model `{summary['model']}`). "
+        f"Replay of the recorded sessions against `{summary['store']}`"
+        + ("" if summary.get("as_of") is None else f", the campus as of {summary['as_of']}")
+        + f" (model `{summary['model']}`). "
         "The campus is **simulated**; ground truth is the planted scenarios of "
         "`src/barid/twin/scenarios/doha_campus.yaml`. Produced by `barid agent eval`.",
         "",

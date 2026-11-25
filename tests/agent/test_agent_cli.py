@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import datetime as dt
 import json
 import shutil
 from collections.abc import Callable
@@ -292,15 +293,15 @@ def test_the_ledger_hook_verifies_on_the_recorded_snapshot_and_applies_the_appro
     record = _record_with_mcp(snapshot, catalog, scripted, fault).model_copy(
         update={"store": "stores/snapshot.rl"}
     )
-    assert record.as_of == "2025-12-31"
+    assert record.as_of is not None
+    day = dt.date.fromisoformat(record.as_of)  # the bundle's last day: the work is applied on it
     sessions = tmp_path / "sessions"
     save_session(record, sessions)
     approvals = tmp_path / "approvals.yaml"
     approvals.write_text(
-        "graded_at: 2026-01-01T09:00:00+03:00\napprovals:\n"
+        f"graded_at: {day + dt.timedelta(days=1)}T09:00:00+03:00\napprovals:\n"
         f"  - {{session: s1, finding: 1, claim: {claim_digest(record.diagnosis.findings[0].claim)}, "
-        "work_order: I1, by: facility-manager, approved_at: 2025-12-31T10:00:00+03:00, "
-        "applied_on: 2025-12-31}\n",
+        f"work_order: I1, by: facility-manager, approved_at: {day}T10:00:00+03:00, applied_on: {day}}}\n",
         encoding="utf-8",
     )
 
@@ -317,8 +318,9 @@ def test_the_ledger_hook_verifies_on_the_recorded_snapshot_and_applies_the_appro
     jid = judgment_id(record.id, 0, record.diagnosis.findings[0].claim)
     trace = invoke(cli.app, ["ledger", "--store", str(work), "--judgment", jid])
     shown = json.loads(trace.output)["judgment"]
-    assert shown["as_of"] == "2025-12-31" and shown["status"] == "verified"
-    assert shown["approved_at"] == "2025-12-31T10:00:00+03:00" and shown["graded_at"].startswith("2026-01-01")
+    assert shown["as_of"] == record.as_of and shown["status"] == "verified"
+    assert shown["approved_at"] == f"{day}T10:00:00+03:00"
+    assert shown["graded_at"] == f"{day + dt.timedelta(days=1)}T09:00:00+03:00"
     assert _ledger(work) == _ledger(campus("again")[1])  # a rebuild is the same store
 
     missing, _ = campus("elsewhere", at=tmp_path / "no-repo")  # the snapshot is not there

@@ -322,8 +322,12 @@ def _evaluate(store: Path, out: Path) -> None:
     if not scores:
         console.print("[red]no recorded sessions to evaluate; run `barid agent record` first[/red]")
         raise typer.Exit(1)
-    models = sorted({load_session(SESSIONS / f"{s.id}.json").model for s in scores})
-    summary = summarise(scores, model=", ".join(models), store=store_label(store))
+    records = [load_session(SESSIONS / f"{s.id}.json") for s in scores]
+    models = sorted({r.model for r in records})
+    days = sorted({r.as_of for r in records if r.as_of is not None})
+    summary = summarise(
+        scores, model=", ".join(models), store=store_label(store), as_of=", ".join(days) or None
+    )
     paths = write_report(summary, out)
     head = summary["headline"]
     console.print(

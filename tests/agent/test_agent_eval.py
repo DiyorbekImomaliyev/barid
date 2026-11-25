@@ -194,8 +194,9 @@ def test_observable_recall_sets_aside_what_the_store_cannot_measure(
     assert result.recall == round(len(named) / len(expected.core), 3) and result.recall_observable == 1.0
     assert [u.split(" ")[0] for u in result.unobservable] == unmeasured
     assert all("no point measures it and no meter meters it" in u for u in result.unobservable)
-    text = markdown(summarise([result], model="m", store="x"))
+    text = markdown(summarise([result], model="m", store="x", as_of="2025-12-31"))
     assert "Recall of observable core entities: 100 %" in text and "Planted but unobservable: " in text
+    assert "against `x`, the campus as of 2025-12-31 (model `m`)" in text
 
 
 def test_empty_answers_have_no_ratios(
