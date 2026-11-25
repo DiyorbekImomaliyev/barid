@@ -523,8 +523,9 @@ interventions:
     action: >
       LH-AHU-1 and LH-AHU-2 no longer run the teaching schedule's flat 07:00-15:00 block on
       break days: with no classes or bookings they stay off, as on weekends, and their zones
-      float. The Foyer (LH-L0-Z3) keeps a few visitors on break days and floats with them.
-      Term, Ramadan and closed-day hours are unchanged.
+      float. The two lobby zones, the Foyer (LH-L0-Z3) and the first-floor breakout
+      (LH-L1-Z6), keep a few visitors on break days and float with them. Term, Ramadan and
+      closed-day hours are unchanged.
     building: QA-DOH-LH
     date: 2026-01-04
     entities:
