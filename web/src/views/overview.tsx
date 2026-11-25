@@ -251,8 +251,8 @@ function SitePlanCard() {
                 <th scope="col" className="!text-right">
                   {annual ? (
                     <>
-                      {annual.energy.label}, {annual.energy.unit}
-                      <span className="block font-normal">{window}</span>
+                      {annual.energy.label}
+                      <span className="block font-normal">{annual.energy.unit}</span>
                     </>
                   ) : (
                     "Energy use"
