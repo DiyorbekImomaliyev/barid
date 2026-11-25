@@ -57,7 +57,8 @@ def ground_truth_markdown(truth: dict[str, Any]) -> str:
         savings = fix["savings"]
         out += [
             f"\n## Intervention {fix['id']} ({_repairs(fix)}, from {fix['date']})\n\n",
-            f"Counterfactual: {fix['counterfactual']}. Savings on {fix['meter']}: "
+            f"Counterfactual: {fix['counterfactual']}. Savings on {fix['meter']} over the M&V "
+            f"reporting window {fix['reporting'][0]} .. {fix['reporting'][1]}: "
             f"{savings['chw_kwh_th']:,.0f} kWh_th ({savings['chw_pct_of_counterfactual']:.1f} %) "
             "of chilled water and "
             f"{savings['total_elec_kwh']:,.0f} kWh of electricity.\n\n",
