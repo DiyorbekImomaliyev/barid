@@ -1,26 +1,29 @@
 """How each finding's cited saving estimate reads (ADR-005).
 
 The model cites an estimate by id; what that number may be said to cover is decided here,
-by code, from the recorded Diagnosis alone. Several findings may cite one estimate, and an
-estimate may credit only part of what it was asked about, so a cited estimate reads one of
-five ways:
+by code, from the recorded Diagnosis alone. Several findings may cite one estimate, and a
+zone-standby estimate credits only the zones with teaching area that no class uses, which
+may be fewer than it was asked about. So a cited estimate reads one of five ways:
 
 ``quantified``
     The estimate puts a number on this finding: the first finding (most important first)
-    that cites it and that it covers. A zone-standby estimate that credits only some of its
-    zones names them ("covers LH-L1-Z3, LH-L1-Z4 only").
-``repeat``
-    An earlier finding already carries this estimate, so the number is not a second saving.
-``outside``
-    The estimate credits none of this finding's faults or zones (it credits others).
+    whose faults or zones it credits. When it credits fewer zones than it was asked about it
+    names them ("covers LH-L1-Z3, LH-L1-Z4 only").
 ``not quantified``
-    The method had nothing to credit: zone standby counts only the teaching area with no
-    class in the timetable, and none of these zones has any. Its zero is not a measured zero.
+    The estimate was asked about this finding's faults but credits none of them: zone standby
+    counts only teaching area with no class in the timetable, and these zones have none. Its
+    zero is not a measured zero, and a number it gives for other zones is not this finding's.
 ``not estimable``
     Barid has no estimator for these faults; the estimate says why.
+``repeat``
+    An earlier finding already carries this estimate in the same way, so it is not stated as
+    a second saving.
+``outside``
+    The estimate was not asked about any of this finding's faults or zones.
 
 A finding *carries* its estimate when it reads as quantified, not quantified or not
-estimable. The ledger proposes an Intervention only for a finding that carries an estimate
+estimable: the model asked Barid to size a fix for the faults this finding cites. The
+ledger proposes an Intervention only for such a finding
 (:func:`barid.agent.ledger.write_judgments`). Everything here is derived from fields the
 Diagnosis already records, so sessions recorded before this module replay unchanged.
 """
@@ -64,30 +67,33 @@ class SavingView:
     def describe(self) -> str:
         """The estimate as it reads on this finding, in one line."""
         e = self.estimate
-        only = f", covers {', '.join(self.covers)} only" if self.covers else ""
+        only = f"{', '.join(self.covers)} only"
         if self.status == "quantified":
             spread = (
                 "" if e.kwh_low is None or e.kwh_high is None else f" ({e.kwh_low:,.0f}-{e.kwh_high:,.0f})"
             )
-            return f"{e.estimate_id} {e.measure}: {e.kwh or 0:,.0f} {e.unit}{spread}, {e.period}{only}"
-        if self.status == "repeat":
-            return f"{e.estimate_id}: the estimate of finding {self.carrier + 1}, not an additional saving"
-        if self.status == "outside":
-            scope = f"covers {', '.join(self.covers)} only" if self.covers else "covers other faults"
-            return (
-                f"{e.estimate_id} {scope}, none of this finding's; no saving is quantified for this finding"
-            )
+            scope = f", covers {only}" if self.covers else ""
+            return f"{e.estimate_id} {e.measure}: {e.kwh or 0:,.0f} {e.unit}{spread}, {e.period}{scope}"
         if self.status == "not quantified":
+            if self.covers:
+                return (
+                    f"{e.estimate_id} {e.measure}: not quantified for this finding; its number credits "
+                    f"{only}, not this finding's zones"
+                )
             return (
                 f"{e.estimate_id} {e.measure}: not quantified; the method credits only teaching area "
                 "with no class in the timetable, and these zones have none"
             )
+        if self.status == "repeat":
+            return f"{e.estimate_id}: the estimate of finding {self.carrier + 1}, not an additional saving"
+        if self.status == "outside":
+            return f"{e.estimate_id} covers other faults than this finding's; no saving is quantified for it"
         return f"{e.estimate_id}: not estimable. {e.reason}"
 
 
 def saving_views(findings: Sequence[Finding]) -> list[SavingView | None]:
     """How each finding's estimate reads, in finding order (None where none is cited)."""
-    carriers: dict[str, int] = {}
+    carriers: dict[tuple[str, bool], int] = {}
     views: list[SavingView | None] = []
     for index, finding in enumerate(findings):
         estimate = finding.saving
@@ -96,22 +102,24 @@ def saving_views(findings: Sequence[Finding]) -> list[SavingView | None]:
             continue
         zones = _zones(estimate)
         credited = tuple(z for z, area in zones.items() if area > 0)
+        asked = bool(set(estimate.fault_ids) & set(finding.fault_ids))
+        hit = _credits(estimate, finding, credited) if zones else asked
+        key = (estimate.estimate_id, hit)
         status: Status
-        if not _covers(estimate, finding, credited):
+        if not (hit or asked):
             status = "outside"
-        elif estimate.estimate_id in carriers:
+        elif key in carriers:
             status = "repeat"
         else:
-            carriers[estimate.estimate_id] = index
+            carriers[key] = index
             if estimate.kwh is None:
                 status = "not estimable"
-            elif estimate.measure == "zone_standby" and not credited:
+            elif not hit:
                 status = "not quantified"
             else:
                 status = "quantified"
-        partial = status == "quantified" and len(credited) < len(zones)
-        covers = credited if partial or status == "outside" else ()
-        views.append(SavingView(estimate, status, covers, carriers.get(estimate.estimate_id, index)))
+        stated = (status == "quantified" and len(credited) < len(zones)) or status == "not quantified"
+        views.append(SavingView(estimate, status, credited if stated else (), carriers.get(key, index)))
     return views
 
 
@@ -123,10 +131,8 @@ def _zones(estimate: SavingEstimate) -> dict[str, float]:
     return {str(z["zone"]): float(z.get("unscheduled_area_m2") or 0.0) for z in rows}
 
 
-def _covers(estimate: SavingEstimate, finding: Finding, credited: tuple[str, ...]) -> bool:
-    """Whether the estimate credits any of the finding's faults or zones."""
-    if credited:
-        rows = cast("list[dict[str, Any]]", estimate.inputs.get("zones") or [])
-        faults = {str(z["fault"]) for z in rows if str(z["zone"]) in credited}
-        return bool(faults & set(finding.fault_ids)) or bool(set(credited) & set(finding.entity_ids))
-    return bool(set(estimate.fault_ids) & set(finding.fault_ids))
+def _credits(estimate: SavingEstimate, finding: Finding, credited: tuple[str, ...]) -> bool:
+    """Whether a zone-standby estimate credits any of the finding's faults or zones."""
+    rows = cast("list[dict[str, Any]]", estimate.inputs.get("zones") or [])
+    faults = {str(z["fault"]) for z in rows if str(z["zone"]) in credited}
+    return bool(faults & set(finding.fault_ids)) or bool(set(credited) & set(finding.entity_ids))

@@ -72,30 +72,37 @@ def test_one_estimate_reads_once_with_its_scope() -> None:
     )
     findings = [
         _finding(["Z3", "Z4"], wide),
-        _finding(["Z1", "Z2"], wide),
+        _finding(["Z1", "Z2"], wide),  # asked about, but credited nothing
         _finding(["Z3"], wide),
+        _finding(["Z1"], wide),
+        _finding(["Z9"], wide),  # never asked about
         _finding(["Z5"], nothing),
         _finding(["E1"], blocked),
-        _finding(["Z9"], None),
+        _finding(["Z8"], None),
     ]
     views = saving_views(findings)
     assert [None if v is None else v.status for v in views] == [
         "quantified",
-        "outside",
+        "not quantified",
         "repeat",
+        "repeat",
+        "outside",
         "not quantified",
         "not estimable",
         None,
     ]
-    first, outside, repeat, zero, unestimable, _ = views
+    first, uncredited, repeat, again, outside, zero, unestimable, _ = views
     assert first is not None and first.kwh == 2000.0 and first.covers == ("Z3", "Z4")
     assert "covers Z3, Z4 only" in first.describe()
-    assert outside is not None and outside.kwh is None and "covers Z3, Z4 only, none of" in outside.describe()
+    assert uncredited is not None and uncredited.kwh is None
+    assert "not quantified for this finding; its number credits Z3, Z4 only" in uncredited.describe()
     assert repeat is not None and repeat.kwh is None and "finding 1, not an additional" in repeat.describe()
+    assert again is not None and again.carrier == 1 and "finding 2" in again.describe()
+    assert outside is not None and outside.kwh is None and "covers other faults" in outside.describe()
     assert zero is not None and zero.kwh is None and "not quantified" in zero.describe()
-    assert "0 kWh" not in zero.describe()
+    assert "0 kWh" not in zero.describe() and "2,000" not in uncredited.describe()
     assert unestimable is not None and unestimable.describe() == "EST-x: not estimable. No estimator."
-    assert [v.carried for v in views if v is not None] == [True, False, False, True, True]
+    assert [v.carried for v in views if v is not None] == [True, True, False, False, False, True, True]
 
 
 def test_a_not_quantified_estimate_never_renders_as_zero() -> None:
