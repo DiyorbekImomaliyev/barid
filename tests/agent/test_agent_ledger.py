@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 import relate
+from rich.console import Console
 
 from barid.agent.approvals import (
     ApprovalError,
@@ -20,6 +21,7 @@ from barid.agent.approvals import (
 from barid.agent.diagnosis import Diagnosis, Evidence, Finding
 from barid.agent.guard import READ_CYPHER
 from barid.agent.ledger import approve, clear_agent_ledger, grade, judgment_id, write_judgments
+from barid.agent.render import render_trail
 from barid.agent.savings import SavingEstimate
 from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord, ToolCall, Usage, load_session
@@ -378,6 +380,22 @@ def test_approvals_apply_with_the_times_they_state_so_a_rebuild_is_identical(led
     assert judgment["graded_at"].isoformat() == "2026-01-01T09:00:00+03:00"
     work_order = next(r["p"] for r in first if r["p"]["id"] == "I1")
     assert work_order["applied_on"] == dt.date(2025, 1, 12)
+
+
+def test_the_trail_of_an_approved_finding_reads_from_claim_to_grade(
+    ledger_db: relate.Connection, catalog: Catalog
+) -> None:
+    first, *_ = write_judgments(ledger_db, _record(area=0.0))
+    apply_approvals(ledger_db, _approvals(), {"s1": _record(area=0.0)}, horizon=dt.date(2025, 12, 31))
+    trace = _one(ledger_db, catalog.get("agent_judgment_trace").statement, {"judgment": first})
+    console = Console(record=True, width=200)
+    render_trail(console, 1, trace, "stores/campus.rl")
+    text = console.export_text()
+    assert f"{first}, as of 2025-01-01: Z1 is cooled while empty." in text
+    assert "Approved by facility-manager at 2025-01-05T10:00:00+03:00 as work order I1" in text
+    assert "applied 2025-01-12" in text
+    assert "not quantified" in text and "M&V I1-outcome: verified_not_g14_compliant, 174,561 kWh_th" in text
+    assert "Graded 2026-01-01T09:00:00+03:00 in stores/campus.rl." in text
 
 
 def test_an_approval_waits_for_its_session_and_its_date(ledger_db: relate.Connection) -> None:

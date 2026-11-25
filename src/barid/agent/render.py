@@ -10,6 +10,8 @@ with its scope when it covers fewer zones than it was asked about.
 
 from __future__ import annotations
 
+from typing import Any
+
 from rich.console import Console, Group
 from rich.panel import Panel
 from rich.table import Table
@@ -150,6 +152,31 @@ def render_replay(console: Console, result: ReplayResult) -> None:
     verdict = "matches" if result.diagnosis_matches else "DIFFERS from"
     style = "green" if result.ok else "bold red"
     console.print(Text(f"Re-resolved diagnosis {verdict} the recording.", style=style))
+
+
+def render_trail(console: Console, number: int, trace: dict[str, Any], store: str) -> None:
+    """One approved finding's trail in ``store``: approval, work order, and M&V's grade as recorded."""
+    judgment, work, outcome = trace["judgment"], trace["intervention"] or {}, trace["outcome"]
+    lines = [
+        Text(f"{judgment['id']}, as of {judgment.get('as_of') or 'unknown'}: {judgment['claim']}"),
+        Text(
+            f"Approved by {work.get('approved_by') or judgment.get('approved_by')} at "
+            f"{judgment.get('approved_at')} as work order {work.get('id')}, applied {work.get('applied_on')}."
+        ),
+        Text(f"Estimate: {judgment.get('saving_note') or 'none cited'}", style="dim"),
+    ]
+    if outcome is None:
+        lines.append(Text("No M&V Outcome yet; not graded.", style="yellow"))
+    else:
+        measured = outcome.get("saved_kwh")
+        amount = "" if measured is None else f", {measured:,.0f} {outcome.get('unit')} saved"
+        simulated = " (simulated)" if outcome.get("simulated") else ""
+        lines.append(
+            Text(f"M&V {outcome['id']}: {outcome.get('verdict')}{amount}{simulated}.", style="bold green")
+        )
+        lines.append(Text(str(outcome.get("verdict_reason") or ""), style="dim"))
+        lines.append(Text(f"Graded {judgment.get('graded_at')} in {store}.", style="dim"))
+    console.print(Panel(Group(*lines), title=f"Finding {number}, approved", title_align="left"))
 
 
 _LEDGER_COLUMNS = (

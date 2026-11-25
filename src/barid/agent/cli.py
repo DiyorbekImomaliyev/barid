@@ -23,15 +23,16 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from barid.agent.approvals import claim_digest
+from barid.agent.approvals import ApprovalError, claim_digest, judgment_for, load_approvals
 from barid.agent.diagnosis import Diagnosis
 from barid.agent.eval import evaluate, load_questions, summarise, write_report
 from barid.agent.ledger import approve, grade, write_judgments
-from barid.agent.render import render_diagnosis, render_ledger, render_replay, render_usage
+from barid.agent.render import render_diagnosis, render_ledger, render_replay, render_trail, render_usage
 from barid.agent.replay import ReplayResult, replay, resolve_session, resolve_store
 from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord, load_session, save_session
 from barid.agent.settings import (
+    APPROVALS,
     CAMPUS_BUNDLE,
     CAMPUS_STORES,
     QUERIES,
@@ -166,9 +167,34 @@ def replay_command(
 
 @app.command("demo")
 def demo_command(store: Annotated[Path | None, typer.Option(help="Store to replay against.")] = None) -> None:
-    """Replay the flagship session: the whole loop, offline."""
+    """Replay the flagship session, then show what became of its approved finding: the loop, offline."""
     if not _replay("flagship", store):
         raise typer.Exit(1)
+    _show_approved("flagship")
+
+
+def _show_approved(session: str) -> None:
+    """The trail of each approved finding of ``session`` in the 2026 campus, where M&V graded it."""
+    record = load_session(resolve_session(session))
+    approved = [a for a in load_approvals(APPROVALS).approvals if a.session == record.id]
+    if not approved or not CAMPUS_BUNDLE.exists():
+        return
+    statement = Catalog.load(QUERIES).get("agent_judgment_trace").statement
+    db = relate.connect(str(CAMPUS_BUNDLE), read_only=True)
+    try:
+        for approval in approved:
+            rows = db.execute(statement, {"judgment": judgment_for(approval, record)}).fetchall()
+            if not rows:
+                console.print(
+                    f"[yellow]{store_label(CAMPUS_BUNDLE)} does not carry finding {approval.finding}.[/]"
+                )
+                continue
+            render_trail(console, approval.finding, dict(rows[0]), store_label(CAMPUS_BUNDLE))
+    except ApprovalError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    finally:
+        db.close()
 
 
 @app.command("approve")
