@@ -14,9 +14,9 @@
       "title": "Barid sample campus",
       "simulated": true,
       "sample": true,
-      "nodes": 304,
+      "nodes": 305,
       "relationships": 326,
-      "digest": "sha256:ab5728c325da07d3aed60dec54334a7ab72feb7b9b1ba8c2aa21a3d94c3df63a"
+      "digest": "sha256:6b059cce30d1b0c4c252a86f290c9df267a39cd4d7afc44e1ac61806070e352e"
     }
   ]
 }

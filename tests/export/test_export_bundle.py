@@ -68,7 +68,8 @@ def test_bundle_files_and_manifest(sample: Sample, out: Path) -> None:
     assert manifest["id"] == SAMPLE_ID
     assert manifest["title"] == "Barid sample campus"
     assert manifest["simulated"] is True
-    assert manifest["provenance"]["licence"] == "Apache-2.0"
+    provenance = manifest["provenance"]
+    assert (provenance["licence"], provenance["licence_from"]) == ("Apache-2.0", "bundle")
     assert manifest["types"]["vectors"] == {"shape": 24}
     assert "day" in manifest["types"]["dates"]
     assert "loc" in manifest["types"]["points"]
@@ -186,7 +187,7 @@ def test_site_provenance_text_is_the_source(tmp_path: Path) -> None:
     )
     provenance = manifest["provenance"]
     assert provenance["source"] == "Authored by Barid."
-    assert provenance["licence"] == "unspecified"
+    assert (provenance["licence"], provenance["licence_from"]) == ("unspecified", None)
 
 
 def _typed_set(variable: str, types: dict[str, Any]) -> str:

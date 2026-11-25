@@ -25,12 +25,19 @@ def test_export_sample(out: Path) -> None:
 def test_export_store_with_options_after_the_argument(sample: Sample, tmp_path: Path) -> None:
     out = tmp_path / "data" / "campus"
     args = ["export", str(sample.path), "--out", str(out), "--title", "Campus", "--measured"]
-    result = runner.invoke(app, [*args, "--source", "Survey 2026", "--licence", "CC-BY-4.0"])
+    result = runner.invoke(app, [*args, "--source", "Survey 2026", "--licence", "Apache-2.0"])
     assert result.exit_code == 0, result.output
     manifest = json.loads((out / "manifest.json").read_text("utf-8"))
     assert (manifest["id"], manifest["title"], manifest["simulated"]) == ("campus", "Campus", False)
     provenance = manifest["provenance"]
-    assert (provenance["source"], provenance["licence"]) == ("Survey 2026", "CC-BY-4.0")
+    assert (provenance["source"], provenance["licence"]) == ("Survey 2026", "Apache-2.0")
+
+
+def test_a_licence_the_bundle_node_contradicts_is_refused(sample: Sample, tmp_path: Path) -> None:
+    out = tmp_path / "data" / "campus"
+    result = runner.invoke(app, ["export", str(sample.path), "--out", str(out), "--licence", "CC-BY-4.0"])
+    assert result.exit_code == 1
+    assert "contradicts" in result.output
 
 
 def test_over_budget_core_is_reported(sample: Sample, tmp_path: Path) -> None:

@@ -6,7 +6,7 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
     nodes.jsonl     {"id", "labels", "props"} per line
     rels.jsonl      {"s", "t", "type", "props"} per line
     catalog.json    queries/catalog entries that EXPLAIN classifies as pure reads
-    series.json     daily meter totals and the M&V series
+    series.json     daily meter totals, annual building energy and the M&V series
 
 The parent folder also gets ``index.json``, which lists every bundle beside it so the
 explorer can offer a store switcher. Output is deterministic (sorted, no timestamps) so a
@@ -28,7 +28,14 @@ import relate
 from barid import __version__
 from barid.catalog import Catalog
 from barid.export.graph import Budget, select_graph
-from barid.export.series import MvPoint, daily_meter_totals, read_mv_series
+from barid.export.provenance import LicenceFrom, attribution_lines, read_bundle, source_entries
+from barid.export.series import (
+    ANNUAL_DAYS,
+    MvPoint,
+    annual_building_energy,
+    daily_meter_totals,
+    read_mv_series,
+)
 from barid.export.wire import ExportError, JsonValue
 from barid.schema import SCHEMA_VERSION, Label, split_statements
 from barid.store import open_store
@@ -55,6 +62,7 @@ class ExportOptions:
 
     budget: Budget = field(default_factory=Budget)
     series_days: int = 365
+    annual_days: int = ANNUAL_DAYS
     queries: Path | None = None
     """Root of the query catalogue; only its ``catalog`` kind is exported."""
     mv_series: Path | None = None
@@ -63,6 +71,7 @@ class ExportOptions:
     title: str | None = None
     source: str | None = None
     licence: str | None = None
+    """Licence for a store without a Bundle node; a store's Bundle node states its own."""
     sample: bool = False
     """Marks a development bundle, listed after real stores in the index."""
     update_index: bool = True
@@ -102,19 +111,45 @@ def _catalog(db: relate.Connection, root: Path | None) -> tuple[list[dict[str, J
     return entries, skipped
 
 
-_BUNDLE_LICENCE = f"MATCH (b:`{Label.BUNDLE}`) RETURN b.licence AS licence ORDER BY b.id LIMIT 1"
-
-
 def _store_facts(db: relate.Connection) -> dict[str, Any]:
     rows = [dict(row) for row in db.execute(_STORE_FLAGS).fetchall()]
     site = rows[0] if rows else {}
-    stamped = db.execute(_BUNDLE_LICENCE).fetchall()
     return {
         "name": site.get("name"),
         "simulated": any(row["simulated"] is True for row in rows),
         "source": site.get("source"),
-        # The registry stamps the licence on the Bundle node; a Site's own licence is the fallback.
-        "licence": (stamped[0]["licence"] if stamped else None) or site.get("licence"),
+        "licence": site.get("licence"),
+    }
+
+
+def _provenance(
+    db: relate.Connection, facts: Mapping[str, Any], options: ExportOptions, store: str
+) -> dict[str, Any]:
+    """Source, licence, the sources the Bundle node names and the attribution lines they require."""
+    bundle = read_bundle(db)
+    licence_from: LicenceFrom | None
+    if bundle is not None:
+        if options.licence and options.licence != bundle.licence:
+            msg = (
+                f"the store's Bundle node states the licence {bundle.licence!r}; "
+                f"--licence {options.licence!r} contradicts it"
+            )
+            raise ExportError(msg)
+        licence, licence_from = bundle.licence, "bundle"
+    elif options.licence:
+        licence, licence_from = options.licence, "export option"
+    elif facts["licence"]:
+        licence, licence_from = facts["licence"], "site"
+    else:
+        licence, licence_from = "unspecified", None
+    cited = bundle.sources if bundle else ()
+    return {
+        "source": options.source or facts["source"] or (bundle.title if bundle else None) or store,
+        "licence": licence,
+        "licence_from": licence_from,
+        "store": store,
+        "sources": source_entries(cited),
+        "attributions": attribution_lines(cited),
     }
 
 
@@ -147,9 +182,11 @@ def export_connection(
     """Export from an open connection (only read) and return the manifest that was written."""
     selection = select_graph(db, options.budget)
     facts = _store_facts(db)
+    provenance = _provenance(db, facts, options, source_name)
     catalog, skipped = _catalog(db, options.queries)
     series = {
         "meters": daily_meter_totals(db, options.series_days),
+        "annual": annual_building_energy(db, options.annual_days),
         "mv": [point.to_json() for point in mv],
     }
 
@@ -171,11 +208,7 @@ def export_connection(
         "title": options.title or facts["name"] or dataset_id,
         "simulated": facts["simulated"] if options.simulated is None else options.simulated,
         "sample": options.sample,
-        "provenance": {
-            "source": options.source or facts["source"] or source_name,
-            "licence": options.licence or facts["licence"] or "unspecified",
-            "store": source_name,
-        },
+        "provenance": provenance,
         "versions": {"barid": __version__, "schema": SCHEMA_VERSION, "relate": relate.__version__},
         "counts": {
             "nodes": len(selection.nodes),

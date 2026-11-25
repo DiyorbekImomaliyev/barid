@@ -33,6 +33,7 @@ from barid.mv.outcome import Measurement, outcome_properties
 from barid.mv.savings import G14_FSU_CONFIDENCE, G14_MAX_FSU, BaselineEvidence, SavingsResult
 from barid.schema import BRICK_CLASS, DAY_PROFILE_DIM, Label, Rel
 from barid.store import merge_nodes, merge_relationships, open_store, transaction
+from barid.stores.registry import StoreSpec, stamp_bundle
 
 __all__ = ["SAMPLE_ID", "Sample", "build_sample"]
 
@@ -52,6 +53,15 @@ _SELECTED_BASELINE = "Daily temperature regression (sample)"
 _METHOD = (
     "Daily temperature-regression baseline authored for the sample; savings uncertainty per "
     "ASHRAE Guideline 14-2014 Annex B, computed on daily points"
+)
+
+# Stamped the way the store registry stamps a packaged store, so the sample states its licence.
+_BUNDLE = StoreSpec(
+    id=SAMPLE_ID,
+    title="Barid sample campus: three simulated buildings for developing the explorer",
+    builder="barid.export.sample:build_sample",
+    licence="Apache-2.0",
+    sources=("src/barid/export/sample.py",),
 )
 
 _DAY_PROFILES = (
@@ -607,4 +617,5 @@ def build_sample(path: Path, *, seed: int = 7) -> Sample:
         writer.flush(db, metered.profiles)
     finally:
         db.close()
+    stamp_bundle(path, _BUNDLE)
     return Sample(path=path, mv=metered.mv)

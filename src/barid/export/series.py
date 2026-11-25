@@ -1,9 +1,13 @@
 """Small pre-aggregated series for the explorer's charts.
 
-The browser never receives raw readings. It gets two compact series:
+The browser never receives raw readings. It gets three compact series:
 
 * **Daily meter totals**, summed from DayProfile aggregates in the store (not just the
   exported subset), capped to the most recent ``days`` per meter.
+* **Annual building energy**: for each meter kind, every building's metered energy over
+  one stated window (the last 365 days of that kind's data), with the floor-area intensity
+  when the building's meters cover every day of it. The browser holds only the recent
+  DayProfiles, so it could not compute a year itself.
 * **The M&V series** behind a verified outcome: daily baseline prediction, metered actual
   and the baseline's prediction interval. The M&V stage writes it beside the store
   (ADR-002 keeps series out of the graph), so it arrives here as a file with the columns
@@ -15,7 +19,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -25,10 +29,21 @@ import relate
 from barid.export.wire import ExportError, JsonValue
 from barid.schema import Label, Rel
 
-__all__ = ["MV_COLUMNS", "MvPoint", "daily_meter_totals", "mv_points", "read_mv_series"]
+__all__ = [
+    "ANNUAL_DAYS",
+    "MV_COLUMNS",
+    "MvPoint",
+    "annual_building_energy",
+    "daily_meter_totals",
+    "mv_points",
+    "read_mv_series",
+]
 
 MV_COLUMNS = ("day", "baseline_kwh", "actual_kwh")
 """Required columns of an M&V series file; ``lower_kwh`` and ``upper_kwh`` are optional."""
+
+ANNUAL_DAYS = 365
+"""Length of the window the annual building energy is summed over."""
 
 _ROW_CAP = 2_000_000
 
@@ -42,6 +57,14 @@ _DAILY = (
     f"MATCH (m:`{Label.METER}`)-[:`{Rel.HAS_DAY}`]->(d:`{Label.DAY_PROFILE}`) "
     "RETURN m.id AS meter, d.day AS day, sum(d.kwh) AS kwh "
     "ORDER BY meter, day LIMIT $limit"
+)
+# Meters on the Building itself: a plant or transfer-station meter is not one building's use.
+_BUILDING_DAYS = (
+    f"MATCH (b:`{Label.BUILDING}`)<-[:`{Rel.METERS}`]-(m:`{Label.METER}`)"
+    f"-[:`{Rel.HAS_DAY}`]->(d:`{Label.DAY_PROFILE}`) "
+    "WHERE m.kind IS NOT NULL AND d.kwh IS NOT NULL "
+    "RETURN b.id AS building, b.floor_area_m2 AS area, m.kind AS kind, m.unit AS unit, m.id AS meter, "
+    "d.day AS day, sum(d.kwh) AS kwh ORDER BY building, meter, day LIMIT $limit"
 )
 
 
@@ -86,6 +109,72 @@ def daily_meter_totals(db: relate.Connection, days: int) -> list[dict[str, JsonV
             }
         )
     return meters
+
+
+@dataclass(slots=True)
+class _BuildingKind:
+    area: float | None
+    units: set[str | None] = field(default_factory=set)
+    days: dict[str, dict[dt.date, float]] = field(default_factory=dict)
+    """Finite daily kWh per meter."""
+
+
+def annual_building_energy(db: relate.Connection, days: int = ANNUAL_DAYS) -> list[dict[str, JsonValue]]:
+    """Each building's metered energy per meter kind over the last ``days`` days of that kind.
+
+    The window ends on the latest day any building meter of the kind recorded. A building's
+    ``days`` is the number of window days that every one of its meters covers; its
+    ``kwh_per_m2`` (energy over floor area for the window) is given only when that is the
+    whole window, so a part year is never passed off as a year.
+    """
+    groups: dict[str, dict[str, _BuildingKind]] = {}
+    for row in db.execute(_BUILDING_DAYS, {"limit": _ROW_CAP}).fetchall():
+        kwh = row["kwh"]
+        if kwh is None or not math.isfinite(kwh):
+            continue
+        area = row["area"]
+        entry = groups.setdefault(str(row["kind"]), {}).setdefault(
+            str(row["building"]), _BuildingKind(area=None if area is None else float(area))
+        )
+        entry.units.add(row["unit"])
+        entry.days.setdefault(str(row["meter"]), {})[row["day"]] = float(kwh)
+
+    annual: list[dict[str, JsonValue]] = []
+    for kind, buildings in sorted(groups.items()):
+        units = set().union(*(b.units for b in buildings.values()))
+        if len(units) != 1:
+            shown = ", ".join(sorted(str(u) for u in units))
+            msg = f"{kind} meters on buildings use more than one unit ({shown}); annual totals would mix them"
+            raise ExportError(msg)
+        end = max(day for b in buildings.values() for series in b.days.values() for day in series)
+        start = end - dt.timedelta(days=days - 1)
+        rows: list[dict[str, JsonValue]] = []
+        for building, entry in sorted(buildings.items()):
+            window = [[v for d, v in series.items() if start <= d <= end] for series in entry.days.values()]
+            covered = min(len(series) for series in window)
+            kwh = sum(sum(series) for series in window)
+            area = entry.area if entry.area and entry.area > 0 else None
+            rows.append(
+                {
+                    "id": building,
+                    "meters": sorted(entry.days),
+                    "kwh": round(kwh, 1),
+                    "days": covered,
+                    "floor_area_m2": entry.area,
+                    "kwh_per_m2": round(kwh / area, 2) if area and covered == days else None,
+                }
+            )
+        annual.append(
+            {
+                "kind": kind,
+                "unit": units.pop(),
+                "start": start.isoformat(),
+                "end": end.isoformat(),
+                "days": days,
+                "buildings": rows,
+            }
+        )
+    return annual
 
 
 def _optional(value: Any) -> float | None:

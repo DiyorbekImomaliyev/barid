@@ -54,7 +54,11 @@ def export(
         str | None, typer.Option(help="Provenance shown in the explorer (default: the Site's source).")
     ] = None,
     licence: Annotated[
-        str | None, typer.Option(help="Licence shown in the explorer (default: the Site's licence).")
+        str | None,
+        typer.Option(
+            help="Licence for a store without a Bundle node (default: the Site's licence). "
+            "A store's Bundle node states its own licence, and a different one is refused."
+        ),
     ] = None,
     sample: Annotated[
         bool, typer.Option("--sample", help="Build and export the small simulated sample campus instead.")
