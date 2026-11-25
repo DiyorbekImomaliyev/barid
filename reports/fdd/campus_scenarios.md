@@ -72,15 +72,15 @@ Each fault note says which basis applied (the schedule's id, or the fallback) an
 
 ## Rules that do not bind on the campus
 
-- `ahu_sat_below_mat_valve_closed` needs sat, mat, ccv_cmd, fan on the AHU; no campus AHU has all of them.
-- `ahu_sat_above_mat_coil_off` needs sat, mat, ccv_cmd, oad_cmd, fan on the AHU; no campus AHU has all of them.
-- `ahu_oa_fraction_off_minimum` needs mat, rat, oat, ccv_cmd, oad_cmd, fan on the AHU; no campus AHU has all of them.
-- `ahu_mat_not_oat_full_economizer` needs mat, oat, ccv_cmd, oad_cmd, fan on the AHU; no campus AHU has all of them.
-- `ahu_mat_outside_oa_ra_range` needs mat, rat, oat, fan on the AHU; no campus AHU has all of them.
-- `ahu_fan_on_unoccupied` needs fan, occ on the AHU; no campus AHU has all of them.
-- `ahu_cooling_valve_not_closing` needs ccv_cmd, ccv_pos, fan on the AHU; no campus AHU has all of them.
-- `ahu_cooling_valve_not_tracking` needs ccv_cmd, ccv_pos, fan on the AHU; no campus AHU has all of them.
-- `ahu_oa_damper_feedback_mismatch` needs oad_cmd, oad_pos, fan on the AHU; no campus AHU has all of them.
+- `ahu_sat_below_mat_valve_closed`: not evaluable: no mixed-air temperature point on 7 of 7 AHUs.
+- `ahu_sat_above_mat_coil_off`: not evaluable: no mixed-air temperature point on 7 of 7 AHUs.
+- `ahu_oa_fraction_off_minimum`: not evaluable: no mixed-air temperature point on 7 of 7 AHUs.
+- `ahu_mat_not_oat_full_economizer`: not evaluable: no mixed-air temperature point on 7 of 7 AHUs.
+- `ahu_mat_outside_oa_ra_range`: not evaluable: no mixed-air temperature point on 7 of 7 AHUs.
+- `ahu_fan_on_unoccupied`: not evaluable: no occupancy status point on 7 of 7 AHUs.
+- `ahu_cooling_valve_not_closing`: not evaluable: no valve position point on 7 of 7 AHUs.
+- `ahu_cooling_valve_not_tracking`: not evaluable: no valve position point on 7 of 7 AHUs.
+- `ahu_oa_damper_feedback_mismatch`: not evaluable: no outside-air damper command point on 7 of 7 AHUs.
 - `vav_damper_feedback_mismatch` needs damper_cmd, damper_pos, fan on the VAV; no campus VAV has all of them.
 
 ## Protocol

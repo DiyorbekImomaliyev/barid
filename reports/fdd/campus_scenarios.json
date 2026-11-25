@@ -1087,5 +1087,16 @@
     "ahu_oa_damper_feedback_mismatch",
     "vav_damper_feedback_mismatch"
   ],
+  "unbound_reasons": {
+    "ahu_sat_below_mat_valve_closed": "not evaluable: no mixed-air temperature point on 7 of 7 AHUs",
+    "ahu_sat_above_mat_coil_off": "not evaluable: no mixed-air temperature point on 7 of 7 AHUs",
+    "ahu_oa_fraction_off_minimum": "not evaluable: no mixed-air temperature point on 7 of 7 AHUs",
+    "ahu_mat_not_oat_full_economizer": "not evaluable: no mixed-air temperature point on 7 of 7 AHUs",
+    "ahu_mat_outside_oa_ra_range": "not evaluable: no mixed-air temperature point on 7 of 7 AHUs",
+    "ahu_fan_on_unoccupied": "not evaluable: no occupancy status point on 7 of 7 AHUs",
+    "ahu_cooling_valve_not_closing": "not evaluable: no valve position point on 7 of 7 AHUs",
+    "ahu_cooling_valve_not_tracking": "not evaluable: no valve position point on 7 of 7 AHUs",
+    "ahu_oa_damper_feedback_mismatch": "not evaluable: no outside-air damper command point on 7 of 7 AHUs"
+  },
   "no_data": []
 }

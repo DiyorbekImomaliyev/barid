@@ -18,6 +18,7 @@ from barid.fdd.evaluate import evaluate_lbnl, summarise
 from barid.fdd.lbnl import SDAHU_DIR
 from barid.fdd.lbnl_store import LBNL_STORE_ID, build_lbnl_store
 from barid.fdd.report import write_reports
+from barid.fdd.roles import unbound_reasons
 from barid.fdd.rules import rules_for
 from barid.fdd.series import ParquetSource
 from barid.fdd.writer import write_run
@@ -59,6 +60,7 @@ def run(
     records = fault_records(result, config, scenario=scenario)
     if write:
         write_run(db, result, records, config, scenario=scenario)
+    reasons = unbound_reasons(db, result.unbound)
     db.close()
 
     table = Table("rule", "equipment", "first seen", "last seen", "severity", "status")
@@ -77,6 +79,8 @@ def run(
         + (" written" if write else " (not written)")
         + f"; unbound: {', '.join(result.unbound) or 'none'}"
     )
+    for rule_id, reason in reasons.items():
+        console.print(f"[dim]{rule_id}[/]: {reason}")
     for binding, reason in result.no_data:
         console.print(f"[yellow]no data[/] {binding.rule.id} on {binding.equipment_id}: {reason}")
     if output:

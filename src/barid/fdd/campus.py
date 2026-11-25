@@ -30,6 +30,7 @@ from barid.fdd.config import FddConfig
 from barid.fdd.context import to_timestamp
 from barid.fdd.engine import RunResult, evaluate_bindings, run_rules
 from barid.fdd.evaluate import operating_days
+from barid.fdd.roles import unbound_reasons
 from barid.fdd.series import SeriesSource, to_si
 from barid.schema import Label
 from barid.schema.vocabulary import Rel
@@ -171,6 +172,8 @@ class CampusEvaluation:
     """Per schedule-reading rule, the units it judged by their operating schedule."""
     fallback: Mapping[str, set[Unit]]
     """The same rules' alarms with every schedule withheld: the fixed-calendar behaviour."""
+    unbound: Mapping[str, str]
+    """Why each AHU rule that bound nothing cannot run here."""
 
 
 def _active_units(
@@ -326,6 +329,7 @@ def evaluate_campus(
         covered={rule: frozenset(units) for rule, units in covered.items()},
         scheduled=scheduled,
         fallback={rule: fallback.get(rule, set()) for rule in scheduled},
+        unbound=unbound_reasons(db, result.unbound),
     )
 
 
@@ -481,6 +485,7 @@ def summarise_campus(evaluation: CampusEvaluation, *, store: str, scenario_file:
         "false_alarms": _false_alarm_groups(evaluation.unexplained),
         "operating_schedules": _schedule_summary(evaluation),
         "unbound_rules": list(result.unbound),
+        "unbound_reasons": dict(evaluation.unbound),
         "no_data": [
             {"rule": b.rule.id, "equipment": b.equipment_id, "reason": reason} for b, reason in result.no_data
         ],

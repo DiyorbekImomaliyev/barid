@@ -17,7 +17,15 @@ WHERE $equipment IS NULL OR ahu.id IN $equipment
 WITH ahu, COLLECT {
   MATCH (p:Point)-[:POINT_OF]->(ahu)
   WHERE p.stream_id IS NOT NULL AND coalesce(p.quality, 'ok') <> 'unreliable'
-  RETURN p {.stream_id, .brick_class, part: coalesce(p.part_class, '')}
+  RETURN p {.stream_id, .brick_class, part: CASE
+    WHEN p.part_class = 'Fan' AND EXISTS {
+      MATCH (f:Equipment {id: p.part}) (()-[:SUPPLIES|SERVES]->()){1,3} (t)
+      WHERE t:VAV OR t:FCU OR t:Zone OR t:Room
+    } THEN 'Supply_Fan'
+    WHEN p.part_class = 'Discharge_Fan' THEN 'Supply_Fan'
+    WHEN p.part_class IN ['Chilled_Water_Valve', 'Cooling_Valve'] THEN 'Cooling_Coil'
+    WHEN p.part_class IN ['Hot_Water_Valve', 'Heating_Valve'] THEN 'Heating_Coil'
+    ELSE coalesce(p.part_class, '') END}
 } AS points
 WITH ahu,
   head([p IN points WHERE p.brick_class IN ['Valve_Position_Command', 'Valve_Command'] AND p.part IN ['', 'Chilled_Water_Coil', 'Cooling_Coil'] | p.stream_id]) AS ccv_cmd,

@@ -124,7 +124,10 @@ def test_report_reads_the_false_alarm_patterns(
         _group("zone_too_cold", "Z1", 9, by_season={"DJF": 9}, by_weekday={"Sun": 9}),
         _group("ahu_sat_high_cooling_saturated", "L1", 1, by_season={"JJA": 1}, by_weekday={"Sat": 1}),
     ]
-    summary["unbound_rules"] = ["vav_damper_feedback_mismatch"]
+    summary["unbound_rules"] = ["vav_damper_feedback_mismatch", "ahu_cooling_valve_not_tracking"]
+    summary["unbound_reasons"] = {
+        "ahu_cooling_valve_not_tracking": "not evaluable: no valve position point on 1 of 1 AHUs"
+    }
     counts = {"tp": 3, "fp": 4, "fn": 0}
     summary["operating_schedules"] = [
         {
@@ -148,6 +151,9 @@ def test_report_reads_the_false_alarm_patterns(
     assert "| `ahu_cooling_ramadan_offhours` | R | 1 | 3 / 4 / 0 | 3 / 0 / 0 | 4 | 0 | none |" in text
     assert "**Weekend pull-down.**" in text
     assert "`vav_damper_feedback_mismatch` needs damper_cmd, damper_pos, fan on the VAV" in text
+    assert (
+        "- `ahu_cooling_valve_not_tracking`: not evaluable: no valve position point on 1 of 1 AHUs." in text
+    )
     assert "Active days with no alarm: 2026-01-10." in text
 
     summary["false_alarms"] = []

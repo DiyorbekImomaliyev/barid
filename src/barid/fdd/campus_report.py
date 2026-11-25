@@ -182,8 +182,12 @@ def _schedules(summary: Mapping[str, Any]) -> list[str]:
 
 
 def _unbound(summary: Mapping[str, Any]) -> list[str]:
+    reasons: Mapping[str, str] = summary.get("unbound_reasons", {})
     lines: list[str] = []
     for rule in rules_for(summary["unbound_rules"]):
+        if rule.id in reasons:
+            lines.append(f"- `{rule.id}`: {reasons[rule.id]}.")
+            continue
         lines.append(
             f"- `{rule.id}` needs {', '.join(rule.required)} on the {rule.equipment}; no campus "
             f"{rule.equipment} has all of them."
