@@ -4,8 +4,18 @@ After a session the harness (never the agent) writes, for each finding of the Di
 
     (Judgment)-[:ABOUT]->(cited entities and faults)
     (Judgment)-[:EVIDENCED_BY]->(QueryRun)        one per backing query call
-    (Judgment)-[:RECOMMENDS]->(Intervention)      status 'proposed'
-    (Intervention)-[:APPLIED_TO]->(cited entities)
+    (Judgment)-[:RECOMMENDS]->(Intervention)      status 'proposed', for a measure only
+    (Intervention)-[:APPLIED_TO]->(cited equipment, spaces and schedules)
+
+A finding proposes an Intervention only when it carries a Barid saving estimate
+(:mod:`barid.agent.scope`): the model asked ``estimate_saving`` to size a fix for the faults
+the finding cites, and the estimate covers them, as a number, as not quantified or as not
+estimable. That is the measure the facility manager can approve. A finding that only
+reports, monitors or advises cites no estimate, or repeats an estimate an earlier finding
+carries, and stays a Judgment with no proposal. The rule reads recorded facts, never the
+wording of the recommendation. A judgment states how its estimate reads (``saving_status``
+and ``saving_note``) and holds kWh only where the estimate is quantified for it, so one
+estimate is never stored as two savings.
 
 A person then approves a recommendation (``barid agent approve``), optionally under the work
 order it was carried out as, and M&V records the Outcome of that work order. ``barid agent
@@ -26,6 +36,7 @@ from typing import Any
 import relate
 
 from barid.agent.digest import canonical, digest
+from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord
 from barid.schema import Label, Rel
 from barid.store import transaction
@@ -49,6 +60,25 @@ _EVIDENCE = (
     "q.row_count = run.row_count, q.session = run.session, q.at = datetime(run.at) "
     f"MERGE (j)-[:{Rel.EVIDENCED_BY}]->(q)"
 )
+_TARGETS = [
+    Label.SITE,
+    Label.BUILDING,
+    Label.FLOOR,
+    Label.ZONE,
+    Label.ROOM,
+    Label.COOLING_PLANT,
+    Label.ETS,
+    Label.CHILLER,
+    Label.THERMAL_STORAGE,
+    Label.AHU,
+    Label.VAV,
+    Label.FCU,
+    Label.EQUIPMENT,
+    Label.LOCATION,
+    Label.OPERATING_SCHEDULE,
+]
+"""What a measure can be applied to: equipment, spaces and operating schedules (not meters,
+faults, other interventions or ledger nodes)."""
 _RECOMMENDS = (
     f"MATCH (j:{Label.JUDGMENT} {{id: $judgment}}) "
     f"MERGE (i:{Label.INTERVENTION} {{id: $id}}) "
@@ -58,7 +88,7 @@ _RECOMMENDS = (
     "WITH i "
     "UNWIND $targets AS target "
     "MATCH (x {id: target}) "
-    f"WHERE NOT x:{Label.FAULT} AND NOT x:{Label.JUDGMENT} "
+    "WHERE any(label IN labels(x) WHERE label IN $kinds) "
     f"MERGE (i)-[:{Rel.APPLIED_TO}]->(x)"
 )
 
@@ -70,11 +100,13 @@ def judgment_id(session: str, index: int, claim: str) -> str:
 def write_judgments(db: relate.Connection, record: SessionRecord) -> list[str]:
     """Write one Judgment per finding of ``record`` (idempotent); returns the judgment ids."""
     calls = {c.n: c for c in record.tool_calls}
+    findings = record.diagnosis.findings
     ids: list[str] = []
     with transaction(db):
-        for index, finding in enumerate(record.diagnosis.findings):
+        for index, (finding, view) in enumerate(zip(findings, saving_views(findings), strict=True)):
             jid = judgment_id(record.id, index, finding.claim)
-            saving = finding.saving
+            saving = None if view is None else view.estimate
+            quantified = None if view is None or view.status != "quantified" else saving
             about = [
                 i
                 for i in dict.fromkeys((*finding.fault_ids, *finding.entity_ids))
@@ -92,9 +124,11 @@ def write_judgments(db: relate.Connection, record: SessionRecord) -> list[str]:
                 "severity_level": finding.severity_level,
                 "backed": finding.backed,
                 "estimate_id": None if saving is None else saving.estimate_id,
-                "estimated_kwh": None if saving is None else saving.kwh,
-                "estimated_kwh_low": None if saving is None else saving.kwh_low,
-                "estimated_kwh_high": None if saving is None else saving.kwh_high,
+                "saving_status": None if view is None else view.status,
+                "saving_note": None if view is None else view.describe(),
+                "estimated_kwh": None if quantified is None else quantified.kwh,
+                "estimated_kwh_low": None if quantified is None else quantified.kwh_low,
+                "estimated_kwh_high": None if quantified is None else quantified.kwh_high,
                 "simulated": None if saving is None else saving.simulated,
             }
             db.execute(
@@ -116,11 +150,15 @@ def write_judgments(db: relate.Connection, record: SessionRecord) -> list[str]:
             ]
             if runs:
                 db.execute(_EVIDENCE, {"judgment": jid, "runs": runs}).consume()
+            ids.append(jid)
+            if view is None or saving is None or not view.carried:
+                continue
             intervention = {
                 "action": finding.recommended_action,
-                "measure": None if saving is None else saving.measure,
-                "estimate_id": None if saving is None else saving.estimate_id,
-                "estimated_kwh": None if saving is None else saving.kwh,
+                "measure": saving.measure,
+                "estimate_id": saving.estimate_id,
+                "saving_status": view.status,
+                "estimated_kwh": None if quantified is None else quantified.kwh,
                 "proposed_by": jid,
             }
             targets = [i for i in dict.fromkeys(finding.entity_ids) if i not in finding.unknown_ids]
@@ -131,9 +169,9 @@ def write_judgments(db: relate.Connection, record: SessionRecord) -> list[str]:
                     "id": "INT-" + jid.removeprefix("J-"),
                     "props": _defined(intervention),
                     "targets": targets,
+                    "kinds": _TARGETS,
                 },
             ).consume()
-            ids.append(jid)
     return ids
 
 

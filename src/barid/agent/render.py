@@ -3,7 +3,9 @@
 Each finding shows the claim with what code attached to it: the rule-derived severity, the
 graph path from the cooling plant, the query runs that back it (catalogue id, row count,
 digest), the estimate and any measured Outcome, each with its label, so a reader can tell
-the model's judgment from the graph's facts at a glance.
+the model's judgment from the graph's facts at a glance. An estimate reads as
+:mod:`barid.agent.scope` decides: a number only where it is quantified for that finding,
+with its scope when it covers fewer zones than it was asked about.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from rich.text import Text
 from barid.agent.diagnosis import Diagnosis, Finding
 from barid.agent.digest import canonical
 from barid.agent.replay import ReplayResult
+from barid.agent.scope import SavingView, saving_views
 from barid.agent.session import SessionRecord
 
 __all__ = ["render_diagnosis", "render_ledger", "render_replay", "render_usage"]
@@ -33,8 +36,10 @@ def render_diagnosis(console: Console, diagnosis: Diagnosis) -> None:
         Text.assemble(("SIMULATED DATA", "black on yellow"), "  model ", (diagnosis.model, "dim")),
     )
     console.print(Panel(header, title=title, title_align="left", border_style="cyan"))
-    for number, finding in enumerate(diagnosis.findings, start=1):
-        console.print(_finding_panel(number, finding))
+    for number, (finding, view) in enumerate(
+        zip(diagnosis.findings, saving_views(diagnosis.findings), strict=True), start=1
+    ):
+        console.print(_finding_panel(number, finding, view))
     for issue in diagnosis.issues:
         console.print(Text(f"! {issue}", style="yellow"))
     if diagnosis.open_questions:
@@ -43,7 +48,7 @@ def render_diagnosis(console: Console, diagnosis: Diagnosis) -> None:
             console.print(Text(f"  ? {question}"))
 
 
-def _finding_panel(number: int, finding: Finding) -> Panel:
+def _finding_panel(number: int, finding: Finding, view: SavingView | None) -> Panel:
     rows = Table.grid(padding=(0, 1))
     rows.add_column(style="dim", no_wrap=True)
     rows.add_column()
@@ -77,20 +82,26 @@ def _finding_panel(number: int, finding: Finding) -> Panel:
                 ),
             )
     rows.add_row("action", finding.recommended_action)
-    saving = finding.saving
-    if saving is not None:
-        if saving.kwh is None:
-            rows.add_row("saving", Text(f"no estimate: {saving.reason}", style="dim"))
-        else:
+    if view is not None:
+        saving = view.estimate
+        if view.status == "quantified":
+            spread = (
+                ""
+                if saving.kwh_low is None or saving.kwh_high is None
+                else f" ({saving.kwh_low:,.0f} to {saving.kwh_high:,.0f})"
+            )
             rows.add_row(
                 "saving",
                 Text.assemble(
-                    (f"~{saving.kwh:,.0f} {saving.unit}", "bold"),
-                    f" ({saving.kwh_low:,.0f} to {saving.kwh_high:,.0f}), {saving.period}",
-                    (f"  {saving.label}, {saving.measure}", "dim"),
+                    (f"~{saving.kwh or 0:,.0f} {saving.unit}", "bold"),
+                    f"{spread}, {saving.period}",
+                    (f", covers {', '.join(view.covers)} only" if view.covers else "", "bold"),
+                    (f"  {saving.label}, {saving.measure}, {saving.estimate_id}", "dim"),
                     ("  simulated" if saving.simulated else "", "yellow"),
                 ),
             )
+        else:
+            rows.add_row("saving", Text(view.describe(), style="dim"))
     for outcome in finding.outcomes:
         rows.add_row(
             "measured",

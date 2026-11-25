@@ -29,7 +29,7 @@ def _saving() -> SavingEstimate:
         kwh_high=185000.0,
         period="per year",
         method="m",
-        inputs={},
+        inputs={"zones": [{"zone": "Z1", "fault": FAULT, "unscheduled_area_m2": 120.0}]},
         assumptions=[],
         simulated=True,
     )
@@ -65,8 +65,9 @@ def _finding(
 
 def _record() -> SessionRecord:
     findings = [
-        _finding("Z1 is cooled while empty.", entity_ids=["Z1", "GHOST"], saving=_saving(), call=2),
+        _finding("Z1 is cooled while empty.", entity_ids=["Z1", "GHOST", "I1"], saving=_saving(), call=2),
         _finding("A1 serves it.", entity_ids=["A1"], saving=None, call=None),
+        _finding("Watch Z1 every week.", entity_ids=["Z1"], saving=_saving(), call=2),
     ]
     return SessionRecord(
         id="s1",
@@ -116,7 +117,11 @@ def _one(db: relate.Connection, statement: str, params: dict[str, Any] | None = 
 def test_writing_a_session_creates_the_ledger_and_is_idempotent(ledger_db: relate.Connection) -> None:
     record = _record()
     ids = write_judgments(ledger_db, record)
-    assert ids == [judgment_id("s1", 0, "Z1 is cooled while empty."), judgment_id("s1", 1, "A1 serves it.")]
+    assert ids == [
+        judgment_id("s1", 0, "Z1 is cooled while empty."),
+        judgment_id("s1", 1, "A1 serves it."),
+        judgment_id("s1", 2, "Watch Z1 every week."),
+    ]
     assert write_judgments(ledger_db, record) == ids
     first = _one(ledger_db, "MATCH (j:Judgment {id: $id}) RETURN properties(j) AS p", {"id": ids[0]})["p"]
     assert (
@@ -125,10 +130,11 @@ def test_writing_a_session_creates_the_ledger_and_is_idempotent(ledger_db: relat
         and first["prompt_hash"] == "sha256:p"
     )
     assert first["estimated_kwh"] == 144000.0 and first["severity"] == 0.7 and first["backed"]
+    assert first["saving_status"] == "quantified" and first["saving_note"].startswith("EST-1 zone_standby")
     about = ledger_db.execute(
         "MATCH (:Judgment {id: $id})-[:ABOUT]->(x) RETURN x.id AS id ORDER BY id", {"id": ids[0]}
     )
-    assert [r["id"] for r in about.fetchall()] == ["Z1", FAULT]  # GHOST does not exist and is not linked
+    assert [r["id"] for r in about.fetchall()] == ["I1", "Z1", FAULT]  # GHOST does not exist
     run = _one(
         ledger_db,
         "MATCH (:Judgment {id: $id})-[:EVIDENCED_BY]->(q:QueryRun) RETURN properties(q) AS p",
@@ -155,12 +161,28 @@ def test_writing_a_session_creates_the_ledger_and_is_idempotent(ledger_db: relat
     assert (
         plan["p"]["status"] == "proposed"
         and plan["p"]["measure"] == "zone_standby"
-        and plan["targets"] == ["Z1"]
+        and plan["p"]["saving_status"] == "quantified"
+        and plan["targets"] == ["Z1"]  # a measure applies to equipment and spaces, not to I1
     )
     counts = _one(
         ledger_db, "MATCH (j:Judgment) WITH count(j) AS j MATCH (q:QueryRun) RETURN j, count(q) AS q"
     )
-    assert counts == {"j": 2, "q": 1}
+    assert counts == {"j": 3, "q": 1}
+
+
+def test_only_a_finding_that_carries_an_estimate_proposes_a_measure(ledger_db: relate.Connection) -> None:
+    first, advice, repeat = write_judgments(ledger_db, _record())
+    proposals = ledger_db.execute(
+        "MATCH (j:Judgment)-[:RECOMMENDS]->(i:Intervention) RETURN j.id AS j, i.proposed_by AS by"
+    ).fetchall()
+    assert [(r["j"], r["by"]) for r in proposals] == [(first, first)]
+    again = _one(ledger_db, "MATCH (j:Judgment {id: $id}) RETURN properties(j) AS p", {"id": repeat})["p"]
+    assert again["estimate_id"] == "EST-1" and again["saving_status"] == "repeat"
+    assert "estimated_kwh" not in again and "finding 1" in again["saving_note"]
+    plain = _one(ledger_db, "MATCH (j:Judgment {id: $id}) RETURN properties(j) AS p", {"id": advice})["p"]
+    assert "saving_status" not in plain and "estimate_id" not in plain
+    with pytest.raises(LookupError, match="recommends nothing"):
+        approve(ledger_db, advice, by="fm")
 
 
 def test_approving_under_an_existing_work_order_folds_the_proposal_into_it(
@@ -180,9 +202,7 @@ def test_approving_under_an_existing_work_order_folds_the_proposal_into_it(
         "p": "INT-" + jid.removeprefix("J-"),
         "by": "facility-manager",
     }
-    assert (
-        _one(ledger_db, "MATCH (i:Intervention) RETURN count(i) AS n")["n"] == 2
-    )  # I1 and the other judgment's
+    assert _one(ledger_db, "MATCH (i:Intervention) RETURN count(i) AS n")["n"] == 1  # the proposal folded
     status = _one(
         ledger_db, "MATCH (j:Judgment {id: $id}) RETURN j.status AS s, j.approved_by AS by", {"id": jid}
     )
@@ -190,7 +210,7 @@ def test_approving_under_an_existing_work_order_folds_the_proposal_into_it(
 
 
 def test_approving_under_a_new_work_order_renames_the_proposal(ledger_db: relate.Connection) -> None:
-    jid = write_judgments(ledger_db, _record())[1]
+    jid = write_judgments(ledger_db, _record())[0]
     assert approve(ledger_db, jid, by="fm", applied_on=dt.date(2025, 2, 1), work_order="WO-7") == "WO-7"
     row = _one(
         ledger_db,
@@ -208,7 +228,7 @@ def test_approving_an_unknown_judgment_fails(ledger_db: relate.Connection) -> No
 
 
 def test_grading_copies_the_mv_verdict(ledger_db: relate.Connection, catalog: Catalog) -> None:
-    first, second = write_judgments(ledger_db, _record())
+    first, second, _ = write_judgments(ledger_db, _record())
     approve(ledger_db, first, by="fm", work_order="I1")
     (graded,) = grade(ledger_db)
     assert (graded.judgment, graded.intervention, graded.verdict) == (
@@ -224,7 +244,7 @@ def test_grading_copies_the_mv_verdict(ledger_db: relate.Connection, catalog: Ca
     accuracy = _one(ledger_db, catalog.get("agent_ledger_accuracy").statement, {"model": None})
     assert accuracy == {
         "model": "claude-opus-5-5",
-        "judgments": 2,
+        "judgments": 3,
         "approved": 1,
         "graded": 1,
         "verified": 1,
@@ -237,8 +257,9 @@ def test_grading_copies_the_mv_verdict(ledger_db: relate.Connection, catalog: Ca
     }
     trace = _one(ledger_db, catalog.get("agent_judgment_trace").statement, {"judgment": first})
     assert trace["intervention"]["id"] == "I1" and trace["outcome"]["verdict"] == "verified_not_g14_compliant"
+    assert trace["judgment"]["saving_status"] == "quantified"
     assert [e["query_id"] for e in trace["evidence"]] == ["agent_zone_occupancy"]
-    assert {a["id"] for a in trace["about"]} == {"Z1", FAULT}
+    assert {a["id"] for a in trace["about"]} == {"I1", "Z1", FAULT}
     assert trace["applied_to"] == ["Z1"]
     assert (
         _one(ledger_db, catalog.get("agent_judgment_trace").statement, {"judgment": second})["outcome"]
@@ -258,9 +279,9 @@ def test_an_outcome_without_a_verdict_is_not_graded(ledger_db: relate.Connection
 
 
 def test_clearing_the_agent_ledger_keeps_the_scenario_and_mv(ledger_db: relate.Connection) -> None:
-    first, _ = write_judgments(ledger_db, _record())
+    first, *_ = write_judgments(ledger_db, _record())
     approve(ledger_db, first, by="fm", work_order="I1")
-    assert clear_agent_ledger(ledger_db) == 2
+    assert clear_agent_ledger(ledger_db) == 3
     left = _one(
         ledger_db,
         "OPTIONAL MATCH (j:Judgment) WITH count(j) AS j OPTIONAL MATCH (q:QueryRun) "

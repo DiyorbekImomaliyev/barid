@@ -4,13 +4,14 @@
 // description: >
 //   Everything the ledger holds about one judgment: the claim with its model, prompt hash,
 //   session and rule-derived severity; the entities it is about; the query runs that evidence
-//   it (catalogue id, parameters, row count and digest); the intervention it recommends, who
-//   approved it and when it was applied; and the M&V Outcome that graded it, with its verdict
-//   and impact factors exactly as M&V recorded them.
+//   it (catalogue id, parameters, row count and digest); how its saving estimate reads for it
+//   (quantified, repeat, outside, not quantified or not estimable); the intervention it
+//   recommends, if it proposes a measure, who approved it and when it was applied; and the M&V
+//   Outcome that graded it, with its verdict and impact factors exactly as M&V recorded them.
 // params:
 //   judgment: Judgment id.
 // returns:
-//   judgment: The judgment's properties.
+//   judgment: The judgment's properties, including saving_status and saving_note.
 //   about: Entities it is about [{id, label}].
 //   evidence: Query runs [{id, query_id, params_json, row_count, rows_hash, at}].
 //   intervention: The recommended intervention, or null.
@@ -21,7 +22,8 @@ MATCH (j:Judgment {id: $judgment})
 OPTIONAL MATCH (j)-[:RECOMMENDS]->(i:Intervention)
 OPTIONAL MATCH (i)-[:VERIFIED_BY]->(o:Outcome)
 RETURN j {.id, .model, .claim, .confidence, .status, .prompt_hash, .session, .question, .severity,
-          .severity_level, .estimate_id, .estimated_kwh, .estimated_kwh_low, .estimated_kwh_high,
+          .severity_level, .estimate_id, .saving_status, .saving_note, .estimated_kwh, .estimated_kwh_low,
+          .estimated_kwh_high,
           .measured_kwh, .measured_unit, .outcome_verdict, .grade_basis, .approved_by, .simulated,
           created_at: toString(j.created_at), graded_at: toString(j.graded_at)} AS judgment,
        COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, label: labels(x)[0]} ORDER BY x.id } AS about,
@@ -29,7 +31,7 @@ RETURN j {.id, .model, .claim, .confidence, .status, .prompt_hash, .session, .qu
          MATCH (j)-[:EVIDENCED_BY]->(q:QueryRun)
          RETURN q {.id, .query_id, .params_json, .row_count, .rows_hash, at: toString(q.at)} ORDER BY q.id
        } AS evidence,
-       CASE WHEN i IS NULL THEN null ELSE i {.id, .action, .status, .measure, .estimated_kwh, .approved_by,
+       CASE WHEN i IS NULL THEN null ELSE i {.id, .action, .status, .measure, .saving_status, .estimated_kwh, .approved_by,
          approved_at: toString(i.approved_at), applied_on: toString(i.applied_on), .proposal} END AS intervention,
        COLLECT { MATCH (i)-[:APPLIED_TO]->(t) RETURN t.id ORDER BY t.id } AS applied_to,
        CASE WHEN o IS NULL THEN null ELSE o {.id, .verdict, .verdict_reason, .unit, .saved_kwh, .saved_pct,
