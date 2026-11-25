@@ -53,6 +53,26 @@
      "volatile": true
     },
     {
+     "path": "open_meteo_era5_2026.json",
+     "method": "http",
+     "url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.2854&longitude=51.531&start_date=2026-01-01&end_date=2026-10-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cshortwave_radiation%2Cdirect_normal_irradiance%2Cdiffuse_radiation%2Cwind_speed_10m%2Csurface_pressure&timezone=GMT&models=era5&wind_speed_unit=ms",
+     "bytes": 428148,
+     "sha256": "36b7660ed24638c31254914eaffc5e5a57247b1aa205a00f0e96654f95063e4e",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it. Fetched 2026-11-25: the most recent months were ERA5T (preliminary) then and may since have been revised"
+    },
+    {
+     "path": "doha_hourly_era5_2026.csv",
+     "method": "derived",
+     "derive": "open_meteo_csv",
+     "inputs": [
+      "open_meteo_era5_2026.json"
+     ],
+     "bytes": 477941,
+     "sha256": "d095e15fd155c7b23e6aba2ade4d707ba7a50ede054aa35599cf74b4d6cf9e93",
+     "volatile": true
+    },
+    {
      "path": "nasa_power_2016.json",
      "method": "http",
      "url": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M%2CRH2M%2CT2MDEW%2CALLSKY_SFC_SW_DWN%2CWS10M%2CPS&community=RE&longitude=51.531&latitude=25.2854&start=20160101&end=20161231&format=JSON&time-standard=UTC",
