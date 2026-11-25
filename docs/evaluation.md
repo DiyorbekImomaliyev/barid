@@ -1,0 +1,215 @@
+# Evaluation
+
+Every figure here comes from a committed report under [`reports/`](../reports/), written by
+the command named in its section. Each report states its data, protocol and limits; this page
+summarises them. Data labelled *simulated* demonstrates a method and is not a measured result.
+
+| Area | Data | Command | Report |
+|---|---|---|---|
+| Fault rules, labelled faults | LBNL SDAHU (simulated) | `barid fdd evaluate` | [reports/fdd/lbnl_eval.md](../reports/fdd/lbnl_eval.md) |
+| Fault rules, planted faults | QA-DOH campus (simulated) | `barid fdd campus` | [reports/fdd/campus_scenarios.md](../reports/fdd/campus_scenarios.md) |
+| M&V of intervention I1 | QA-DOH campus (simulated) | `barid stores build qa-doh-campus` (runs `barid mv verify`) | [reports/mv/campus_I1.md](../reports/mv/campus_I1.md) |
+| Baseline quality | BDG2 v1.0 (metered, US) | `barid mv bdg2-quality` | [reports/mv/bdg2_baseline_quality.md](../reports/mv/bdg2_baseline_quality.md) |
+| Federated forecasting | BDG2 v1.0 (metered, US) | `barid federated run` | [reports/fl/results.md](../reports/fl/results.md) |
+| Campus ground truth and calibration | QA-DOH campus (simulated) | `barid stores build qa-doh-campus` | [campus_ground_truth.md](../reports/twin/campus_ground_truth.md), [campus_calibration.md](../reports/twin/campus_calibration.md) |
+| Brick mapping coverage | Mortar, BTS, LBNL models | `barid twin brick-coverage` | [reports/twin/brick_coverage.md](../reports/twin/brick_coverage.md) |
+| The agent | QA-DOH campus (simulated) | `barid agent eval` | [reports/agent/eval.md](../reports/agent/eval.md) |
+
+## Fault detection
+
+**Thresholds are fixed before scoring.** The rules use the published APAR parameters
+(NISTIR 7365 Table 4.1: temperature tolerance 2.0 °C, valve and damper tolerance 0.02,
+outdoor-air fraction tolerance 0.3, 90 min start-up and 60 min mode-switch delays) and a 60
+min persistence, all set in `src/barid/fdd/config.py`. Nothing was fitted to either
+evaluation.
+
+### LBNL single-duct AHU
+
+One simulated AHU serving five zones, one-minute samples for a year, each fault present all
+year. The unit is an operating day (fan on for at least 60 minutes).
+
+* **False alarms: 0 of 303 fault-free operating days.**
+* Per fault class, over the operating days of all files:
+
+  | Fault class | Precision | Recall | F1 |
+  |---|---:|---:|---:|
+  | Cooling valve stuck | 1.00 | 0.81 | 0.89 |
+  | Cooling valve leak | 0.72 | 0.49 | 0.58 |
+  | Outdoor-air damper stuck | 1.00 | 1.00 | 1.00 |
+  | Supply-air temperature sensor bias | 1.00 | 0.43 | 0.60 |
+
+* **Seasonal observability.** The sensor bias and the leak are found on 43 % and 49 % of days
+  over the year, but on 1 % of summer days: both need the cooling coil commanded shut, and in
+  summer it almost never is. A building in Doha runs like that summer for most of the year
+  (see [gulf-context.md](gulf-context.md)).
+* **Basic points only.** Re-run on a graph with only the points a typical building automation
+  system exposes, the actuator-feedback rules have nothing to bind to and drop out, with no
+  change to any rule.
+* The outdoor-air temperature bias files are excluded: they are byte-identical to each other
+  and their logged temperature matches the fault-free run.
+
+### Planted faults on the campus twin
+
+Five faults planted in the simulated campus, scored per entity-day (one AHU, ETS or zone on
+one local day) over two years. A fault's precision counts every alarm its rules raised
+anywhere on the campus.
+
+* **5 of 5 planted faults detected.**
+
+  | Fault | What was planted | Rule | Precision | Recall |
+  |---|---|---|---:|---:|
+  | S1 | Unscheduled classrooms held at 21 °C | all S1 rules | 0.40 | 1.00 |
+  | S2 | AHU cannot meet its supply-air setpoint (fouled coil) | `ahu_sat_high_cooling_saturated` | 0.83 | 0.31 |
+  | S3 | AHU runs through the Friday-Saturday weekend | `ahu_cooling_on_weekend` | 1.00 | 1.00 |
+  | S4 | Low chilled-water delta-T at an ETS | `ets_low_delta_t` | 1.00 | 1.00 |
+  | S5 | Schedule not switched to Ramadan hours | `ahu_cooling_ramadan_offhours` | 1.00 | 0.90 |
+
+* **S1's precision** is low because 96 % of the two zone rules' false entity-days fall in
+  December to February, when Doha zones sit below their cooling setpoint without any fault.
+  The report explains the fix (read the live zone setpoint) and why it was not made: it would
+  be fitted to this result.
+* **S2's recall** is low because the weakened coil still met its setpoint on most active days;
+  the twin's own evidence for the fault holds on 11 of 32 active days, and the rule alarmed on
+  10 of them.
+* The calendar rules read each unit's `OperatingSchedule` from the graph. The report
+  compares them with and without schedules.
+
+## Measurement and verification
+
+### Intervention I1 on the campus
+
+I1 put the unscheduled classrooms of two Lecture Hall zones into standby from 12 January 2025. The
+baseline is fitted to the year before and projected over the rest of 2025.
+
+* Three candidate baselines are fitted to the baseline year, and the one with the lowest
+  baseline CV(RMSE) is recorded, so the choice never sees the reporting period:
+
+  | Baseline | Baseline CV(RMSE) | Avoided energy | 90 % interval |
+  |---|---:|---:|---:|
+  | Time-of-week TOWT (LBNL) | 79.2 % | 177,156 kWh_th | 123,521 to 230,792 |
+  | Calendar-aware TOWT | 37.8 % | 266,956 kWh_th | 230,128 to 303,784 |
+  | Calendar-aware TOWT + humidity (recorded) | 24.1 % | 146,843 kWh_th | 130,796 to 162,889 |
+
+* **Verdict: `verified`.** The interval excludes zero and the baseline meets Guideline 14
+  (CV(RMSE) 24.1 %, NMBE 1.61 %, fractional savings uncertainty 6.6 % at 68 %).
+* **Against the truth.** The twin's counterfactual run says the true saving is 167,386
+  kWh_th. The estimate is 12.3 % low and the truth lies outside the interval: the interval
+  covers the baseline's scatter, not a bias between the baseline and reporting years.
+* **What it is worth.** 37,579 kWh of plant electricity at 0.90 kW/TR, 17.3 t CO2 at 0.4606
+  kgCO2/kWh, and QAR 4,885 at an illustrative 0.130 QAR/kWh. These are simulated figures.
+* **How far to trust it.** The humidity candidate was added after the dry-bulb candidates
+  overstated the saving, so the candidate list saw the reporting period even though the
+  selection rule did not. The report lists the alternatives and their errors.
+
+### Baseline quality on real meters
+
+The published TOWT model, fitted to 2016 and scored against Guideline 14's hourly limits on
+495 BDG2 chilled-water meters:
+
+* **116 of 495 (23.4 %) pass in-sample; 91 (18.4 %) pass on 2017.**
+* At the three hot sites: 93 of 213 (43.7 %) and 78 (36.6 %).
+
+A baseline is checked against the limits before a saving is reported from it, rather than
+assumed fit.
+
+## Federated forecasting
+
+Hourly chilled-water load per meter on seven BDG2 clients, normalised by the meter's 2016
+mean; train 2016, test 2017; features are the site's weather and calendar and the building's
+use group and floor area, never past load. Five seeds; client score is the median over its
+meters, method score the mean over clients.
+
+| Method | CV(RMSE) % | abs NMBE % | What leaves each client |
+|---|---:|---:|---|
+| Local LightGBM | 38.3 | 2.4 | nothing |
+| Local MLP | 43.6 | 4.2 | nothing |
+| FedAvg + fine-tune | 43.7 | 2.7 | weights, sample count, local loss |
+| Clustered FedAvg + fine-tune | 43.9 | 2.6 | the same, plus the signature |
+| Pooled LightGBM | 46.7 | 5.3 | every raw reading |
+| Clustered FedAvg | 47.8 | 8.8 | weights, sample count, local loss, signature |
+| Pooled MLP | 49.8 | 6.2 | every raw reading |
+| FedProx | 53.5 | 17.9 | weights, sample count, local loss |
+| FedAvg | 53.8 | 18.3 | weights, sample count, local loss |
+
+**Cold start** (a client with no load history, held out of the federation):
+
+| Method | CV(RMSE) % |
+|---|---:|
+| FedAvg | 58.1 |
+| Pooled MLP | 58.6 |
+| Pooled LightGBM | 59.3 |
+| Nearest cluster by signature | 60.0 |
+
+What this shows:
+
+* Local LightGBM is the best model. A shared model cannot beat each client's own.
+* FedAvg loses to pooling, and FedProx does not close the gap.
+* Clustering clients by their graph signature narrows the gap; fine-tuning brings federated
+  models level with local training and removes most of FedAvg's bias.
+* For a newcomer with no history, FedAvg is on a par with pooled training without anyone
+  pooling readings. That, with data locality, is what federation buys here.
+* There is no differential privacy and no secure aggregation. Model updates travel in the
+  clear (the report's threat model section).
+
+Comparisons are tested per client with Diebold-Mariano tests (Harvey-Leybourne-Newbold
+correction); the report gives the per-client results.
+
+## Brick mapping coverage
+
+Every Brick model available to Barid was mapped and imported under the enforced graph type:
+45 of 45 Mortar models, 3 of 3 BTS models and 1 of 1 LBNL model. Known Brick or REC classes
+cover 99.8 %, 97.7 % and 100 % of their entities. The report also counts, per dataset and
+rule, how many AHUs a fault rule can bind to.
+
+## The agent
+
+`barid agent eval` replays each recorded session (one question per planted scenario, plus a
+flagship question that spans all five and intervention I1) and scores the replayed Diagnosis
+against the scenario file, with no model call:
+
+| Metric | Meaning |
+|---|---|
+| Precision | Share of the entities the answer names that belong to the question's scenarios, their buildings or the site |
+| Recall | Share of the core scenario's equipment, zones and interventions the answer names |
+| Catalogue compliance | Share of the statements that reached the store that were catalogue entries (measured, not assumed) |
+| First-try compliance | Share of the model's `read_cypher` attempts the guard let through |
+| Evidence completeness | Share of findings backed by at least one query run of the session |
+| Hallucinated-entity rate | Share of the distinct ids the answer cites that do not exist in the graph |
+
+The questions are in [`src/barid/agent/questions.yaml`](../src/barid/agent/questions.yaml).
+They are phrased as a facility manager would ask them, without naming the equipment or the
+fault.
+
+Results for the six sessions recorded with `claude-opus-5-5`
+([reports/agent/eval.md](../reports/agent/eval.md)):
+
+* All six sessions replay with every digest matching.
+* Catalogue compliance and first-try compliance are both 100 %: the model never had a call
+  denied.
+* Evidence completeness is 100 % of 21 findings, and the hallucinated-entity rate is 0 %.
+* Entity precision is 49 % and recall of core entities 85 %.
+
+| Question | Findings | Precision | Recall | Tool calls |
+|---|---:|---:|---:|---:|
+| s1 (S1, overcooled unscheduled classrooms) | 3 | 58 % | 100 % | 11 |
+| s2 (S2, fouled coil) | 3 | 67 % | 100 % | 11 |
+| s3 (S3, weekend operation) | 3 | 78 % | 100 % | 9 |
+| s4 (S4, low delta-T at an ETS) | 4 | 9 % | 100 % | 11 |
+| s5 (S5, Ramadan schedule) | 3 | 33 % | 25 % | 8 |
+| flagship (all five, and I1) | 5 | 50 % | 83 % | 13 |
+
+How to read it:
+
+* **Precision is strict.** Any entity outside the question's scenarios counts against it, even
+  one with a real, rule-detected fault. In s4 the answer names the faulty ETS, the three other
+  ETSs it was compared with, and the air handler and six zones downstream of it. Only the ETS
+  is planted, so precision is 9 %.
+* **s5 recall** is low because the answer names the air handler but not the three fan-coil
+  units the scenario also covers.
+* **The agent trusts the rules.** The flagship answer ranks the Lecture Hall's December zone
+  alarms first. The campus fault report attributes most December zone alarms to mild winter
+  days, including those on the S1 zones after I1 ended S1, and the agent takes them at face
+  value. Its saving estimate for them comes from Barid's estimator and is labelled as an
+  estimate on simulated data.
+* The six recorded sessions averaged 10.5 tool calls and 50 seconds each, and cost USD 2.05
+  in total.
