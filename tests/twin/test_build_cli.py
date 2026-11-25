@@ -70,6 +70,9 @@ def test_snapshot_store_is_the_full_run_cut_at_its_horizon(root: Path, campus: C
     assert pd.DatetimeIndex(meters["timestamp"]).max() == last
     cut = read_weather(ctx.timeseries_dir / "weather.parquet", campus.weather_station.id)
     assert cut.index.max() == last
+    shared = pd.read_parquet(root / "stores/timeseries/qa-doh-campus/weather.parquet")
+    kept = pd.DataFrame(shared.loc[pd.DatetimeIndex(shared["timestamp"]) <= last].reset_index(drop=True))
+    pd.testing.assert_frame_equal(pd.read_parquet(ctx.timeseries_dir / "weather.parquet"), kept)
     reports = store_reports_dir(ctx)
     assert reports == root / "stores/work/qa-doh-campus-2025-reports"
     assert (reports / "twin/campus_ground_truth.json").exists()

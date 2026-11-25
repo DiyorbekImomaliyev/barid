@@ -13,6 +13,7 @@ from the repository without downloading anything.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -30,6 +31,7 @@ __all__ = [
     "WEATHER_STREAMS",
     "bdg2_reference",
     "calibration",
+    "cut_weather",
     "ground_truth",
     "read_weather",
     "weather_stream_info",
@@ -122,6 +124,19 @@ def write_weather(station: str, weather: Weather, path: Path) -> int:
         f"{station}.{w.suffix}": np.round(getattr(weather, w.field), w.decimals) for w in WEATHER_STREAMS
     }
     return _write_parquet(_long(weather.index, streams), path)
+
+
+def cut_weather(source: Path, target: Path, horizon: dt.date) -> int:
+    """Copy the rows of ``weather.parquet`` through local day ``horizon`` to ``target``.
+
+    The rows are copied, not rebuilt: re-deriving the stored humidity and wet bulb from the
+    rounded drivers would round a few of them differently from the file they were cut from.
+    """
+    frame = pd.read_parquet(source)
+    stamps = pd.DatetimeIndex(frame["timestamp"])
+    target.parent.mkdir(parents=True, exist_ok=True)
+    kept = frame.loc[stamps.date <= horizon].reset_index(drop=True)
+    return _write_parquet(pd.DataFrame(kept), target)
 
 
 def read_weather(path: Path, station: str) -> Weather:

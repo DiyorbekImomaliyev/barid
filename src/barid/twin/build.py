@@ -37,6 +37,7 @@ from barid.twin.era5 import ERA5_FILES, load_weather
 from barid.twin.outputs import (
     bdg2_reference,
     calibration,
+    cut_weather,
     ground_truth,
     read_weather,
     write_report,
@@ -146,7 +147,7 @@ def build_campus_store(ctx: BuildContext) -> dict[str, int]:
     horizon = _horizon(ctx)
     if horizon is not None:
         result = result.until(horizon)
-        write_weather(result.campus.weather_station.id, result.weather, ctx.timeseries_dir / WEATHER_FILE)
+        cut_weather(_weather_dir(ctx) / WEATHER_FILE, ctx.timeseries_dir / WEATHER_FILE, horizon)
     write_timeseries(result, ctx.timeseries_dir)
     write_campus_reports(result, store_reports_dir(ctx), ctx.data_dir)
     db = open_store(ctx.work_dir)
