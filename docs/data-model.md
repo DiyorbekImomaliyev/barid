@@ -77,7 +77,7 @@ compact name of their Brick class (for example `HVAC_Zone`).
 |---|---|---|
 | `Course` | A taught course in the timetable | its weekly meetings are `SCHEDULED_IN` relationships |
 | `Event` | A calendar period that affects the site | `kind`: `academic_term`, `ramadan`, `eid`, `public_holiday`, `holiday`, `outdoor_work_ban` |
-| `OperatingSchedule` | The hours a building's equipment is meant to keep, by day type | `precedence` (how a date's day type is resolved), and start and end minutes per day type (`term`, `ramadan`, `saturday`, `break`, `closed`) |
+| `OperatingSchedule` | The hours a building's equipment is meant to keep, by day type | `precedence` (how a date's day type is resolved), and start and end minutes per day type (`term`, `ramadan`, `saturday`, `break`, `closed`); a version introduced or retired by a schedule change also has `effective_from` or `effective_until` (DATE) |
 | `DayProfile` | One meter on one day | `day`, `dow`, `day_type`, `season`, `building`, `kwh` (the day's total), `peak_kwh`, `shape :: VECTOR<FLOAT32>(24)`: each hour's share of the day's total |
 
 `DayProfile` ids are `<meter id>:<YYYY-MM-DD>`, for example `LH-M-CHW:2025-03-10`.
@@ -95,7 +95,7 @@ compact name of their Brick class (for example `HVAC_Zone`).
 |---|---|---|
 | `Judgment` | One finding of an agent session, written by the harness | `claim`, `model`, `confidence`, `status`, `prompt_hash`, `session`, `question`, the severity and estimate copied in by code; after grading, `outcome_verdict`, `measured_kwh` and `graded_at` |
 | `QueryRun` | One catalogue query the session ran | `query_id`, `params_json`, `row_count`, `rows_hash` (the digest of its columns and rows) |
-| `Intervention` | A proposed or approved change | `action`, `status`, `start`; one the agent proposed also has `measure`, `estimate_id` and `proposed_by` |
+| `Intervention` | A proposed or approved change | `action`, `status`, `start`; one the twin's operator approved also has `kind` (`zone_standby`, `schedule_change`) and its M&V plan; one the agent proposed also has `measure`, `estimate_id` and `proposed_by` |
 | `Outcome` | M&V's record of an intervention's saving | `saved_kwh` (required), `ci_low`, `ci_high`, `verdict`, `verdict_reason`, the baseline's Guideline 14 statistics (`cv_rmse`, `nmbe`, `fsu_68`, ...), `saved_kwh_elec`, `saved_tco2`, `saved_qar`, the conversion factors and their sources (`impact_assumptions`), `simulated` |
 
 ### Federation store
@@ -137,7 +137,7 @@ are checked by `queries/checks/`.
 | `METERS` | Meter | Building, CoolingPlant, Chiller, ETS, AHU | `meters` | no |
 | `HAS_DAY` | Meter | DayProfile | | yes |
 | `HAS_OPERATING_SCHEDULE` | Building | OperatingSchedule | | yes |
-| `FOLLOWS_SCHEDULE` | AHU, FCU | OperatingSchedule | | no |
+| `FOLLOWS_SCHEDULE` | AHU, FCU | OperatingSchedule | | no; optional `from`, `until` (DATE) |
 | `SCHEDULED_IN` | Course | Room | | yes, with `dow`, `start_min`, `end_min` |
 | `AFFECTS` | Event | Site | | yes |
 | `DETECTED_BY` | Fault | Rule | | yes |
@@ -157,6 +157,17 @@ are checked by `queries/checks/`.
 | `HAS_PART` | imported entity | imported entity | `hasPart`, other than the place hierarchy | no |
 | `LOCATED_IN` | equipment or point | location | `hasLocation` | no |
 | `SUPPLIES` | imported entity | imported entity | `feeds`, other than the hops above | no |
+
+### Schedule versions
+
+`FOLLOWS_SCHEDULE` is versioned. Its `from` and `until` properties are DATE values, both
+inclusive, and a missing bound is unbounded, so an edge with neither is in force on every
+date. At most one edge of a unit is in force on any date (`check_schedule_versions`), and the
+calendar fault rules judge each local date by that edge. A work order that changes a unit's
+hours closes its old edge on the eve of the change and opens one to a new `OperatingSchedule`
+node. On the campus, intervention I2 moves LH-AHU-1 and LH-AHU-2 from
+`QA-DOH-LH:SCHEDULE:teaching` (`until: 2026-01-03`) to
+`QA-DOH-LH:SCHEDULE:teaching_break_standby` (`from: 2026-01-04`).
 
 ## Indexes
 
@@ -232,3 +243,4 @@ violation; CI runs it on every push.
 | `check_meter_unattached` | Every meter measures a building or a plant |
 | `check_day_profile_dimension` | Every day profile has a 24-value shape |
 | `check_fault_resolution` | A fault's status and `resolved_at` agree |
+| `check_schedule_versions` | A unit's `FOLLOWS_SCHEDULE` edges never overlap and none has `from` after `until` |
