@@ -21,12 +21,12 @@ Electricity is building electricity plus the district plant's share. A negative 
 - **S1**: mean_zone_temp_conditioned_c = 21.38
 - **S2**: mean_sat_above_setpoint_k = 0.95, valve_saturated_share = 0.191, valve_saturated_share_outside = 0.004
 - **S3**: fan_on_hours_on_fault_days = 338.0
-- **S4**: median_loaded_delta_t_k = 3.17, median_loaded_delta_t_outside_k = 7.0
+- **S4**: median_loaded_delta_t_k = 3.17, median_loaded_delta_t_outside_k = 7.02
 - **S5**: fan_on_hours_outside_ramadan_hours = 100.0
 
 ## Intervention I1 (fixes S1, from 2025-01-12)
 
-Counterfactual: S1 carries on to 2025-12-31. Savings on LH-M-CHW: 167,386 kWh_th (13.4 %) of chilled water and 40,823 kWh of electricity.
+Counterfactual: S1 carries on to 2026-10-31. Savings on LH-M-CHW over the M&V reporting window 2025-01-12 .. 2025-12-31: 167,386 kWh_th (13.4 %) of chilled water and 40,823 kWh of electricity.
 
 | month | chilled-water savings kWh_th |
 |---|---|
@@ -42,4 +42,22 @@ Counterfactual: S1 carries on to 2025-12-31. Savings on LH-M-CHW: 167,386 kWh_th
 | 2025-10 | 21,291 |
 | 2025-11 | 13,363 |
 | 2025-12 | 7,987 |
+
+
+## Intervention I2 (repairs no planted fault, from 2026-01-04)
+
+Counterfactual: I2 withheld: the campus carries on as before 2026-01-04. Savings on LH-M-CHW over the M&V reporting window 2026-01-04 .. 2026-10-31: 120,262 kWh_th (11.5 %) of chilled water and 35,296 kWh of electricity.
+
+| month | chilled-water savings kWh_th |
+|---|---|
+| 2026-01 | 114 |
+| 2026-02 | 0 |
+| 2026-03 | 0 |
+| 2026-04 | 0 |
+| 2026-05 | 8,168 |
+| 2026-06 | -134 |
+| 2026-07 | 25,931 |
+| 2026-08 | 86,183 |
+| 2026-09 | 0 |
+| 2026-10 | 0 |
 

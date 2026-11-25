@@ -151,7 +151,7 @@
       },
       "signature": {
         "median_loaded_delta_t_k": 3.17,
-        "median_loaded_delta_t_outside_k": 7.0
+        "median_loaded_delta_t_outside_k": 7.02
       }
     },
     {
@@ -191,11 +191,16 @@
   "interventions": [
     {
       "id": "I1",
+      "kind": "zone_standby",
       "fixes": "S1",
       "building": "QA-DOH-LH",
       "date": "2025-01-12",
       "meter": "LH-M-CHW",
-      "counterfactual": "S1 carries on to 2025-12-31",
+      "reporting": [
+        "2025-01-12",
+        "2025-12-31"
+      ],
+      "counterfactual": "S1 carries on to 2026-10-31",
       "savings": {
         "chw_kwh_th": 167385.8,
         "chw_pct_of_counterfactual": 13.43,
@@ -216,6 +221,38 @@
         "2025-10": 21290.9,
         "2025-11": 13362.7,
         "2025-12": 7986.7
+      }
+    },
+    {
+      "id": "I2",
+      "kind": "schedule_change",
+      "fixes": null,
+      "building": "QA-DOH-LH",
+      "date": "2026-01-04",
+      "meter": "LH-M-CHW",
+      "reporting": [
+        "2026-01-04",
+        "2026-10-31"
+      ],
+      "counterfactual": "I2 withheld: the campus carries on as before 2026-01-04",
+      "savings": {
+        "chw_kwh_th": 120262.1,
+        "chw_pct_of_counterfactual": 11.53,
+        "building_elec_kwh": 5734.1,
+        "plant_elec_kwh": 29561.8,
+        "total_elec_kwh": 35295.9
+      },
+      "monthly_chw_savings_kwh_th": {
+        "2026-01": 113.9,
+        "2026-02": 0.0,
+        "2026-03": 0.0,
+        "2026-04": 0.0,
+        "2026-05": 8167.5,
+        "2026-06": -133.6,
+        "2026-07": 25931.0,
+        "2026-08": 86183.2,
+        "2026-09": 0.0,
+        "2026-10": 0.0
       }
     }
   ]
