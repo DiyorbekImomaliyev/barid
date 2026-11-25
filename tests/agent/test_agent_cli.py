@@ -14,7 +14,9 @@ import relate
 from typer.testing import CliRunner
 
 from barid.agent import build, cli, runner
+from barid.agent.approvals import claim_digest
 from barid.agent.guard import ESTIMATE_SAVING, GET_SCHEMA, LIST_QUERIES, READ_CYPHER
+from barid.agent.ledger import judgment_id
 from barid.agent.mcp import McpExecutor
 from barid.agent.runner import run_session
 from barid.agent.session import SessionRecord, load_session, save_session
@@ -231,7 +233,7 @@ def test_record_ships_the_ledger_inside_a_bundle_that_still_replays(
     stale.tool_calls[0].digest = "sha256:stale"
     save_session(stale.model_copy(update={"id": "stale"}), sessions)
     shipped_again = invoke(cli.app, ["ship-ledger", "--store", str(shipped)])
-    assert "1 sessions no longer replay" in shipped_again.output and _count(shipped, "Judgment") == 1
+    assert "1 sessions do not verify" in shipped_again.output and _count(shipped, "Judgment") == 1
 
 
 @pytest.mark.cli
@@ -259,6 +261,70 @@ def test_a_session_recorded_on_the_stamped_bundle_verifies_on_the_unstamped_work
     assert counts["agent_sessions"] == 1 and counts["agent_sessions_stale"] == 0, counts
 
 
+def _ledger(store: Path) -> list[dict[str, Any]]:
+    db = relate.connect(str(store), read_only=True)
+    try:
+        rows = db.execute(
+            "MATCH (n) WHERE n:Judgment OR n:QueryRun OR n:Intervention "
+            "RETURN n.id AS id, properties(n) AS p ORDER BY id LIMIT 1000"
+        ).fetchall()
+    finally:
+        db.close()
+    return [dict(r) for r in rows]
+
+
+@pytest.mark.cli
+@needs_relate
+def test_the_ledger_hook_verifies_on_the_recorded_snapshot_and_applies_the_approvals(
+    tmp_path: Path,
+    *,
+    bundle: Path,
+    catalog: Catalog,
+    scripted: Callable[..., Any],
+    fault_of: Callable[..., str],
+) -> None:
+    """The 2026 campus carries judgments verified on the snapshot, approved and graded at fixed times."""
+    root = tmp_path / "repo"
+    (root / "stores").mkdir(parents=True)
+    snapshot = root / "stores" / "snapshot.rl"
+    shutil.copy(bundle, snapshot)
+    fault = fault_of("zone_overcooled_unscheduled", "LH-L1-Z3")
+    record = _record_with_mcp(snapshot, catalog, scripted, fault).model_copy(
+        update={"store": "stores/snapshot.rl"}
+    )
+    assert record.as_of == "2025-12-31"
+    sessions = tmp_path / "sessions"
+    save_session(record, sessions)
+    approvals = tmp_path / "approvals.yaml"
+    approvals.write_text(
+        "graded_at: 2026-01-01T09:00:00+03:00\napprovals:\n"
+        f"  - {{session: s1, finding: 1, claim: {claim_digest(record.diagnosis.findings[0].claim)}, "
+        "work_order: I1, by: facility-manager, approved_at: 2025-12-31T10:00:00+03:00, "
+        "applied_on: 2025-12-31}\n",
+        encoding="utf-8",
+    )
+
+    def campus(name: str, *, at: Path = root) -> tuple[dict[str, int], Path]:
+        work = clone(bundle, tmp_path / name)
+        counts = build.ledger_from_sessions(
+            work, sessions, label="stores/campus.rl", root=at, approvals=approvals
+        )
+        return counts, work
+
+    counts, work = campus("first")
+    assert counts["agent_sessions"] == 1 and counts["agent_sessions_stale"] == 0, counts
+    assert counts["agent_approvals"] == 1 and counts["agent_graded"] == 1, counts
+    jid = judgment_id(record.id, 0, record.diagnosis.findings[0].claim)
+    trace = invoke(cli.app, ["ledger", "--store", str(work), "--judgment", jid])
+    shown = json.loads(trace.output)["judgment"]
+    assert shown["as_of"] == "2025-12-31" and shown["status"] == "verified"
+    assert shown["approved_at"] == "2025-12-31T10:00:00+03:00" and shown["graded_at"].startswith("2026-01-01")
+    assert _ledger(work) == _ledger(campus("again")[1])  # a rebuild is the same store
+
+    missing, _ = campus("elsewhere", at=tmp_path / "no-repo")  # the snapshot is not there
+    assert missing["agent_sessions_stale"] == 1 and missing["agent_approvals_pending"] == 1, missing
+
+
 @pytest.mark.cli
 @needs_relate
 def test_replay_eval_and_the_ledger_loop_through_relate_serve(
@@ -278,7 +344,7 @@ def test_replay_eval_and_the_ledger_loop_through_relate_serve(
     assert "Re-resolved diagnosis matches the recording." in replayed.output
 
     monkeypatch.setattr(cli, "SESSIONS", sessions)
-    scored = invoke(cli.app, ["eval", "--out", str(tmp_path / "report")])
+    scored = invoke(cli.app, ["eval", "--store", str(bundle), "--out", str(tmp_path / "report")])
     assert scored.exit_code == 0, scored.output
     summary = json.loads((tmp_path / "report" / "eval.json").read_text())
     assert (
@@ -330,4 +396,7 @@ def test_the_post_build_hook_writes_no_ledger_without_sessions(
         "QueryRun": 0,
         "agent_sessions": 0,
         "agent_sessions_stale": 0,
+        "agent_approvals": 0,
+        "agent_approvals_pending": 1,  # the committed approval waits for its session
+        "agent_graded": 0,
     }

@@ -14,12 +14,15 @@ from typing import Literal
 
 __all__ = [
     "ALLOWED_MODELS",
+    "APPROVALS",
     "CAMPUS_BUNDLE",
+    "CAMPUS_STORES",
     "DEFAULT_MODEL",
     "MODEL_ENV",
     "QUERIES",
     "REPORTS",
     "SESSIONS",
+    "SNAPSHOT",
     "AgentSettings",
     "model_from_env",
     "store_label",
@@ -29,9 +32,16 @@ PACKAGE = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE.parents[2]
 SESSIONS = PACKAGE / "sessions"
 """Recorded sessions ship as package data so ``barid agent demo`` works from a wheel."""
+APPROVALS = PACKAGE / "approvals.yaml"
+"""The approvals every build of the campus stores applies (:mod:`barid.agent.approvals`)."""
 QUERIES = REPO_ROOT / "queries"
 REPORTS = REPO_ROOT / "reports" / "agent"
+SNAPSHOT = REPO_ROOT / "stores" / "qa-doh-campus-2025.rl"
+"""The campus as it stood on 2025-12-31: the store the sessions are recorded and verified against."""
 CAMPUS_BUNDLE = REPO_ROOT / "stores" / "qa-doh-campus.rl"
+"""The campus through 2026-10-31, where the approved work orders are measured and graded."""
+CAMPUS_STORES = (SNAPSHOT, CAMPUS_BUNDLE)
+"""Both carry the sessions' ledger, so they are shipped together."""
 
 MODEL_ENV = "BARID_AGENT_MODEL"
 DEFAULT_MODEL = "claude-opus-5-5"

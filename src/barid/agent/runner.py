@@ -42,8 +42,9 @@ from claude_agent_sdk.types import McpServerConfig, McpStdioServerConfig
 
 from barid.agent.diagnosis import AgentReport, output_schema
 from barid.agent.guard import ALLOWED_TOOLS, ESTIMATE_SAVING, LIST_QUERIES, STRUCTURED_OUTPUT, Guard
+from barid.agent.horizon import store_horizon
 from barid.agent.mcp import ENV, server_args
-from barid.agent.prompt import SYSTEM_PROMPT, prompt_hash
+from barid.agent.prompt import prompt_hash, system_prompt
 from barid.agent.resolve import resolve
 from barid.agent.session import SessionRecord, ToolCall, Usage, result_facts
 from barid.agent.settings import AgentSettings, store_label
@@ -159,15 +160,17 @@ def _barid_server(toolbox: Toolbox) -> Any:
     return create_sdk_mcp_server("barid", "1.0.0", [list_queries, estimate_saving])
 
 
-def build_options(store: Path, settings: AgentSettings, recorder: Recorder, toolbox: Toolbox) -> Any:
-    """The locked-down SDK options of one session."""
+def build_options(
+    store: Path, settings: AgentSettings, recorder: Recorder, toolbox: Toolbox, *, system: str
+) -> Any:
+    """The locked-down SDK options of one session; ``system`` is its system prompt."""
     relate_server = McpStdioServerConfig(
         type="stdio", command=relate_cli(), args=server_args(store, explore=settings.explore), env=ENV
     )
     servers: dict[str, McpServerConfig] = {"relate": relate_server, "barid": _barid_server(toolbox)}
     return ClaudeAgentOptions(
         model=settings.model,
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=system,
         tools=[],
         allowed_tools=list(ALLOWED_TOOLS),
         setting_sources=[],
@@ -202,8 +205,10 @@ async def run_session(
     recorder = Recorder(guard)
     toolbox = Toolbox(db=db, guard=guard)
     created = datetime.now(UTC)
+    horizon = store_horizon(db, catalog)
+    system = system_prompt(horizon)
     result: Any = None
-    async for message in backend(question, build_options(store, settings, recorder, toolbox)):
+    async for message in backend(question, build_options(store, settings, recorder, toolbox, system=system)):
         if isinstance(message, ResultMessage):
             result = message
     if result is None:
@@ -227,10 +232,11 @@ async def run_session(
         question_id=question_id,
         question=question,
         model=settings.model,
-        prompt_hash=prompt_hash(question, settings.model),
+        prompt_hash=prompt_hash(question, settings.model, system),
         store=store_label(store),
         explore=settings.explore,
         created_at=created.isoformat(timespec="seconds"),
+        as_of=None if horizon is None else horizon.last_day.isoformat(),
         sdk_version=claude_agent_sdk.__version__,
         tool_calls=recorder.calls,
         estimates=list(toolbox.estimates.values()),

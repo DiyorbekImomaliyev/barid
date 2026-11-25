@@ -1,0 +1,170 @@
+"""The committed approvals: which recommendation a person approved, as what work order, and when.
+
+``approvals.yaml`` lists them. A store build applies them after it writes the ledger
+(:func:`barid.agent.build.ledger_from_sessions`), with the approval and grading times the file
+states, so building a store twice gives the same store. An approval names a finding three
+ways: the session, its number in the diagnosis (1-based, as the report shows it) and the
+digest of its claim. A finding that moved or changed its wording, as a new recording of the
+session would, fails the build loudly rather than lending the approval to another claim.
+
+An approval has happened in a store only when its work was applied within the store's
+horizon (:mod:`barid.agent.horizon`). The end-2025 snapshot therefore carries the judgment as
+proposed, and the campus through 2026-10-31 carries it approved under its work order and
+graded by that work order's M&V Outcome.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections.abc import Mapping
+from pathlib import Path
+
+import relate
+import yaml
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+from barid.agent.digest import digest
+from barid.agent.ledger import approve, grade, judgment_id
+from barid.agent.scope import saving_views
+from barid.agent.session import SessionRecord
+from barid.schema import Label
+
+__all__ = [
+    "Approval",
+    "ApprovalError",
+    "Approvals",
+    "apply_approvals",
+    "claim_digest",
+    "judgment_for",
+    "load_approvals",
+]
+
+
+class ApprovalError(ValueError):
+    """The approvals file does not match the recorded sessions or the store."""
+
+
+def claim_digest(claim: str) -> str:
+    """The first 12 hex digits of the claim's sha256: how the approvals file names a claim."""
+    return digest(claim).removeprefix("sha256:")[:12]
+
+
+class Approval(BaseModel):
+    """One approved recommendation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session: str
+    finding: int = Field(ge=1)
+    """The finding's number in the diagnosis, from 1."""
+    claim: str = Field(pattern=r"^[0-9a-f]{12}$")
+    """:func:`claim_digest` of the finding's claim."""
+    work_order: str
+    """The intervention id the work was carried out and verified under."""
+    by: str
+    """A role, never a personal name."""
+    applied_on: dt.date
+    approved_at: AwareDatetime
+
+
+class Approvals(BaseModel):
+    """The whole file: the approvals and when the ledger was graded."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    graded_at: AwareDatetime
+    approvals: list[Approval]
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Approvals:
+        keys = [(a.session, a.finding) for a in self.approvals]
+        if len(set(keys)) != len(keys):
+            msg = "a finding is approved twice"
+            raise ValueError(msg)
+        for a in self.approvals:
+            if not a.approved_at.date() <= a.applied_on < self.graded_at.date():
+                msg = (
+                    f"{a.session} finding {a.finding}: approved {a.approved_at.isoformat()}, applied "
+                    f"{a.applied_on.isoformat()} and graded {self.graded_at.isoformat()} are out of order"
+                )
+                raise ValueError(msg)
+        return self
+
+
+def load_approvals(path: Path) -> Approvals:
+    try:
+        return Approvals.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    except ValueError as exc:
+        msg = f"{path}: {exc}"
+        raise ApprovalError(msg) from exc
+
+
+def judgment_for(approval: Approval, record: SessionRecord) -> str:
+    """The id of the judgment ``approval`` approves, checked against the recorded finding."""
+    findings = record.diagnosis.findings
+    where = f"approval of {record.id} finding {approval.finding}"
+    if approval.finding > len(findings):
+        msg = f"{where}: the session has {len(findings)} findings"
+        raise ApprovalError(msg)
+    index = approval.finding - 1
+    finding = findings[index]
+    if claim_digest(finding.claim) != approval.claim:
+        msg = (
+            f"{where}: it now reads {finding.claim[:80]!r}... (claim {claim_digest(finding.claim)}), "
+            f"not the claim {approval.claim} that was approved; re-key the approval"
+        )
+        raise ApprovalError(msg)
+    view = saving_views(findings)[index]
+    if view is None or not view.carried:
+        msg = f"{where}: the finding proposes no measure to approve"
+        raise ApprovalError(msg)
+    if record.as_of is not None and approval.approved_at.date() < dt.date.fromisoformat(record.as_of):
+        msg = f"{where}: approved before the judgment's date {record.as_of}"
+        raise ApprovalError(msg)
+    return judgment_id(record.id, index, finding.claim)
+
+
+def apply_approvals(
+    db: relate.Connection,
+    approvals: Approvals,
+    records: Mapping[str, SessionRecord],
+    *,
+    horizon: dt.date | None,
+) -> dict[str, int]:
+    """Apply each approval whose session is in ``records`` and whose work falls within ``horizon``.
+
+    Then grade the ledger at the file's ``graded_at``. An approval of a session that did not
+    verify, or of work after the horizon, is pending: counted, not applied. Its work order must
+    exist in a store where it applies, so M&V can grade it.
+    """
+    applied = pending = 0
+    for approval in approvals.approvals:
+        record = records.get(approval.session)
+        if record is None or horizon is None or approval.applied_on > horizon:
+            pending += 1
+            continue
+        found = db.execute(
+            f"MATCH (i:{Label.INTERVENTION} {{id: $id}}) RETURN count(i) AS n LIMIT 1",
+            {"id": approval.work_order},
+        ).fetchall()
+        if not int(found[0]["n"]):
+            msg = (
+                f"approval of {approval.session} finding {approval.finding}: work order "
+                f"{approval.work_order} is not in the store, though it was applied within its horizon"
+            )
+            raise ApprovalError(msg)
+        approve(
+            db,
+            judgment_for(approval, record),
+            by=approval.by,
+            applied_on=approval.applied_on,
+            work_order=approval.work_order,
+            at=approval.approved_at,
+        )
+        applied += 1
+    graded = grade(db, at=approvals.graded_at) if applied else []
+    return {
+        "agent_approvals": applied,
+        "agent_approvals_pending": pending,
+        "agent_graded": sum(1 for g in graded if g.verdict is not None),
+    }

@@ -1,0 +1,19 @@
+# Recommendations a person approved, applied by every build of the campus stores
+# (barid.agent.approvals). A finding is named by session, its number in the diagnosis (from 1)
+# and the first 12 hex digits of its claim's sha256, so a re-recorded finding that moved or
+# changed its wording fails the build instead of lending this approval to another claim.
+# Times are in-world (simulated campus), not when the store was built; an approval has
+# happened in a store only when its work was applied on or before the store's last day.
+
+# When the ledger was graded: the morning after I2's M&V reporting window (to 2026-10-31).
+graded_at: 2026-11-01T09:00:00+03:00
+
+approvals:
+  # Flagship finding 2: the Lecture Hall's break-day block on LH-AHU-1 and LH-AHU-2.
+  - session: flagship
+    finding: 2
+    claim: 5a18b920d5eb
+    work_order: I2
+    by: facility-manager
+    approved_at: 2026-01-01T10:00:00+03:00
+    applied_on: 2026-01-04

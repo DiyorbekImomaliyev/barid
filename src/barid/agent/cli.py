@@ -30,9 +30,11 @@ from barid.agent.replay import ReplayResult, replay, resolve_session, resolve_st
 from barid.agent.session import SessionRecord, load_session, save_session
 from barid.agent.settings import (
     CAMPUS_BUNDLE,
+    CAMPUS_STORES,
     QUERIES,
     REPORTS,
     SESSIONS,
+    SNAPSHOT,
     AgentSettings,
     model_from_env,
     store_label,
@@ -232,16 +234,32 @@ def ledger_command(
 
 
 def _ship_ledger(store: Path) -> dict[str, int]:
-    """Write the packaged sessions' ledger into ``store``; a .rl bundle is rebuilt from a working copy."""
+    """Write the packaged sessions' ledger into ``store``; a .rl bundle is rebuilt from a working copy.
+
+    A session recorded against ``store`` is verified on it, any other on the store it was recorded
+    against; the committed approvals are applied where their work falls within the store's horizon.
+    """
     from barid.agent.build import ledger_from_sessions  # noqa: PLC0415 - replays need the slow MCP client
 
+    label = store_label(store)
     if store.suffix != ".rl":
-        return ledger_from_sessions(store, SESSIONS)
+        return ledger_from_sessions(store, SESSIONS, label=label)
     with tempfile.TemporaryDirectory(prefix="barid-agent-ledger-") as scratch:
         work = clone(store, Path(scratch) / "campus")
-        counts = ledger_from_sessions(work, SESSIONS)
+        counts = ledger_from_sessions(work, SESSIONS, label=label)
         clone(work, store, overwrite=True)
     return counts
+
+
+def _ship_all(stores: list[Path]) -> None:
+    for store in stores:
+        counts = _ship_ledger(store)
+        console.print(f"ledger in {store}: {counts}")
+        if counts["agent_sessions_stale"]:
+            console.print(
+                f"[yellow]{counts['agent_sessions_stale']} sessions do not verify for {store}; "
+                "record them again.[/]"
+            )
 
 
 def _record(store: Path, only: list[str] | None, *, budget: float) -> None:
@@ -320,7 +338,7 @@ def _evaluate(store: Path, out: Path) -> None:
 @app.command("record")
 def record_command(
     *,
-    store: StoreOption = CAMPUS_BUNDLE,
+    store: StoreOption = SNAPSHOT,
     only: Annotated[
         list[str] | None, typer.Option(help="Record only these question ids (repeatable).")
     ] = None,
@@ -331,32 +349,33 @@ def record_command(
     """Record the evaluation sessions with the model (costs money), ship their ledger, replay and score.
 
     One command for the whole step: each question of questions.yaml is asked against ``store``
-    and saved under src/barid/agent/sessions; the judgments of every session that replays
-    cleanly are written into the store (a .rl bundle is rebuilt from a working copy); then every
-    session is replayed against the result and scored into reports/agent/eval.{json,md}.
+    (by default the end-2025 snapshot) and saved under src/barid/agent/sessions; the judgments
+    of every session that replays cleanly are written into the store, and into the 2026 campus
+    when ``store`` is the snapshot (a .rl bundle is rebuilt from a working copy), with the
+    committed approvals; then every session is replayed against ``store`` and scored into
+    reports/agent/eval.{json,md}.
     """
     _record(store, only, budget=budget)
     if ledger:
-        counts = _ship_ledger(store)
-        console.print(f"ledger in {store}: {counts}")
+        _ship_all(list(CAMPUS_STORES) if store.resolve() in CAMPUS_STORES else [store])
     _evaluate(store, out)
 
 
 @app.command("ship-ledger")
-def ship_ledger_command(store: StoreOption = CAMPUS_BUNDLE) -> None:
-    """Replace the store's agent ledger with the packaged sessions' judgments (no model)."""
-    counts = _ship_ledger(store)
-    console.print(f"ledger in {store}: {counts}")
-    if counts["agent_sessions_stale"]:
-        console.print(
-            f"[yellow]{counts['agent_sessions_stale']} sessions no longer replay; record them again.[/]"
-        )
+def ship_ledger_command(
+    store: Annotated[
+        list[Path] | None,
+        typer.Option(help="Store to ship into (repeatable; default: the snapshot and the 2026 campus)."),
+    ] = None,
+) -> None:
+    """Replace the stores' agent ledger with the packaged sessions' judgments and approvals (no model)."""
+    _ship_all(store or list(CAMPUS_STORES))
 
 
 @app.command("eval")
 def eval_command(
     *,
-    store: StoreOption = CAMPUS_BUNDLE,
+    store: StoreOption = SNAPSHOT,
     live: Annotated[
         bool, typer.Option(help="Record every question first: the same as `barid agent record`.")
     ] = False,

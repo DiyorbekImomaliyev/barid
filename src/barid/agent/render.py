@@ -162,6 +162,8 @@ _LEDGER_COLUMNS = (
     "inconclusive",
     "refuted",
     "accuracy",
+    "quantified",
+    "not_quantified",
     "estimated_kwh",
     "measured_kwh",
 )

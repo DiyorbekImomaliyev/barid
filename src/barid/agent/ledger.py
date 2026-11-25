@@ -17,9 +17,14 @@ wording of the recommendation. A judgment states how its estimate reads (``savin
 and ``saving_note``) and holds kWh only where the estimate is quantified for it, so one
 estimate is never stored as two savings.
 
+A judgment is ``as_of`` the last day of the store the session was recorded against: what
+"today" was for the agent, distinct from ``created_at``, when the recording was made.
+
 A person then approves a recommendation (``barid agent approve``), optionally under the work
 order it was carried out as, and M&V records the Outcome of that work order. ``barid agent
-grade`` copies the Outcome's verdict onto each judgment that recommended it. The grade is
+grade`` copies the Outcome's verdict onto each judgment that recommended it. A store build
+applies the committed approvals (:mod:`barid.agent.approvals`) with the times they state, so
+a rebuilt store is the same store. The grade is
 M&V's verdict as recorded (:data:`barid.mv.outcome.OUTCOME_CONTRACT`); the ledger never
 derives one from the interval, so an Outcome without a verdict is not graded.
 
@@ -45,7 +50,7 @@ __all__ = ["Grade", "approve", "clear_agent_ledger", "grade", "judgment_id", "wr
 
 _JUDGMENT = (
     f"MERGE (j:{Label.JUDGMENT} {{id: $id}}) "
-    "SET j += $props, j.created_at = datetime($created_at) "
+    "SET j += $props, j.created_at = datetime($created_at), j.as_of = date($as_of) "
     "WITH j "
     "UNWIND $about AS target "
     "MATCH (x {id: target}) "
@@ -133,7 +138,13 @@ def write_judgments(db: relate.Connection, record: SessionRecord) -> list[str]:
             }
             db.execute(
                 _JUDGMENT,
-                {"id": jid, "props": _defined(props), "created_at": record.created_at, "about": about},
+                {
+                    "id": jid,
+                    "props": _defined(props),
+                    "created_at": record.created_at,
+                    "as_of": record.as_of,
+                    "about": about,
+                },
             ).consume()
             runs = [
                 {
@@ -199,13 +210,14 @@ def approve(
     by: str,
     applied_on: dt.date | None = None,
     work_order: str | None = None,
+    at: dt.datetime | None = None,
 ) -> str:
     """Record a person's approval of ``judgment``'s recommendation; returns the intervention id.
 
     ``work_order`` is the id the work was carried out (and will be verified) under. If an
     Intervention with that id already exists, the judgment is linked to it and the proposal
     is folded into it; otherwise the proposal is renamed. The proposal's id is kept as
-    ``proposal`` either way.
+    ``proposal`` either way. ``at`` is when it was approved (default: now).
     """
     rows = db.execute(
         f"MATCH (j:{Label.JUDGMENT} {{id: $j}})-[:{Rel.RECOMMENDS}]->(i:{Label.INTERVENTION}) "
@@ -217,7 +229,7 @@ def approve(
         raise LookupError(msg)
     proposal = str(rows[0]["id"])
     target = work_order or proposal
-    now = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+    now = _when(at)
     with transaction(db):
         if target != proposal:
             _adopt(db, judgment, proposal, target)
@@ -289,8 +301,11 @@ _STATUS = {
 """Judgment status for each M&V verdict. The verdict itself is copied as ``outcome_verdict``."""
 
 
-def grade(db: relate.Connection) -> list[Grade]:
-    """Copy each Outcome's verdict onto the judgments that recommended its intervention."""
+def grade(db: relate.Connection, *, at: dt.datetime | None = None) -> list[Grade]:
+    """Copy each Outcome's verdict onto the judgments that recommended its intervention.
+
+    ``at`` is when the grade is recorded (default: now).
+    """
     rows = db.execute(
         f"MATCH (j:{Label.JUDGMENT})-[:{Rel.RECOMMENDS}]->(i:{Label.INTERVENTION})-[:{Rel.VERIFIED_BY}]->"
         f"(o:{Label.OUTCOME}) "
@@ -299,7 +314,7 @@ def grade(db: relate.Connection) -> list[Grade]:
         "ORDER BY judgment, intervention LIMIT 10000"
     ).fetchall()
     grades: list[Grade] = []
-    now = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+    now = _when(at)
     with transaction(db):
         for row in rows:
             verdict = row["verdict"]
@@ -343,6 +358,10 @@ def grade(db: relate.Connection) -> list[Grade]:
                 )
             )
     return grades
+
+
+def _when(at: dt.datetime | None) -> str:
+    return (at or dt.datetime.now(dt.UTC)).isoformat(timespec="seconds")
 
 
 def _defined(props: dict[str, Any]) -> dict[str, Any]:

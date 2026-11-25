@@ -3,7 +3,8 @@
 // title: One judgment's full trail, from claim to measured outcome
 // description: >
 //   Everything the ledger holds about one judgment: the claim with its model, prompt hash,
-//   session and rule-derived severity; the entities it is about; the query runs that evidence
+//   session, rule-derived severity and the date it is as of (the last day of the store it was
+//   made on, while created_at is when it was recorded); the entities it is about; the query runs that evidence
 //   it (catalogue id, parameters, row count and digest); how its saving estimate reads for it
 //   (quantified, repeat, outside, not quantified or not estimable); the intervention it
 //   recommends, if it proposes a measure, who approved it and when it was applied; and the M&V
@@ -11,7 +12,7 @@
 // params:
 //   judgment: Judgment id.
 // returns:
-//   judgment: The judgment's properties, including saving_status and saving_note.
+//   judgment: The judgment's properties, including saving_status, saving_note and as_of.
 //   about: Entities it is about [{id, label}].
 //   evidence: Query runs [{id, query_id, params_json, row_count, rows_hash, at}].
 //   intervention: The recommended intervention, or null.
@@ -25,7 +26,8 @@ RETURN j {.id, .model, .claim, .confidence, .status, .prompt_hash, .session, .qu
           .severity_level, .estimate_id, .saving_status, .saving_note, .estimated_kwh, .estimated_kwh_low,
           .estimated_kwh_high,
           .measured_kwh, .measured_unit, .outcome_verdict, .grade_basis, .approved_by, .simulated,
-          created_at: toString(j.created_at), graded_at: toString(j.graded_at)} AS judgment,
+          as_of: toString(j.as_of), created_at: toString(j.created_at), approved_at: toString(j.approved_at),
+          graded_at: toString(j.graded_at)} AS judgment,
        COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, label: labels(x)[0]} ORDER BY x.id } AS about,
        COLLECT {
          MATCH (j)-[:EVIDENCED_BY]->(q:QueryRun)

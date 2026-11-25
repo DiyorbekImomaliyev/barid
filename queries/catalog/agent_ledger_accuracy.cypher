@@ -7,7 +7,8 @@
 //   Outcome, how many were verified (with and without a Guideline 14 compliant baseline),
 //   inconclusive or refuted. The grade is M&V's own verdict, copied onto the judgment by
 //   `barid agent grade`; nothing here re-derives it. Estimated and measured energy are summed
-//   over graded judgments only, both in kWh thermal (chilled-water savings).
+//   over graded judgments only, both in kWh thermal (chilled-water savings). A graded judgment
+//   whose estimate gave no number for it is counted as not quantified, never summed as 0.
 // params:
 //   model: Model id, or null for every model.
 // returns:
@@ -20,8 +21,13 @@
 //   inconclusive: Graded inconclusive (the interval includes zero).
 //   refuted: Graded refuted (energy use increased).
 //   accuracy: verified / graded, or null before any grade.
-//   estimated_kwh: Sum of the estimates of graded judgments, kWh thermal.
-//   measured_kwh: Sum of the measured savings of graded judgments, kWh thermal.
+//   quantified: Graded judgments with a saving estimate quantified for them.
+//   not_quantified: Graded judgments without one (the estimate was not quantified for them or
+//     not estimable, or none was cited); none of them adds to estimated_kwh.
+//   estimated_kwh: Sum of the quantified estimates of graded judgments, kWh thermal, or null
+//     when none is quantified.
+//   measured_kwh: Sum of the measured savings of graded judgments, kWh thermal, or null when
+//     none is measured.
 // ---
 MATCH (j:Judgment)
 WHERE $model IS NULL OR j.model = $model
@@ -33,6 +39,9 @@ WITH j.model AS model,
      count(CASE WHEN j.outcome_verdict = 'verified' THEN 1 END) AS verified_g14,
      count(CASE WHEN j.outcome_verdict = 'inconclusive' THEN 1 END) AS inconclusive,
      count(CASE WHEN j.outcome_verdict = 'increased' THEN 1 END) AS refuted,
+     count(CASE WHEN j.outcome_verdict IS NOT NULL AND j.estimated_kwh IS NOT NULL THEN 1 END) AS quantified,
+     count(CASE WHEN j.outcome_verdict IS NOT NULL AND j.estimated_kwh IS NULL THEN 1 END) AS not_quantified,
+     count(CASE WHEN j.outcome_verdict IS NOT NULL AND j.measured_kwh IS NOT NULL THEN 1 END) AS measured,
      sum(CASE WHEN j.outcome_verdict IS NOT NULL THEN coalesce(j.estimated_kwh, 0.0) ELSE 0.0 END) AS estimated_kwh,
      sum(CASE WHEN j.outcome_verdict IS NOT NULL THEN coalesce(j.measured_kwh, 0.0) ELSE 0.0 END) AS measured_kwh
 RETURN model,
@@ -44,7 +53,9 @@ RETURN model,
        inconclusive,
        refuted,
        CASE WHEN graded = 0 THEN null ELSE round(toFloat(verified) / graded, 3) END AS accuracy,
-       round(estimated_kwh, 1) AS estimated_kwh,
-       round(measured_kwh, 1) AS measured_kwh
+       quantified,
+       not_quantified,
+       CASE WHEN quantified = 0 THEN null ELSE round(estimated_kwh, 1) END AS estimated_kwh,
+       CASE WHEN measured = 0 THEN null ELSE round(measured_kwh, 1) END AS measured_kwh
 ORDER BY model
 LIMIT 50

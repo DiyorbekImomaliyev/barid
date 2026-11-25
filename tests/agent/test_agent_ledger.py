@@ -1,24 +1,36 @@
-"""The judgment ledger on an in-memory store: write, approve, grade, and the two queries."""
+"""The judgment ledger on an in-memory store: write, approve, grade, the approvals file and the queries."""
 
 from __future__ import annotations
 
 import datetime as dt
+from pathlib import Path
 from typing import Any
 
 import pytest
 import relate
 
+from barid.agent.approvals import (
+    ApprovalError,
+    Approvals,
+    apply_approvals,
+    claim_digest,
+    judgment_for,
+    load_approvals,
+)
 from barid.agent.diagnosis import Diagnosis, Evidence, Finding
 from barid.agent.guard import READ_CYPHER
 from barid.agent.ledger import approve, clear_agent_ledger, grade, judgment_id, write_judgments
 from barid.agent.savings import SavingEstimate
-from barid.agent.session import SessionRecord, ToolCall, Usage
+from barid.agent.scope import saving_views
+from barid.agent.session import SessionRecord, ToolCall, Usage, load_session
+from barid.agent.settings import APPROVALS, SESSIONS
 from barid.catalog import Catalog
+from barid.store import open_store
 
 FAULT = "zone_overcooled_unscheduled:Z1:1"
 
 
-def _saving() -> SavingEstimate:
+def _saving(area: float = 120.0) -> SavingEstimate:
     return SavingEstimate(
         estimate_id="EST-1",
         measure="zone_standby",
@@ -29,7 +41,7 @@ def _saving() -> SavingEstimate:
         kwh_high=185000.0,
         period="per year",
         method="m",
-        inputs={"zones": [{"zone": "Z1", "fault": FAULT, "unscheduled_area_m2": 120.0}]},
+        inputs={"zones": [{"zone": "Z1", "fault": FAULT, "unscheduled_area_m2": area}]},
         assumptions=[],
         simulated=True,
     )
@@ -63,11 +75,12 @@ def _finding(
     )
 
 
-def _record() -> SessionRecord:
+def _record(area: float = 120.0) -> SessionRecord:
+    """Finding 1 carries the estimate (quantified, or not quantified with no unscheduled area)."""
     findings = [
-        _finding("Z1 is cooled while empty.", entity_ids=["Z1", "GHOST", "I1"], saving=_saving(), call=2),
+        _finding("Z1 is cooled while empty.", entity_ids=["Z1", "GHOST", "I1"], saving=_saving(area), call=2),
         _finding("A1 serves it.", entity_ids=["A1"], saving=None, call=None),
-        _finding("Watch Z1 every week.", entity_ids=["Z1"], saving=_saving(), call=2),
+        _finding("Watch Z1 every week.", entity_ids=["Z1"], saving=_saving(area), call=2),
     ]
     return SessionRecord(
         id="s1",
@@ -78,6 +91,7 @@ def _record() -> SessionRecord:
         store="mem",
         explore=False,
         created_at="2026-01-02T03:04:05+00:00",
+        as_of="2025-01-01",
         sdk_version="0",
         tool_calls=[
             ToolCall(n=1, tool=READ_CYPHER, input={}, decision="deny", reason="r"),
@@ -130,6 +144,7 @@ def test_writing_a_session_creates_the_ledger_and_is_idempotent(ledger_db: relat
         and first["prompt_hash"] == "sha256:p"
     )
     assert first["estimated_kwh"] == 144000.0 and first["severity"] == 0.7 and first["backed"]
+    assert first["as_of"] == dt.date(2025, 1, 1)  # the store's last day, not when it was recorded
     assert first["saving_status"] == "quantified" and first["saving_note"].startswith("EST-1 zone_standby")
     about = ledger_db.execute(
         "MATCH (:Judgment {id: $id})-[:ABOUT]->(x) RETURN x.id AS id ORDER BY id", {"id": ids[0]}
@@ -252,6 +267,8 @@ def test_grading_copies_the_mv_verdict(ledger_db: relate.Connection, catalog: Ca
         "inconclusive": 0,
         "refuted": 0,
         "accuracy": 1.0,
+        "quantified": 1,
+        "not_quantified": 0,
         "estimated_kwh": 144000.0,
         "measured_kwh": 174561.0,
     }
@@ -294,3 +311,123 @@ def test_clearing_the_agent_ledger_keeps_the_scenario_and_mv(ledger_db: relate.C
         == "I1-outcome"
     )
     assert clear_agent_ledger(ledger_db) == 0
+
+
+def test_a_graded_judgment_without_a_number_counts_as_not_quantified(
+    ledger_db: relate.Connection, catalog: Catalog
+) -> None:
+    first, *_ = write_judgments(ledger_db, _record(area=0.0))
+    approve(ledger_db, first, by="fm", work_order="I1")
+    grade(ledger_db)
+    accuracy = _one(ledger_db, catalog.get("agent_ledger_accuracy").statement, {"model": None})
+    assert accuracy["graded"] == 1 and accuracy["quantified"] == 0 and accuracy["not_quantified"] == 1
+    assert accuracy["estimated_kwh"] is None and accuracy["measured_kwh"] == 174561.0
+
+
+def test_approval_and_grade_times_can_be_given(ledger_db: relate.Connection) -> None:
+    first, *_ = write_judgments(ledger_db, _record())
+    approved = dt.datetime(2025, 1, 5, 10, tzinfo=dt.timezone(dt.timedelta(hours=3)))
+    approve(ledger_db, first, by="fm", work_order="I1", at=approved)
+    grade(ledger_db, at=approved + dt.timedelta(days=400))
+    row = _one(
+        ledger_db,
+        "MATCH (j:Judgment {id: $id})-[:RECOMMENDS]->(i) RETURN toString(j.approved_at) AS j,"
+        " toString(i.approved_at) AS i, toString(j.graded_at) AS g",
+        {"id": first},
+    )
+    assert row == {
+        "j": "2025-01-05T10:00:00+03:00",
+        "i": "2025-01-05T10:00:00+03:00",
+        "g": "2026-02-09T10:00:00+03:00",
+    }
+
+
+def _approvals(**change: Any) -> Approvals:
+    entry = {
+        "session": "s1",
+        "finding": 1,
+        "claim": claim_digest("Z1 is cooled while empty."),
+        "work_order": "I1",
+        "by": "facility-manager",
+        "approved_at": "2025-01-05T10:00:00+03:00",
+        "applied_on": "2025-01-12",
+    } | change
+    return Approvals.model_validate({"graded_at": "2026-01-01T09:00:00+03:00", "approvals": [entry]})
+
+
+def _ledger_after_approvals(graph: str) -> list[dict[str, Any]]:
+    db = open_store(":memory:")
+    db.execute(graph).consume()
+    write_judgments(db, _record())
+    counts = apply_approvals(db, _approvals(), {"s1": _record()}, horizon=dt.date(2025, 12, 31))
+    assert counts == {"agent_approvals": 1, "agent_approvals_pending": 0, "agent_graded": 1}
+    rows = db.execute(
+        "MATCH (n) WHERE n:Judgment OR n:Intervention RETURN labels(n)[0] AS label, properties(n) AS p "
+        "ORDER BY n.id"
+    ).fetchall()
+    db.close()
+    return [dict(r) for r in rows]
+
+
+def test_approvals_apply_with_the_times_they_state_so_a_rebuild_is_identical(ledger_graph: str) -> None:
+    first = _ledger_after_approvals(ledger_graph)
+    assert first == _ledger_after_approvals(ledger_graph)
+    judgment = next(r["p"] for r in first if r["p"].get("claim") == "Z1 is cooled while empty.")
+    assert judgment["status"] == "verified" and judgment["approved_by"] == "facility-manager"
+    assert judgment["approved_at"].isoformat() == "2025-01-05T10:00:00+03:00"
+    assert judgment["graded_at"].isoformat() == "2026-01-01T09:00:00+03:00"
+    work_order = next(r["p"] for r in first if r["p"]["id"] == "I1")
+    assert work_order["applied_on"] == dt.date(2025, 1, 12)
+
+
+def test_an_approval_waits_for_its_session_and_its_date(ledger_db: relate.Connection) -> None:
+    write_judgments(ledger_db, _record())
+    before = apply_approvals(ledger_db, _approvals(), {"s1": _record()}, horizon=dt.date(2025, 1, 11))
+    stale = apply_approvals(ledger_db, _approvals(), {}, horizon=dt.date(2025, 12, 31))
+    for counts in (before, stale):
+        assert counts == {"agent_approvals": 0, "agent_approvals_pending": 1, "agent_graded": 0}
+    assert _one(ledger_db, "MATCH (j:Judgment {status: 'proposed'}) RETURN count(j) AS n")["n"] == 3
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        ({"claim": "0" * 12}, "re-key the approval"),
+        ({"finding": 4}, "the session has 3 findings"),
+        ({"finding": 2, "claim": claim_digest("A1 serves it.")}, "proposes no measure"),
+        ({"work_order": "I9"}, "work order I9 is not in the store"),
+        ({"approved_at": "2024-12-31T10:00:00+03:00"}, "approved before the judgment's date 2025-01-01"),
+    ],
+)
+def test_an_approval_that_does_not_match_fails_loudly(
+    ledger_db: relate.Connection, change: dict[str, Any], match: str
+) -> None:
+    write_judgments(ledger_db, _record())
+    with pytest.raises(ApprovalError, match=match):
+        apply_approvals(ledger_db, _approvals(**change), {"s1": _record()}, horizon=dt.date(2025, 12, 31))
+
+
+def test_the_approvals_file_is_ordered_in_time(tmp_path: Path) -> None:
+    path = tmp_path / "approvals.yaml"
+    path.write_text(
+        "graded_at: 2025-01-10T09:00:00+03:00\napprovals:\n"
+        "  - {session: s1, finding: 1, claim: 0123456789ab, work_order: I1, by: fm,\n"
+        "     approved_at: 2025-01-05T10:00:00+03:00, applied_on: 2025-01-12}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ApprovalError, match="out of order"):
+        load_approvals(path)
+
+
+def test_the_committed_approval_keys_a_recorded_measure() -> None:
+    approvals = load_approvals(APPROVALS)
+    for approval in approvals.approvals:
+        record = load_session(SESSIONS / f"{approval.session}.json")
+        jid = judgment_for(approval, record)
+        index = approval.finding - 1
+        assert jid == judgment_id(record.id, index, record.diagnosis.findings[index].claim)
+        view = saving_views(record.diagnosis.findings)[index]
+        assert view is not None and view.carried
+    [i2] = approvals.approvals
+    assert (i2.session, i2.finding, i2.work_order, i2.by) == ("flagship", 2, "I2", "facility-manager")
+    assert i2.applied_on == dt.date(2026, 1, 4)

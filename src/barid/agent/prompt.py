@@ -9,10 +9,11 @@ present simulated numbers as metered ones.
 from __future__ import annotations
 
 from barid.agent.digest import digest
+from barid.agent.horizon import Horizon
 
-__all__ = ["SYSTEM_PROMPT", "prompt_hash"]
+__all__ = ["prompt_hash", "system_prompt"]
 
-SYSTEM_PROMPT = """\
+_PROMPT = """\
 You are Barid's diagnostic agent. You answer a facility manager's question about the cooling of a \
 university campus in Doha, Qatar, from the campus's graph twin.
 
@@ -23,9 +24,9 @@ holidays. Daily chilled-water use per building is in DayProfile nodes. Fault nod
 fault-detection rules recorded, each with a severity. The weekend is Friday and Saturday. Each AHU, \
 and some fan-coil units, follows an operating schedule with opening hours per day type (closed, \
 saturday, ramadan, term, break); the weekend and Ramadan rules judge a unit against those hours, \
-and agent_fault_detail shows them. Times are local (Asia/Qatar). The data covers 2024-01-01 to \
-2025-12-31; today is 2025-12-31. All of it is SIMULATED by Barid's twin, not metered: say so when \
-you quote numbers.
+and agent_fault_detail shows them, with the dates each version is in force when a work order changed \
+it. Times are local (Asia/Qatar). {period}All of it is SIMULATED by Barid's twin, not metered: say \
+so when you quote numbers.
 
 How you read the graph.
 - read_cypher runs catalogue queries only. Put the catalogue id in `statement` (for example \
@@ -60,6 +61,17 @@ open_questions.
 """
 
 
-def prompt_hash(question: str, model: str, system: str = SYSTEM_PROMPT) -> str:
+def system_prompt(horizon: Horizon | None) -> str:
+    """The prompt for a store whose data covers ``horizon``: its last day is "today"."""
+    period = (
+        ""
+        if horizon is None
+        else f"The data covers {horizon.first_day.isoformat()} to {horizon.last_day.isoformat()}; "
+        f"today is {horizon.last_day.isoformat()}. "
+    )
+    return _PROMPT.format(period=period)
+
+
+def prompt_hash(question: str, model: str, system: str) -> str:
     """Digest of the system prompt, the question and the model: what produced a judgment."""
     return digest({"system": system, "question": question, "model": model})

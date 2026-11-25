@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,8 @@ from pydantic import ValidationError
 from barid.agent.diagnosis import AgentReport, Diagnosis, Evidence, Finding, output_schema
 from barid.agent.digest import canonical, digest, rows_digest, schema_digest
 from barid.agent.guard import GET_SCHEMA, LIST_QUERIES, READ_CYPHER
-from barid.agent.prompt import SYSTEM_PROMPT, prompt_hash
+from barid.agent.horizon import Horizon
+from barid.agent.prompt import prompt_hash, system_prompt
 from barid.agent.session import (
     SessionRecord,
     ToolCall,
@@ -159,10 +161,11 @@ def test_session_round_trips(tmp_path: Path) -> None:
         question_id="t1",
         question="q",
         model=DEFAULT_MODEL,
-        prompt_hash=prompt_hash("q", DEFAULT_MODEL),
+        prompt_hash=prompt_hash("q", DEFAULT_MODEL, system_prompt(None)),
         store="stores/x.rl",
         explore=False,
         created_at="2026-01-01T00:00:00+00:00",
+        as_of="2025-12-31",
         sdk_version="0",
         tool_calls=[
             ToolCall(n=1, tool=READ_CYPHER, input={"statement": "agent_faults"}, decision="deny", reason="r")
@@ -177,19 +180,27 @@ def test_session_round_trips(tmp_path: Path) -> None:
 
 
 def test_prompt_hash_depends_on_prompt_question_and_model() -> None:
-    assert prompt_hash("q", "m") == prompt_hash("q", "m")
+    system = system_prompt(None)
+    assert prompt_hash("q", "m", system) == prompt_hash("q", "m", system)
     assert (
         len(
             {
-                prompt_hash("q", "m"),
-                prompt_hash("q2", "m"),
-                prompt_hash("q", "m2"),
-                prompt_hash("q", "m", SYSTEM_PROMPT + "x"),
+                prompt_hash("q", "m", system),
+                prompt_hash("q2", "m", system),
+                prompt_hash("q", "m2", system),
+                prompt_hash("q", "m", system + "x"),
             }
         )
         == 4
     )
-    assert "SIMULATED" in SYSTEM_PROMPT and "mv_outcomes" in SYSTEM_PROMPT
+    assert "SIMULATED" in system and "mv_outcomes" in system
+
+
+def test_the_prompt_states_the_stores_period_and_today() -> None:
+    snapshot = system_prompt(Horizon(dt.date(2024, 1, 1), dt.date(2025, 12, 31)))
+    assert "The data covers 2024-01-01 to 2025-12-31; today is 2025-12-31. All of it is SIMULATED" in snapshot
+    campus = system_prompt(Horizon(dt.date(2024, 1, 1), dt.date(2026, 10, 31)))
+    assert "today is 2026-10-31." in campus and "today is" not in system_prompt(None)
 
 
 def test_model_comes_from_an_allow_list(monkeypatch: pytest.MonkeyPatch) -> None:

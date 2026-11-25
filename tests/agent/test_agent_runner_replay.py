@@ -115,6 +115,7 @@ def test_the_record_holds_every_call_and_decision(session: tuple[SessionRecord, 
     assert set(text) == {"row_count", "columns", "rows"}
     assert model.decisions[2]["updatedInput"]["statement"].startswith("MATCH (f:Fault)")
     assert record.id == "scripted" and record.store == "stores/qa-doh-campus.rl"
+    assert record.as_of == "2025-12-31"  # the bundle's last day, not when it was recorded
     assert (
         record.usage.input_tokens,
         record.usage.cache_read_tokens,
@@ -217,8 +218,13 @@ def test_a_session_must_end_with_a_result(
 def test_options_lock_the_session_down(bundle: Path, bundle_db: relate.Connection, catalog: Catalog) -> None:
     guard = Guard(catalog)
     options = build_options(
-        bundle, AgentSettings(explore=True), Recorder(guard), Toolbox(db=bundle_db, guard=guard)
+        bundle,
+        AgentSettings(explore=True),
+        Recorder(guard),
+        Toolbox(db=bundle_db, guard=guard),
+        system="the prompt",
     )
+    assert options.system_prompt == "the prompt"
     assert options.tools == [] and options.setting_sources == [] and options.strict_mcp_config
     assert options.permission_mode == "dontAsk" and options.allowed_tools == list(ALLOWED_TOOLS)
     assert options.model == "claude-opus-5-5" and options.max_turns and options.max_budget_usd

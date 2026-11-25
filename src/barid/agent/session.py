@@ -85,6 +85,9 @@ class SessionRecord(BaseModel):
     store: str
     explore: bool
     created_at: str
+    as_of: str | None = None
+    """The store's last day of data when recorded (ISO date): "today" for the agent, and the date
+    its judgments are as of. ``created_at`` is when the recording was made."""
     sdk_version: str
     tool_calls: list[ToolCall]
     estimates: list[SavingEstimate]
