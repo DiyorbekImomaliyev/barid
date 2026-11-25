@@ -24,9 +24,15 @@ Conventions other stages rely on
       when off) for the day types ``term``, ``break``, ``ramadan``, ``saturday`` and ``closed``.
       A date takes the first day type of ``precedence`` that applies to it (see
       :data:`DAY_TYPE_PRECEDENCE`), so a term Saturday in Ramadan keeps Saturday hours.
+    * ``FOLLOWS_SCHEDULE`` is versioned: its ``from`` and ``until`` DATE properties (both
+      inclusive, a missing bound unbounded) say when the unit keeps those hours, and at most one
+      edge of a unit is in force on any date. A schedule-change intervention closes the old edge
+      on the eve of its date and opens one to the new schedule, whose node has
+      ``effective_from``; the old node gets ``effective_until`` once no unit follows it after.
 
-What the graph deliberately does NOT contain: the planted scenarios S1-S5 and intervention
-I1 (they are the evaluation's answers) and any raw time series (ADR-002).
+What the graph deliberately does NOT contain: the planted scenarios S1-S5 (they are the
+evaluation's answers) and any raw time series (ADR-002). The interventions are written by
+:func:`write_interventions`, the store's first post-build hook, as the operator's approvals.
 """
 
 from __future__ import annotations
@@ -43,29 +49,36 @@ from barid.schema.vocabulary import Label, Rel
 from barid.store import merge_nodes, merge_relationships
 from barid.twin.layout import USES
 from barid.twin.outputs import weather_stream_info
-from barid.twin.scenario import CampusScenario
+from barid.twin.scenario import CampusScenario, Intervention
 from barid.twin.simulate import TR_KW, SimulationResult, StreamInfo
 from barid.twin.timetable import DayInfo, campus_closures
 
 __all__ = [
     "DAY_TYPE_PRECEDENCE",
-    "PROVENANCE",
     "build_graph",
     "campus_events",
     "day_profile_rows",
     "operating_schedule_rows",
+    "provenance",
+    "schedule_id",
     "season",
     "write_interventions",
 ]
 
 Row = dict[str, Any]
 
-PROVENANCE = (
-    "Fictional campus authored by Barid. Topology, timetable and planted faults come from "
-    "src/barid/twin/scenarios/doha_campus.yaml; meters and points are simulated hourly for "
-    "2024-2025 by barid.twin.simulate from ERA5 reanalysis for Doha (Copernicus Climate Change "
-    "Service, via Open-Meteo, CC BY 4.0). Not measured data."
-)
+
+def provenance(campus: CampusScenario) -> str:
+    """The Site node's provenance note, naming the simulated period of this store."""
+    return (
+        "Fictional campus authored by Barid. Topology, timetable and planted faults come from "
+        "src/barid/twin/scenarios/doha_campus.yaml; meters and points are simulated hourly from "
+        f"{campus.start.isoformat()} to {campus.end.isoformat()} by barid.twin.simulate from ERA5 "
+        "reanalysis for Doha (Copernicus Climate Change Service, via Open-Meteo, CC BY 4.0). "
+        "Not measured data."
+    )
+
+
 RAMADAN_WORK_MIN = (9 * 60, 14 * 60)
 """Qatar's working day during Ramadan, 09:00-14:00 (the campus BMS follows it)."""
 ETS_DESIGN_DELTA_T_C = 8.0
@@ -128,7 +141,7 @@ def _places(db: relate.Connection, campus: CampusScenario, result: SimulationRes
                 "weekend_dows": WEEKEND_DOWS,
                 "brick_class": "Site",
                 "simulated": True,
-                "provenance": PROVENANCE,
+                "provenance": provenance(campus),
                 "scenario": campus.id,
                 "scenario_version": campus.version,
             }
@@ -624,26 +637,41 @@ def operating_schedule_rows(campus: CampusScenario) -> tuple[list[Row], list[Row
     owns: list[Row] = []
     follows: list[tuple[Label, Row]] = []
     for b in campus.buildings:
-        users: list[tuple[Label, str, str]] = [(Label.AHU, a.id, a.schedule) for a in b.ahus]
-        users += [(Label.FCU, z.terminal_id, z.schedule or "office") for _, z in b.zones() if z.is_fcu]
-        for label, unit, name in users:
-            sid = f"{b.id}:SCHEDULE:{name}"
+        for label, unit, name in _schedule_users(campus, b.id):
+            sid = schedule_id(b.id, name)
             if sid not in nodes:
-                table = campus.schedules[name]
-                row: Row = {
-                    "id": sid,
-                    "name": name,
-                    "building": b.id,
-                    "precedence": list(DAY_TYPE_PRECEDENCE),
-                }
-                for day_type in DAY_TYPE_PRECEDENCE:
-                    windows = table.windows(day_type)
-                    row[f"{day_type}_start_min"] = [w[0] for w in windows]
-                    row[f"{day_type}_end_min"] = [w[1] for w in windows]
-                nodes[sid] = row
+                nodes[sid] = _schedule_row(campus, b.id, name)
                 owns.append({"src": b.id, "dst": sid})
             follows.append((label, {"src": unit, "dst": sid}))
     return list(nodes.values()), owns, follows
+
+
+def schedule_id(building: str, name: str) -> str:
+    """The OperatingSchedule node id of a building's schedule ``name``."""
+    return f"{building}:SCHEDULE:{name}"
+
+
+def _schedule_users(campus: CampusScenario, building: str) -> list[tuple[Label, str, str]]:
+    """``(label, unit id, schedule name)`` of every AHU and FCU of the building, as designed."""
+    b = next(b for b in campus.buildings if b.id == building)
+    users: list[tuple[Label, str, str]] = [(Label.AHU, a.id, a.schedule) for a in b.ahus]
+    users += [(Label.FCU, z.terminal_id, z.schedule or "office") for _, z in b.zones() if z.is_fcu]
+    return users
+
+
+def _schedule_row(campus: CampusScenario, building: str, name: str) -> Row:
+    table = campus.schedules[name]
+    row: Row = {
+        "id": schedule_id(building, name),
+        "name": name,
+        "building": building,
+        "precedence": list(DAY_TYPE_PRECEDENCE),
+    }
+    for day_type in DAY_TYPE_PRECEDENCE:
+        windows = table.windows(day_type)
+        row[f"{day_type}_start_min"] = [w[0] for w in windows]
+        row[f"{day_type}_end_min"] = [w[1] for w in windows]
+    return row
 
 
 def _operating_schedules(db: relate.Connection, campus: CampusScenario) -> dict[str, int]:
@@ -661,16 +689,82 @@ def _operating_schedules(db: relate.Connection, campus: CampusScenario) -> dict[
 _INTERVENTION_STATEMENT = (
     "UNWIND $rows AS r MERGE (i:Intervention {id: r.id}) SET i += r.props, i.start = date(r.start)"
 )
+_EFFECTIVE_STATEMENT = (
+    f"MATCH (s:`{Label.OPERATING_SCHEDULE}` {{id: $id}}) "
+    "SET s.effective_from = coalesce(date($effective_from), s.effective_from), "
+    "s.effective_until = coalesce(date($effective_until), s.effective_until)"
+)
+
+
+def _version_statement(unit: Label) -> str:
+    """Close a unit's edge to the replaced schedule on the eve and open one to the new schedule."""
+    return (
+        f"UNWIND $rows AS r "
+        f"MATCH (u:`{unit}` {{id: r.unit}})-[old:`{Rel.FOLLOWS_SCHEDULE}`]->"
+        f"(:`{Label.OPERATING_SCHEDULE}` {{id: r.replaces}}) "
+        f"MATCH (new:`{Label.OPERATING_SCHEDULE}` {{id: r.schedule}}) "
+        f"SET old.until = date(r.until) "
+        f"MERGE (u)-[v:`{Rel.FOLLOWS_SCHEDULE}`]->(new) SET v.from = date(r.from)"
+    )
+
+
+def _schedule_change(db: relate.Connection, campus: CampusScenario, item: Intervention) -> None:
+    """Version the schedule edges of the units ``item`` moves to a new schedule.
+
+    The new schedule's node is created in force from the intervention's date; the replaced
+    node is marked as no longer in force only when every unit that followed it has moved.
+    """
+    name, replaces = item.text("schedule"), item.text("replaces")
+    new_id, old_id = schedule_id(item.building, name), schedule_id(item.building, replaces)
+    eve = (item.date - dt.timedelta(days=1)).isoformat()
+    merge_nodes(db, Label.OPERATING_SCHEDULE, [_schedule_row(campus, item.building, name)])
+    merge_relationships(
+        db,
+        Rel.HAS_OPERATING_SCHEDULE,
+        Label.BUILDING,
+        Label.OPERATING_SCHEDULE,
+        [{"src": item.building, "dst": new_id}],
+    )
+    users = _schedule_users(campus, item.building)
+    moved = set(item.entities["equipment"])
+    followers = {unit for _, unit, n in users if n == replaces}
+    effective: dict[str, tuple[str | None, str | None]] = {new_id: (item.date.isoformat(), None)}
+    if followers <= moved:
+        effective[old_id] = (None, eve)
+    for sid, (first, last) in effective.items():
+        db.execute(
+            _EFFECTIVE_STATEMENT, {"id": sid, "effective_from": first, "effective_until": last}
+        ).consume()
+    for label in (Label.AHU, Label.FCU):
+        rows = [
+            {
+                "unit": unit,
+                "replaces": old_id,
+                "schedule": new_id,
+                "until": eve,
+                "from": item.date.isoformat(),
+            }
+            for owner, unit, _ in users
+            if owner == label and unit in moved
+        ]
+        _batched(db, _version_statement(label), rows)
+
+
+def _unit_labels(campus: CampusScenario) -> dict[str, Label]:
+    return {unit: label for b in campus.buildings for label, unit, _ in _schedule_users(campus, b.id)}
 
 
 def write_interventions(db: relate.Connection, campus: CampusScenario) -> dict[str, int]:
-    """Write each scenario intervention as approved, ``APPLIED_TO`` the zones it changes.
+    """Write each scenario intervention as approved, ``APPLIED_TO`` what it changes.
 
     The twin plays the operator: the fix was approved and applied on its date, which is
-    what M&V then verifies (``Intervention -[:VERIFIED_BY]-> Outcome``).
+    what M&V then verifies (``Intervention -[:VERIFIED_BY]-> Outcome``). A schedule change
+    also versions the ``FOLLOWS_SCHEDULE`` edges of its units, so the graph shows which hours
+    each unit was meant to keep on every date.
     """
     rows: list[Row] = []
-    applied: dict[Label, list[Row]] = {Label.ZONE: [], Label.BUILDING: []}
+    applied: dict[Label, list[Row]] = {Label.ZONE: [], Label.BUILDING: [], Label.AHU: [], Label.FCU: []}
+    units = _unit_labels(campus)
     for item in campus.interventions:
         mv = {k: v for k, v in item.mv.items() if isinstance(v, str)}
         windows = {k: v for k, v in item.mv.items() if not isinstance(v, str)}
@@ -678,6 +772,7 @@ def write_interventions(db: relate.Connection, campus: CampusScenario) -> dict[s
             "title": item.title,
             "action": " ".join(item.action.split()),
             "status": "approved",
+            "kind": item.kind,
             "fixes": item.fixes,
             "building": item.building,
             "simulated": True,
@@ -691,13 +786,18 @@ def write_interventions(db: relate.Connection, campus: CampusScenario) -> dict[s
         }
         rows.append({"id": item.id, "start": item.date.isoformat(), "props": props})
         zones = item.entities.get("zones", ())
-        if zones:
-            applied[Label.ZONE] += [{"src": item.id, "dst": z} for z in zones]
-        else:
+        equipment = item.entities.get("equipment", ())
+        applied[Label.ZONE] += [{"src": item.id, "dst": z} for z in zones]
+        for unit in equipment:
+            applied[units[unit]].append({"src": item.id, "dst": unit})
+        if not zones and not equipment:
             applied[Label.BUILDING].append({"src": item.id, "dst": item.building})
     _batched(db, _INTERVENTION_STATEMENT, rows)
     for label, links in applied.items():
         merge_relationships(db, Rel.APPLIED_TO, Label.INTERVENTION, label, links)
+    for item in campus.interventions:
+        if item.kind == "schedule_change":
+            _schedule_change(db, campus, item)
     return {"Intervention": len(rows)}
 
 

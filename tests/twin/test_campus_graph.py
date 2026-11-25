@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -179,3 +180,68 @@ def test_interventions_are_written_approved(campus: CampusScenario, tmp_path: Pa
     assert row["status"] == "approved" and row["fixes"] == "S1" and row["meter"] == "LH-M-CHW"
     assert row["start"] == dt.date(2025, 1, 12) and row["baseline"] == "2024-01-12"
     assert sorted(row["zones"]) == ["LH-L1-Z3", "LH-L1-Z4"]
+
+
+@pytest.fixture
+def applied(campus_store: Path, campus: CampusScenario, tmp_path: Path) -> Iterator[relate.Connection]:
+    """A copy of the campus graph after the operator applied every intervention (twice)."""
+    copy = tmp_path / "applied"
+    if campus_store.is_dir():
+        shutil.copytree(campus_store, copy)
+    else:
+        shutil.copy2(campus_store, copy)
+    conn = open_store(copy)
+    assert write_interventions(conn, campus) == {"Intervention": 2}
+    assert write_interventions(conn, campus) == {"Intervention": 2}
+    yield conn
+    conn.close()
+
+
+def test_schedule_change_versions_the_units_edges(applied: relate.Connection) -> None:
+    rows = applied.execute(
+        "MATCH (u:AHU)-[v:FOLLOWS_SCHEDULE]->(s:OperatingSchedule) WHERE u.id STARTS WITH 'LH-' "
+        "RETURN u.id AS unit, s.id AS schedule, v.from AS first, v.until AS last ORDER BY unit, schedule"
+    ).fetchall()
+    old, new = "QA-DOH-LH:SCHEDULE:teaching", "QA-DOH-LH:SCHEDULE:teaching_break_standby"
+    assert [(r["unit"], r["schedule"], r["first"], r["last"]) for r in rows] == [
+        ("LH-AHU-1", old, None, dt.date(2026, 1, 3)),
+        ("LH-AHU-1", new, dt.date(2026, 1, 4), None),
+        ("LH-AHU-2", old, None, dt.date(2026, 1, 3)),
+        ("LH-AHU-2", new, dt.date(2026, 1, 4), None),
+    ]
+    nodes = applied.execute(
+        "MATCH (b:Building {id: 'QA-DOH-LH'})-[:HAS_OPERATING_SCHEDULE]->(s:OperatingSchedule) "
+        "WHERE s.name STARTS WITH 'teaching' RETURN s.id AS id, s.effective_from AS first, "
+        "s.effective_until AS last, s.break_start_min AS brk "
+        "ORDER BY id"
+    ).fetchall()
+    assert [(n["id"], n["first"], n["last"], n["brk"]) for n in nodes] == [
+        (old, None, dt.date(2026, 1, 3), [420]),
+        (new, dt.date(2026, 1, 4), None, []),
+    ]
+    unversioned = _one(
+        applied,
+        "MATCH (u)-[v:FOLLOWS_SCHEDULE]->(s:OperatingSchedule) WHERE NOT s.building = 'QA-DOH-LH' "
+        "AND (v.from IS NOT NULL OR v.until IS NOT NULL) RETURN count(v) AS v",
+    )
+    assert unversioned == 0
+
+
+def test_schedule_change_is_applied_to_its_units_and_zones(
+    applied: relate.Connection, campus: CampusScenario
+) -> None:
+    (row,) = applied.execute(
+        "MATCH (i:Intervention {id: 'I2'}) "
+        "RETURN i.kind AS kind, i.fixes AS fixes, i.param_schedule AS schedule, i.start AS start, "
+        "COLLECT { MATCH (i)-[:APPLIED_TO]->(a:AHU) RETURN a.id ORDER BY a.id } AS units, "
+        "COLLECT { MATCH (i)-[:APPLIED_TO]->(z:Zone) RETURN z.id ORDER BY z.id } AS zones"
+    ).fetchall()
+    fix = campus.interventions[1]
+    assert (row["kind"], row["fixes"], row["schedule"]) == ("schedule_change", None, "teaching_break_standby")
+    assert row["start"] == dt.date(2026, 1, 4)
+    assert row["units"] == ["LH-AHU-1", "LH-AHU-2"] and row["zones"] == sorted(fix.entities["zones"])
+
+
+def test_every_check_passes_after_the_interventions(applied: relate.Connection) -> None:
+    for check in Catalog.load(REPO / "queries").of_kind("checks"):
+        assert applied.execute(check.statement).fetchall() == [], check.id
