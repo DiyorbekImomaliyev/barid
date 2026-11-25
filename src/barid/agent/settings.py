@@ -37,9 +37,10 @@ APPROVALS = PACKAGE / "approvals.yaml"
 QUERIES = REPO_ROOT / "queries"
 REPORTS = REPO_ROOT / "reports" / "agent"
 SNAPSHOT = REPO_ROOT / "stores" / "qa-doh-campus-2025.rl"
-"""The campus as it stood on 2025-12-31: the store the sessions are recorded and verified against."""
+"""The campus as it stood on 2025-12-31: what ask, record, replay, demo and eval run against."""
 CAMPUS_BUNDLE = REPO_ROOT / "stores" / "qa-doh-campus.rl"
-"""The campus through 2026-10-31, where the approved work orders are measured and graded."""
+"""The campus through 2026-10-31, where approved work orders are measured and graded: what the
+ledger command and the demo's closing trail read."""
 CAMPUS_STORES = (SNAPSHOT, CAMPUS_BUNDLE)
 """Both carry the sessions' ledger, so they are shipped together."""
 

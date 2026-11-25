@@ -68,7 +68,7 @@ def _harness(store: Path, *, write: bool) -> relate.Connection:
 def ask_command(
     question: Annotated[str, typer.Argument(help="The question, as a facility manager would ask it.")],
     *,
-    store: StoreOption = CAMPUS_BUNDLE,
+    store: StoreOption = SNAPSHOT,
     explore: Annotated[bool, typer.Option(help="Allow free read-only Cypher (server in --safe).")] = False,
     record: Annotated[bool, typer.Option(help="Save the session to the packaged recordings.")] = False,
     ledger: Annotated[bool, typer.Option(help="Write the judgments to a folder store's ledger.")] = True,
@@ -271,7 +271,10 @@ def ledger_command(
     store: StoreOption = CAMPUS_BUNDLE,
     judgment: Annotated[str | None, typer.Option(help="Show this judgment's full trail.")] = None,
 ) -> None:
-    """Show the ledger's accuracy per model, or one judgment's trail from claim to outcome."""
+    """Show the ledger's accuracy per model, or one judgment's trail from claim to outcome.
+
+    The default store is the 2026 campus, where approved work orders are graded by M&V.
+    """
 
     catalog = Catalog.load(QUERIES)
     db = _harness(store, write=False)

@@ -117,7 +117,7 @@ def test_the_record_holds_every_call_and_decision(
     text = json.loads(compact[0]["hookSpecificOutput"]["updatedMCPToolOutput"][0]["text"])
     assert set(text) == {"row_count", "columns", "rows"}
     assert model.decisions[2]["updatedInput"]["statement"].startswith("MATCH (f:Fault)")
-    assert record.id == "scripted" and record.store == "stores/qa-doh-campus.rl"
+    assert record.id == "scripted" and record.store == "stores/qa-doh-campus-2025.rl"
     horizon = store_horizon(bundle_db, catalog)
     assert horizon is not None and record.as_of == horizon.last_day.isoformat()  # not when recorded
     assert (
@@ -265,7 +265,7 @@ def test_sessions_resolve_by_id_or_path(tmp_path: Path, session: tuple[SessionRe
     assert resolve_session(path) == path and load_session(path) == record
     with pytest.raises(FileNotFoundError):
         resolve_session("no-such-session")
-    assert resolve_store(record, None) == REPO_ROOT / "stores" / "qa-doh-campus.rl"
+    assert resolve_store(record, None) == REPO_ROOT / "stores" / "qa-doh-campus-2025.rl"
     assert resolve_store(record, tmp_path) == tmp_path
     elsewhere = record.model_copy(update={"store": str(tmp_path / "x")})
     assert resolve_store(elsewhere, None) == tmp_path / "x"

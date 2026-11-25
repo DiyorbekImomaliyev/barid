@@ -29,6 +29,7 @@ from barid.agent.settings import (
     CAMPUS_BUNDLE,
     DEFAULT_MODEL,
     MODEL_ENV,
+    SNAPSHOT,
     model_from_env,
     store_label,
 )
@@ -215,4 +216,5 @@ def test_model_comes_from_an_allow_list(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_store_label_is_repository_relative(tmp_path: Path) -> None:
     assert store_label(CAMPUS_BUNDLE) == "stores/qa-doh-campus.rl"
+    assert store_label(SNAPSHOT) == "stores/qa-doh-campus-2025.rl"
     assert store_label(tmp_path / "x") == str(tmp_path / "x")

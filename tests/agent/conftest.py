@@ -27,7 +27,8 @@ from barid.catalog import Catalog
 from barid.store import open_store
 
 REPO = Path(__file__).resolve().parents[2]
-BUNDLE = REPO / "stores" / "qa-doh-campus.rl"
+BUNDLE = REPO / "stores" / "qa-doh-campus-2025.rl"
+"""The snapshot the agent records and replays against."""
 QUERIES = REPO / "queries"
 
 
