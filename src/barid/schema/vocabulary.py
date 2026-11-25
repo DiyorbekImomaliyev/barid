@@ -95,7 +95,7 @@ class Rel(StrEnum):
 
     # Telemetry (brick:hasPoint / brick:meters)
     POINT_OF = "POINT_OF"  # Point -> equipment or space
-    METERS = "METERS"  # Meter -> Building | Chiller | ETS | AHU
+    METERS = "METERS"  # Meter -> Building | CoolingPlant | Chiller | ETS | AHU
     HAS_DAY = "HAS_DAY"  # Meter -> DayProfile
 
     # Context

@@ -34,7 +34,7 @@ QUERIES = REPO_ROOT / "queries"
 _STAGES: dict[str, str] = {
     "data": "Download and verify the public datasets.",
     "twin": "Build building twins from Brick models and the Doha campus.",
-    "stores": "Build, package and export Relate stores.",
+    "stores": "Build Relate stores and package them as .rl bundles.",
     "fdd": "Run and evaluate the fault-detection rules.",
     "mv": "Measurement and verification of savings.",
     "federated": "Federated forecasting across building stores.",

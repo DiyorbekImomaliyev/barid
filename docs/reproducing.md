@@ -51,12 +51,11 @@ Which datasets each output needs:
 | `stores/lbnl-ahu.rl` and the LBNL evaluation | D004 | 886 MB |
 | Brick coverage report | D002, D003, D004 | 427 MB, 13 MB, and D004 |
 
-`make data` runs `barid data fetch --all`. Overture (D006) is the exception: its files are
+`make data` fetches D001 to D005, everything the committed stores and reports are built
+from. Nothing committed depends on Overture (D006) or QUD (D007). Overture's files are
 extracted with the `overturemaps` CLI, which Barid does not install (the exact command is in
-each file's manifest note), and Barid only verifies them. Until they are in place,
-`barid data fetch --all` reports them as `external` and exits 1 after fetching everything
-else. Nothing committed depends on Overture (D006) or QUD (D007), so fetch the datasets you
-need by id instead.
+each file's manifest note), and Barid only verifies them, so `barid data fetch --all` reports
+them as `external` and exits 1 until they are in place.
 
 ## 3. Stores
 
