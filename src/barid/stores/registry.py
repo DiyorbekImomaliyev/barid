@@ -57,6 +57,8 @@ class BuildContext:
     """Fresh, empty working folder store location (``stores/work/<id>``)."""
     data_dir: Path
     """Downloaded datasets (``data/raw``); may lack a dataset, which the builder reports."""
+    params: Mapping[str, str] = field(default_factory=dict[str, str])
+    """The spec's :attr:`StoreSpec.params`, for builders shared by several stores."""
 
     @property
     def timeseries_dir(self) -> Path:
@@ -84,6 +86,9 @@ class StoreSpec:
     """Dataset ids (``D00x``) or files the store is built from."""
     post_build: tuple[str, ...] = field(default=())
     """``"package.module:function"`` hooks run in order on the working store before packaging."""
+    params: Mapping[str, str] = field(default_factory=dict[str, str])
+    """Free-form settings passed to the builder and hooks as :attr:`BuildContext.params`, so one
+    builder can make several stores (the campus snapshot's ``horizon``)."""
 
     def load_builder(self) -> Builder:
         return _load(self.builder)
@@ -97,21 +102,39 @@ def _load(name: str) -> Builder:
     return cast("Builder", getattr(importlib.import_module(module_name), attr))
 
 
+_CAMPUS_HOOKS = (
+    "barid.twin.build:write_campus_interventions",
+    "barid.twin.build:detect_campus_faults",
+    "barid.twin.build:verify_campus_interventions",
+    "barid.agent.build:write_agent_ledger",
+)
+_CAMPUS_LICENCE = "CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)"
+_CAMPUS_SOURCES = ("src/barid/twin/scenarios/doha_campus.yaml", "D005")
+
 STORES: dict[str, StoreSpec] = {
     spec.id: spec
     for spec in (
         StoreSpec(
             id="qa-doh-campus",
-            title="QA-DOH Campus: fictional Doha campus twin with simulated 2024-2025 cooling data",
-            builder="barid.twin.build:build_campus_store",
-            licence="CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)",
-            sources=("src/barid/twin/scenarios/doha_campus.yaml", "D005"),
-            post_build=(
-                "barid.twin.build:write_campus_interventions",
-                "barid.twin.build:detect_campus_faults",
-                "barid.twin.build:verify_campus_interventions",
-                "barid.agent.build:write_agent_ledger",
+            title=(
+                "QA-DOH Campus: fictional Doha campus twin with simulated cooling data, "
+                "2024-01-01 to 2026-10-31, interventions I1 and I2"
             ),
+            builder="barid.twin.build:build_campus_store",
+            licence=_CAMPUS_LICENCE,
+            sources=_CAMPUS_SOURCES,
+            post_build=_CAMPUS_HOOKS,
+        ),
+        StoreSpec(
+            id="qa-doh-campus-2025",
+            title=(
+                "QA-DOH Campus as of 2025-12-31: the same twin cut at the end of 2025, intervention I1 only"
+            ),
+            builder="barid.twin.build:build_campus_store",
+            licence=_CAMPUS_LICENCE,
+            sources=_CAMPUS_SOURCES,
+            post_build=_CAMPUS_HOOKS,
+            params={"horizon": "2025-12-31"},
         ),
         *(
             StoreSpec(
@@ -193,7 +216,11 @@ def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = No
     if work.exists():
         shutil.rmtree(work)
     ctx = BuildContext(
-        store_id=store_id, root=root, work_dir=work, data_dir=data_dir or root / "data" / "raw"
+        store_id=store_id,
+        root=root,
+        work_dir=work,
+        data_dir=data_dir or root / "data" / "raw",
+        params=spec.params,
     )
     counts = dict(spec.load_builder()(ctx))
     for hook in spec.load_hooks():

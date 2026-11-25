@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
 from barid.store import open_store
 from barid.stores.registry import BuildContext
 from barid.twin import cli
-from barid.twin.build import build_campus_store, prepare_weather
+from barid.twin.build import (
+    build_campus_store,
+    prepare_weather,
+    store_reports_dir,
+    verify_campus_interventions,
+    write_campus_interventions,
+)
 from barid.twin.era5 import Weather
-from barid.twin.outputs import write_weather
+from barid.twin.outputs import read_weather, write_weather
 from barid.twin.scenario import CampusScenario
 
 
@@ -37,6 +45,40 @@ def test_prepare_weather_explains_what_is_missing(tmp_path: Path, campus: Campus
         prepare_weather(campus, tmp_path / "data/raw", tmp_path / "series", force=True)
 
 
+def test_prepare_weather_rebuilds_drivers_that_stop_short(
+    tmp_path: Path, campus: CampusScenario, weather: Weather
+) -> None:
+    """A copy written for an earlier, shorter period is not taken for the whole period."""
+    series = tmp_path / "series"
+    write_weather(campus.weather_station.id, weather.until(dt.date(2025, 12, 31)), series / "weather.parquet")
+    with pytest.raises(FileNotFoundError, match="does not cover the scenario period"):
+        prepare_weather(campus, tmp_path / "data/raw", series)
+
+
+def test_snapshot_store_is_the_full_run_cut_at_its_horizon(root: Path, campus: CampusScenario) -> None:
+    ctx = BuildContext(
+        store_id="qa-doh-campus-2025",
+        root=root,
+        work_dir=root / "stores/work/qa-doh-campus-2025",
+        data_dir=root / "data/raw",
+        params={"horizon": "2025-12-31"},
+    )
+    counts = build_campus_store(ctx)
+    assert counts["DayProfile"] == 5 * 731
+    last = pd.Timestamp("2025-12-31 23:00", tz=campus.site.tz)
+    meters = pd.read_parquet(ctx.timeseries_dir / "meters.parquet")
+    assert pd.DatetimeIndex(meters["timestamp"]).max() == last
+    cut = read_weather(ctx.timeseries_dir / "weather.parquet", campus.weather_station.id)
+    assert cut.index.max() == last
+    reports = store_reports_dir(ctx)
+    assert reports == root / "stores/work/qa-doh-campus-2025-reports"
+    assert (reports / "twin/campus_ground_truth.json").exists()
+    assert not (root / "reports").exists()
+    assert write_campus_interventions(ctx) == {"Intervention": 1}
+    assert verify_campus_interventions(ctx) == {"Outcome": 1}
+    assert (reports / "mv/campus_I1.json").exists()
+
+
 def test_campus_builder_writes_streams_reports_and_graph(root: Path) -> None:
     ctx = BuildContext(
         store_id="qa-doh-campus", root=root, work_dir=root / "work", data_dir=root / "data/raw"
@@ -54,6 +96,9 @@ def test_campus_builder_writes_streams_reports_and_graph(root: Path) -> None:
     db = open_store(ctx.work_dir, read_only=True)
     assert db.execute("MATCH (s:Site) RETURN count(s) AS n").fetchall() == [{"n": 1}]
     db.close()
+    assert write_campus_interventions(ctx) == {"Intervention": 2}
+    assert verify_campus_interventions(ctx) == {"Outcome": 2}
+    assert {p.name for p in (root / "reports/mv").iterdir()} >= {"campus_I1.json", "campus_I2.json"}
 
 
 def test_twin_commands(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:

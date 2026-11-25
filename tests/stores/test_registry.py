@@ -16,9 +16,9 @@ from barid.stores.registry import STORES, BuildContext, StoreSpec, build
 
 
 def tiny_builder(ctx: BuildContext) -> dict[str, int]:
-    """A builder for tests: one site, written where the registry says."""
+    """A builder for tests: one site, written where the registry says, named by its params."""
     db = open_store(ctx.work_dir)
-    merge_nodes(db, Label.SITE, [{"id": f"{ctx.store_id}-site", "tz": "Asia/Qatar"}])
+    merge_nodes(db, Label.SITE, [{"id": f"{ctx.store_id}-site", "tz": ctx.params.get("tz", "Asia/Qatar")}])
     db.close()
     return {"Site": 1}
 
@@ -39,6 +39,7 @@ def tiny_store(monkeypatch: pytest.MonkeyPatch) -> str:
         builder=f"{__name__}:tiny_builder",
         licence="test",
         post_build=(f"{__name__}:tiny_hook",),
+        params={"tz": "Asia/Riyadh"},
     )
     monkeypatch.setitem(STORES, spec.id, spec)
     return spec.id
@@ -54,6 +55,18 @@ def test_campus_store_is_registered() -> None:
         "verify_campus_interventions",
         "write_agent_ledger",  # last: it replays recorded sessions against the finished store
     ]
+    assert spec.params == {}
+
+
+def test_campus_snapshot_is_the_same_build_cut_at_2025() -> None:
+    full, snapshot = STORES["qa-doh-campus"], STORES["qa-doh-campus-2025"]
+    assert snapshot.params == {"horizon": "2025-12-31"}
+    assert (snapshot.builder, snapshot.post_build, snapshot.sources, snapshot.licence) == (
+        full.builder,
+        full.post_build,
+        full.sources,
+        full.licence,
+    )
 
 
 def test_unknown_store_is_rejected(tmp_path: Path) -> None:
@@ -65,6 +78,7 @@ def test_context_paths(tmp_path: Path) -> None:
     ctx = BuildContext(store_id="x", root=tmp_path, work_dir=tmp_path / "w", data_dir=tmp_path / "d")
     assert ctx.timeseries_dir == tmp_path / "stores" / "timeseries" / "x"
     assert ctx.reports_dir == tmp_path / "reports"
+    assert ctx.params == {}
 
 
 def test_build_command_needs_exactly_one_target() -> None:
@@ -91,8 +105,8 @@ def test_build_packages_a_bundle(tiny_store: str, tmp_path: Path) -> None:
     assert result.bytes > 0 and result.counts == {"Site": 1, "checked": 1}
     assert not stale.exists()
     db = open_store(result.bundle, read_only=True)
-    rows = db.execute("MATCH (s:Site) RETURN s.id AS id, s.checked AS checked").fetchall()
-    assert rows == [{"id": "tiny-site", "checked": True}]  # the hook ran before packaging
+    rows = db.execute("MATCH (s:Site) RETURN s.id AS id, s.checked AS checked, s.tz AS tz").fetchall()
+    assert rows == [{"id": "tiny-site", "checked": True, "tz": "Asia/Riyadh"}]  # params reached the builder
     stamp = db.execute(
         "MATCH (b:Bundle) RETURN b.id AS id, b.licence AS licence, b.sources AS sources"
     ).fetchall()
