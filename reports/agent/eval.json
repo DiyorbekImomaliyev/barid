@@ -8,6 +8,7 @@
  "headline": {
   "precision": 0.491,
   "recall": 0.847,
+  "recall_observable": 1.0,
   "compliance": 1.0,
   "first_try_compliance": 1.0,
   "evidence_completeness": 1.0,
@@ -69,8 +70,13 @@
    "missed": [],
    "unknown": [],
    "estimates": [
-    "EST-1cc2f2101e zone_standby: 119,145 kWh_th (85,104-153,186)",
-    "EST-338673dd50 zone_standby: 0 kWh_th (0-0)"
+    "EST-1cc2f2101e zone_standby: 119,145 kWh_th (85,104-153,186), per year (the 365 days ending on the last day of each zone's longest episode)",
+    "EST-338673dd50 zone_standby: not quantified; the method credits only teaching area with no class in the timetable, and these zones have none"
+   ],
+   "recall_observable": 1.0,
+   "unobservable": [
+    "LH-L1-Z3-VAV (VAV: no point measures it and no meter meters it)",
+    "LH-L1-Z4-VAV (VAV: no point measures it and no meter meters it)"
    ]
   },
   {
@@ -103,7 +109,11 @@
    ],
    "missed": [],
    "unknown": [],
-   "estimates": []
+   "estimates": [
+    "EST-c1d9fba7ea: not estimable. A saturated coil is a capacity and comfort fault; repairing it can raise cooling use, so there is no saving to estimate"
+   ],
+   "recall_observable": 1.0,
+   "unobservable": []
   },
   {
    "id": "s3",
@@ -139,8 +149,10 @@
    "missed": [],
    "unknown": [],
    "estimates": [
-    "EST-1dd7523b33 weekend_schedule: 138,950 kWh_th (138,943-138,957)"
-   ]
+    "EST-1dd7523b33 weekend_schedule: 138,950 kWh_th (138,943-138,957), the fault window 2024-09-06 to 2024-11-30 (26 closed days)"
+   ],
+   "recall_observable": 1.0,
+   "unobservable": []
   },
   {
    "id": "s4",
@@ -185,7 +197,11 @@
    ],
    "missed": [],
    "unknown": [],
-   "estimates": []
+   "estimates": [
+    "EST-0b68d21f04: not estimable. Low delta-T costs pumping energy and contracted capacity at the energy transfer station, not metered cooling energy; Barid has no deterministic estimator for it"
+   ],
+   "recall_observable": 1.0,
+   "unobservable": []
   },
   {
    "id": "s5",
@@ -224,7 +240,13 @@
    ],
    "unknown": [],
    "estimates": [
-    "EST-779159329a ramadan_schedule: 2,050 kWh_th (947-2,876)"
+    "EST-779159329a ramadan_schedule: 2,050 kWh_th (947-2,876), the fault window 2025-03-03 to 2025-03-27 (19 Ramadan working days)"
+   ],
+   "recall_observable": 1.0,
+   "unobservable": [
+    "ADM-L0-Z3-FCU (FCU: no point measures it and no meter meters it)",
+    "ADM-L1-Z1-FCU (FCU: no point measures it and no meter meters it)",
+    "ADM-L1-Z3-FCU (FCU: no point measures it and no meter meters it)"
    ]
   },
   {
@@ -279,8 +301,13 @@
    ],
    "unknown": [],
    "estimates": [
-    "EST-e0e81de3f4 zone_standby: 119,145 kWh_th (85,104-153,186)",
-    "EST-2dfee478a6 zone_standby: 0 kWh_th (0-0)"
+    "EST-e0e81de3f4 zone_standby: 119,145 kWh_th (85,104-153,186), per year (the 365 days ending on the last day of each zone's longest episode), covers LH-L1-Z3, LH-L1-Z4 only",
+    "EST-2dfee478a6 zone_standby: not quantified; the method credits only teaching area with no class in the timetable, and these zones have none"
+   ],
+   "recall_observable": 1.0,
+   "unobservable": [
+    "LH-L1-Z3-VAV (VAV: no point measures it and no meter meters it)",
+    "LH-L1-Z4-VAV (VAV: no point measures it and no meter meters it)"
    ]
   }
  ]
