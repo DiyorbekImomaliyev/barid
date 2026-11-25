@@ -66,21 +66,21 @@
     },
     "electricity": {
       "Bull": {
-        "buildings": 62,
-        "p25": 76.0,
-        "median": 93.5,
-        "p75": 154.8
+        "buildings": 63,
+        "p25": 75.4,
+        "median": 92.5,
+        "p75": 157.9
       },
       "Fox": {
-        "buildings": 59,
-        "p25": 92.0,
-        "median": 135.9,
-        "p75": 221.7
+        "buildings": 62,
+        "p25": 87.7,
+        "median": 131.3,
+        "p75": 216.3
       },
       "Panther": {
         "buildings": 30,
         "p25": 120.9,
-        "median": 190.2,
+        "median": 190.1,
         "p75": 294.1
       }
     },

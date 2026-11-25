@@ -20,9 +20,9 @@ Source: BDG2 (Miller et al. 2020), CC BY 4.0. Cooling degree days (18.3 degC): B
 
 | site | meter | buildings | p25 | median | p75 |
 |---|---|---|---|---|---|
-| Bull | electricity | 62 | 76.0 | 93.5 | 154.8 |
-| Fox | electricity | 59 | 92.0 | 135.9 | 221.7 |
-| Panther | electricity | 30 | 120.9 | 190.2 | 294.1 |
+| Bull | electricity | 63 | 75.4 | 92.5 | 157.9 |
+| Fox | electricity | 62 | 87.7 | 131.3 | 216.3 |
+| Panther | electricity | 30 | 120.9 | 190.1 | 294.1 |
 | Bull | chilledwater | 51 | 633.7 | 816.5 | 1084.8 |
 | Fox | chilledwater | 45 | 459.3 | 672.7 | 979.3 |
 | Panther | chilledwater | 11 | 633.2 | 731.7 | 997.6 |
