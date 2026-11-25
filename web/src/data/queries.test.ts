@@ -46,13 +46,13 @@ describe("explorer queries on the sample campus", () => {
     expect(rows("overview")[0]).toEqual({ buildings: 3, zones: 11, rooms: 22, equipment: 17, open_faults: 3 });
   });
 
-  it("places buildings with open faults and metered energy", () => {
+  it("places buildings with their floor area and open faults", () => {
     const plan = rows("sitePlan");
     expect(plan.map((r) => r.id)).toEqual(["SMP-B1", "SMP-B2", "SMP-B3"]);
     const engineering = plan.find((r) => r.id === "SMP-B2");
     expect(engineering?.open_faults).toBe(1);
     expect(Number(engineering?.lon)).toBeCloseTo(51.44035, 4);
-    expect(engineering?.energy_days).toBe(30);
+    expect(engineering?.area).toBe(8600);
     expect(rows("plants")[0]?.buildings).toEqual(expect.arrayContaining(["SMP-B1", "SMP-B2", "SMP-B3"]));
   });
 

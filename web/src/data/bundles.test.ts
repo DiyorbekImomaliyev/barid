@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { countGraph, Engine, prepareStore } from "@/relate/engine";
-import { bundle, bundleIndex, newDb } from "@/test/relate";
+import { bundle, bundleIndex, bundleSeries, newDb } from "@/test/relate";
 
 import { VERDICTS } from "@/lib/outcome";
 
@@ -29,6 +29,38 @@ describe.each(bundleIndex())("bundle $id", (entry) => {
     for (const row of plan) {
       expect(typeof row.lon).toBe("number");
       expect(typeof row.lat).toBe("number");
+    }
+  });
+
+  it("states a building's annual energy per m² only for a whole year of its meters", () => {
+    const areas = new Map(engine.query(Q.sitePlan.statement, Q.sitePlan.defaults).rows.map((r) => [r.id, r.area]));
+    const day = 86_400_000;
+    for (const year of bundleSeries(entry.id, manifest).annual ?? []) {
+      expect((Date.parse(year.end) - Date.parse(year.start)) / day + 1, year.kind).toBe(year.days);
+      expect(["kWh", "kWh_th"]).toContain(year.unit);
+      for (const b of year.buildings) {
+        expect(areas.get(b.id) ?? null, b.id).toBe(b.floor_area_m2);
+        expect(b.days).toBeLessThanOrEqual(year.days);
+        if (b.kwh_per_m2 == null) {
+          expect(b.days < year.days || !b.floor_area_m2, b.id).toBe(true);
+        } else {
+          expect(b.days, b.id).toBe(year.days);
+          expect(b.kwh_per_m2).toBeCloseTo(b.kwh / (b.floor_area_m2 ?? Number.NaN), 1);
+        }
+      }
+    }
+  });
+
+  it("carries the attribution every cited dataset requires", () => {
+    const { attributions = [], sources = [] } = manifest.provenance;
+    for (const source of sources) {
+      expect(attributions).toEqual(expect.arrayContaining(source.attributions ?? []));
+    }
+    // ERA5 through Open-Meteo: both licences ask for these two lines.
+    if (sources.some((s) => s.id === "D005")) {
+      expect(attributions).toEqual(
+        expect.arrayContaining(["Weather data by Open-Meteo.com", "Contains modified Copernicus Climate Change Service information"]),
+      );
     }
   });
 

@@ -15,9 +15,10 @@ export interface PlanBuilding {
   area: number | null;
   lon: number;
   lat: number;
-  /** Annualised kWh per m² from the exported days, or null without meter data. */
-  eui: number | null;
-  energyDays: number;
+  /** Metered energy per m² of floor area over the bundle's annual window; null without a whole year. */
+  intensity: number | null;
+  /** Why there is no intensity, e.g. "120 of 365 days metered". */
+  intensityGap: string | null;
   openFaults: number;
 }
 
@@ -43,11 +44,16 @@ function describeUse(use: string | null) {
   return use ? use.replaceAll("_", " ") : "building";
 }
 
+/** What the energy mode measures, e.g. chilled water in kWh_th/m²·yr. */
+export interface PlanEnergy {
+  label: string;
+  unit: string;
+}
+
 interface SitePlanProps {
   buildings: PlanBuilding[];
   plants: PlanPlant[];
-  /** What the energy mode measures, e.g. "Electricity". */
-  energyLabel: string;
+  energy: PlanEnergy | null;
   mode: PlanMode;
 }
 
@@ -55,7 +61,7 @@ interface SitePlanProps {
  * The campus drawn from building and plant locations in the store: no basemap, so no tile
  * licence or API key. Buildings are sized by floor area and coloured on a one-hue ramp.
  */
-export function SitePlan({ buildings, plants, mode, energyLabel }: SitePlanProps) {
+export function SitePlan({ buildings, plants, mode, energy }: SitePlanProps) {
   const navigate = useNavigate();
   const [active, setActive] = useState<string | null>(null);
   // One SVG unit per CSS pixel, so labels keep their size on a phone.
@@ -75,20 +81,18 @@ export function SitePlan({ buildings, plants, mode, energyLabel }: SitePlanProps
   }, [buildings, plants, W, H, narrow]);
   const bar = scaleBar(fit.metresPerUnit);
   const maxArea = Math.max(...buildings.map((b) => b.area ?? 0), 1);
-  const euis = buildings.flatMap((b) => (b.eui == null ? [] : [b.eui]));
-  const edges = equalBins(euis, STEPS);
+  const intensities = buildings.flatMap((b) => (b.intensity == null ? [] : [b.intensity]));
+  const edges = equalBins(intensities, STEPS);
   const ramp = mode === "faults" ? "heat" : "cool";
 
   const step = (b: PlanBuilding): number | null =>
-    mode === "faults" ? (b.openFaults ? faultStep(b.openFaults) : null) : b.eui == null ? null : binIndex(b.eui, edges);
+    mode === "faults" ? (b.openFaults ? faultStep(b.openFaults) : null) : b.intensity == null ? null : binIndex(b.intensity, edges);
   const metric = (b: PlanBuilding) =>
     mode === "faults"
       ? b.openFaults
         ? pluralise(b.openFaults, "open fault")
         : "No open faults"
-      : b.eui == null
-        ? "No meter data"
-        : `${formatNumber(b.eui)} kWh/m²·yr`;
+      : energyText(b, energy);
   const open = (id: string) => void navigate(topologyHref({ focus: id }));
   const shown = buildings.find((b) => b.id === active);
   const at = (b: PlanBuilding) => fit.project(b.lon, b.lat);
@@ -225,8 +229,8 @@ export function SitePlan({ buildings, plants, mode, energyLabel }: SitePlanProps
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular">
               <dt className="text-fg-3">Floor area</dt>
               <dd className="text-right text-fg">{shown.area ? `${formatNumber(shown.area)} m²` : "–"}</dd>
-              <dt className="text-fg-3">Energy use</dt>
-              <dd className="text-right text-fg">{shown.eui == null ? "–" : `${formatNumber(shown.eui)} kWh/m²·yr`}</dd>
+              <dt className="text-fg-3">{energy?.label ?? "Energy use"}</dt>
+              <dd className={cn("text-right", shown.intensity == null ? "text-fg-3" : "text-fg")}>{energyText(shown, energy)}</dd>
               <dt className="text-fg-3">Open faults</dt>
               <dd className="text-right text-fg">{formatNumber(shown.openFaults)}</dd>
             </dl>
@@ -237,17 +241,25 @@ export function SitePlan({ buildings, plants, mode, energyLabel }: SitePlanProps
         ) : null}
       </div>
 
-      <Legend mode={mode} edges={edges} energyLabel={energyLabel} supply={plants.length > 0} />
+      <Legend mode={mode} edges={edges} energy={energy} supply={plants.length > 0} />
     </div>
   );
 }
 
-function Legend({ mode, edges, energyLabel, supply }: { mode: PlanMode; edges: number[]; energyLabel: string; supply: boolean }) {
+/** "161 kWh_th/m²·yr", or why a building has no annual figure. */
+function energyText(b: PlanBuilding, energy: PlanEnergy | null): string {
+  if (b.intensity != null && energy) return `${formatNumber(b.intensity)} ${energy.unit}`;
+  return b.intensityGap ?? "No meter data";
+}
+
+function Legend({ mode, edges, energy, supply }: { mode: PlanMode; edges: number[]; energy: PlanEnergy | null; supply: boolean }) {
   const ramp = mode === "faults" ? "heat" : "cool";
   const labels = mode === "faults" ? FAULT_STEPS : edges.map((e) => formatNumber(e));
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-fg-3">
-      <span className="font-medium text-fg-2">{mode === "faults" ? "Open faults in the building" : `${energyLabel} use, kWh/m²·yr`}</span>
+      <span className="font-medium text-fg-2">
+        {mode === "faults" ? "Open faults in the building" : energy ? `${energy.label}, ${energy.unit}` : "Energy use"}
+      </span>
       {labels.length ? (
         <span className="flex items-center gap-0.5" aria-label={`Scale from ${labels[0] ?? ""} to ${labels.at(-1) ?? ""}`}>
           {labels.map((label, i) => (
@@ -261,7 +273,7 @@ function Legend({ mode, edges, energyLabel, supply }: { mode: PlanMode; edges: n
           ))}
         </span>
       ) : (
-        <span>No meter data in this bundle</span>
+        <span>No building has a whole year of meter data in this bundle</span>
       )}
       {supply ? (
         <span className="flex items-center gap-1.5">

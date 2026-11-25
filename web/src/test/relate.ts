@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { initSync, RelateDb } from "@relate/relate-wasm";
 
 import { parseJsonl } from "@/relate/loader";
-import type { DatasetEntry, Graph, GraphNode, GraphRel, Manifest } from "@/relate/types";
+import type { DatasetEntry, Graph, GraphNode, GraphRel, Manifest, Series } from "@/relate/types";
 
 const require = createRequire(import.meta.url);
 let initialised = false;
@@ -42,6 +42,11 @@ export function bundle(id: string): { manifest: Manifest; graph: Graph } {
       rels: parseJsonl<GraphRel>(read(`${id}/${manifest.files.relationships}`)),
     },
   };
+}
+
+/** A bundle's pre-aggregated chart series. */
+export function bundleSeries(id: string, manifest: Manifest): Series {
+  return JSON.parse(read(`${id}/${manifest.files.series}`)) as Series;
 }
 
 export function sampleBundle(): { manifest: Manifest; graph: Graph } {

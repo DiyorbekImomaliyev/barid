@@ -21,13 +21,36 @@ export interface LoaderTypes {
   floats: string[];
 }
 
+/** One source a store's Bundle node names: a dataset with its manifest's terms, or an authored file. */
+export interface BundleSource {
+  id: string;
+  kind: "dataset" | "file";
+  title?: string;
+  homepage?: string;
+  citation?: string;
+  licence?: string;
+  /** Lines the dataset's redistribution terms require wherever its data is shown. */
+  attributions?: string[];
+}
+
+export interface Provenance {
+  source: string;
+  licence: string;
+  store: string;
+  /** Where the licence was read from; absent in bundles exported before the Bundle node. */
+  licence_from?: "bundle" | "site" | "export option" | null;
+  sources?: BundleSource[];
+  /** Every attribution line the sources require, each once. */
+  attributions?: string[];
+}
+
 export interface Manifest {
   format: string;
   id: string;
   title: string;
   simulated: boolean;
   sample: boolean;
-  provenance: { source: string; licence: string; store: string };
+  provenance: Provenance;
   versions: { barid: string; schema: string; relate: string };
   counts: {
     nodes: number;
@@ -102,8 +125,33 @@ export interface MvPoint {
   upper: number | null;
 }
 
+/** One building's metered energy of one kind over an annual window. */
+export interface AnnualBuilding {
+  id: string;
+  meters: string[];
+  /** Energy over the window, in the entry's unit. */
+  kwh: number;
+  /** Window days every one of the building's meters covers. */
+  days: number;
+  floor_area_m2: number | null;
+  /** Energy over floor area for the window; only when the meters cover all of it. */
+  kwh_per_m2: number | null;
+}
+
+/** Each building's energy of one meter kind over the last `days` days of that kind's data. */
+export interface AnnualEnergy {
+  kind: string;
+  unit: string;
+  start: string;
+  end: string;
+  days: number;
+  buildings: AnnualBuilding[];
+}
+
 export interface Series {
   meters: MeterSeries[];
+  /** Absent in bundles exported before annual totals. */
+  annual?: AnnualEnergy[];
   mv: MvPoint[];
 }
 

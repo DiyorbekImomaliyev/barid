@@ -1,4 +1,4 @@
-import { ArrowRight, Building2, CircleCheck, Snowflake, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Building2, CircleCheck, Snowflake, Zap } from "lucide-react";
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -16,8 +16,9 @@ import { formatCompact, formatDay, formatNumber, parseDay, pluralise } from "@/l
 import { faultHref } from "@/lib/links";
 import { num, str, strings } from "@/lib/rows";
 import { severityLevel } from "@/lib/severity";
+import type { AnnualBuilding, AnnualEnergy, BundleSource } from "@/relate/types";
 
-import { SitePlan, type PlanBuilding, type PlanMode, type PlanPlant } from "./site-plan";
+import { SitePlan, type PlanBuilding, type PlanEnergy, type PlanMode, type PlanPlant } from "./site-plan";
 
 const EnergyChart = lazy(() => import("./charts/energy-chart"));
 
@@ -27,7 +28,7 @@ export default function Overview() {
     <>
       <ViewHeader
         title={manifest?.title ?? "Campus overview"}
-        description="A district-cooled campus as a graph: plant, energy transfer stations, air handlers, terminal units, zones and rooms. Every number on this page is a Cypher query that Relate just ran in this tab."
+        description="A district-cooled campus as a graph: plant, energy transfer stations, air handlers, terminal units, zones and rooms. Counts, faults and the site plan are Cypher queries that Relate just ran in this tab; energy totals were summed by the exporter from every DayProfile in the store."
       />
       <Kpis />
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
@@ -40,22 +41,50 @@ export default function Overview() {
   );
 }
 
-/** The meter kind the site plan shades by: electricity when the bundle has it, else the first kind it has. */
-function useEnergyKind(): { kind: string; label: string; params: Record<string, unknown> } {
+interface Annual {
+  entry: AnnualEnergy;
+  energy: PlanEnergy;
+  byBuilding: Map<string, AnnualBuilding>;
+}
+
+/** Kinds the site plan prefers to shade by: the campus is district-cooled. */
+const ANNUAL_ORDER = ["chilledwater", "electricity"];
+
+/**
+ * The annual energy the site plan shades by: the exporter's year of one meter kind, summed
+ * from every DayProfile in the store. The kind with whole-year figures for the most buildings
+ * wins; chilled water before electricity on a tie.
+ */
+function useAnnualEnergy(): Annual | null {
   const { series } = useDataset();
   return useMemo(() => {
-    const kinds = (series?.meters ?? []).map((m) => m.kind).filter((k): k is string => Boolean(k));
-    const kind = kinds.find((k) => kindKey(k) === "electricity") ?? kinds[0] ?? "electricity";
-    return { kind, label: kindLabel(kindKey(kind)), params: { ...Q.sitePlan.defaults, energy_kind: kind } };
+    const whole = (a: AnnualEnergy) => a.buildings.filter((b) => b.kwh_per_m2 != null).length;
+    const order = (a: AnnualEnergy) => {
+      const i = ANNUAL_ORDER.indexOf(kindKey(a.kind));
+      return i < 0 ? ANNUAL_ORDER.length : i;
+    };
+    const entry = [...(series?.annual ?? [])].sort((a, b) => whole(b) - whole(a) || order(a) - order(b))[0];
+    if (!entry) return null;
+    return {
+      entry,
+      energy: { label: kindLabel(kindKey(entry.kind)), unit: `${entry.unit}/m²·yr` },
+      byBuilding: new Map(entry.buildings.map((b) => [b.id, b])),
+    };
   }, [series]);
+}
+
+/** Why a building has no annual figure. */
+function intensityGap(b: AnnualBuilding | undefined, entry: AnnualEnergy | undefined): string | null {
+  if (!b || !entry || b.kwh_per_m2 != null) return null;
+  if (b.days < entry.days) return `${formatNumber(b.days)} of ${formatNumber(entry.days)} days metered`;
+  return "No floor area";
 }
 
 function Kpis() {
   const overview = useCypher(Q.overview.statement, Q.overview.defaults);
   const savings = useCypher(Q.savings.statement, Q.savings.defaults);
   const faults = useCypher(Q.faults.statement, Q.faults.defaults);
-  const energy = useEnergyKind();
-  const plan = useCypher(Q.sitePlan.statement, energy.params);
+  const plan = useCypher(Q.sitePlan.statement, Q.sitePlan.defaults);
   const { manifest } = useDataset();
   const row = overview.result?.rows[0];
   const saved = savings.result?.rows[0];
@@ -121,8 +150,8 @@ function Kpis() {
 
 function SitePlanCard() {
   const [mode, setMode] = useState<PlanMode>("faults");
-  const energy = useEnergyKind();
-  const plan = useCypher(Q.sitePlan.statement, energy.params);
+  const annual = useAnnualEnergy();
+  const plan = useCypher(Q.sitePlan.statement, Q.sitePlan.defaults);
   const plants = useCypher(Q.plants.statement, Q.plants.defaults);
 
   const buildings = useMemo<PlanBuilding[]>(
@@ -132,24 +161,22 @@ function SitePlanCard() {
         const lon = num(r.lon);
         const lat = num(r.lat);
         if (!id || lon == null || lat == null) return [];
-        const area = num(r.area);
-        const kwh = num(r.energy_kwh);
-        const days = num(r.energy_days) ?? 0;
+        const year = annual?.byBuilding.get(id);
         return [
           {
             id,
             name: str(r.name) ?? id,
             use: str(r.use),
-            area,
+            area: num(r.area),
             lon,
             lat,
-            eui: area && kwh && days ? (kwh / area / days) * 365 : null,
-            energyDays: days,
+            intensity: year?.kwh_per_m2 ?? null,
+            intensityGap: intensityGap(year, annual?.entry),
             openFaults: num(r.open_faults) ?? 0,
           },
         ];
       }),
-    [plan.result],
+    [plan.result, annual],
   );
   const plantList = useMemo<PlanPlant[]>(
     () =>
@@ -163,7 +190,9 @@ function SitePlanCard() {
     [plants.result],
   );
   const unplaced = (plan.result?.rows.length ?? 0) - buildings.length;
-  const days = Math.max(0, ...buildings.map((b) => b.energyDays));
+  const window = annual
+    ? `${formatDay(annual.entry.start)} to ${formatDay(annual.entry.end)} (${formatNumber(annual.entry.days)} days)`
+    : null;
 
   return (
     <Card>
@@ -172,7 +201,9 @@ function SitePlanCard() {
         description={
           mode === "faults"
             ? "Buildings sized by floor area, shaded by open faults in their zones. Select one to open it on the topology."
-            : `${energy.label} per m², annualised from the ${pluralise(days, "most recent day")} in the bundle.`
+            : annual && window
+              ? `${annual.energy.label} per m² of floor area, ${window}: every DayProfile in the store, summed by the exporter. A building is shaded only when its meters cover the whole window.`
+              : "No meter in this bundle has daily data for a building."
         }
         actions={
           <>
@@ -186,7 +217,7 @@ function SitePlanCard() {
                 { value: "energy", label: "Energy use" },
               ]}
             />
-            <QueryInfo query={Q.sitePlan} params={energy.params} state={plan} />
+            <QueryInfo query={Q.sitePlan} state={plan} />
           </>
         }
       />
@@ -196,7 +227,7 @@ function SitePlanCard() {
         ) : plan.loading || plants.loading ? (
           <Skeleton className="aspect-[800/420] w-full rounded-md" />
         ) : buildings.length ? (
-          <SitePlan buildings={buildings} plants={plantList} mode={mode} energyLabel={energy.label} />
+          <SitePlan buildings={buildings} plants={plantList} mode={mode} energy={annual?.energy ?? null} />
         ) : (
           <EmptyState icon={<Building2 />} title="No building locations in this store">
             The site plan needs a <code className="font-mono text-xs">loc</code> point on each Building.
@@ -218,7 +249,14 @@ function SitePlanCard() {
                   Floor area
                 </th>
                 <th scope="col" className="!text-right">
-                  {energy.label} use
+                  {annual ? (
+                    <>
+                      {annual.energy.label}, {annual.energy.unit}
+                      <span className="block font-normal">{window}</span>
+                    </>
+                  ) : (
+                    "Energy use"
+                  )}
                 </th>
                 <th scope="col" className="!text-right">
                   Open faults
@@ -231,7 +269,9 @@ function SitePlanCard() {
                   <td className="font-medium text-fg">{b.name}</td>
                   <td className="text-fg-2 capitalize">{b.use?.replaceAll("_", " ") ?? "–"}</td>
                   <td className="text-right text-fg-2">{b.area ? `${formatNumber(b.area)} m²` : "–"}</td>
-                  <td className="text-right text-fg-2">{b.eui == null ? "–" : `${formatNumber(b.eui)} kWh/m²·yr`}</td>
+                  <td className="text-right text-fg-2">
+                    {b.intensity != null ? formatNumber(b.intensity) : <span className="text-xs text-fg-3">{b.intensityGap ?? "–"}</span>}
+                  </td>
                   <td className="text-right text-fg">{formatNumber(b.openFaults)}</td>
                 </tr>
               ))}
@@ -418,26 +458,56 @@ function EnergyCard() {
   );
 }
 
+const LICENCE_FROM: Record<string, string> = {
+  bundle: "Stated by the store's Bundle node.",
+  site: "From the store's Site node; the store has no Bundle node.",
+  "export option": "Given when the bundle was exported; the store states none.",
+};
+
 function AboutCard() {
   const { manifest, info } = useDataset();
   if (!manifest) return null;
-  const { subset } = manifest;
+  const { subset, provenance } = manifest;
+  const attributions = provenance.attributions ?? [];
+  const sources = provenance.sources ?? [];
   return (
     <Card className="mt-4">
-      <CardHeader title="About this store" description="What the browser copy holds, and where it came from." as="h2" />
+      <CardHeader title="About this store" description="What the browser copy holds, where it came from, and how it may be used." as="h2" />
       <CardBody>
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
           <About term="Source">
-            {manifest.provenance.source}
-            {manifest.simulated && !/simulat|not measured/i.test(manifest.provenance.source) ? " (simulated, not measured)" : ""}
+            {provenance.source}
+            {manifest.simulated && !/simulat|not measured/i.test(provenance.source) ? " (simulated, not measured)" : ""}
           </About>
-          <About term="Licence">{manifest.provenance.licence}</About>
+          <About term="Licence">
+            {provenance.licence}
+            {provenance.licence_from ? <span className="mt-0.5 block text-xs text-fg-3">{LICENCE_FROM[provenance.licence_from]}</span> : null}
+          </About>
           <About term="Versions">
             Barid {manifest.versions.barid} · schema {manifest.versions.schema} · Relate {manifest.versions.relate}
           </About>
           <About term="Engine">
             {info ? (info.mode === "opfs" ? "OPFS store, opened read-only" : "In-memory store, guarded") : "Loading…"}
           </About>
+          {attributions.length ? (
+            <About term="Attribution" full>
+              <ul className="flex flex-col gap-1 border-l-2 border-border-strong pl-3">
+                {attributions.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <span className="mt-1 block text-xs text-fg-3">Required by the licences of the datasets below.</span>
+            </About>
+          ) : null}
+          {sources.length ? (
+            <About term="Built from" full>
+              <ul className="flex flex-col gap-2">
+                {sources.map((s) => (
+                  <SourceItem key={s.id} source={s} />
+                ))}
+              </ul>
+            </About>
+          ) : null}
           <About term="Exported subset" wide>
             All {formatNumber(subset.core.exported)} topology, fault and ledger entities; {formatNumber(subset.points.exported)} of{" "}
             {formatNumber(subset.points.total)} telemetry points; {formatNumber(subset.day_profiles.exported)} of{" "}
@@ -453,9 +523,39 @@ function AboutCard() {
   );
 }
 
-function About({ term, children, wide = false }: { term: string; children: React.ReactNode; wide?: boolean }) {
+function SourceItem({ source }: { source: BundleSource }) {
+  if (source.kind === "file") {
+    return (
+      <li>
+        <span className="font-mono text-xs break-all text-fg-2">{source.id}</span>
+        <span className="ml-2 text-xs text-fg-3">authored by Barid</span>
+      </li>
+    );
+  }
   return (
-    <div className={wide ? "sm:col-span-2" : undefined}>
+    <li>
+      <span className="font-medium">
+        {source.homepage ? (
+          <a href={source.homepage} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-accent-text hover:underline">
+            {source.title ?? source.id}
+            <ArrowUpRight className="size-3" aria-hidden />
+          </a>
+        ) : (
+          (source.title ?? source.id)
+        )}
+      </span>
+      <span className="ml-2 text-xs text-fg-3">
+        {source.id}
+        {source.licence ? ` · ${source.licence}` : ""}
+      </span>
+      {source.citation ? <span className="mt-0.5 block text-xs text-fg-2">{source.citation}</span> : null}
+    </li>
+  );
+}
+
+function About({ term, children, wide = false, full = false }: { term: string; children: React.ReactNode; wide?: boolean; full?: boolean }) {
+  return (
+    <div className={full ? "sm:col-span-2 xl:col-span-4" : wide ? "sm:col-span-2" : undefined}>
       <dt className="text-xs text-fg-3">{term}</dt>
       <dd className="mt-0.5 text-fg">{children}</dd>
     </div>
