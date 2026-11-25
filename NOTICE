@@ -14,10 +14,12 @@ verifies checksums. Full citations are in docs/data.md.
   Zenodo release v1.0, CC BY 4.0.
 * LBNL Fault Detection and Diagnostics datasets (Granderson et al., 2023,
   Scientific Data), CC BY 4.0.
-* Building TimeSeries (BTS) (Arian et al., NeurIPS 2024 Datasets and Benchmarks),
+* Building TimeSeries (BTS) (Prabowo et al., NeurIPS 2024 Datasets and Benchmarks),
   CC BY 4.0.
 * ERA5 hourly reanalysis (Hersbach et al., 2020; Copernicus Climate Change
   Service), accessed through the Open-Meteo historical API, CC BY 4.0.
+  Weather data by Open-Meteo.com. Contains modified Copernicus Climate Change
+  Service information.
 * Brick Schema ontology (https://brickschema.org), BSD 3-Clause.
   src/barid/twin/brick_classes.json is a class table derived from the Brick
   1.2.1, 1.4.4 and 1.5.0 release files, which include RealEstateCore (REC)
