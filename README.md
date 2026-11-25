@@ -358,6 +358,10 @@ Every figure below is produced by a command and committed under [`reports/`](rep
   winter days rather than to a planted fault, and the agent takes them at face value
   ([campus_scenarios.md](reports/fdd/campus_scenarios.md),
   [eval.md](reports/agent/eval.md)).
+* **No judgment in the committed ledger is graded yet.** Intervention I1 was approved
+  before the agent sessions were recorded; the sessions cite it but did not recommend it, so
+  `barid agent grade` has no judgment to grade. The grading path is covered by the test
+  suite, not by the shipped data.
 * **Search is exact and linear.** Relate's vector and full-text indexes scan every entry. That
   is fast at one building's scale, and one more reason for one store per building.
 

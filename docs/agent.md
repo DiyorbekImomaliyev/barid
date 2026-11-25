@@ -134,6 +134,10 @@ The ledger closes the loop:
    query); `barid agent ledger --judgment <id>` shows one judgment's trail from claim to
    evidence, intervention and outcome.
 
+In the committed campus bundle the ledger holds the judgments of the six recorded sessions,
+all `proposed`. Intervention I1 was approved before the sessions were recorded, so the
+judgments cite it (`ABOUT`) rather than recommend it, and none is graded yet.
+
 ## Recording and replay
 
 A session is saved as JSON in `src/barid/agent/sessions/`: the question, the model, the prompt
