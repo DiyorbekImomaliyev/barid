@@ -29,6 +29,7 @@ from typing import Any
 import relate
 
 from barid.catalog import Catalog
+from barid.fdd.roles import evaluability_markdown, rule_evaluability
 from barid.schema import Label, Rel
 from barid.store import open_store
 from barid.twin.brick import BrickModel, build_graph, map_model, parse
@@ -58,8 +59,9 @@ AHU_ROLES: dict[str, tuple[tuple[str, ...], tuple[str, ...] | None]] = {
     "return_air_temp": (("Return_Air_Temperature_Sensor",), None),
     "outside_damper_command": (("Damper_Position_Command",), ("", "Outside_Damper")),
 }
-"""Point roles of the AHU rules: the Brick classes and part classes each binding accepts
-(mirrors ``queries/rules/ahu_*.cypher``)."""
+"""Point roles of the AHU rules: the Brick classes and part classes the bindings were written
+for. The extensions Brick's semantics justify beyond them are :mod:`barid.fdd.roles`, which the
+rule-evaluability section reports."""
 
 _CORE = ("supply_air_temp", "supply_air_temp_setpoint", "cooling_valve_command", "supply_fan_status")
 """The four roles the most-used AHU rules all require."""
@@ -151,9 +153,10 @@ def model_report(name: str, text: str, catalog: Catalog) -> dict[str, Any]:
         build_graph(db, model)
         checks = {q.id: len(db.execute(q.statement).fetchall()) for q in catalog.of_kind("checks")}
         roles = _roles(db)
+        rules = rule_evaluability(db)
         imported = True
     except Exception as err:  # a model the graph type refuses is a finding, not a crash
-        checks, roles, imported = {}, {}, False
+        checks, roles, rules, imported = {}, {}, {}, False
         model.counts[f"import_error:{type(err).__name__}"] += 1
     finally:
         db.close()
@@ -182,6 +185,7 @@ def model_report(name: str, text: str, catalog: Catalog) -> dict[str, Any]:
         "points_lifted_from_parts": counts["points_lifted"],
         "checks": checks,
         "roles": roles,
+        "rules": rules,
         "unknown_classes": dict(model.unknown_classes.most_common(10)),
     }
 
@@ -228,6 +232,7 @@ def _aggregate(source: Source, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "ahus": roles["ahus"],
         "ahu_roles_pct": {role: _pct(roles[role], roles["ahus"]) for role in [*AHU_ROLES, "core_roles"]},
         "models_with_core_ahu": sum(1 for r in rows if r["roles"].get("core_roles", 0) > 0),
+        "rule_evaluability": dict(sorted(_sum(rows, "rules").items())),
         "zone_temperature_points_on": {
             k.removeprefix("zone_temp_on:"): v
             for k, v in sorted(roles.items())
@@ -336,6 +341,7 @@ def coverage_markdown(payload: dict[str, Any]) -> str:
             "",
             *_table(keys, roles),
             "",
+            *evaluability_markdown({k: s["rule_evaluability"] for k, s in sources.items()}),
             "## Store checks (models failing / rows)",
             "",
             *_table(keys, check_rows),
