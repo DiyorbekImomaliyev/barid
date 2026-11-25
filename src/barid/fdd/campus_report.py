@@ -153,7 +153,8 @@ def _schedules(summary: Mapping[str, Any]) -> list[str]:
     lines = [
         "## Operating schedules from the graph",
         "",
-        "The two calendar rules read each AHU's `OperatingSchedule` (`FOLLOWS_SCHEDULE`) from the graph "
+        "The two calendar rules read each AHU's `OperatingSchedule` (`FOLLOWS_SCHEDULE`) from the graph, "
+        "judging each date by the edge in force on it (its `from` and `until` dates, inclusive), "
         "and resolve every date to a day type (closed, saturday, ramadan, term or break) from the site's "
         "closure, term and Ramadan events, through the function the twin runs its own schedules with. "
         "*Without schedules* re-judges the same bindings with the schedule withheld, which is the fixed "
@@ -174,7 +175,8 @@ def _schedules(summary: Mapping[str, Any]) -> list[str]:
         )
     lines += [
         "",
-        "Each fault note says which basis applied (the schedule's id, or the fallback) and, for the "
+        "Each fault note says which basis applied (the schedule's id and the dates its version is in "
+        "force, or the fallback) and, for the "
         "Ramadan rule, how far the unit ran outside its schedule's Ramadan hours.",
         "",
     ]
