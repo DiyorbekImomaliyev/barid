@@ -28,16 +28,19 @@ from barid.fdd.context import local_index, minute_of_day, scheduled_mask, to_tim
 from barid.fdd.episodes import Episode, FaultCase
 from barid.fdd.modes import COIL_OFF, MECHANICAL_COOLING, Mode, classify_modes, minutes_in_state, settled
 from barid.fdd.schedule import (
-    OperatingSchedule,
+    ScheduleVersion,
     SiteCalendar,
     clock,
     closed_days,
     day_types,
     hours_text,
     local_date,
-    read_schedule,
+    read_versions,
     scheduled_hours,
     site_calendar,
+    version_in_force,
+    version_index,
+    versions_by_sample,
 )
 from barid.schema import Label
 
@@ -328,19 +331,30 @@ def _calendar(params: Mapping[str, object], tz: str) -> SiteCalendar:
     )
 
 
+SCHEDULES = "schedules"
+"""The binding param that carries a unit's ``FOLLOWS_SCHEDULE`` edges, each ``{from, until, schedule}``."""
+
+
+def _weekday(local: pd.DatetimeIndex) -> np.ndarray:
+    return np.asarray(local.isocalendar().day, dtype=int)
+
+
 def _cooling_on_weekend(inp: RuleInput) -> Verdict:
-    """Judge the days the unit's schedule keeps no hours for; without one, the weekend and closures."""
+    """Judge the days the schedule in force keeps no hours for; with none, the weekend and closures."""
     tz = inp.text("tz", inp.config.context.timezone)
     running = inp["fan"] > 0.5
     local = local_index(pd.DatetimeIndex(running.index), tz)
-    schedule = read_schedule(inp.params.get("schedule"))
-    if schedule is not None:
-        closed = closed_days(day_types(local, _calendar(inp.params, tz)), schedule)
-    else:
-        weekend = np.isin(
-            np.asarray(local.isocalendar().day, dtype=int), sorted(_weekend_dows(inp.params, inp.config))
-        )
-        closed = weekend | window_mask(local, _windows(inp, "closures", tz))
+    versions = read_versions(inp.params.get(SCHEDULES))
+    which = versions_by_sample(local, versions)
+    closed = np.zeros(len(local), dtype=bool)
+    if versions:
+        types = day_types(local, _calendar(inp.params, tz))
+        for i, version in enumerate(versions):
+            closed |= (which == i) & closed_days(types, version.schedule)
+    unscheduled = which < 0
+    if unscheduled.any():
+        weekend = np.isin(_weekday(local), sorted(_weekend_dows(inp.params, inp.config)))
+        closed |= unscheduled & (weekend | window_mask(local, _windows(inp, "closures", tz)))
     unused = pd.Series(closed & ~_timetabled(inp, local, tz), index=running.index)
     return _verdict(unused, _cooling_effort(inp, running))
 
@@ -360,29 +374,37 @@ def _ramadan_hours(params: Mapping[str, object], config: FddConfig, tz: str) -> 
 
 
 def _cooling_ramadan_offhours(inp: RuleInput) -> Verdict:
-    """Judge Ramadan workdays outside the schedule's Ramadan hours; without one, the event's hours.
+    """Judge Ramadan workdays outside the Ramadan hours of the schedule in force that day.
 
-    With a schedule, a Ramadan date is judged only when it resolves to the ``ramadan`` day type:
-    a term Saturday in Ramadan keeps its Saturday hours, and a closed day is the weekend rule's.
+    Under a schedule, a Ramadan date is judged only when it resolves to the ``ramadan`` day
+    type: a term Saturday in Ramadan keeps its Saturday hours, and a closed day is the weekend
+    rule's. On a date with no schedule in force, the Ramadan event's working hours apply on
+    every Ramadan day outside the weekend.
     """
     ctx = inp.config.context
     tz = inp.text("tz", ctx.timezone)
     running = inp["fan"] > 0.5
     local = local_index(pd.DatetimeIndex(running.index), tz)
-    schedule = read_schedule(inp.params.get("schedule"))
-    if schedule is not None:
+    versions = read_versions(inp.params.get(SCHEDULES))
+    which = versions_by_sample(local, versions)
+    off_hours = np.zeros(len(local), dtype=bool)
+    if versions:
         types = day_types(local, _calendar(inp.params, tz))
-        off_hours = (types == "ramadan") & ~scheduled_hours(local, types, schedule, lead_min=ctx.precool_min)
-    else:
+        for i, version in enumerate(versions):
+            judged = (which == i) & (types == "ramadan")
+            if judged.any():
+                off_hours |= judged & ~scheduled_hours(
+                    local, types, version.schedule, lead_min=ctx.precool_min
+                )
+    unscheduled = which < 0
+    if unscheduled.any():
         minute = minute_of_day(local)
-        weekend = np.isin(
-            np.asarray(local.isocalendar().day, dtype=int), sorted(_weekend_dows(inp.params, inp.config))
-        )
-        off_hours = np.zeros(len(local), dtype=bool)
+        weekend = np.isin(_weekday(local), sorted(_weekend_dows(inp.params, inp.config)))
+        event_hours = np.zeros(len(local), dtype=bool)
         for (start, end), (open_min, close_min) in _ramadan_hours(inp.params, inp.config, tz):
             during = (local >= start) & (local < end)
-            off_hours |= during & ((minute < open_min - ctx.precool_min) | (minute >= close_min))
-        off_hours &= ~weekend
+            event_hours |= during & ((minute < open_min - ctx.precool_min) | (minute >= close_min))
+        off_hours |= unscheduled & event_hours & ~weekend
     unused = pd.Series(off_hours & ~_timetabled(inp, local, tz), index=running.index)
     return _verdict(unused, _cooling_effort(inp, running))
 
@@ -404,45 +426,72 @@ def _hours(value: float) -> str:
     return f"{value:.1f}".removesuffix(".0")
 
 
-def _schedule_basis(schedule: OperatingSchedule) -> str:
-    return f"Judged against its {schedule.name} operating schedule ({schedule.id}), read from the graph"
+def _listed(labels: Sequence[str]) -> str:
+    more = len(labels) - _LISTED_DAYS
+    return ", ".join(labels[:_LISTED_DAYS]) + (f", and {more} more" if more > 0 else "")
 
 
-def _no_schedule(fallback: str) -> str:
-    return f"No operating schedule is linked to this unit in the graph, so the fallback applied: {fallback}."
+def _schedule_basis(version: ScheduleVersion) -> str:
+    """Names the schedule and the version of it that judged the days, so a note can be audited."""
+    name = version.schedule.name
+    return f"Judged against its {name} operating schedule ({version.label}), read from the graph"
+
+
+def _fallback(versions: Sequence[ScheduleVersion], fallback: str, days: Sequence[dt.date]) -> str:
+    if not versions:
+        return (
+            f"No operating schedule is linked to this unit in the graph, so the fallback applied: {fallback}"
+        )
+    shown = _listed([d.isoformat() for d in days])
+    return f"No operating schedule was in force on {shown}, so the fallback applied: {fallback}"
+
+
+def _episode_day(episode: Episode, tz: str) -> dt.date:
+    return local_date(to_timestamp(episode.start, tz))
 
 
 def _case_days(case: FaultCase, tz: str) -> list[dt.date]:
-    days = {local_date(to_timestamp(e.start, tz)) for e in case.episodes}
+    days = {_episode_day(e, tz) for e in case.episodes}
     return sorted(days | {local_date(to_timestamp(e.end, tz)) for e in case.episodes})
 
 
+def _closed_reason(calendar: SiteCalendar, day: dt.date, kind: str) -> str:
+    weekday = _DAY_NAMES[day.isoweekday() - 1]
+    return calendar.closures.get(day) or {
+        "saturday": "term Saturday",
+        "closed": f"{weekday} out of term" if day.isoweekday() == 6 else weekday,
+    }.get(kind, f"{weekday}, {kind}")
+
+
 def _explain_weekend(params: Mapping[str, object], config: FddConfig, case: FaultCase) -> str:
+    """One sentence pair per schedule version the case's days fall under, in date order."""
     tz = str(params.get("tz") or config.context.timezone)
-    schedule = read_schedule(params.get("schedule"))
-    if schedule is None:
-        names = ", ".join(_DAY_NAMES[d - 1] for d in sorted(_weekend_dows(params, config)))
-        return _no_schedule(f"the site weekend ({names}) and the holiday and closure calendar")
+    versions = read_versions(params.get(SCHEDULES))
     calendar = _calendar(params, tz)
-    kinds = [_CLOSED_KINDS[t] for t in _CLOSED_KINDS if not schedule.hours(t)]
-    labels: list[str] = []
+    groups: dict[int, list[dt.date]] = {}
     for day in _case_days(case, tz):
-        kind = calendar.day_type(day)
-        if schedule.hours(kind):
+        groups.setdefault(version_index(versions, day), []).append(day)
+    parts: list[str] = []
+    for index, days in sorted(groups.items(), key=lambda g: g[1][0]):
+        if index < 0:
+            names = ", ".join(_DAY_NAMES[d - 1] for d in sorted(_weekend_dows(params, config)))
+            fallback = f"the site weekend ({names}) and the holiday and closure calendar"
+            parts.append(_fallback(versions, fallback, days) + ".")
             continue
-        weekday = _DAY_NAMES[day.isoweekday() - 1]
-        reason = calendar.closures.get(day) or {
-            "saturday": "term Saturday",
-            "closed": f"{weekday} out of term" if day.isoweekday() == 6 else weekday,
-        }.get(kind, f"{weekday}, {kind}")
-        labels.append(f"{day.isoformat()} ({reason})")
-    listed = ", ".join(labels[:_LISTED_DAYS]) + (
-        f", and {len(labels) - _LISTED_DAYS} more" if len(labels) > _LISTED_DAYS else ""
-    )
-    return (
-        f"{_schedule_basis(schedule)}: it keeps no hours on {' or '.join(kinds)}. "
-        f"The unit cooled on {len(labels)} such day(s): {listed}."
-    )
+        schedule = versions[index].schedule
+        labels: list[str] = []
+        for day in days:
+            kind = calendar.day_type(day)
+            if not schedule.hours(kind):
+                labels.append(f"{day.isoformat()} ({_closed_reason(calendar, day, kind)})")
+        if not labels:
+            continue
+        kinds = [_CLOSED_KINDS[t] for t in _CLOSED_KINDS if not schedule.hours(t)]
+        parts.append(
+            f"{_schedule_basis(versions[index])}: it keeps no hours on {' or '.join(kinds)}. "
+            f"The unit cooled on {len(labels)} such day(s): {_listed(labels)}."
+        )
+    return " ".join(parts)
 
 
 def _offset(episode: Episode, windows: Sequence[Hours], tz: str) -> tuple[str, int, float] | None:
@@ -463,10 +512,12 @@ def _offset(episode: Episode, windows: Sequence[Hours], tz: str) -> tuple[str, i
     return None
 
 
-def _overruns(case: FaultCase, tz: str, hours_on: Callable[[dt.date], Sequence[Hours]], what: str) -> str:
+def _overruns(
+    episodes: Sequence[Episode], tz: str, hours_on: Callable[[dt.date], Sequence[Hours]], what: str
+) -> str:
     groups: dict[tuple[str, int], list[tuple[dt.date, float]]] = {}
-    for episode in case.episodes:
-        day = local_date(to_timestamp(episode.start, tz))
+    for episode in episodes:
+        day = _episode_day(episode, tz)
         found = _offset(episode, hours_on(day), tz)
         if found is not None:
             groups.setdefault(found[:2], []).append((day, found[2]))
@@ -484,26 +535,38 @@ def _overruns(case: FaultCase, tz: str, hours_on: Callable[[dt.date], Sequence[H
 
 
 def _explain_ramadan(params: Mapping[str, object], config: FddConfig, case: FaultCase) -> str:
+    """One account per schedule version the case's runs fall under, in date order."""
     tz = str(params.get("tz") or config.context.timezone)
+    versions = read_versions(params.get(SCHEDULES))
+    events = _ramadan_hours(params, config, tz)
+
+    def hours_on(day: dt.date) -> Sequence[Hours]:
+        version = version_in_force(versions, day)
+        if version is not None:
+            return version.schedule.hours("ramadan")
+        return [hours for (start, end), hours in events if local_date(start) <= day < local_date(end)]
+
+    groups: dict[int, list[Episode]] = {}
+    for episode in case.episodes:
+        groups.setdefault(version_index(versions, _episode_day(episode, tz)), []).append(episode)
+    parts: list[str] = []
+    for index, episodes in sorted(groups.items(), key=lambda g: _episode_day(g[1][0], tz)):
+        if index >= 0:
+            version = versions[index]
+            windows = version.schedule.hours("ramadan")
+            basis = f"{_schedule_basis(version)}, which keeps {hours_text(windows)} on Ramadan workdays"
+            what = "Ramadan schedule"
+        else:
+            shown = sorted({hours for _, hours in events})
+            days = sorted({_episode_day(e, tz) for e in episodes})
+            fallback = f"the Ramadan working hours on the calendar event ({hours_text(shown)})"
+            basis = _fallback(versions, fallback, days)
+            what = "Ramadan working-hours"
+        overruns = _overruns(episodes, tz, hours_on, what)
+        detail = f"The unit was {overruns}" if overruns else "The unit ran outside those hours"
+        parts.append(f"{basis}. {detail}")
     lead = config.context.precool_min
-    schedule = read_schedule(params.get("schedule"))
-    if schedule is not None:
-        windows = schedule.hours("ramadan")
-        basis = f"{_schedule_basis(schedule)}, which keeps {hours_text(windows)} on Ramadan workdays"
-        overruns = _overruns(case, tz, lambda _day: windows, "Ramadan schedule")
-    else:
-        events = _ramadan_hours(params, config, tz)
-
-        def hours_on(day: dt.date) -> Sequence[Hours]:
-            return [hours for (start, end), hours in events if local_date(start) <= day < local_date(end)]
-
-        shown = sorted({hours for _, hours in events})
-        basis = _no_schedule(
-            f"the Ramadan working hours on the calendar event ({hours_text(shown)})"
-        ).removesuffix(".")
-        overruns = _overruns(case, tz, hours_on, "Ramadan working-hours")
-    detail = f"The unit was {overruns}" if overruns else "The unit ran outside those hours"
-    return f"{basis}. {detail}; cooling may start {lead} min before a window opens."
+    return ". ".join(parts) + f"; cooling may start {lead} min before a window opens."
 
 
 # --- Registry ---------------------------------------------------------------------------

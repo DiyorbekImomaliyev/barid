@@ -15,8 +15,12 @@ from typer.testing import CliRunner
 
 from barid.fdd.campus import evaluate_campus, summarise_campus
 from barid.fdd.campus_report import campus_markdown, write_campus_reports
-from barid.fdd.cli import CAMPUS_SCENARIO, CAMPUS_STORE, app
-from barid.fdd.series import FrameSource
+from barid.fdd.cli import CAMPUS_SCENARIO, CAMPUS_STORE, REPO_ROOT, app
+from barid.fdd.config import FddConfig
+from barid.fdd.engine import fault_records, run_rules
+from barid.fdd.series import FrameSource, ParquetSource
+from barid.fdd.writer import iso_datetime
+from barid.store import open_store
 from barid.twin.scenario import Scenario
 
 Frame = Callable[..., pd.DataFrame]
@@ -178,3 +182,35 @@ def test_campus_command_scores_the_twin(tmp_path: Path) -> None:
     assert ramadan["false_alarms_removed"]["entity_days"] > 0 and ramadan["newly_missed"] == []
     assert ramadan["with_schedules"]["fp"] < ramadan["without_schedules"]["fp"]
     assert "## Operating schedules from the graph" in (tmp_path / "campus_scenarios.md").read_text()
+
+
+@pytest.mark.skipif(not CAMPUS_STORE.exists(), reason="campus store not built")
+def test_rules_reproduce_the_committed_campus_faults() -> None:
+    """Judging each date by the schedule edge in force changes nothing where edges carry no dates.
+
+    The committed campus was built when the rules read one schedule per unit; every fault it
+    holds must come back with the same id, status and span.
+    """
+    db = open_store(CAMPUS_STORE, read_only=True)
+    stored = {
+        row["id"]: (row["status"], row["first"], row["last"])
+        for row in db.execute(
+            "MATCH (f:Fault) RETURN f.id AS id, f.status AS status, "
+            "toString(f.first_seen) AS first, toString(f.last_seen) AS last"
+        ).fetchall()
+    }
+    config = FddConfig()
+    source = ParquetSource(REPO_ROOT / "stores" / "timeseries" / CAMPUS_STORE.stem, tz=TZ)
+    records = fault_records(run_rules(db, source, config), config)
+    db.close()
+    found = {
+        f"{r.rule.id}:{r.equipment_id}:{r.case.first_seen:%Y%m%dT%H%M}": (
+            r.status,
+            iso_datetime(r.case.first_seen),
+            iso_datetime(r.case.last_seen),
+        )
+        for r in records
+    }
+    assert len(records) == len(stored)
+    assert set(found) == set(stored)
+    assert found == stored

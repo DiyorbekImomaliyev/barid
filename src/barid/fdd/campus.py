@@ -31,6 +31,7 @@ from barid.fdd.context import to_timestamp
 from barid.fdd.engine import RunResult, evaluate_bindings, run_rules
 from barid.fdd.evaluate import operating_days
 from barid.fdd.roles import unbound_reasons
+from barid.fdd.rules import SCHEDULES
 from barid.fdd.series import SeriesSource, to_si
 from barid.schema import Label
 from barid.schema.vocabulary import Rel
@@ -54,10 +55,6 @@ EXPECTED_RULES: Mapping[str, tuple[str, ...]] = {
     "ramadan_schedule_not_updated": ("ahu_cooling_ramadan_offhours",),
 }
 """Which rules are meant to find each kind of planted fault, by the diagnosis each rule names."""
-
-SCHEDULE_PARAM = "schedule"
-"""The binding param that carries a unit's ``OperatingSchedule``; rules that read it fall back to
-the fixed calendar (weekend, closures, Ramadan event hours) when it is absent."""
 
 CAPACITY_EVIDENCE = (2.0, 0.95)
 """The twin's stated evidence of a fouled coil: supply air more than 2 K above its setpoint with
@@ -248,14 +245,16 @@ def _capacity_evidence(
 def _without_schedules(
     db: relate.Connection, source: SeriesSource, result: RunResult, config: FddConfig
 ) -> tuple[dict[str, tuple[str, ...]], RunResult]:
-    """Re-judge every binding that carried a schedule as if the unit had none."""
-    scheduled = [d.binding for d in result.detections if d.binding.params.get(SCHEDULE_PARAM) is not None]
+    """Re-judge every binding that carried a schedule as if the unit had none.
+
+    The rules fall back to the fixed calendar (weekend, closures, Ramadan event hours) when the
+    schedules param is absent, which is what the comparison measures.
+    """
+    scheduled = [d.binding for d in result.detections if d.binding.params.get(SCHEDULES)]
     units: dict[str, list[str]] = {}
     for binding in scheduled:
         units.setdefault(binding.rule.id, []).append(binding.equipment_id)
-    withheld = [
-        replace(b, params={k: v for k, v in b.params.items() if k != SCHEDULE_PARAM}) for b in scheduled
-    ]
+    withheld = [replace(b, params={k: v for k, v in b.params.items() if k != SCHEDULES}) for b in scheduled]
     return {r: tuple(sorted(u)) for r, u in units.items()}, evaluate_bindings(db, source, withheld, config)
 
 
