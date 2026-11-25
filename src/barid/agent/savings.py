@@ -21,9 +21,11 @@ Measures, by the rule that found the fault:
 ``weekend_schedule`` (ahu_cooling_on_weekend)
     Cooling on days the unit should be off: the day types its operating schedule keeps no
     hours for, as the rule judges them, or the weekend and campus closures for a unit with
-    no schedule. Saving = for each such day inside the fault's window, its chilled-water use
-    above the median of the same kind of day of the same season outside the window, summed
-    and clamped at zero. The 25th and 75th percentile baselines give the range.
+    no schedule. Each day is judged by the schedule version in force on it, so a work order
+    that changed the unit's hours changes which days count from its date. Saving = for each
+    such day inside the fault's window, its chilled-water use above the median of the same
+    kind of day of the same season outside the window, summed and clamped at zero. The 25th
+    and 75th percentile baselines give the range.
 
 ``ramadan_schedule`` (ahu_cooling_ramadan_offhours)
     The normal schedule kept in Ramadan. The same comparison, on Ramadan working days inside
@@ -35,6 +37,7 @@ are not modelled, which is one reason these are estimates.
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -45,6 +48,7 @@ from pydantic import BaseModel, ConfigDict
 
 from barid.agent.digest import digest
 from barid.catalog import Catalog
+from barid.fdd.schedule import DAY_TYPES, ScheduleVersion, read_versions, version_in_force
 
 __all__ = [
     "MEASURE_OF_RULE",
@@ -254,22 +258,25 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
     if len(buildings) > 1:
         msg = f"these faults are in different buildings ({', '.join(sorted(buildings))}); estimate each alone"
         raise EstimateError(msg)
-    schedules = {(r["schedule"], _off_day_types(r)) for r in rows}
-    if len(schedules) > 1:
-        names = sorted(str(r["schedule"] or "none") for r in rows)
+    try:
+        followed = {_versions_key(read_versions(r["schedules"])): read_versions(r["schedules"]) for r in rows}
+    except ValueError as exc:
+        raise EstimateError(str(exc)) from exc
+    if len(followed) > 1:
+        names = sorted(_schedule_text(v) or "none" for v in followed.values())
         msg = (
-            f"these faults' units follow different operating schedules ({', '.join(names)}); "
+            f"these faults' units follow different operating schedules ({'; '.join(names)}); "
             "estimate each alone"
         )
         raise EstimateError(msg)
-    schedule, off = schedules.pop()
+    versions = followed.popitem()[1]
     weekend = {int(d) for d in rows[0]["weekend_dows"] or []}
     days: dict[str, dict[str, Any]] = {}
     for row in rows:
         for day in row["days"]:
             held = days.setdefault(str(day["day"]), dict(day))
             held["inside"] = bool(held["inside"]) or bool(day["inside"])
-    relevant = [d for d in days.values() if _counts(measure, d, weekend, off)]
+    relevant = [d for d in days.values() if _counts(measure, d, weekend, _off_on(versions, d))]
     inside = [d for d in relevant if d["inside"]]
     outside = [d for d in relevant if not d["inside"]]
     if not inside or not outside:
@@ -307,7 +314,7 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
         method=f"excess over the seasonal median of {kind} outside the window",
         inputs={
             "meter": rows[0]["meter"],
-            "schedule": schedule,
+            "schedule": _schedule_text(versions),
             "affected_days": len(inside),
             "comparison_days": len(outside),
             "inside_kwh": round(sum(float(d["kwh"]) for d in inside)),
@@ -315,7 +322,7 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
         },
         assumptions=[
             f"{kind.capitalize()} outside the window show what the building uses when the schedule is right.",
-            _closed_days(measure, schedule, off),
+            _closed_days(measure, versions),
             "Weather differences between the compared days are not modelled.",
             "Saving counts only the observed window; a recurring fault would cost more.",
         ],
@@ -323,9 +330,28 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
     )
 
 
-def _off_day_types(row: dict[str, Any]) -> frozenset[str] | None:
-    off = row["off_day_types"]
-    return None if off is None else frozenset(str(t) for t in off)
+def _versions_key(versions: Sequence[ScheduleVersion]) -> tuple[tuple[str, str, str], ...]:
+    return tuple((v.schedule.id, str(v.start), str(v.until)) for v in versions)
+
+
+def _off_types(version: ScheduleVersion) -> frozenset[str]:
+    return frozenset(t for t in DAY_TYPES if not version.schedule.hours(t))
+
+
+def _off_on(versions: Sequence[ScheduleVersion], day: dict[str, Any]) -> frozenset[str] | None:
+    """The day types the schedule in force on ``day`` keeps no hours for; None when none is in force."""
+    version = version_in_force(versions, dt.date.fromisoformat(str(day["day"])))
+    return None if version is None else _off_types(version)
+
+
+def _schedule_text(versions: Sequence[ScheduleVersion]) -> str | None:
+    """The schedule an estimate judged days by: its id, or each version with its dates."""
+    if not versions:
+        return None
+    [only, *more] = versions
+    if not more and only.start is None and only.until is None:
+        return only.schedule.id
+    return "; ".join(v.label for v in reversed(versions))
 
 
 def _counts(measure: str, day: dict[str, Any], weekend: set[int], off: frozenset[str] | None) -> bool:
@@ -341,9 +367,19 @@ def _counts(measure: str, day: dict[str, Any], weekend: set[int], off: frozenset
     return not closed
 
 
-def _closed_days(measure: str, schedule: str | None, off: frozenset[str] | None) -> str:
+def _closed_days(measure: str, versions: Sequence[ScheduleVersion]) -> str:
     if measure != "weekend_schedule":
         return "Ramadan working days are Ramadan days that are not a weekend day or a closure."
-    if off is None:
+    if not versions:
         return "The unit follows no operating schedule, so closed days are weekend days and campus closures."
-    return f"Closed days are the day types schedule {schedule} keeps no hours for: {', '.join(sorted(off))}."
+    [only, *more] = versions
+    if not more and only.start is None and only.until is None:
+        return (
+            f"Closed days are the day types schedule {only.schedule.id} keeps no hours for: "
+            f"{', '.join(sorted(_off_types(only)))}."
+        )
+    each = "; ".join(f"{v.label}: {', '.join(sorted(_off_types(v)))}" for v in reversed(versions))
+    return (
+        "Closed days are, on each date, the day types the schedule in force then keeps no hours for "
+        f"({each}); a date with none in force falls back to weekend days and campus closures."
+    )

@@ -125,6 +125,33 @@ def test_weekend_schedule_judges_the_days_the_units_schedule_keeps_closed(catalo
     assert any("follows no operating schedule" in a for a in fallback.assumptions)
 
 
+# A work order moves A1 from its schedule with Saturday hours to the building's schedule closed
+# on Saturdays (A2's) from 2025-03-10: the Saturday of 03-08 is open, that of 03-15 closed.
+VERSIONED = """
+MATCH (a:AHU {id: 'A1'})-[old:FOLLOWS_SCHEDULE]->(:OperatingSchedule),
+      (s2:OperatingSchedule {id: 'B:SCHEDULE:A2'})
+SET old.until = date('2025-03-09')
+CREATE (a)-[:FOLLOWS_SCHEDULE {from: date('2025-03-10')}]->(s2)
+"""
+
+
+def test_weekend_schedule_judges_each_day_by_the_version_in_force(catalog: Catalog) -> None:
+    db = open_store(":memory:")
+    db.execute(SCHEDULED_GRAPH).consume()
+    db.execute(VERSIONED).consume()
+    result = estimate(db, catalog, ["ahu_cooling_on_weekend:A1"])
+    # inside: two closed days and the closed Saturday of 03-15; outside: January's closed days
+    # (the old version keeps Saturday hours, so January's Saturdays are no comparison)
+    assert result.inputs["affected_days"] == 3 and result.inputs["comparison_days"] == 5
+    assert result.kwh == 2 * (500 - 100) + (900 - 100)
+    assert result.inputs["schedule"] == (
+        "B:SCHEDULE:A1, in force until 2025-03-09; B:SCHEDULE:A2, in force from 2025-03-10"
+    )
+    [closed] = [a for a in result.assumptions if a.startswith("Closed days are")]
+    assert "B:SCHEDULE:A1, in force until 2025-03-09: closed;" in closed
+    assert "B:SCHEDULE:A2, in force from 2025-03-10: closed, saturday)" in closed
+
+
 def test_fault_detail_shows_the_schedule_the_unit_is_judged_by(
     catalog: Catalog, bundle_db: relate.Connection, fault_of: Callable[..., str]
 ) -> None:
