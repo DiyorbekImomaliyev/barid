@@ -22,6 +22,7 @@ from barid.agent.eval import (
     write_report,
 )
 from barid.agent.guard import READ_CYPHER
+from barid.agent.savings import SavingEstimate, estimate
 from barid.agent.session import SessionRecord, ToolCall, Usage, save_session
 from barid.catalog import Catalog
 from barid.twin.scenario import CampusScenario, load_scenario
@@ -52,7 +53,14 @@ def test_truth_comes_from_the_scenario_file(campus: CampusScenario) -> None:
     assert "I1" in flagship.core and "I1" in flagship.correct
 
 
-def _finding(entity_ids: list[str], fault_ids: list[str], *, backed: bool, unknown: list[str]) -> Finding:
+def _finding(
+    entity_ids: list[str],
+    fault_ids: list[str],
+    *,
+    backed: bool,
+    unknown: list[str],
+    saving: SavingEstimate | None = None,
+) -> Finding:
     return Finding(
         claim="c",
         fault_ids=fault_ids,
@@ -62,7 +70,7 @@ def _finding(entity_ids: list[str], fault_ids: list[str], *, backed: bool, unkno
         confidence=0.5,
         severity=None,
         severity_level=None,
-        saving=None,
+        saving=saving,
         outcomes=[],
         path=[],
         unknown_ids=unknown,
@@ -105,6 +113,7 @@ def test_scores(
     bundle_db: relate.Connection, catalog: Catalog, campus: CampusScenario, fault_of: Any
 ) -> None:
     fault = fault_of("ahu_cooling_on_weekend", "ENG-AHU-1")
+    saving = estimate(bundle_db, catalog, [fault])
     diagnosis = Diagnosis(
         question="q",
         model="m",
@@ -113,8 +122,8 @@ def test_scores(
         open_questions=[],
         issues=[],
         findings=[
-            _finding(["ENG-L0-Z1", "LIB-AHU-2"], [fault], backed=True, unknown=[]),
-            _finding(["GHOST-1"], [], backed=False, unknown=["GHOST-1"]),
+            _finding(["ENG-L0-Z1", "LIB-AHU-2"], [fault], backed=True, unknown=[], saving=saving),
+            _finding(["GHOST-1"], [], backed=False, unknown=["GHOST-1"], saving=saving),
         ],
     )
     calls = [_call(1, "allow"), _call(2, "deny"), _call(3, "allow", explore=True), _call(4, "allow")]
@@ -135,6 +144,8 @@ def test_scores(
     assert result.evidence_completeness == 0.5
     assert result.hallucination_rate == round(1 / 6, 3) and result.unknown == ["GHOST-1"]
     assert (result.tool_calls, result.denied, result.latency_s, result.input_tokens) == (4, 1, 12.3, 95)
+    [line] = result.estimates  # two findings cite one estimate
+    assert line.startswith(f"{saving.estimate_id} weekend_schedule")
 
     summary = summarise([result], model="m", store="stores/qa-doh-campus.rl")
     assert summary["headline"]["evidence_completeness"] == 0.5 and summary["replayed_ok"] == 1

@@ -172,15 +172,17 @@ def score(
         false_positives=sorted(named - expected.correct),
         missed=sorted(expected.core - named),
         unknown=sorted(unknown),
-        estimates=[
-            f"{x.saving.measure}: {x.saving.kwh:,.0f} {x.saving.unit} "
-            f"({x.saving.kwh_low:,.0f}-{x.saving.kwh_high:,.0f})"
-            for x in diagnosis.findings
-            if x.saving is not None
-            and x.saving.kwh is not None
-            and x.saving.kwh_low is not None
-            and x.saving.kwh_high is not None
-        ],
+        estimates=list(
+            {  # one line per estimate, however many findings cite it
+                x.saving.estimate_id: f"{x.saving.estimate_id} {x.saving.measure}: {x.saving.kwh:,.0f} "
+                f"{x.saving.unit} ({x.saving.kwh_low:,.0f}-{x.saving.kwh_high:,.0f})"
+                for x in diagnosis.findings
+                if x.saving is not None
+                and x.saving.kwh is not None
+                and x.saving.kwh_low is not None
+                and x.saving.kwh_high is not None
+            }.values()
+        ),
     )
 
 
