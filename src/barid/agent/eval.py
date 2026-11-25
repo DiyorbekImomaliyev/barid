@@ -12,6 +12,13 @@ precision
     fault the rules found that no scenario planted counts against it.
 recall
     Share of the core scenario's equipment and zones (and interventions) the answer names.
+    Strict: it counts every planted entity, observable or not.
+observable recall
+    The same share over the core entities the store can observe: at least one Point measures
+    it, a Meter meters it, or (for an intervention) an Outcome on a meter verifies it (the
+    ``agent_observability`` query). A planted entity with none of these leaves nothing a rule
+    or the agent could read, only its place in the topology; such entities are listed by name
+    with the reason. Reported next to the strict recall, never instead of it.
 catalogue compliance
     Share of the Cypher statements that reached the store that were catalogue entries. The
     guard makes this 100 % unless ``--explore`` was on; it is measured, not assumed.
@@ -22,6 +29,10 @@ evidence completeness
 hallucinated-entity rate
     Share of the distinct ids the answer cites that do not exist in the graph (checked by
     the ``agent_entity_lookup`` query).
+
+Saving estimates are listed once per estimate, as :mod:`barid.agent.scope` reads them: a
+number only where it is quantified, "not quantified" where the method had nothing to credit,
+and the zones it covers when it covers fewer than it was asked about.
 """
 
 from __future__ import annotations
@@ -38,6 +49,7 @@ from pydantic import BaseModel, ConfigDict
 
 from barid.agent.diagnosis import Diagnosis
 from barid.agent.guard import READ_CYPHER
+from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord, load_session
 from barid.catalog import Catalog
 from barid.twin.scenario import CampusScenario
@@ -121,6 +133,9 @@ class Score:
     missed: list[str] = field(default_factory=list[str])
     unknown: list[str] = field(default_factory=list[str])
     estimates: list[str] = field(default_factory=list[str])
+    recall_observable: float | None = None
+    unobservable: list[str] = field(default_factory=list[str])
+    """Planted core entities the store cannot observe, each with the reason."""
 
 
 def _ratio(numerator: int, denominator: int) -> float | None:
@@ -147,6 +162,8 @@ def score(
     unknown = {u for x in diagnosis.findings for u in x.unknown_ids}
     if any(i.startswith("building ") for i in diagnosis.issues) and diagnosis.building:
         unknown.add(diagnosis.building)
+    unobservable = _unobservable(sorted(expected.core), db, catalog)
+    observable = expected.core - set(unobservable)
     attempts = [c for c in record.tool_calls if c.tool == READ_CYPHER]
     ran = [c for c in attempts if c.decision == "allow"]
     backed = sum(1 for x in diagnosis.findings if x.backed)
@@ -172,18 +189,35 @@ def score(
         false_positives=sorted(named - expected.correct),
         missed=sorted(expected.core - named),
         unknown=sorted(unknown),
-        estimates=list(
-            {  # one line per estimate, however many findings cite it
-                x.saving.estimate_id: f"{x.saving.estimate_id} {x.saving.measure}: {x.saving.kwh:,.0f} "
-                f"{x.saving.unit} ({x.saving.kwh_low:,.0f}-{x.saving.kwh_high:,.0f})"
-                for x in diagnosis.findings
-                if x.saving is not None
-                and x.saving.kwh is not None
-                and x.saving.kwh_low is not None
-                and x.saving.kwh_high is not None
-            }.values()
-        ),
+        estimates=_estimates(diagnosis),
+        recall_observable=_ratio(len(observable & named), len(observable)),
+        unobservable=[f"{i} ({reason})" for i, reason in unobservable.items()],
     )
+
+
+def _unobservable(ids: list[str], db: relate.Connection, catalog: Catalog) -> dict[str, str]:
+    """The ids the store holds no measurement of, each with the reason."""
+    if not ids:
+        return {}
+    rows = db.execute(catalog.get("agent_observability").statement, {"ids": ids}).fetchall()
+    found: dict[str, str] = {}
+    for row in rows:
+        if not row["exists"]:
+            found[str(row["id"])] = "not in the store"
+        elif not (row["points"] or row["meters"] or row["verified_on_meter"]):
+            found[str(row["id"])] = f"{row['label']}: no point measures it and no meter meters it"
+    return found
+
+
+def _estimates(diagnosis: Diagnosis) -> list[str]:
+    """Each cited estimate once, as the finding that carries it reads it."""
+    lines: dict[str, str] = {}
+    for view in saving_views(diagnosis.findings):
+        if view is None:
+            continue
+        if view.carried or view.estimate.estimate_id not in lines:
+            lines[view.estimate.estimate_id] = view.describe()
+    return list(lines.values())
 
 
 def summarise(scores: list[Score], *, model: str | None, store: str) -> dict[str, Any]:
@@ -204,6 +238,7 @@ def summarise(scores: list[Score], *, model: str | None, store: str) -> dict[str
         "headline": {
             "precision": mean([s.precision for s in scores]),
             "recall": mean([s.recall for s in scores]),
+            "recall_observable": mean([s.recall_observable for s in scores]),
             "compliance": mean([s.compliance for s in scores]),
             "first_try_compliance": mean([s.first_try_compliance for s in scores]),
             "evidence_completeness": _ratio(
@@ -265,7 +300,10 @@ def markdown(summary: dict[str, Any]) -> str:
         "`src/barid/twin/scenarios/doha_campus.yaml`. Produced by `barid agent eval`.",
         "",
         f"- Questions: {summary['questions']} ({summary['replayed_ok']} replayed with every digest matching)",
-        f"- Entity precision: {_pct(head['precision'])}; recall of core entities: {_pct(head['recall'])}",
+        f"- Entity precision: {_pct(head['precision'])}; recall of core entities: {_pct(head['recall'])} "
+        f"(strict, every planted entity)",
+        f"- Recall of observable core entities: {_pct(head['recall_observable'])} (planted entities "
+        "the store measures by a point, a meter or a metered M&V outcome; the others are listed below)",
         f"- Catalogue compliance: {_pct(head['compliance'])} of statements that reached the store; "
         f"first-try compliance {_pct(head['first_try_compliance'])} of the model's attempts",
         f"- Evidence completeness: {_pct(head['evidence_completeness'])} of {head['findings']} findings",
@@ -273,14 +311,14 @@ def markdown(summary: dict[str, Any]) -> str:
         f"- Per question: {head['tool_calls_per_question']} tool calls, {head['latency_s_per_question']} s, "
         f"{head['tokens_per_question']:,.0f} tokens; total cost ${head['cost_usd_total']}",
         "",
-        "| Question | Findings | Precision | Recall | Compliance | First try | Evidence | Hallucinated "
-        "| Calls | Denied | Time (s) |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Question | Findings | Precision | Recall | Recall (observable) | Compliance | First try "
+        "| Evidence | Hallucinated | Calls | Denied | Time (s) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for s in summary["scores"]:
         lines.append(
             f"| {s['id']} | {s['findings']} | {_pct(s['precision'])} | {_pct(s['recall'])} "
-            f"| {_pct(s['compliance'])} "
+            f"| {_pct(s['recall_observable'])} | {_pct(s['compliance'])} "
             f"| {_pct(s['first_try_compliance'])} | {_pct(s['evidence_completeness'])} "
             f"| {_pct(s['hallucination_rate'])} | {s['tool_calls']} | {s['denied']} | {s['latency_s']} |"
         )
@@ -289,6 +327,8 @@ def markdown(summary: dict[str, Any]) -> str:
         lines.append(f"**{s['id']}**: named {', '.join(s['named']) or 'nothing'}.")
         if s["missed"]:
             lines.append(f"Missed: {', '.join(s['missed'])}.")
+        if s["unobservable"]:
+            lines.append(f"Planted but unobservable: {'; '.join(s['unobservable'])}.")
         if s["false_positives"]:
             lines.append(f"Outside the planted scenarios: {', '.join(s['false_positives'])}.")
         if s["unknown"]:

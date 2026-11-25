@@ -146,15 +146,54 @@ def test_scores(
     assert (result.tool_calls, result.denied, result.latency_s, result.input_tokens) == (4, 1, 12.3, 95)
     [line] = result.estimates  # two findings cite one estimate
     assert line.startswith(f"{saving.estimate_id} weekend_schedule")
+    assert result.recall_observable == 0.4 and result.unobservable == []
 
     summary = summarise([result], model="m", store="stores/qa-doh-campus.rl")
     assert summary["headline"]["evidence_completeness"] == 0.5 and summary["replayed_ok"] == 1
     text = markdown(summary)
     assert (
-        "| s3 | 2 | 50 % | 40 % | 67 %" in text
+        "| s3 | 2 | 50 % | 40 % | 40 % | 67 %" in text
         and "Not in the graph: GHOST-1." in text
         and "simulated" in text
     )
+
+
+def test_observable_recall_sets_aside_what_the_store_cannot_measure(
+    bundle_db: relate.Connection, catalog: Catalog, campus: CampusScenario
+) -> None:
+    question = next(q for q in load_questions() if q.id == "s5")
+    expected = truth(question, campus)
+    measured = bundle_db.execute(
+        "UNWIND $ids AS id MATCH (n {id: id}) WHERE EXISTS { MATCH (:Point)-[:POINT_OF]->(n) } "
+        "RETURN n.id AS id ORDER BY id",
+        {"ids": sorted(expected.core)},
+    ).fetchall()
+    named = [str(r["id"]) for r in measured]
+    unmeasured = sorted(expected.core - set(named))
+    assert named and unmeasured  # S5 plants fan-coil units that have no points
+    diagnosis = Diagnosis(
+        question="q",
+        model="m",
+        building="QA-DOH-ADM",
+        summary="s",
+        open_questions=[],
+        issues=[],
+        findings=[_finding(named, [], backed=True, unknown=[])],
+    )
+    result = score(
+        question,
+        _record(diagnosis, []),
+        diagnosis=diagnosis,
+        expected=expected,
+        db=bundle_db,
+        catalog=catalog,
+        replay_ok=True,
+    )
+    assert result.recall == round(len(named) / len(expected.core), 3) and result.recall_observable == 1.0
+    assert [u.split(" ")[0] for u in result.unobservable] == unmeasured
+    assert all("no point measures it and no meter meters it" in u for u in result.unobservable)
+    text = markdown(summarise([result], model="m", store="x"))
+    assert "Recall of observable core entities: 100 %" in text and "Planted but unobservable: " in text
 
 
 def test_empty_answers_have_no_ratios(
