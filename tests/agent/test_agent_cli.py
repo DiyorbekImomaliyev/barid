@@ -15,13 +15,13 @@ import relate
 from typer.testing import CliRunner
 
 from barid.agent import build, cli, runner
-from barid.agent.approvals import claim_digest
+from barid.agent.approvals import claim_digest, load_approvals
 from barid.agent.guard import ESTIMATE_SAVING, GET_SCHEMA, LIST_QUERIES, READ_CYPHER
 from barid.agent.ledger import judgment_id
 from barid.agent.mcp import McpExecutor
 from barid.agent.runner import run_session
 from barid.agent.session import SessionRecord, load_session, save_session
-from barid.agent.settings import SESSIONS, AgentSettings
+from barid.agent.settings import APPROVALS, SESSIONS, AgentSettings
 from barid.catalog import Catalog
 from barid.store import clone, open_store
 from barid.stores.registry import STORES, BuildContext, stamp_bundle
@@ -40,8 +40,15 @@ FAULTS = {
 
 def test_help_lists_every_command() -> None:
     out = invoke(cli.app, ["--help"]).output
-    for command in ("ask", "replay", "demo", "approve", "grade", "ledger", "eval"):
+    for command in ("ask", "replay", "demo", "findings", "approve", "grade", "ledger", "eval"):
         assert command in out
+
+
+def test_findings_lists_the_claim_digests_approvals_name() -> None:
+    approval = load_approvals(APPROVALS).approvals[0]
+    out = invoke(cli.app, ["findings", approval.session], terminal_width=200).output
+    assert approval.claim in out and "not quantified" in out
+    assert invoke(cli.app, ["findings", "nope"]).exit_code == 1
 
 
 def test_replay_of_a_missing_session_says_how_to_make_it(

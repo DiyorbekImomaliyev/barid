@@ -21,12 +21,15 @@ from typing import Annotated
 import relate
 import typer
 from rich.console import Console
+from rich.table import Table
 
+from barid.agent.approvals import claim_digest
 from barid.agent.diagnosis import Diagnosis
 from barid.agent.eval import evaluate, load_questions, summarise, write_report
 from barid.agent.ledger import approve, grade, write_judgments
 from barid.agent.render import render_diagnosis, render_ledger, render_replay, render_usage
 from barid.agent.replay import ReplayResult, replay, resolve_session, resolve_store
+from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord, load_session, save_session
 from barid.agent.settings import (
     CAMPUS_BUNDLE,
@@ -189,6 +192,33 @@ def approve_command(
     finally:
         db.close()
     console.print(f"approved {judgment}: intervention {target}")
+
+
+@app.command("findings")
+def findings_command(
+    session: Annotated[
+        str, typer.Argument(help="Session id (packaged recording) or path to a session JSON.")
+    ],
+) -> None:
+    """List a session's findings with the claim digests approvals.yaml names them by (no store)."""
+    try:
+        record = load_session(resolve_session(session))
+    except FileNotFoundError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(1) from exc
+    table = Table(title=f"{record.id}: findings, as of {record.as_of or 'unknown'}", title_justify="left")
+    for column in ("finding", "claim", "saving", "proposes", "text"):
+        table.add_column(column)
+    findings = record.diagnosis.findings
+    for number, (finding, view) in enumerate(zip(findings, saving_views(findings), strict=True), 1):
+        table.add_row(
+            str(number),
+            claim_digest(finding.claim),
+            "" if view is None else f"{view.estimate.estimate_id}: {view.status}",
+            "yes" if view is not None and view.carried else "no",
+            finding.claim[:100],
+        )
+    console.print(table)
 
 
 @app.command("grade")

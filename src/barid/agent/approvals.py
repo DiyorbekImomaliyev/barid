@@ -111,7 +111,8 @@ def judgment_for(approval: Approval, record: SessionRecord) -> str:
     if claim_digest(finding.claim) != approval.claim:
         msg = (
             f"{where}: it now reads {finding.claim[:80]!r}... (claim {claim_digest(finding.claim)}), "
-            f"not the claim {approval.claim} that was approved; re-key the approval"
+            f"not the claim {approval.claim} that was approved; re-key the approval "
+            f"(`barid agent findings {record.id}` lists the digests)"
         )
         raise ApprovalError(msg)
     view = saving_views(findings)[index]
