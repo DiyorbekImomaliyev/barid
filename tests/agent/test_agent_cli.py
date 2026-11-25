@@ -179,10 +179,10 @@ def _record_with_mcp(
     )
 
 
-def _count(store: Path, label: str) -> int:
+def _count(store: Path, label: str, where: str = "true") -> int:
     db = relate.connect(str(store), read_only=True)
     try:
-        return int(db.execute(f"MATCH (n:{label}) RETURN count(n) AS n").fetchall()[0]["n"])
+        return int(db.execute(f"MATCH (n:{label}) WHERE {where} RETURN count(n) AS n").fetchall()[0]["n"])
     finally:
         db.close()
 
@@ -217,7 +217,8 @@ def test_record_ships_the_ledger_inside_a_bundle_that_still_replays(
     assert "'Judgment': 1" in result.output and "'agent_sessions_stale': 0" in result.output
     assert (sessions / "s1.json").exists() and load_session(sessions / "s1.json").store == str(shipped)
     assert _count(shipped, "Judgment") == 1 and _count(shipped, "QueryRun") == 1
-    assert _count(shipped, "Intervention") == _count(bundle, "Intervention") + 1
+    # the bundle's own interventions stay; the agent proposals already in it are replaced
+    assert _count(shipped, "Intervention") == _count(bundle, "Intervention", "n.proposed_by IS NULL") + 1
     summary = json.loads((tmp_path / "report" / "eval.json").read_text())
     assert summary["replayed_ok"] == 1 and summary["headline"]["compliance"] == 1.0
 
