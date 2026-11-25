@@ -210,14 +210,16 @@ def _unobservable(ids: list[str], db: relate.Connection, catalog: Catalog) -> di
 
 
 def _estimates(diagnosis: Diagnosis) -> list[str]:
-    """Each cited estimate once, as the finding that carries it reads it."""
-    lines: dict[str, str] = {}
+    """Each cited estimate once: its number where a finding quantifies it, else how it reads."""
+    best: dict[str, tuple[int, str]] = {}
     for view in saving_views(diagnosis.findings):
         if view is None:
             continue
-        if view.carried or view.estimate.estimate_id not in lines:
-            lines[view.estimate.estimate_id] = view.describe()
-    return list(lines.values())
+        rank = 0 if view.status == "quantified" else 1 if view.carried else 2
+        held = best.get(view.estimate.estimate_id)
+        if held is None or rank < held[0]:
+            best[view.estimate.estimate_id] = (rank, view.describe().rstrip("."))
+    return [line for _, line in best.values()]
 
 
 def summarise(scores: list[Score], *, model: str | None, store: str) -> dict[str, Any]:

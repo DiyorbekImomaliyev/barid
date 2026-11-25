@@ -23,7 +23,9 @@ from barid.agent.eval import (
 )
 from barid.agent.guard import READ_CYPHER
 from barid.agent.savings import SavingEstimate, estimate
-from barid.agent.session import SessionRecord, ToolCall, Usage, save_session
+from barid.agent.scope import saving_views
+from barid.agent.session import SessionRecord, ToolCall, Usage, load_session, save_session
+from barid.agent.settings import SESSIONS
 from barid.catalog import Catalog
 from barid.twin.scenario import CampusScenario, load_scenario
 
@@ -145,7 +147,7 @@ def test_scores(
     assert result.hallucination_rate == round(1 / 6, 3) and result.unknown == ["GHOST-1"]
     assert (result.tool_calls, result.denied, result.latency_s, result.input_tokens) == (4, 1, 12.3, 95)
     [line] = result.estimates  # two findings cite one estimate
-    assert line.startswith(f"{saving.estimate_id} weekend_schedule")
+    assert line.startswith(f"{saving.estimate_id} weekend_schedule") and "kWh_th" in line
     assert result.recall_observable == 0.4 and result.unobservable == []
 
     summary = summarise([result], model="m", store="stores/qa-doh-campus.rl")
@@ -243,3 +245,26 @@ def test_evaluate_replays_each_recorded_question(
     assert json.loads(paths[0].read_text())["questions"] == 1 and paths[1].read_text().startswith(
         "# Agent evaluation"
     )
+
+
+@pytest.mark.parametrize("session", sorted(SESSIONS.glob("*.json")), ids=lambda p: p.stem)
+def test_the_report_lists_each_recorded_estimate_once_with_its_number_where_quantified(
+    session: Path, bundle_db: relate.Connection, catalog: Catalog, campus: CampusScenario
+) -> None:
+    record = load_session(session)
+    question = next(q for q in load_questions() if q.id == record.question_id)
+    result = score(
+        question,
+        record,
+        diagnosis=record.diagnosis,
+        expected=truth(question, campus),
+        db=bundle_db,
+        catalog=catalog,
+        replay_ok=True,
+    )
+    views = [v for v in saving_views(record.diagnosis.findings) if v is not None]
+    assert len(result.estimates) == len({v.estimate.estimate_id for v in views})
+    for view in views:
+        if view.status == "quantified":
+            assert f"{view.estimate.kwh:,.0f} kWh_th" in " ".join(result.estimates)
+    assert not any(" 0 kWh_th" in line for line in result.estimates)
