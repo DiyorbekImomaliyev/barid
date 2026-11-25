@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use Barid, please cite it as below."
+title: "Barid: a graph twin of building cooling for Gulf climates"
+abstract: >-
+  Barid models district-cooled buildings as Relate graphs. Deterministic fault rules bind
+  to equipment through the graph, a guarded AI agent explains the faults and proposes
+  interventions, and ASHRAE Guideline 14 measurement and verification grades the agent's
+  judgments in a ledger kept in the graph.
+type: software
+authors:
+  - name: "The Barid Authors"
+license: Apache-2.0
+repository-code: "https://github.com/DiyorbekImomaliyev/barid"
+version: 0.1.0
+keywords:
+  - building energy
+  - district cooling
+  - fault detection
+  - measurement and verification
+  - graph database
+  - Brick schema
+  - Relate
