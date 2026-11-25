@@ -43,28 +43,37 @@ can rebuild it.
 
 Sizes are those of the committed files.
 
-### `qa-doh-campus.rl` (1.36 MB)
+### `qa-doh-campus.rl` (1.87 MB) and `qa-doh-campus-2025.rl` (1.40 MB)
 
 QA-DOH Campus is a fictional campus in Doha (Education City coordinates, no real
-university). It has 4 buildings and 2 years (2024 to 2025) of **simulated** cooling and
-occupancy, and five planted faults (S1 to S5).
+university). It has 4 buildings, **simulated** cooling and occupancy from 2024-01-01 to
+2026-10-31, and five planted faults (S1 to S5). Both bundles come from one simulation run:
+
+* `qa-doh-campus` covers the whole period, with intervention I1 (standby for two
+  unscheduled classroom zones, from 2025-01-12) and I2 (break-day standby for the Lecture
+  Hall AHUs, from 2026-01-04, shown as a new version of their `FOLLOWS_SCHEDULE` edges).
+* `qa-doh-campus-2025` is the same run cut at 2025-12-31, with I1 only: the campus as it
+  stood at the end of 2025. Its 2024-2025 streams and faults are exactly those of the
+  full store.
 
 * **Source:** authored by Barid (`src/barid/twin/scenarios/doha_campus.yaml`). Weather is
   ERA5 reanalysis through Open-Meteo (D005).
 * **Licence:** CC BY 4.0. Barid authored the campus; ERA5 via Open-Meteo is CC BY 4.0.
-* **Contents:** 4,380 nodes and 5,643 relationships:
+* **Contents** (full store; the snapshot in brackets): 5,950 nodes and 7,284
+  relationships (4,377 and 5,621):
   * the plant to zone topology: CoolingPlant, ThermalStorage, 4 ETS, 7 AHU, 26 VAV, 6 FCU,
     32 zones and 82 rooms
   * 110 points and 10 meters, with their `stream_id`s
-  * 8 operating schedules
+  * 9 operating schedules (8)
   * the timetable: 234 courses and 1,122 weekly meetings
-  * 28 calendar events (Ramadan, Eid, holidays, the summer work ban)
-  * 3,655 daily load-shape vectors
-  * 6 rules and 153 faults (15 still open)
-  * intervention I1 and its verified Outcome
-* **Time series:** `timeseries/qa-doh-campus/` (6.1 MB): `points.parquet`,
-  `meters.parquet`, `weather.parquet`, and `streams.csv` (the stream index).
-* **Build:** `barid stores build qa-doh-campus`.
+  * 39 calendar events (28): Ramadan, Eid, holidays, the summer work ban
+  * 5,175 daily load-shape vectors (3,655)
+  * 6 rules and 188 faults, all resolved by 2026-10-31 (149 faults, 15 still open)
+  * the interventions and their verified Outcomes
+* **Time series:** `timeseries/qa-doh-campus/` (8.6 MB) and
+  `timeseries/qa-doh-campus-2025/` (6.1 MB): `points.parquet`, `meters.parquet`,
+  `weather.parquet`, and `streams.csv` (the stream index).
+* **Build:** `barid stores build qa-doh-campus` and `barid stores build qa-doh-campus-2025`.
 
 ### `bdg2-<client>.rl` (seven bundles, 0.40 to 1.05 MB)
 
