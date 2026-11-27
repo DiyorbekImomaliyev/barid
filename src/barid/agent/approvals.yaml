@@ -8,12 +8,7 @@
 # When the ledger was graded: the morning after I2's M&V reporting window (to 2026-10-31).
 graded_at: 2026-11-01T09:00:00+03:00
 
-approvals:
-  # Flagship finding 2: the Lecture Hall's break-day block on LH-AHU-1 and LH-AHU-2.
-  - session: flagship
-    finding: 2
-    claim: 5a18b920d5eb
-    work_order: I2
-    by: facility-manager
-    approved_at: 2026-01-01T10:00:00+03:00
-    applied_on: 2026-01-04
+# The re-recorded flagship session (2026-11-25) states the Lecture Hall's break-day finding as
+# finding 3, with no saving Barid can estimate. I2's approval is re-keyed to it together with
+# the corrected campus store to 2026-10-31.
+approvals: []

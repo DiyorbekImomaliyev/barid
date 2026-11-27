@@ -45,9 +45,10 @@ def test_help_lists_every_command() -> None:
 
 
 def test_findings_lists_the_claim_digests_approvals_name() -> None:
-    approval = load_approvals(APPROVALS).approvals[0]
-    out = invoke(cli.app, ["findings", approval.session], terminal_width=200).output
-    assert approval.claim in out and "not quantified" in out
+    record = load_session(SESSIONS / "flagship.json")
+    out = invoke(cli.app, ["findings", record.id], terminal_width=200).output
+    assert all(claim_digest(f.claim) in out for f in record.diagnosis.findings)
+    assert "not quantified" in out
     assert invoke(cli.app, ["findings", "nope"]).exit_code == 1
 
 
@@ -406,6 +407,6 @@ def test_the_post_build_hook_writes_no_ledger_without_sessions(
         "agent_sessions": 0,
         "agent_sessions_stale": 0,
         "agent_approvals": 0,
-        "agent_approvals_pending": 1,  # the committed approval waits for its session
+        "agent_approvals_pending": len(load_approvals(APPROVALS).approvals),  # each waits for its session
         "agent_graded": 0,
     }

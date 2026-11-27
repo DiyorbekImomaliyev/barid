@@ -446,6 +446,13 @@ def test_the_committed_approval_keys_a_recorded_measure() -> None:
         assert jid == judgment_id(record.id, index, record.diagnosis.findings[index].claim)
         view = saving_views(record.diagnosis.findings)[index]
         assert view is not None and view.carried
-    [i2] = approvals.approvals
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="I2's approval is re-keyed to the re-recorded flagship with the corrected 2026 campus store",
+)
+def test_the_committed_approval_is_the_flagship_break_day_finding_as_i2() -> None:
+    [i2] = load_approvals(APPROVALS).approvals
     assert (i2.session, i2.finding, i2.work_order, i2.by) == ("flagship", 2, "I2", "facility-manager")
     assert i2.applied_on == dt.date(2026, 1, 4)
