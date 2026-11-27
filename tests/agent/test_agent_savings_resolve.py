@@ -161,6 +161,7 @@ def test_fault_detail_shows_the_schedule_the_unit_is_judged_by(
     [row] = db.execute(detail, {"fault": "ahu_cooling_on_weekend:A1"}).fetchall()
     [schedule] = row["schedules"]
     assert schedule["unit"] == "A1" and schedule["schedule"] == "B:SCHEDULE:A1"
+    assert schedule["from"] is None and schedule["until"] is None  # unversioned: in force always
     hours = {h["day_type"]: h["hours"] for h in schedule["hours"]}
     assert [h["day_type"] for h in schedule["hours"]] == ["closed", "saturday", "ramadan", "term", "break"]
     assert hours["closed"] == [] and hours["saturday"] == ["09:00-17:00"]
@@ -173,6 +174,26 @@ def test_fault_detail_shows_the_schedule_the_unit_is_judged_by(
     ).fetchall()
     [row] = bundle_db.execute(detail, {"fault": zone}).fetchall()
     assert [s["unit"] for s in row["schedules"]] == [r["id"] for r in serving]
+
+
+def test_fault_detail_shows_the_schedule_versions_in_force_during_the_fault(catalog: Catalog) -> None:
+    db = open_store(":memory:")
+    db.execute(SCHEDULED_GRAPH).consume()
+    db.execute(VERSIONED).consume()
+    detail = catalog.get("agent_fault_detail").statement
+
+    def shown() -> list[tuple[str, str | None, str | None]]:
+        [row] = db.execute(detail, {"fault": "ahu_cooling_on_weekend:A1"}).fetchall()
+        return [(s["schedule"], s["from"], s["until"]) for s in row["schedules"]]
+
+    # the fault runs 2025-03-07 to 2025-03-15, across the change of 2025-03-10
+    assert shown() == [("B:SCHEDULE:A1", None, "2025-03-09"), ("B:SCHEDULE:A2", "2025-03-10", None)]
+    db.execute(
+        "MATCH (:AHU {id: 'A1'})-[v:FOLLOWS_SCHEDULE]->(s) "
+        "SET v.until = CASE WHEN v.until IS NULL THEN null ELSE date('2025-03-31') END, "
+        "v.from = CASE WHEN v.from IS NULL THEN null ELSE date('2025-04-01') END"
+    ).consume()
+    assert shown() == [("B:SCHEDULE:A1", None, "2025-03-31")]  # a change after the fault is not shown
 
 
 @pytest.mark.parametrize("rule", ["ets_low_delta_t", "ahu_sat_high_cooling_saturated"])

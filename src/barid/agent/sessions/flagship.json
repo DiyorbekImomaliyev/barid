@@ -4,10 +4,11 @@
  "question_id": "flagship",
  "question": "Where is the campus wasting the most cooling energy, what should we fix first, and did the classroom standby we approved last January actually save anything?",
  "model": "claude-opus-5-5",
- "prompt_hash": "sha256:0e6c75bb0fefa7f5bd3c34ffe052182387ce1184be47bb4d25e4383d9c3b489f",
- "store": "stores/qa-doh-campus.rl",
+ "prompt_hash": "sha256:44f0ea02378833de61706246806206b41fb6270b801ade061980ce2f9174ed6b",
+ "store": "stores/qa-doh-campus-2025.rl",
  "explore": false,
- "created_at": "2026-11-25T03:43:46+00:00",
+ "created_at": "2026-11-25T14:59:04+00:00",
+ "as_of": "2025-12-31",
  "sdk_version": "0.2.187",
  "tool_calls": [
   {
@@ -22,7 +23,7 @@
    "statement": null,
    "explore": false,
    "row_count": 14,
-   "digest": "sha256:752aa98a150ab81e73943b541ad9ea92621c70092a42f472f8f9e337b3ead4e2",
+   "digest": "sha256:7e10d713f7c9f49b8300087facb9040f4c0fc99d381107b8be1354d75be5a8a3",
    "error": null
   },
   {
@@ -105,6 +106,38 @@
    "n": 5,
    "tool": "mcp__relate__read_cypher",
    "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": null,
+     "rule": null,
+     "status": "resolved",
+     "since": "2025-01-01",
+     "until": "2025-12-31",
+     "limit": 30
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": null,
+    "rule": null,
+    "status": "resolved",
+    "since": "2025-01-01",
+    "until": "2025-12-31",
+    "limit": 30
+   },
+   "fingerprint": "5827695d5e559f45293ad23c5e0a77455a92908fa204f5159c40b00e4f5b0293",
+   "statement": null,
+   "explore": false,
+   "row_count": 30,
+   "digest": "sha256:c5c0f68260c9dde13ab998333aafc92a91760d08d0793571ef6d8f32d6cda8c0",
+   "error": null
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
     "statement": "fdd_blast_radius",
     "parameters": {
      "building": null,
@@ -128,63 +161,7 @@
    "error": null
   },
   {
-   "n": 6,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_faults",
-    "parameters": {
-     "building": null,
-     "rule": null,
-     "status": null,
-     "since": "2025-01-01",
-     "until": "2025-12-31",
-     "limit": 30
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_faults",
-   "query_id": "agent_faults",
-   "params": {
-    "building": null,
-    "rule": null,
-    "status": null,
-    "since": "2025-01-01",
-    "until": "2025-12-31",
-    "limit": 30
-   },
-   "fingerprint": "5827695d5e559f45293ad23c5e0a77455a92908fa204f5159c40b00e4f5b0293",
-   "statement": null,
-   "explore": false,
-   "row_count": 30,
-   "digest": "sha256:e283632406fd2b7d2b66e075f42a49b818b36ea7b120d5fc8c542e05aff255bf",
-   "error": null
-  },
-  {
    "n": 7,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_calendar",
-    "parameters": {
-     "since": "2025-12-01",
-     "until": "2025-12-31"
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_calendar",
-   "query_id": "agent_calendar",
-   "params": {
-    "since": "2025-12-01",
-    "until": "2025-12-31"
-   },
-   "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
-   "statement": null,
-   "explore": false,
-   "row_count": 3,
-   "digest": "sha256:56e4941e5cab372bc454c1c3c0ff6bdc91befbf880ee595a1650ef42272a30ca",
-   "error": null
-  },
-  {
-   "n": 8,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_fault_detail",
@@ -198,66 +175,39 @@
    "params": {
     "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
    },
-   "fingerprint": "243c8118b99f78c87e9c9f178ba092a17a82c165dafc92a47439a8d01b1db738",
+   "fingerprint": "282536555242a07daa0b0b89863b1b6972070738950ad4341f2e214bc86e0377",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:121ee2063f960b3f91638e0636a6e20d390237cbec7d9a371795f94fd95bb855",
+   "digest": "sha256:0bb0c9290bd17bf427d29074b31f016c8ec525cd7b8f248cb0968cc34668a70e",
+   "error": null
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_calendar",
+    "parameters": {
+     "since": "2024-12-01",
+     "until": "2025-12-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_calendar",
+   "query_id": "agent_calendar",
+   "params": {
+    "since": "2024-12-01",
+    "until": "2025-12-31"
+   },
+   "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
+   "statement": null,
+   "explore": false,
+   "row_count": 18,
+   "digest": "sha256:1518bfd05dded1fc9b3e6ce72bfa42bcc0bd53a7c10a22e6e2717dee8b3bcfa5",
    "error": null
   },
   {
    "n": 9,
-   "tool": "mcp__barid__estimate_saving",
-   "input": {
-    "fault_ids": [
-     "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-     "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-     "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-     "zone_too_cold:LH-L1-Z1:20251221T0900",
-     "zone_too_cold:LH-L1-Z2:20251221T0900",
-     "zone_too_cold:LH-L1-Z3:20251221T0900",
-     "zone_too_cold:LH-L1-Z4:20251221T0900"
-    ]
-   },
-   "decision": "allow",
-   "reason": "read-only tool",
-   "query_id": null,
-   "params": null,
-   "fingerprint": null,
-   "statement": null,
-   "explore": false,
-   "row_count": 1,
-   "digest": "sha256:ac7ff3361811886abbb51bad5fed0064e7abdf84e29ed9f760f5605ba0c33b8c",
-   "error": null
-  },
-  {
-   "n": 10,
-   "tool": "mcp__barid__estimate_saving",
-   "input": {
-    "fault_ids": [
-     "zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600",
-     "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
-     "zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-     "zone_too_cold:ENG-L1-Z2:20251221T0900"
-    ]
-   },
-   "decision": "allow",
-   "reason": "read-only tool",
-   "query_id": null,
-   "params": null,
-   "fingerprint": null,
-   "statement": null,
-   "explore": false,
-   "row_count": 1,
-   "digest": "sha256:716b0cf3d3476f97906df0b8e6e26291dfc16e4693d63a871713e4c939d2d86a",
-   "error": null
-  },
-  {
-   "n": 11,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_zone_occupancy",
@@ -281,7 +231,72 @@
    "error": null
   },
   {
+   "n": 10,
+   "tool": "mcp__barid__estimate_saving",
+   "input": {
+    "fault_ids": [
+     "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
+     "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
+     "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:8fb1b8479d2a6e871c9da9bd99c2878bf9460a9b85d1f99dc23bea342fe4e505",
+   "error": null
+  },
+  {
+   "n": 11,
+   "tool": "mcp__barid__estimate_saving",
+   "input": {
+    "fault_ids": [
+     "zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600",
+     "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
+     "zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:0bebeaf0f99a0287dc2a92aaee8fd67fd81a17ebeb55da726224c4cc44f7cdbd",
+   "error": null
+  },
+  {
    "n": 12,
+   "tool": "mcp__barid__estimate_saving",
+   "input": {
+    "fault_ids": [
+     "ets_low_delta_t:ETS-ADM:20250803T0600"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:50fb3b40c23c053f7db32cf89d2b4f86df973bb0ce4d121528140e12eb39a912",
+   "error": null
+  },
+  {
+   "n": 13,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_energy_by_day_type",
@@ -307,35 +322,31 @@
    "error": null
   },
   {
-   "n": 13,
+   "n": 14,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "agent_energy_by_day_type",
+    "statement": "agent_equipment",
     "parameters": {
-     "building": "QA-DOH-LH",
-     "since": "2024-12-19",
-     "until": "2024-12-31"
+     "id": "LH-L1-Z4"
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_energy_by_day_type",
-   "query_id": "agent_energy_by_day_type",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
    "params": {
-    "building": "QA-DOH-LH",
-    "since": "2024-12-19",
-    "until": "2024-12-31"
+    "id": "LH-L1-Z4"
    },
-   "fingerprint": "5dcb9747bc6d78300db9c1fcd70370bf4c132a820aa2e1d4c50decfe29c8804d",
+   "fingerprint": "88aca13c92cc2e0b3f726778bc4117ac0c76613ac0357f61e9d62809b93c42bb",
    "statement": null,
    "explore": false,
-   "row_count": 8,
-   "digest": "sha256:983170a6f9fec18efabbb267c8c059415793f5d5016d870e917725999407eb39",
+   "row_count": 1,
+   "digest": "sha256:b23e6a2d1d668a7b4c2beea1b49d590aa63625a2f28e430ff44bb7645667c33a",
    "error": null
   }
  ],
  "estimates": [
   {
-   "estimate_id": "EST-e0e81de3f4",
+   "estimate_id": "EST-efc6559948",
    "measure": "zone_standby",
    "fault_ids": [
     "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
@@ -344,11 +355,7 @@
     "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
     "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
     "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-    "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-    "zone_too_cold:LH-L1-Z1:20251221T0900",
-    "zone_too_cold:LH-L1-Z2:20251221T0900",
-    "zone_too_cold:LH-L1-Z3:20251221T0900",
-    "zone_too_cold:LH-L1-Z4:20251221T0900"
+    "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700"
    ],
    "building": "QA-DOH-LH",
    "kwh": 119145.0,
@@ -445,13 +452,12 @@
    "reason": null
   },
   {
-   "estimate_id": "EST-2dfee478a6",
+   "estimate_id": "EST-c8e346ced3",
    "measure": "zone_standby",
    "fault_ids": [
     "zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
     "zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600",
-    "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
-    "zone_too_cold:ENG-L1-Z2:20251221T0900"
+    "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700"
    ],
    "building": "QA-DOH-ENG",
    "kwh": 0.0,
@@ -506,130 +512,40 @@
    "label": "estimate",
    "simulated": true,
    "reason": null
+  },
+  {
+   "estimate_id": "EST-0b68d21f04",
+   "measure": null,
+   "fault_ids": [
+    "ets_low_delta_t:ETS-ADM:20250803T0600"
+   ],
+   "building": null,
+   "kwh": null,
+   "kwh_low": null,
+   "kwh_high": null,
+   "unit": "kWh_th",
+   "period": "n/a",
+   "method": "none",
+   "inputs": {
+    "rule": "ets_low_delta_t"
+   },
+   "assumptions": [],
+   "label": "estimate",
+   "simulated": null,
+   "reason": "Low delta-T costs pumping energy and contracted capacity at the energy transfer station, not metered cooling energy; Barid has no deterministic estimator for it."
   }
  ],
  "report": {
-  "building": "QA-DOH",
-  "summary": "The Lecture Hall (QA-DOH-LH) wastes the most cooling right now. Since the fall term ended on 18 Dec 2025, seven of its zones have been cooled below setpoint with no classes in them. The worst are the two zones that have no classes on the timetable at all: LH-L1-Z3 and LH-L1-Z4. Fix those first by making their standby hold on break days, then put LH-AHU-2 and LH-AHU-1 on a timetable-aware break schedule. The classroom standby you approved (I1) did save energy: M&V gives it a `verified` verdict for 146,843 kWh_th, but that figure is simulated, not metered, and the same two zones have started overcooling again this break.",
+  "building": "QA-DOH-LH",
+  "summary": "The Lecture Hall (QA-DOH-LH) is where the most cooling is being wasted. Two zones of classrooms with no classes timetabled, LH-L1-Z3 and LH-L1-Z4, have each been cooled for about 3,450 hours while empty, and since 21 December they are being overcooled again. The standby you approved last January did save energy: M&V gives it a `verified` verdict of about 146,843 kWh_th over 2025-01-12 to 2025-12-31. That figure is simulated and is thermal energy, not electricity. It also looks like the standby has stopped holding over this winter break, so fix first by putting those two zones back into standby and making it stick.",
   "findings": [
    {
-    "claim": "In the Lecture Hall, zones LH-L1-Z3 and LH-L1-Z4 (Classrooms 107-112, none with a class in the timetable) have overcooled again since 21 Dec 2025. Both have open overcooled-while-unscheduled faults (peak 4.06 degC below setpoint on Z3) and open too-cold faults. These are the zones intervention I1 put on standby at 26 degC. Their unoccupied setpoint in the twin is 28 degC, yet LH-AHU-2 runs a 07:00-15:00 break schedule, and the faults start at 07:00. That points to the standby being overridden when the AHU starts on break days.",
-    "fault_ids": [
-     "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-     "zone_too_cold:LH-L1-Z3:20251221T0900",
-     "zone_too_cold:LH-L1-Z4:20251221T0900"
-    ],
-    "entity_ids": [
-     "LH-L1-Z3",
-     "LH-L1-Z4",
-     "LH-L1-Z3-VAV",
-     "LH-AHU-2",
-     "I1"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
-      }
-     },
-     {
-      "query_id": "agent_zone_occupancy",
-      "params": {
-       "building": "QA-DOH-LH",
-       "limit": 10
-      }
-     },
-     {
-      "query_id": "mv_outcomes",
-      "params": {
-       "limit": 10
-      }
-     }
-    ],
-    "recommended_action": "Check in the BMS whether the standby command on the LH-L1-Z3 and LH-L1-Z4 VAV boxes is released when LH-AHU-2 starts in break mode. Make the standby apply on every day type, not only during term, and confirm the zones float up to the unoccupied setpoint.",
-    "estimate_id": "EST-e0e81de3f4",
-    "confidence": 0.75
-   },
-   {
-    "claim": "Five more Lecture Hall zones (LH-L1-Z1, LH-L1-Z2, LH-L0-Z1, LH-L0-Z2, LH-L0-Z4) are overcooled with no classes during the winter break that began after the term ended on 18 Dec. These rooms are timetabled during term, so the cause is the break schedule, not empty rooms. LH-AHU-2 sits upstream of 4 of the 5 zones it serves that have faults, and LH-AHU-1 of 3 of 4. Neither AHU has a fault of its own, which points to the AHU schedule rather than an equipment failure. The same pattern happened last winter (Dec 2024 to Feb 2025), and break-day use this December is about the same as last December (simulated figures).",
-    "fault_ids": [
-     "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-     "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-     "zone_too_cold:LH-L1-Z1:20251221T0900",
-     "zone_too_cold:LH-L1-Z2:20251221T0900"
-    ],
-    "entity_ids": [
-     "LH-AHU-2",
-     "LH-AHU-1",
-     "LH-L1-Z1",
-     "LH-L1-Z2",
-     "LH-L0-Z1",
-     "LH-L0-Z2",
-     "LH-L0-Z4"
-    ],
-    "evidence": [
-     {
-      "query_id": "fdd_blast_radius",
-      "params": {
-       "building": null,
-       "rules": null,
-       "limit": 8
-      }
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": null,
-       "rule": null,
-       "status": null,
-       "since": "2025-01-01",
-       "until": "2025-12-31",
-       "limit": 30
-      }
-     },
-     {
-      "query_id": "agent_calendar",
-      "params": {
-       "since": "2025-12-01",
-       "until": "2025-12-31"
-      }
-     },
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-LH",
-       "since": "2025-12-19",
-       "until": "2025-12-31"
-      }
-     },
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-LH",
-       "since": "2024-12-19",
-       "until": "2024-12-31"
-      }
-     }
-    ],
-    "recommended_action": "Change the break-day mode of LH-AHU-1 and LH-AHU-2 so zones with no class or booking go to the 28 degC unoccupied setpoint. Better still, run the AHUs from the timetable or room bookings during breaks rather than a flat 07:00-15:00 block. Barid's estimate EST-e0e81de3f4 is the one for this building, but it credits only the never-timetabled area (Z3 and Z4), so the saving for these five zones has no estimate.",
-    "estimate_id": "EST-e0e81de3f4",
-    "confidence": 0.7
-   },
-   {
-    "claim": "The classroom standby you approved (I1: LH-L1-Z3 and LH-L1-Z4 at 26 degC with outdoor air closed while unscheduled) did save cooling. M&V's verdict is `verified`, with the reason 'The 90 % interval excludes zero and the baseline meets Guideline 14.' The saving is 146,843 kWh_th (90% interval 130,796 to 162,889; 12.0%) on meter LH-M-CHW for 12 Jan to 31 Dec 2025. It is simulated (simulated = true) and is thermal energy, not electricity. Converted with M&V's own factors, it is about 37,579 kWh of plant electricity, 17.31 tCO2 and an illustrative 4,885 QAR (0.90 kW/TR, COP 3.9; 0.4606 kg CO2/kWh; 0.130 QAR/kWh; the money is the avoided plant electricity, not a district-cooling bill). The long-running overcooling faults on these zones stopped in early March 2025 but came back on 21 Dec, so the saving may erode if the standby isn't fixed.",
+    "claim": "The standby on LH-L1-Z3 and LH-L1-Z4 (intervention I1) saved energy. M&V gives a `verified` verdict ('The 90 % interval excludes zero and the baseline meets Guideline 14'): 146,842.9 kWh_th saved, a 90 % interval of 130,796 to 162,889 kWh_th, and 11.98 % of the LH chilled-water meter, from 2025-01-12 to 2025-12-31. The result is simulated (simulated=true) and is thermal energy. M&V's electricity, CO2 and QAR figures (37,578.6 kWh, 17.31 tCO2, 4,885 QAR) rest on its stated assumptions: COP 3.9, 0.4606 kg/kWh and an illustrative 0.130 QAR/kWh. The QAR values plant electricity avoided, not the district-cooling bill. One caution: the overcooling faults on these zones did not clear until early March 2025, about seven weeks after the reporting period began.",
     "fault_ids": [
      "zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200",
-     "zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
-     "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700"
+     "zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200"
     ],
     "entity_ids": [
-     "I1",
      "LH-L1-Z3",
      "LH-L1-Z4",
      "LH-M-CHW"
@@ -646,19 +562,115 @@
       "params": {
        "building": null,
        "rule": null,
-       "status": null,
+       "status": "resolved",
        "since": "2025-01-01",
        "until": "2025-12-31",
        "limit": 30
       }
      }
     ],
-    "recommended_action": "Report I1 as a verified but simulated thermal saving. Do not present it as metered electricity or a bill saving. Restore the standby (finding 1) so the 2026 reporting period doesn't lose it.",
+    "recommended_action": "Report the saving with its verdict, its thermal unit and the fact that it is simulated, not metered. Don't convert it to a bill saving. Ask the BMS team when the setback actually took effect, since the faults ran on until 2025-03-05.",
     "estimate_id": null,
     "confidence": 0.85
    },
    {
-    "claim": "In Engineering, zones ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4 show the same break-period overcooling, with ENG-AHU-2 upstream of two of them. Barid's standby estimate for these faults comes to 0 kWh_th. That is because all their teaching rooms are timetabled in term, so the method finds no permanently unscheduled area. It does not mean the break overcooling costs nothing.",
+    "claim": "The standby on LH-L1-Z3 and LH-L1-Z4 seems to have stopped holding. Since 2025-12-21 both zones again have open faults for being overcooled with nothing scheduled, and for being too cold. Their six classrooms (LH-R107 to LH-R112) have no weekly meetings in the timetable. These zones have racked up about 3,443 and 3,449 overcooled hours over the two years, far more than any other zone on campus.",
+    "fault_ids": [
+     "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+     "zone_too_cold:LH-L1-Z3:20251221T0900",
+     "zone_too_cold:LH-L1-Z4:20251221T0900"
+    ],
+    "entity_ids": [
+     "LH-L1-Z3",
+     "LH-L1-Z4",
+     "LH-L1-Z3-VAV",
+     "LH-L1-Z4-VAV",
+     "LH-AHU-2"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_zone_occupancy",
+      "params": {
+       "building": "QA-DOH-LH",
+       "limit": 10
+      }
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
+      }
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LH-L1-Z4"
+      }
+     }
+    ],
+    "recommended_action": "Fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones.",
+    "estimate_id": "EST-efc6559948",
+    "confidence": 0.75
+   },
+   {
+    "claim": "Over the winter break the Lecture Hall's two AHUs keep cooling zones that are timetabled in term but empty now. Open overcooling faults sit on LH-L1-Z1 and LH-L1-Z2 (behind LH-AHU-2) and on LH-L0-Z1, LH-L0-Z2 and LH-L0-Z4 (behind LH-AHU-1). LH-AHU-2 follows a break schedule of 07:00-15:00. The same thing happened last winter, from December 2024 to February 2025. The building used about 193 kWh a day on closed days, against 217 to 763 kWh on break days.",
+    "fault_ids": [
+     "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
+     "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
+     "zone_too_cold:LH-L1-Z1:20251221T0900",
+     "zone_too_cold:LH-L1-Z2:20251221T0900"
+    ],
+    "entity_ids": [
+     "LH-AHU-1",
+     "LH-AHU-2",
+     "ETS-LH",
+     "LH-L1-Z1",
+     "LH-L1-Z2",
+     "LH-L0-Z1",
+     "LH-L0-Z2",
+     "LH-L0-Z4"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_blast_radius",
+      "params": {
+       "building": null,
+       "rules": null,
+       "limit": 8
+      }
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
+      }
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-LH",
+       "since": "2025-12-19",
+       "until": "2025-12-31"
+      }
+     },
+     {
+      "query_id": "agent_calendar",
+      "params": {
+       "since": "2024-12-01",
+       "until": "2025-12-31"
+      }
+     }
+    ],
+    "recommended_action": "Have the teaching rooms follow the timetable during breaks. Set zones with no classes to their 28 degC unoccupied setpoint, or cut back the break hours on LH-AHU-1 and LH-AHU-2 to what is really used. Barid's standby estimate gives nothing for these zones, because they are timetabled in term, so there is no savings figure for this fix.",
+    "estimate_id": null,
+    "confidence": 0.6
+   },
+   {
+    "claim": "Engineering has the same winter-break pattern on a smaller scale. Overcooling faults are open on ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4, and ENG-L1-Z2 is also too cold. Barid's standby estimate for these zones is 0 kWh_th, because all their rooms are timetabled in term.",
     "fault_ids": [
      "zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600",
      "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
@@ -673,14 +685,6 @@
     ],
     "evidence": [
      {
-      "query_id": "fdd_blast_radius",
-      "params": {
-       "building": null,
-       "rules": null,
-       "limit": 8
-      }
-     },
-     {
       "query_id": "agent_faults",
       "params": {
        "building": null,
@@ -690,21 +694,27 @@
        "until": null,
        "limit": 25
       }
+     },
+     {
+      "query_id": "fdd_blast_radius",
+      "params": {
+       "building": null,
+       "rules": null,
+       "limit": 8
+      }
      }
     ],
-    "recommended_action": "Apply the same break-day schedule change to the Engineering AHUs (ENG-AHU-2 first) at the same time as the Lecture Hall.",
-    "estimate_id": "EST-2dfee478a6",
-    "confidence": 0.6
+    "recommended_action": "Apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall.",
+    "estimate_id": "EST-c8e346ced3",
+    "confidence": 0.55
    },
    {
-    "claim": "The highest-severity faults of 2025 are resolved, and Administration and Library have no open faults. Those resolved faults were low delta-T at ETS-ADM (650 h, Aug to Oct) and LIB-AHU-2 supply air too warm with its cooling valve fully open (Jun to Jul). They are worth watching next summer but are not where energy is being wasted today.",
+    "claim": "The Administration building's ETS had a long low delta-T fault from August to October 2025, 650 hours in total, now resolved. Low delta-T costs pumping energy and uses up contracted capacity rather than cooling energy. Barid has no estimator for it.",
     "fault_ids": [
-     "ets_low_delta_t:ETS-ADM:20250803T0600",
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
+     "ets_low_delta_t:ETS-ADM:20250803T0600"
     ],
     "entity_ids": [
-     "ETS-ADM",
-     "LIB-AHU-2"
+     "ETS-ADM"
     ],
     "evidence": [
      {
@@ -712,40 +722,87 @@
       "params": {
        "building": null,
        "rule": null,
-       "status": null,
+       "status": "resolved",
        "since": "2025-01-01",
        "until": "2025-12-31",
        "limit": 30
       }
-     },
-     {
-      "query_id": "agent_campus_overview",
-      "params": {
-       "limit": 10
-      }
      }
     ],
-    "recommended_action": "Before the 2026 cooling season, confirm the ETS-ADM delta-T repair is holding and check the LIB-AHU-2 coil and valve.",
-    "estimate_id": null,
-    "confidence": 0.55
+    "recommended_action": "Ask the district cooling operator to check that delta-T at ETS-ADM held after the fix, and watch it when summer load returns.",
+    "estimate_id": "EST-0b68d21f04",
+    "confidence": 0.5
    }
   ],
   "open_questions": [
-   "Is the I1 standby actually overridden by the AHU's break-mode start, or was it switched off on purpose for the break? The BMS operator or controls contractor can confirm the VAV standby logic and change log.",
-   "The twin lists a 28 degC unoccupied setpoint, but I1 specifies 26 degC. Which value is programmed in the controller?",
-   "Barid's estimate covers only zones with no classes ever timetabled, so there is no saving estimate for break-period overcooling in timetabled zones (five Lecture Hall zones and three Engineering zones). Estates and the timetabling office would need to decide on a break-day standby policy before it can be estimated.",
-   "Were any Lecture Hall or Engineering rooms booked informally (exams, events) during the break? Bookings outside the timetable would explain some of the 'unscheduled' cooling."
+   "What changed on LH-L1-Z3 and LH-L1-Z4 around 2025-12-21: a manual override, a BMS reset, or the standby only covering term days? The BMS change log or the controls contractor can answer this.",
+   "The intervention says the standby setpoint is 26 degC, but the graph shows 28 degC for these zones. Which value is actually programmed? Ask the controls contractor.",
+   "Why did the overcooling faults on LH-L1-Z3 and LH-L1-Z4 run on until early March 2025 when the M&V reporting period started on 2025-01-12? Was the standby commissioned late?",
+   "Were the Lecture Hall and Engineering classrooms meant to be used during the December break, for example for exams or staff use? Registry or facilities scheduling would know; the timetable only holds regular classes.",
+   "All of these figures come from Barid's simulated twin. They should be checked against real BTU meter data before anything goes into a contract or a budget."
   ]
  },
  "report_error": null,
  "diagnosis": {
   "question": "Where is the campus wasting the most cooling energy, what should we fix first, and did the classroom standby we approved last January actually save anything?",
   "model": "claude-opus-5-5",
-  "building": "QA-DOH",
-  "summary": "The Lecture Hall (QA-DOH-LH) wastes the most cooling right now. Since the fall term ended on 18 Dec 2025, seven of its zones have been cooled below setpoint with no classes in them. The worst are the two zones that have no classes on the timetable at all: LH-L1-Z3 and LH-L1-Z4. Fix those first by making their standby hold on break days, then put LH-AHU-2 and LH-AHU-1 on a timetable-aware break schedule. The classroom standby you approved (I1) did save energy: M&V gives it a `verified` verdict for 146,843 kWh_th, but that figure is simulated, not metered, and the same two zones have started overcooling again this break.",
+  "building": "QA-DOH-LH",
+  "summary": "The Lecture Hall (QA-DOH-LH) is where the most cooling is being wasted. Two zones of classrooms with no classes timetabled, LH-L1-Z3 and LH-L1-Z4, have each been cooled for about 3,450 hours while empty, and since 21 December they are being overcooled again. The standby you approved last January did save energy: M&V gives it a `verified` verdict of about 146,843 kWh_th over 2025-01-12 to 2025-12-31. That figure is simulated and is thermal energy, not electricity. It also looks like the standby has stopped holding over this winter break, so fix first by putting those two zones back into standby and making it stick.",
   "findings": [
    {
-    "claim": "In the Lecture Hall, zones LH-L1-Z3 and LH-L1-Z4 (Classrooms 107-112, none with a class in the timetable) have overcooled again since 21 Dec 2025. Both have open overcooled-while-unscheduled faults (peak 4.06 degC below setpoint on Z3) and open too-cold faults. These are the zones intervention I1 put on standby at 26 degC. Their unoccupied setpoint in the twin is 28 degC, yet LH-AHU-2 runs a 07:00-15:00 break schedule, and the faults start at 07:00. That points to the standby being overridden when the AHU starts on break days.",
+    "claim": "The standby on LH-L1-Z3 and LH-L1-Z4 (intervention I1) saved energy. M&V gives a `verified` verdict ('The 90 % interval excludes zero and the baseline meets Guideline 14'): 146,842.9 kWh_th saved, a 90 % interval of 130,796 to 162,889 kWh_th, and 11.98 % of the LH chilled-water meter, from 2025-01-12 to 2025-12-31. The result is simulated (simulated=true) and is thermal energy. M&V's electricity, CO2 and QAR figures (37,578.6 kWh, 17.31 tCO2, 4,885 QAR) rest on its stated assumptions: COP 3.9, 0.4606 kg/kWh and an illustrative 0.130 QAR/kWh. The QAR values plant electricity avoided, not the district-cooling bill. One caution: the overcooling faults on these zones did not clear until early March 2025, about seven weeks after the reporting period began.",
+    "fault_ids": [
+     "zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200",
+     "zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200"
+    ],
+    "entity_ids": [
+     "LH-L1-Z3",
+     "LH-L1-Z4",
+     "LH-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "mv_outcomes",
+      "params": {
+       "limit": 10
+      },
+      "call": 4,
+      "row_count": 1,
+      "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": null,
+       "status": "resolved",
+       "since": "2025-01-01",
+       "until": "2025-12-31",
+       "limit": 30
+      },
+      "call": 5,
+      "row_count": 30,
+      "digest": "sha256:c5c0f68260c9dde13ab998333aafc92a91760d08d0793571ef6d8f32d6cda8c0"
+     }
+    ],
+    "recommended_action": "Report the saving with its verdict, its thermal unit and the fact that it is simulated, not metered. Don't convert it to a bill saving. Ask the BMS team when the setback actually took effect, since the faults ran on until 2025-03-05.",
+    "confidence": 0.85,
+    "severity": 0.729,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LH",
+     "LH-AHU-2",
+     "LH-L1-Z3-VAV",
+     "LH-L1-Z3"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The standby on LH-L1-Z3 and LH-L1-Z4 seems to have stopped holding. Since 2025-12-21 both zones again have open faults for being overcooled with nothing scheduled, and for being too cold. Their six classrooms (LH-R107 to LH-R112) have no weekly meetings in the timetable. These zones have racked up about 3,443 and 3,449 overcooled hours over the two years, far more than any other zone on campus.",
     "fault_ids": [
      "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
      "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
@@ -756,45 +813,45 @@
      "LH-L1-Z3",
      "LH-L1-Z4",
      "LH-L1-Z3-VAV",
-     "LH-AHU-2",
-     "I1"
+     "LH-L1-Z4-VAV",
+     "LH-AHU-2"
     ],
     "evidence": [
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
-      },
-      "call": 8,
-      "row_count": 1,
-      "digest": "sha256:121ee2063f960b3f91638e0636a6e20d390237cbec7d9a371795f94fd95bb855"
-     },
      {
       "query_id": "agent_zone_occupancy",
       "params": {
        "building": "QA-DOH-LH",
        "limit": 10
       },
-      "call": 11,
+      "call": 9,
       "row_count": 10,
       "digest": "sha256:d30eaa596adc0ed92ebfb845c0ef017c508f5694c4173ae5b7fc95ab9ad1d615"
      },
      {
-      "query_id": "mv_outcomes",
+      "query_id": "agent_fault_detail",
       "params": {
-       "limit": 10
+       "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
       },
-      "call": 4,
+      "call": 7,
       "row_count": 1,
-      "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342"
+      "digest": "sha256:0bb0c9290bd17bf427d29074b31f016c8ec525cd7b8f248cb0968cc34668a70e"
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LH-L1-Z4"
+      },
+      "call": 14,
+      "row_count": 1,
+      "digest": "sha256:b23e6a2d1d668a7b4c2beea1b49d590aa63625a2f28e430ff44bb7645667c33a"
      }
     ],
-    "recommended_action": "Check in the BMS whether the standby command on the LH-L1-Z3 and LH-L1-Z4 VAV boxes is released when LH-AHU-2 starts in break mode. Make the standby apply on every day type, not only during term, and confirm the zones float up to the unoccupied setpoint.",
+    "recommended_action": "Fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones.",
     "confidence": 0.75,
     "severity": 0.607,
     "severity_level": "high",
     "saving": {
-     "estimate_id": "EST-e0e81de3f4",
+     "estimate_id": "EST-efc6559948",
      "measure": "zone_standby",
      "fault_ids": [
       "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
@@ -803,229 +860,7 @@
       "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
       "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
       "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-      "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-      "zone_too_cold:LH-L1-Z1:20251221T0900",
-      "zone_too_cold:LH-L1-Z2:20251221T0900",
-      "zone_too_cold:LH-L1-Z3:20251221T0900",
-      "zone_too_cold:LH-L1-Z4:20251221T0900"
-     ],
-     "building": "QA-DOH-LH",
-     "kwh": 119145.0,
-     "kwh_low": 85104.0,
-     "kwh_high": 153186.0,
-     "unit": "kWh_th",
-     "period": "per year (the 365 days ending on the last day of each zone's longest episode)",
-     "method": "area share of building chilled-water use x standby fraction",
-     "inputs": {
-      "zones": [
-       {
-        "zone": "LH-L0-Z1",
-        "fault": "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-        "unscheduled_area_m2": 0.0,
-        "building_area_m2": 4574.0,
-        "building_kwh": 1081288,
-        "window_end": "2025-12-31",
-        "days": 365,
-        "area_share_kwh": 0
-       },
-       {
-        "zone": "LH-L0-Z2",
-        "fault": "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
-        "unscheduled_area_m2": 0.0,
-        "building_area_m2": 4574.0,
-        "building_kwh": 1081288,
-        "window_end": "2025-12-31",
-        "days": 365,
-        "area_share_kwh": 0
-       },
-       {
-        "zone": "LH-L0-Z4",
-        "fault": "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-        "unscheduled_area_m2": 0.0,
-        "building_area_m2": 4574.0,
-        "building_kwh": 1081288,
-        "window_end": "2025-12-31",
-        "days": 365,
-        "area_share_kwh": 0
-       },
-       {
-        "zone": "LH-L1-Z1",
-        "fault": "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-        "unscheduled_area_m2": 0.0,
-        "building_area_m2": 4574.0,
-        "building_kwh": 1081288,
-        "window_end": "2025-12-31",
-        "days": 365,
-        "area_share_kwh": 0
-       },
-       {
-        "zone": "LH-L1-Z2",
-        "fault": "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-        "unscheduled_area_m2": 0.0,
-        "building_area_m2": 4574.0,
-        "building_kwh": 1081288,
-        "window_end": "2025-12-31",
-        "days": 365,
-        "area_share_kwh": 0
-       },
-       {
-        "zone": "LH-L1-Z3",
-        "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-        "unscheduled_area_m2": 360.0,
-        "building_area_m2": 4574.0,
-        "building_kwh": 1081288,
-        "window_end": "2025-12-31",
-        "days": 365,
-        "area_share_kwh": 85104
-       },
-       {
-        "zone": "LH-L1-Z4",
-        "fault": "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-        "unscheduled_area_m2": 360.0,
-        "building_area_m2": 4574.0,
-        "building_kwh": 1081288,
-        "window_end": "2025-12-31",
-        "days": 365,
-        "area_share_kwh": 85104
-       }
-      ],
-      "standby_fraction": 0.7,
-      "standby_range": [
-       0.5,
-       0.9
-      ]
-     },
-     "assumptions": [
-      "Barid screening assumption, not a published coefficient: standby avoids 70 % (range 50-90 %) of the unscheduled teaching area's share of the building's cooling.",
-      "Cooling is shared in proportion to net floor area."
-     ],
-     "label": "estimate",
-     "simulated": true,
-     "reason": null
-    },
-    "outcomes": [
-     {
-      "intervention": "I1",
-      "outcome": "I1-outcome",
-      "verdict": "verified",
-      "verdict_reason": "The 90 % interval excludes zero and the baseline meets Guideline 14.",
-      "unit": "kWh_th",
-      "saved_kwh": 146842.853133,
-      "ci_low": 130796.34838,
-      "ci_high": 162889.357885,
-      "confidence": 0.9,
-      "simulated": true,
-      "impact_assumptions": "Thermal saving (kWh_th) to plant electricity at 0.90 kW/TR, COP 3.9 (KAHRAMAA district cooling planning figure (DC workshop, 2014)); electricity to CO2 at 0.4606 kg/kWh (IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors; generation, CO2 only); electricity to money at an illustrative 0.130 QAR/kWh (GlobalPetrolPrices.com, Qatar business electricity price, March 2026; KAHRAMAA's tariff depends on premises category and slab). The money values the plant electricity avoided, not a district-cooling bill, which is charged per TR-hour and contracted capacity."
-     }
-    ],
-    "path": [
-     "DCP-1",
-     "ETS-LH",
-     "LH-AHU-2",
-     "LH-L1-Z4-VAV",
-     "LH-L1-Z4"
-    ],
-    "unknown_ids": [],
-    "issues": []
-   },
-   {
-    "claim": "Five more Lecture Hall zones (LH-L1-Z1, LH-L1-Z2, LH-L0-Z1, LH-L0-Z2, LH-L0-Z4) are overcooled with no classes during the winter break that began after the term ended on 18 Dec. These rooms are timetabled during term, so the cause is the break schedule, not empty rooms. LH-AHU-2 sits upstream of 4 of the 5 zones it serves that have faults, and LH-AHU-1 of 3 of 4. Neither AHU has a fault of its own, which points to the AHU schedule rather than an equipment failure. The same pattern happened last winter (Dec 2024 to Feb 2025), and break-day use this December is about the same as last December (simulated figures).",
-    "fault_ids": [
-     "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-     "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-     "zone_too_cold:LH-L1-Z1:20251221T0900",
-     "zone_too_cold:LH-L1-Z2:20251221T0900"
-    ],
-    "entity_ids": [
-     "LH-AHU-2",
-     "LH-AHU-1",
-     "LH-L1-Z1",
-     "LH-L1-Z2",
-     "LH-L0-Z1",
-     "LH-L0-Z2",
-     "LH-L0-Z4"
-    ],
-    "evidence": [
-     {
-      "query_id": "fdd_blast_radius",
-      "params": {
-       "building": null,
-       "rules": null,
-       "limit": 8
-      },
-      "call": 5,
-      "row_count": 8,
-      "digest": "sha256:61cdfd89e8cc2993a0493d6a946a609071cd7efdc08eb3b6e8bc1d38af0aa3f4"
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": null,
-       "rule": null,
-       "status": null,
-       "since": "2025-01-01",
-       "until": "2025-12-31",
-       "limit": 30
-      },
-      "call": 6,
-      "row_count": 30,
-      "digest": "sha256:e283632406fd2b7d2b66e075f42a49b818b36ea7b120d5fc8c542e05aff255bf"
-     },
-     {
-      "query_id": "agent_calendar",
-      "params": {
-       "since": "2025-12-01",
-       "until": "2025-12-31"
-      },
-      "call": 7,
-      "row_count": 3,
-      "digest": "sha256:56e4941e5cab372bc454c1c3c0ff6bdc91befbf880ee595a1650ef42272a30ca"
-     },
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-LH",
-       "since": "2025-12-19",
-       "until": "2025-12-31"
-      },
-      "call": 12,
-      "row_count": 7,
-      "digest": "sha256:5e4b0ce3c4f38362ed89e7476809ae6478cf758c4a13ca60114558b4eadcda3a"
-     },
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-LH",
-       "since": "2024-12-19",
-       "until": "2024-12-31"
-      },
-      "call": 13,
-      "row_count": 8,
-      "digest": "sha256:983170a6f9fec18efabbb267c8c059415793f5d5016d870e917725999407eb39"
-     }
-    ],
-    "recommended_action": "Change the break-day mode of LH-AHU-1 and LH-AHU-2 so zones with no class or booking go to the 28 degC unoccupied setpoint. Better still, run the AHUs from the timetable or room bookings during breaks rather than a flat 07:00-15:00 block. Barid's estimate EST-e0e81de3f4 is the one for this building, but it credits only the never-timetabled area (Z3 and Z4), so the saving for these five zones has no estimate.",
-    "confidence": 0.7,
-    "severity": 0.613,
-    "severity_level": "high",
-    "saving": {
-     "estimate_id": "EST-e0e81de3f4",
-     "measure": "zone_standby",
-     "fault_ids": [
-      "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-      "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
-      "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-      "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-      "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-      "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-      "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-      "zone_too_cold:LH-L1-Z1:20251221T0900",
-      "zone_too_cold:LH-L1-Z2:20251221T0900",
-      "zone_too_cold:LH-L1-Z3:20251221T0900",
-      "zone_too_cold:LH-L1-Z4:20251221T0900"
+      "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700"
      ],
      "building": "QA-DOH-LH",
      "kwh": 119145.0,
@@ -1126,6 +961,86 @@
      "DCP-1",
      "ETS-LH",
      "LH-AHU-2",
+     "LH-L1-Z4-VAV",
+     "LH-L1-Z4"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "Over the winter break the Lecture Hall's two AHUs keep cooling zones that are timetabled in term but empty now. Open overcooling faults sit on LH-L1-Z1 and LH-L1-Z2 (behind LH-AHU-2) and on LH-L0-Z1, LH-L0-Z2 and LH-L0-Z4 (behind LH-AHU-1). LH-AHU-2 follows a break schedule of 07:00-15:00. The same thing happened last winter, from December 2024 to February 2025. The building used about 193 kWh a day on closed days, against 217 to 763 kWh on break days.",
+    "fault_ids": [
+     "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
+     "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
+     "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
+     "zone_too_cold:LH-L1-Z1:20251221T0900",
+     "zone_too_cold:LH-L1-Z2:20251221T0900"
+    ],
+    "entity_ids": [
+     "LH-AHU-1",
+     "LH-AHU-2",
+     "ETS-LH",
+     "LH-L1-Z1",
+     "LH-L1-Z2",
+     "LH-L0-Z1",
+     "LH-L0-Z2",
+     "LH-L0-Z4"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_blast_radius",
+      "params": {
+       "building": null,
+       "rules": null,
+       "limit": 8
+      },
+      "call": 6,
+      "row_count": 8,
+      "digest": "sha256:61cdfd89e8cc2993a0493d6a946a609071cd7efdc08eb3b6e8bc1d38af0aa3f4"
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
+      },
+      "call": 7,
+      "row_count": 1,
+      "digest": "sha256:0bb0c9290bd17bf427d29074b31f016c8ec525cd7b8f248cb0968cc34668a70e"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-LH",
+       "since": "2025-12-19",
+       "until": "2025-12-31"
+      },
+      "call": 13,
+      "row_count": 7,
+      "digest": "sha256:5e4b0ce3c4f38362ed89e7476809ae6478cf758c4a13ca60114558b4eadcda3a"
+     },
+     {
+      "query_id": "agent_calendar",
+      "params": {
+       "since": "2024-12-01",
+       "until": "2025-12-31"
+      },
+      "call": 8,
+      "row_count": 18,
+      "digest": "sha256:1518bfd05dded1fc9b3e6ce72bfa42bcc0bd53a7c10a22e6e2717dee8b3bcfa5"
+     }
+    ],
+    "recommended_action": "Have the teaching rooms follow the timetable during breaks. Set zones with no classes to their 28 degC unoccupied setpoint, or cut back the break hours on LH-AHU-1 and LH-AHU-2 to what is really used. Barid's standby estimate gives nothing for these zones, because they are timetabled in term, so there is no savings figure for this fix.",
+    "confidence": 0.6,
+    "severity": 0.613,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LH",
+     "LH-AHU-2",
      "LH-L1-Z2-VAV",
      "LH-L1-Z2"
     ],
@@ -1133,76 +1048,7 @@
     "issues": []
    },
    {
-    "claim": "The classroom standby you approved (I1: LH-L1-Z3 and LH-L1-Z4 at 26 degC with outdoor air closed while unscheduled) did save cooling. M&V's verdict is `verified`, with the reason 'The 90 % interval excludes zero and the baseline meets Guideline 14.' The saving is 146,843 kWh_th (90% interval 130,796 to 162,889; 12.0%) on meter LH-M-CHW for 12 Jan to 31 Dec 2025. It is simulated (simulated = true) and is thermal energy, not electricity. Converted with M&V's own factors, it is about 37,579 kWh of plant electricity, 17.31 tCO2 and an illustrative 4,885 QAR (0.90 kW/TR, COP 3.9; 0.4606 kg CO2/kWh; 0.130 QAR/kWh; the money is the avoided plant electricity, not a district-cooling bill). The long-running overcooling faults on these zones stopped in early March 2025 but came back on 21 Dec, so the saving may erode if the standby isn't fixed.",
-    "fault_ids": [
-     "zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200",
-     "zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
-     "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-     "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700"
-    ],
-    "entity_ids": [
-     "I1",
-     "LH-L1-Z3",
-     "LH-L1-Z4",
-     "LH-M-CHW"
-    ],
-    "evidence": [
-     {
-      "query_id": "mv_outcomes",
-      "params": {
-       "limit": 10
-      },
-      "call": 4,
-      "row_count": 1,
-      "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342"
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": null,
-       "rule": null,
-       "status": null,
-       "since": "2025-01-01",
-       "until": "2025-12-31",
-       "limit": 30
-      },
-      "call": 6,
-      "row_count": 30,
-      "digest": "sha256:e283632406fd2b7d2b66e075f42a49b818b36ea7b120d5fc8c542e05aff255bf"
-     }
-    ],
-    "recommended_action": "Report I1 as a verified but simulated thermal saving. Do not present it as metered electricity or a bill saving. Restore the standby (finding 1) so the 2026 reporting period doesn't lose it.",
-    "confidence": 0.85,
-    "severity": 0.729,
-    "severity_level": "high",
-    "saving": null,
-    "outcomes": [
-     {
-      "intervention": "I1",
-      "outcome": "I1-outcome",
-      "verdict": "verified",
-      "verdict_reason": "The 90 % interval excludes zero and the baseline meets Guideline 14.",
-      "unit": "kWh_th",
-      "saved_kwh": 146842.853133,
-      "ci_low": 130796.34838,
-      "ci_high": 162889.357885,
-      "confidence": 0.9,
-      "simulated": true,
-      "impact_assumptions": "Thermal saving (kWh_th) to plant electricity at 0.90 kW/TR, COP 3.9 (KAHRAMAA district cooling planning figure (DC workshop, 2014)); electricity to CO2 at 0.4606 kg/kWh (IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors; generation, CO2 only); electricity to money at an illustrative 0.130 QAR/kWh (GlobalPetrolPrices.com, Qatar business electricity price, March 2026; KAHRAMAA's tariff depends on premises category and slab). The money values the plant electricity avoided, not a district-cooling bill, which is charged per TR-hour and contracted capacity."
-     }
-    ],
-    "path": [
-     "DCP-1",
-     "ETS-LH",
-     "LH-AHU-2",
-     "LH-L1-Z3-VAV",
-     "LH-L1-Z3"
-    ],
-    "unknown_ids": [],
-    "issues": []
-   },
-   {
-    "claim": "In Engineering, zones ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4 show the same break-period overcooling, with ENG-AHU-2 upstream of two of them. Barid's standby estimate for these faults comes to 0 kWh_th. That is because all their teaching rooms are timetabled in term, so the method finds no permanently unscheduled area. It does not mean the break overcooling costs nothing.",
+    "claim": "Engineering has the same winter-break pattern on a smaller scale. Overcooling faults are open on ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4, and ENG-L1-Z2 is also too cold. Barid's standby estimate for these zones is 0 kWh_th, because all their rooms are timetabled in term.",
     "fault_ids": [
      "zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600",
      "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
@@ -1217,17 +1063,6 @@
     ],
     "evidence": [
      {
-      "query_id": "fdd_blast_radius",
-      "params": {
-       "building": null,
-       "rules": null,
-       "limit": 8
-      },
-      "call": 5,
-      "row_count": 8,
-      "digest": "sha256:61cdfd89e8cc2993a0493d6a946a609071cd7efdc08eb3b6e8bc1d38af0aa3f4"
-     },
-     {
       "query_id": "agent_faults",
       "params": {
        "building": null,
@@ -1240,20 +1075,30 @@
       "call": 3,
       "row_count": 15,
       "digest": "sha256:642ca1f41ee3534b3abfbba98662688a54c3e21ba8bca6b6c1ababe9a290860c"
+     },
+     {
+      "query_id": "fdd_blast_radius",
+      "params": {
+       "building": null,
+       "rules": null,
+       "limit": 8
+      },
+      "call": 6,
+      "row_count": 8,
+      "digest": "sha256:61cdfd89e8cc2993a0493d6a946a609071cd7efdc08eb3b6e8bc1d38af0aa3f4"
      }
     ],
-    "recommended_action": "Apply the same break-day schedule change to the Engineering AHUs (ENG-AHU-2 first) at the same time as the Lecture Hall.",
-    "confidence": 0.6,
+    "recommended_action": "Apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall.",
+    "confidence": 0.55,
     "severity": 0.6,
     "severity_level": "high",
     "saving": {
-     "estimate_id": "EST-2dfee478a6",
+     "estimate_id": "EST-c8e346ced3",
      "measure": "zone_standby",
      "fault_ids": [
       "zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
       "zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600",
-      "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
-      "zone_too_cold:ENG-L1-Z2:20251221T0900"
+      "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700"
      ],
      "building": "QA-DOH-ENG",
      "kwh": 0.0,
@@ -1321,14 +1166,12 @@
     "issues": []
    },
    {
-    "claim": "The highest-severity faults of 2025 are resolved, and Administration and Library have no open faults. Those resolved faults were low delta-T at ETS-ADM (650 h, Aug to Oct) and LIB-AHU-2 supply air too warm with its cooling valve fully open (Jun to Jul). They are worth watching next summer but are not where energy is being wasted today.",
+    "claim": "The Administration building's ETS had a long low delta-T fault from August to October 2025, 650 hours in total, now resolved. Low delta-T costs pumping energy and uses up contracted capacity rather than cooling energy. Barid has no estimator for it.",
     "fault_ids": [
-     "ets_low_delta_t:ETS-ADM:20250803T0600",
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
+     "ets_low_delta_t:ETS-ADM:20250803T0600"
     ],
     "entity_ids": [
-     "ETS-ADM",
-     "LIB-AHU-2"
+     "ETS-ADM"
     ],
     "evidence": [
      {
@@ -1336,57 +1179,68 @@
       "params": {
        "building": null,
        "rule": null,
-       "status": null,
+       "status": "resolved",
        "since": "2025-01-01",
        "until": "2025-12-31",
        "limit": 30
       },
-      "call": 6,
+      "call": 5,
       "row_count": 30,
-      "digest": "sha256:e283632406fd2b7d2b66e075f42a49b818b36ea7b120d5fc8c542e05aff255bf"
-     },
-     {
-      "query_id": "agent_campus_overview",
-      "params": {
-       "limit": 10
-      },
-      "call": 2,
-      "row_count": 4,
-      "digest": "sha256:8327da5a02256b87aa7528b9f6c446c6dd623d13bd2197321e216f039832db81"
+      "digest": "sha256:c5c0f68260c9dde13ab998333aafc92a91760d08d0793571ef6d8f32d6cda8c0"
      }
     ],
-    "recommended_action": "Before the 2026 cooling season, confirm the ETS-ADM delta-T repair is holding and check the LIB-AHU-2 coil and valve.",
-    "confidence": 0.55,
-    "severity": 0.873,
+    "recommended_action": "Ask the district cooling operator to check that delta-T at ETS-ADM held after the fix, and watch it when summer load returns.",
+    "confidence": 0.5,
+    "severity": 0.853,
     "severity_level": "critical",
-    "saving": null,
+    "saving": {
+     "estimate_id": "EST-0b68d21f04",
+     "measure": null,
+     "fault_ids": [
+      "ets_low_delta_t:ETS-ADM:20250803T0600"
+     ],
+     "building": null,
+     "kwh": null,
+     "kwh_low": null,
+     "kwh_high": null,
+     "unit": "kWh_th",
+     "period": "n/a",
+     "method": "none",
+     "inputs": {
+      "rule": "ets_low_delta_t"
+     },
+     "assumptions": [],
+     "label": "estimate",
+     "simulated": null,
+     "reason": "Low delta-T costs pumping energy and contracted capacity at the energy transfer station, not metered cooling energy; Barid has no deterministic estimator for it."
+    },
     "outcomes": [],
     "path": [
      "DCP-1",
-     "ETS-LIB",
-     "LIB-AHU-2"
+     "ETS-ADM"
     ],
     "unknown_ids": [],
     "issues": []
    }
   ],
   "open_questions": [
-   "Is the I1 standby actually overridden by the AHU's break-mode start, or was it switched off on purpose for the break? The BMS operator or controls contractor can confirm the VAV standby logic and change log.",
-   "The twin lists a 28 degC unoccupied setpoint, but I1 specifies 26 degC. Which value is programmed in the controller?",
-   "Barid's estimate covers only zones with no classes ever timetabled, so there is no saving estimate for break-period overcooling in timetabled zones (five Lecture Hall zones and three Engineering zones). Estates and the timetabling office would need to decide on a break-day standby policy before it can be estimated.",
-   "Were any Lecture Hall or Engineering rooms booked informally (exams, events) during the break? Bookings outside the timetable would explain some of the 'unscheduled' cooling."
+   "What changed on LH-L1-Z3 and LH-L1-Z4 around 2025-12-21: a manual override, a BMS reset, or the standby only covering term days? The BMS change log or the controls contractor can answer this.",
+   "The intervention says the standby setpoint is 26 degC, but the graph shows 28 degC for these zones. Which value is actually programmed? Ask the controls contractor.",
+   "Why did the overcooling faults on LH-L1-Z3 and LH-L1-Z4 run on until early March 2025 when the M&V reporting period started on 2025-01-12? Was the standby commissioned late?",
+   "Were the Lecture Hall and Engineering classrooms meant to be used during the December break, for example for exams or staff use? Registry or facilities scheduling would know; the timetable only holds regular classes.",
+   "All of these figures come from Barid's simulated twin. They should be checked against real BTU meter data before anything goes into a contract or a budget."
   ],
   "issues": []
  },
  "usage": {
   "input_tokens": 12,
-  "output_tokens": 6603,
-  "cache_read_tokens": 112408,
-  "cache_creation_tokens": 37959,
-  "cost_usd": 0.45839329999999995,
-  "duration_ms": 64790,
-  "duration_api_ms": 66165,
-  "num_turns": 15
+  "output_tokens": 6515,
+  "cache_read_tokens": 117694,
+  "cache_creation_tokens": 40009,
+  "cost_usd": 0.47409049999999997,
+  "duration_ms": 61908,
+  "duration_api_ms": 62719,
+  "num_turns": 16
  },
  "stop_reason": "success"
 }

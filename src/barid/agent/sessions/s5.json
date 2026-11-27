@@ -4,10 +4,11 @@
  "question_id": "s5",
  "question": "Did the Administration building's cooling follow Ramadan working hours this year?",
  "model": "claude-opus-5-5",
- "prompt_hash": "sha256:0b7e298242dc3ccee6fa2baf3d6b8468d1d6c4a33382d9468955602e07671dc0",
- "store": "stores/qa-doh-campus.rl",
+ "prompt_hash": "sha256:1980491e23c17f30b8cf2d964da90d32333757828d8ffd2e56b5f727dbac3ff3",
+ "store": "stores/qa-doh-campus-2025.rl",
  "explore": false,
- "created_at": "2026-11-25T03:43:12+00:00",
+ "created_at": "2026-11-25T14:58:25+00:00",
+ "as_of": "2025-12-31",
  "sdk_version": "0.2.187",
  "tool_calls": [
   {
@@ -22,7 +23,7 @@
    "statement": null,
    "explore": false,
    "row_count": 14,
-   "digest": "sha256:752aa98a150ab81e73943b541ad9ea92621c70092a42f472f8f9e337b3ead4e2",
+   "digest": "sha256:7e10d713f7c9f49b8300087facb9040f4c0fc99d381107b8be1354d75be5a8a3",
    "error": null
   },
   {
@@ -53,7 +54,7 @@
    "input": {
     "statement": "agent_calendar",
     "parameters": {
-     "since": "2025-02-15",
+     "since": "2025-02-01",
      "until": "2025-04-15"
     }
    },
@@ -61,14 +62,14 @@
    "reason": "catalogue entry agent_calendar",
    "query_id": "agent_calendar",
    "params": {
-    "since": "2025-02-15",
+    "since": "2025-02-01",
     "until": "2025-04-15"
    },
    "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
    "statement": null,
    "explore": false,
-   "row_count": 4,
-   "digest": "sha256:0b45a79454bd94c2b13aee7a26d953caa7fd49753fac07a5925eca8470783504",
+   "row_count": 6,
+   "digest": "sha256:b4f590d3fdc786cdd0177f986e46c9bf1a14ef5b08714cfdc636f4086585ece9",
    "error": null
   },
   {
@@ -80,9 +81,9 @@
      "building": "QA-DOH-ADM",
      "rule": null,
      "status": null,
-     "since": "2025-02-25",
-     "until": "2025-04-05",
-     "limit": 30
+     "since": "2025-03-01",
+     "until": "2025-03-29",
+     "limit": 20
     }
    },
    "decision": "allow",
@@ -92,15 +93,15 @@
     "building": "QA-DOH-ADM",
     "rule": null,
     "status": null,
-    "since": "2025-02-25",
-    "until": "2025-04-05",
-    "limit": 30
+    "since": "2025-03-01",
+    "until": "2025-03-29",
+    "limit": 20
    },
    "fingerprint": "5827695d5e559f45293ad23c5e0a77455a92908fa204f5159c40b00e4f5b0293",
    "statement": null,
    "explore": false,
-   "row_count": 3,
-   "digest": "sha256:0a07f2deb97b9d2890f16bc79607a96634bd2811e75f272fec5c6817d6930f31",
+   "row_count": 2,
+   "digest": "sha256:34a51440867db1445fd3e286e77a4ea67295e96320b7c229d7f02cc084ec9a7e",
    "error": null
   },
   {
@@ -138,8 +139,8 @@
     "statement": "agent_energy_by_day_type",
     "parameters": {
      "building": "QA-DOH-ADM",
-     "since": "2025-02-01",
-     "until": "2025-04-10"
+     "since": "2025-03-01",
+     "until": "2025-03-29"
     }
    },
    "decision": "allow",
@@ -147,14 +148,14 @@
    "query_id": "agent_energy_by_day_type",
    "params": {
     "building": "QA-DOH-ADM",
-    "since": "2025-02-01",
-    "until": "2025-04-10"
+    "since": "2025-03-01",
+    "until": "2025-03-29"
    },
    "fingerprint": "5dcb9747bc6d78300db9c1fcd70370bf4c132a820aa2e1d4c50decfe29c8804d",
    "statement": null,
    "explore": false,
-   "row_count": 18,
-   "digest": "sha256:7dc546fa5402a0f6984d62b00cc01afac7ffdd7affeceeb180132b3455b9441d",
+   "row_count": 8,
+   "digest": "sha256:a33c34308f1e938a5770920b533f939af08b9a226558b85612dce1da456c1dbd",
    "error": null
   },
   {
@@ -172,11 +173,11 @@
    "params": {
     "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
    },
-   "fingerprint": "243c8118b99f78c87e9c9f178ba092a17a82c165dafc92a47439a8d01b1db738",
+   "fingerprint": "282536555242a07daa0b0b89863b1b6972070738950ad4341f2e214bc86e0377",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:8efea9f01a02ea4bf4e58bfa59bb7ea64b2f0d0a18ec010768ad7537ea1d5ba9",
+   "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32",
    "error": null
   },
   {
@@ -196,6 +197,28 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:71aa93bc3231544b542263aac0c731736f8ee594f4174338a8b17779f6b227d8",
+   "error": null
+  },
+  {
+   "n": 9,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_outcomes",
+    "parameters": {
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_outcomes",
+   "query_id": "mv_outcomes",
+   "params": {
+    "limit": 20
+   },
+   "fingerprint": "4d0bb941a06f3f0b85eafb09f47915a4cc1a7debcfa9dce10b34258ecc437679",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342",
    "error": null
   }
  ],
@@ -241,10 +264,10 @@
  ],
  "report": {
   "building": "QA-DOH-ADM",
-  "summary": "No. In Ramadan 2025 (1 to 29 March, working hours 09:00 to 14:00), the Administration building's air handler ADM-AHU-1 kept running on something close to its normal office hours. It started about three hours early and stopped about two hours late, while in Ramadan 2024 it followed the shortened hours exactly. Barid estimates a saving of 2,050 kWh thermal for that window (range 947 to 2,876, estimate EST-779159329a). The fault is now marked resolved, but you should check the controller before Ramadan 2026. All figures are simulated by Barid's twin, not metered.",
+  "summary": "Only partly. In Ramadan 2025 (1–29 March, working hours 09:00–14:00), the Administration building's only air handler, ADM-AHU-1, often kept to its normal term hours. Its cooling started up to 3 h early on 15 days and ran up to 2 h late on 18 days. In Ramadan 2024 the building kept cleanly to 09:00–14:00, which suggests the Ramadan schedule wasn't loaded into the controller in 2025. All figures are simulated by Barid's twin, not metered.",
   "findings": [
    {
-    "claim": "In Ramadan 2025, ADM-AHU-1 cooled outside the Ramadan working hours of 09:00 to 14:00 for 68 hours over 33 episodes between 3 and 27 March. It started up to 3 h before 09:00 on 15 days and ran up to 2 h past 14:00 on 18 days. The schedule in the graph does have the correct Ramadan hours, so the most likely cause is that the Ramadan schedule was never loaded into the controller.",
+    "claim": "ADM-AHU-1 cooled outside the Ramadan working hours of 09:00–14:00 for 68 h over 33 episodes between 2025-03-03 and 2025-03-27. It started up to 3 h before 09:00 on 15 days and ran up to 2 h past 14:00 on 18 days. The rule judged it against schedule QA-DOH-ADM:SCHEDULE:office, which has a Ramadan entry of 09:00–14:00. Symptoms appeared in zones ADM-L0-Z1 (reception), ADM-L0-Z2 (student services hall) and ADM-L1-Z2 (board room).",
     "fault_ids": [
      "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
     ],
@@ -262,9 +285,9 @@
        "building": "QA-DOH-ADM",
        "rule": null,
        "status": null,
-       "since": "2025-02-25",
-       "until": "2025-04-05",
-       "limit": 30
+       "since": "2025-03-01",
+       "until": "2025-03-29",
+       "limit": 20
       }
      },
      {
@@ -276,17 +299,17 @@
      {
       "query_id": "agent_calendar",
       "params": {
-       "since": "2025-02-15",
+       "since": "2025-02-01",
        "until": "2025-04-15"
       }
      }
     ],
-    "recommended_action": "Check that the BMS/controller for ADM-AHU-1 has a Ramadan day type set to 09:00 to 14:00, with at most 30 min of pre-cooling. Set it up so it switches on automatically from the calendar for Ramadan 1447 (around February to March 2026), and check the first Ramadan working day on the trend log.",
+    "recommended_action": "Before Ramadan 2026, check that the BMS/controller for ADM-AHU-1 has the Ramadan day type (09:00–14:00, with at most a 30 min pre-cool) loaded and set to switch on automatically with the calendar. Then check the first few Ramadan days against the hourly profile.",
     "estimate_id": "EST-779159329a",
     "confidence": 0.85
    },
    {
-    "claim": "The building's simulated chilled-water profile confirms this. On Ramadan days in 2024, cooling ran only from 09:00 to 14:00, with a base load of about 3.7 kWh/h at other times. In 2025 the load rose from 06:00 (about 28 kWh/h) and stayed high until 16:00 (about 33 kWh/h at 15:00). That is close to the normal term hours of 06:30 to 16:00, not the Ramadan window.",
+    "claim": "The building's simulated hourly chilled-water profile backs this up. On the 20 Ramadan working days of 2024, cooling ran only 09:00–14:00, with about 3.7 kWh/h base load outside those hours. On the 20 Ramadan days of 2025, cooling ran from about 06:00 to 16:00, with roughly 27–31 kWh/h at 06:00–09:00 and 33–43 kWh/h at 14:00–16:00. That matches the term schedule of 06:30–16:00, so the unit most likely kept running its normal term hours on some days.",
     "fault_ids": [
      "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
     ],
@@ -305,57 +328,68 @@
       }
      },
      {
-      "query_id": "agent_energy_by_day_type",
+      "query_id": "agent_fault_detail",
       "params": {
-       "building": "QA-DOH-ADM",
-       "since": "2025-02-01",
-       "until": "2025-04-10"
+       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
       }
      }
     ],
-    "recommended_action": "Use the 2024 Ramadan profile as the target. After the schedule is fixed, compare the first week of Ramadan 2026 hour by hour against it.",
-    "estimate_id": "EST-779159329a",
-    "confidence": 0.8
+    "recommended_action": "Find out what changed in the controller between Ramadan 2024 and 2025: a firmware update, a schedule reset, or a calendar not carried over to the new year. Make loading the Ramadan schedule an item on a yearly checklist.",
+    "estimate_id": null,
+    "confidence": 0.75
    },
    {
-    "claim": "The zones affected by the extra cooling are the reception and lobby (ADM-L0-Z1), the student services hall (ADM-L0-Z2) and the board room (ADM-L1-Z2). None of them has timetabled classes, so the extra hours cannot be explained by teaching. Two of the same zones also ran colder than setpoint just before and at the start of Ramadan (ADM-L1-Z2 for 12 h, ADM-L0-Z1 for 2 h, 26 Feb to 4 Mar).",
-    "fault_ids": [
-     "zone_too_cold:ADM-L1-Z2:20250226T0800",
-     "zone_too_cold:ADM-L0-Z1:20250226T0800"
-    ],
+    "claim": "Weekend and closure days in Ramadan 2025 were handled correctly. The 4 Fridays (counted as closed), the closure Saturday and the 4 ordinary Saturdays each used about 89 kWh_th a day (simulated), which is base load only. Ramadan working days ranged widely, from 207 to 1383 kWh_th, so the extra cooling was on some days and not others.",
+    "fault_ids": [],
     "entity_ids": [
-     "ADM-L0-Z1",
-     "ADM-L0-Z2",
-     "ADM-L1-Z2"
+     "QA-DOH-ADM"
     ],
     "evidence": [
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "since": "2025-03-01",
+       "until": "2025-03-29"
+      }
+     }
+    ],
+    "recommended_action": "No action needed on weekends. The day-to-day spread on working days suggests manual overrides or uneven schedule switching, so check the BMS override log.",
+    "estimate_id": null,
+    "confidence": 0.6
+   },
+   {
+    "claim": "Barid estimates that running the Ramadan schedule properly would have saved 2050 kWh_th (range 947–2876, thermal, simulated) over the 19 affected Ramadan working days (estimate EST-779159329a). The estimate counts only this window and does not model weather. No M&V outcome exists for the Administration building, so nothing here has been verified.",
+    "fault_ids": [
+     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+    ],
+    "entity_ids": [
+     "ADM-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "mv_outcomes",
+      "params": {
+       "limit": 20
+      }
+     },
      {
       "query_id": "agent_fault_detail",
       "params": {
        "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
       }
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": "QA-DOH-ADM",
-       "rule": null,
-       "status": null,
-       "since": "2025-02-25",
-       "until": "2025-04-05",
-       "limit": 30
-      }
      }
     ],
-    "recommended_action": "When the Ramadan schedule is loaded, also check the zone setpoints for the lobby, services hall and board room. Ask whether any of these spaces really needed cooling outside 09:00 to 14:00, for example for evening board meetings.",
-    "estimate_id": null,
-    "confidence": 0.6
+    "recommended_action": "If the schedule is fixed for 2026, record it as an intervention so M&V can check the Ramadan 2026 result.",
+    "estimate_id": "EST-779159329a",
+    "confidence": 0.7
    }
   ],
   "open_questions": [
-   "The Ramadan fault is marked resolved. Was the fix a permanent controller change, or did it simply clear when Ramadan ended? Only the BMS contractor or controls technician can confirm that Ramadan 1447 will switch over automatically.",
-   "Did anyone ask for the extra hours, such as staff working outside the shortened day or board-room use? Administration or facilities booking records could show whether some of the cooling was intended.",
-   "The saving estimate does not account for weather and covers only the fault window, 3 to 27 March 2025. All energy figures are simulated by the twin, not metered."
+   "The fault is marked resolved, but the graph doesn't say what fixed it: did someone correct the controller, or did the fault just stop when Ramadan ended? The BMS contractor or the work-order system can answer this.",
+   "Were the early starts and late finishes on some days requested? For example, extended student-services hours or board meetings during Ramadan. Administration (the building's occupants) can confirm.",
+   "Why did 2025 go wrong when 2024 ran correctly? This needs the controller's change history from the BMS vendor.",
+   "One zone in the Administration building, ADM-L1-Z2, was also flagged too cold from 2025-02-26 to 03-04 (zone_too_cold:ADM-L1-Z2:20250226T0800). The data can't show whether this is linked to the Ramadan schedule problem."
   ]
  },
  "report_error": null,
@@ -363,10 +397,10 @@
   "question": "Did the Administration building's cooling follow Ramadan working hours this year?",
   "model": "claude-opus-5-5",
   "building": "QA-DOH-ADM",
-  "summary": "No. In Ramadan 2025 (1 to 29 March, working hours 09:00 to 14:00), the Administration building's air handler ADM-AHU-1 kept running on something close to its normal office hours. It started about three hours early and stopped about two hours late, while in Ramadan 2024 it followed the shortened hours exactly. Barid estimates a saving of 2,050 kWh thermal for that window (range 947 to 2,876, estimate EST-779159329a). The fault is now marked resolved, but you should check the controller before Ramadan 2026. All figures are simulated by Barid's twin, not metered.",
+  "summary": "Only partly. In Ramadan 2025 (1–29 March, working hours 09:00–14:00), the Administration building's only air handler, ADM-AHU-1, often kept to its normal term hours. Its cooling started up to 3 h early on 15 days and ran up to 2 h late on 18 days. In Ramadan 2024 the building kept cleanly to 09:00–14:00, which suggests the Ramadan schedule wasn't loaded into the controller in 2025. All figures are simulated by Barid's twin, not metered.",
   "findings": [
    {
-    "claim": "In Ramadan 2025, ADM-AHU-1 cooled outside the Ramadan working hours of 09:00 to 14:00 for 68 hours over 33 episodes between 3 and 27 March. It started up to 3 h before 09:00 on 15 days and ran up to 2 h past 14:00 on 18 days. The schedule in the graph does have the correct Ramadan hours, so the most likely cause is that the Ramadan schedule was never loaded into the controller.",
+    "claim": "ADM-AHU-1 cooled outside the Ramadan working hours of 09:00–14:00 for 68 h over 33 episodes between 2025-03-03 and 2025-03-27. It started up to 3 h before 09:00 on 15 days and ran up to 2 h past 14:00 on 18 days. The rule judged it against schedule QA-DOH-ADM:SCHEDULE:office, which has a Ramadan entry of 09:00–14:00. Symptoms appeared in zones ADM-L0-Z1 (reception), ADM-L0-Z2 (student services hall) and ADM-L1-Z2 (board room).",
     "fault_ids": [
      "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
     ],
@@ -384,13 +418,13 @@
        "building": "QA-DOH-ADM",
        "rule": null,
        "status": null,
-       "since": "2025-02-25",
-       "until": "2025-04-05",
-       "limit": 30
+       "since": "2025-03-01",
+       "until": "2025-03-29",
+       "limit": 20
       },
       "call": 4,
-      "row_count": 3,
-      "digest": "sha256:0a07f2deb97b9d2890f16bc79607a96634bd2811e75f272fec5c6817d6930f31"
+      "row_count": 2,
+      "digest": "sha256:34a51440867db1445fd3e286e77a4ea67295e96320b7c229d7f02cc084ec9a7e"
      },
      {
       "query_id": "agent_fault_detail",
@@ -399,20 +433,20 @@
       },
       "call": 7,
       "row_count": 1,
-      "digest": "sha256:8efea9f01a02ea4bf4e58bfa59bb7ea64b2f0d0a18ec010768ad7537ea1d5ba9"
+      "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32"
      },
      {
       "query_id": "agent_calendar",
       "params": {
-       "since": "2025-02-15",
+       "since": "2025-02-01",
        "until": "2025-04-15"
       },
       "call": 3,
-      "row_count": 4,
-      "digest": "sha256:0b45a79454bd94c2b13aee7a26d953caa7fd49753fac07a5925eca8470783504"
+      "row_count": 6,
+      "digest": "sha256:b4f590d3fdc786cdd0177f986e46c9bf1a14ef5b08714cfdc636f4086585ece9"
      }
     ],
-    "recommended_action": "Check that the BMS/controller for ADM-AHU-1 has a Ramadan day type set to 09:00 to 14:00, with at most 30 min of pre-cooling. Set it up so it switches on automatically from the calendar for Ramadan 1447 (around February to March 2026), and check the first Ramadan working day on the trend log.",
+    "recommended_action": "Before Ramadan 2026, check that the BMS/controller for ADM-AHU-1 has the Ramadan day type (09:00–14:00, with at most a 30 min pre-cool) loaded and set to switch on automatically with the calendar. Then check the first few Ramadan days against the hourly profile.",
     "confidence": 0.85,
     "severity": 0.465,
     "severity_level": "medium",
@@ -464,7 +498,7 @@
     "issues": []
    },
    {
-    "claim": "The building's simulated chilled-water profile confirms this. On Ramadan days in 2024, cooling ran only from 09:00 to 14:00, with a base load of about 3.7 kWh/h at other times. In 2025 the load rose from 06:00 (about 28 kWh/h) and stayed high until 16:00 (about 33 kWh/h at 15:00). That is close to the normal term hours of 06:30 to 16:00, not the Ramadan window.",
+    "claim": "The building's simulated hourly chilled-water profile backs this up. On the 20 Ramadan working days of 2024, cooling ran only 09:00–14:00, with about 3.7 kWh/h base load outside those hours. On the 20 Ramadan days of 2025, cooling ran from about 06:00 to 16:00, with roughly 27–31 kWh/h at 06:00–09:00 and 33–43 kWh/h at 14:00–16:00. That matches the term schedule of 06:30–16:00, so the unit most likely kept running its normal term hours on some days.",
     "fault_ids": [
      "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
     ],
@@ -486,19 +520,88 @@
       "digest": "sha256:6dd571155ad3309b864b0e5694dcf635ee329aea650a8c601e425bb7968624b1"
      },
      {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+      },
+      "call": 7,
+      "row_count": 1,
+      "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32"
+     }
+    ],
+    "recommended_action": "Find out what changed in the controller between Ramadan 2024 and 2025: a firmware update, a schedule reset, or a calendar not carried over to the new year. Make loading the Ramadan schedule an item on a yearly checklist.",
+    "confidence": 0.75,
+    "severity": 0.465,
+    "severity_level": "medium",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-ADM",
+     "ADM-AHU-1"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "Weekend and closure days in Ramadan 2025 were handled correctly. The 4 Fridays (counted as closed), the closure Saturday and the 4 ordinary Saturdays each used about 89 kWh_th a day (simulated), which is base load only. Ramadan working days ranged widely, from 207 to 1383 kWh_th, so the extra cooling was on some days and not others.",
+    "fault_ids": [],
+    "entity_ids": [
+     "QA-DOH-ADM"
+    ],
+    "evidence": [
+     {
       "query_id": "agent_energy_by_day_type",
       "params": {
        "building": "QA-DOH-ADM",
-       "since": "2025-02-01",
-       "until": "2025-04-10"
+       "since": "2025-03-01",
+       "until": "2025-03-29"
       },
       "call": 6,
-      "row_count": 18,
-      "digest": "sha256:7dc546fa5402a0f6984d62b00cc01afac7ffdd7affeceeb180132b3455b9441d"
+      "row_count": 8,
+      "digest": "sha256:a33c34308f1e938a5770920b533f939af08b9a226558b85612dce1da456c1dbd"
      }
     ],
-    "recommended_action": "Use the 2024 Ramadan profile as the target. After the schedule is fixed, compare the first week of Ramadan 2026 hour by hour against it.",
-    "confidence": 0.8,
+    "recommended_action": "No action needed on weekends. The day-to-day spread on working days suggests manual overrides or uneven schedule switching, so check the BMS override log.",
+    "confidence": 0.6,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "Barid estimates that running the Ramadan schedule properly would have saved 2050 kWh_th (range 947–2876, thermal, simulated) over the 19 affected Ramadan working days (estimate EST-779159329a). The estimate counts only this window and does not model weather. No M&V outcome exists for the Administration building, so nothing here has been verified.",
+    "fault_ids": [
+     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+    ],
+    "entity_ids": [
+     "ADM-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "mv_outcomes",
+      "params": {
+       "limit": 20
+      },
+      "call": 9,
+      "row_count": 1,
+      "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342"
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+      },
+      "call": 7,
+      "row_count": 1,
+      "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32"
+     }
+    ],
+    "recommended_action": "If the schedule is fixed for 2026, record it as an intervention so M&V can check the Ramadan 2026 result.",
+    "confidence": 0.7,
     "severity": 0.465,
     "severity_level": "medium",
     "saving": {
@@ -547,76 +650,25 @@
     ],
     "unknown_ids": [],
     "issues": []
-   },
-   {
-    "claim": "The zones affected by the extra cooling are the reception and lobby (ADM-L0-Z1), the student services hall (ADM-L0-Z2) and the board room (ADM-L1-Z2). None of them has timetabled classes, so the extra hours cannot be explained by teaching. Two of the same zones also ran colder than setpoint just before and at the start of Ramadan (ADM-L1-Z2 for 12 h, ADM-L0-Z1 for 2 h, 26 Feb to 4 Mar).",
-    "fault_ids": [
-     "zone_too_cold:ADM-L1-Z2:20250226T0800",
-     "zone_too_cold:ADM-L0-Z1:20250226T0800"
-    ],
-    "entity_ids": [
-     "ADM-L0-Z1",
-     "ADM-L0-Z2",
-     "ADM-L1-Z2"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-      },
-      "call": 7,
-      "row_count": 1,
-      "digest": "sha256:8efea9f01a02ea4bf4e58bfa59bb7ea64b2f0d0a18ec010768ad7537ea1d5ba9"
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": "QA-DOH-ADM",
-       "rule": null,
-       "status": null,
-       "since": "2025-02-25",
-       "until": "2025-04-05",
-       "limit": 30
-      },
-      "call": 4,
-      "row_count": 3,
-      "digest": "sha256:0a07f2deb97b9d2890f16bc79607a96634bd2811e75f272fec5c6817d6930f31"
-     }
-    ],
-    "recommended_action": "When the Ramadan schedule is loaded, also check the zone setpoints for the lobby, services hall and board room. Ask whether any of these spaces really needed cooling outside 09:00 to 14:00, for example for evening board meetings.",
-    "confidence": 0.6,
-    "severity": 0.327,
-    "severity_level": "medium",
-    "saving": null,
-    "outcomes": [],
-    "path": [
-     "DCP-1",
-     "ETS-ADM",
-     "ADM-AHU-1",
-     "ADM-L1-Z2-VAV",
-     "ADM-L1-Z2"
-    ],
-    "unknown_ids": [],
-    "issues": []
    }
   ],
   "open_questions": [
-   "The Ramadan fault is marked resolved. Was the fix a permanent controller change, or did it simply clear when Ramadan ended? Only the BMS contractor or controls technician can confirm that Ramadan 1447 will switch over automatically.",
-   "Did anyone ask for the extra hours, such as staff working outside the shortened day or board-room use? Administration or facilities booking records could show whether some of the cooling was intended.",
-   "The saving estimate does not account for weather and covers only the fault window, 3 to 27 March 2025. All energy figures are simulated by the twin, not metered."
+   "The fault is marked resolved, but the graph doesn't say what fixed it: did someone correct the controller, or did the fault just stop when Ramadan ended? The BMS contractor or the work-order system can answer this.",
+   "Were the early starts and late finishes on some days requested? For example, extended student-services hours or board meetings during Ramadan. Administration (the building's occupants) can confirm.",
+   "Why did 2025 go wrong when 2024 ran correctly? This needs the controller's change history from the BMS vendor.",
+   "One zone in the Administration building, ADM-L1-Z2, was also flagged too cold from 2025-02-26 to 03-04 (zone_too_cold:ADM-L1-Z2:20250226T0800). The data can't show whether this is linked to the Ramadan schedule problem."
   ],
   "issues": []
  },
  "usage": {
-  "input_tokens": 10,
-  "output_tokens": 3210,
-  "cache_read_tokens": 59408,
-  "cache_creation_tokens": 20138,
-  "cost_usd": 0.23735640000000002,
-  "duration_ms": 33483,
-  "duration_api_ms": 34682,
-  "num_turns": 10
+  "input_tokens": 12,
+  "output_tokens": 3706,
+  "cache_read_tokens": 81799,
+  "cache_creation_tokens": 20605,
+  "cost_usd": 0.2554986,
+  "duration_ms": 37865,
+  "duration_api_ms": 38675,
+  "num_turns": 11
  },
  "stop_reason": "success"
 }

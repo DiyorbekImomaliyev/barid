@@ -4,10 +4,11 @@
  "question_id": "s3",
  "question": "Engineering's chilled-water use looked high in the autumn of 2024. Was anything running while the building was closed?",
  "model": "claude-opus-5-5",
- "prompt_hash": "sha256:8f075653500aa389cc1b2e709499ecda4a44a2d26366c88db059b498750355cf",
- "store": "stores/qa-doh-campus.rl",
+ "prompt_hash": "sha256:0da781b0586ccc449e85dab1476f046846044b23ecf174d1a792fe649f11bbce",
+ "store": "stores/qa-doh-campus-2025.rl",
  "explore": false,
- "created_at": "2026-11-25T03:41:35+00:00",
+ "created_at": "2026-11-25T14:56:48+00:00",
+ "as_of": "2025-12-31",
  "sdk_version": "0.2.187",
  "tool_calls": [
   {
@@ -22,7 +23,7 @@
    "statement": null,
    "explore": false,
    "row_count": 14,
-   "digest": "sha256:752aa98a150ab81e73943b541ad9ea92621c70092a42f472f8f9e337b3ead4e2",
+   "digest": "sha256:7e10d713f7c9f49b8300087facb9040f4c0fc99d381107b8be1354d75be5a8a3",
    "error": null
   },
   {
@@ -111,7 +112,7 @@
     "parameters": {
      "building": "QA-DOH-ENG",
      "since": "2024-09-01",
-     "until": "2024-12-31"
+     "until": "2024-12-15"
     }
    },
    "decision": "allow",
@@ -120,13 +121,13 @@
    "params": {
     "building": "QA-DOH-ENG",
     "since": "2024-09-01",
-    "until": "2024-12-31"
+    "until": "2024-12-15"
    },
    "fingerprint": "5dcb9747bc6d78300db9c1fcd70370bf4c132a820aa2e1d4c50decfe29c8804d",
    "statement": null,
    "explore": false,
-   "row_count": 14,
-   "digest": "sha256:9428fd31ed395c40c799e2391c95a053dcfffb2b15ff0b40da5c68493b449abd",
+   "row_count": 7,
+   "digest": "sha256:cfabd79aecb95117f6d7afcd7a376f96badcf66434602dae522b5b2e7b894666",
    "error": null
   },
   {
@@ -137,7 +138,7 @@
     "parameters": {
      "building": "QA-DOH-ENG",
      "since": "2025-09-01",
-     "until": "2025-12-31"
+     "until": "2025-12-15"
     }
    },
    "decision": "allow",
@@ -146,13 +147,13 @@
    "params": {
     "building": "QA-DOH-ENG",
     "since": "2025-09-01",
-    "until": "2025-12-31"
+    "until": "2025-12-15"
    },
    "fingerprint": "5dcb9747bc6d78300db9c1fcd70370bf4c132a820aa2e1d4c50decfe29c8804d",
    "statement": null,
    "explore": false,
-   "row_count": 14,
-   "digest": "sha256:dcca761da6c85e6756323fc3c37e7f8f4eb03899aa8425aa6d46776229258f5f",
+   "row_count": 7,
+   "digest": "sha256:7847492dd66913c2b460ecdf74b738c452a7a195fdf62c60e3d858acd8cad0a6",
    "error": null
   },
   {
@@ -170,11 +171,11 @@
    "params": {
     "fault": "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
    },
-   "fingerprint": "243c8118b99f78c87e9c9f178ba092a17a82c165dafc92a47439a8d01b1db738",
+   "fingerprint": "282536555242a07daa0b0b89863b1b6972070738950ad4341f2e214bc86e0377",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:6be874e9c06603b0df30ceb24cd2ef4e15ff59f9da5a5fe3ca95e95dbb406883",
+   "digest": "sha256:4a5a0029343e2a76ad55a4efc4d96bb8ccf21604579061b965f8a0c59525e289",
    "error": null
   },
   {
@@ -200,24 +201,72 @@
    "n": 9,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "agent_similar_days",
+    "statement": "agent_hourly_profile",
     "parameters": {
-     "day": "ENG-M-CHW:2024-09-06",
-     "k": 6
+     "building": "QA-DOH-ENG",
+     "since": "2024-09-01",
+     "until": "2024-11-30",
+     "day_type": "closed"
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_similar_days",
-   "query_id": "agent_similar_days",
+   "reason": "catalogue entry agent_hourly_profile",
+   "query_id": "agent_hourly_profile",
    "params": {
-    "day": "ENG-M-CHW:2024-09-06",
-    "k": 6
+    "building": "QA-DOH-ENG",
+    "since": "2024-09-01",
+    "until": "2024-11-30",
+    "day_type": "closed"
    },
-   "fingerprint": "b6f21bd5d906a26f846118ab6a32eca7620799e49172c47161592f022e586f6d",
+   "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
    "statement": null,
    "explore": false,
-   "row_count": 6,
-   "digest": "sha256:14bdccb2d75ce482ff88a09eea4ed90079a1b4058a8b2b4bdf768262b90a3392",
+   "row_count": 24,
+   "digest": "sha256:7141c365f67c518fb1102768de1840966b40034f6398b518f7abda83927ed418",
+   "error": null
+  },
+  {
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_outcomes",
+    "parameters": {
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_outcomes",
+   "query_id": "mv_outcomes",
+   "params": {
+    "limit": 20
+   },
+   "fingerprint": "4d0bb941a06f3f0b85eafb09f47915a4cc1a7debcfa9dce10b34258ecc437679",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342",
+   "error": null
+  },
+  {
+   "n": 11,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
+   },
+   "fingerprint": "282536555242a07daa0b0b89863b1b6972070738950ad4341f2e214bc86e0377",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:99e57d046ac7bfdc752a76359d7bf5e94bcac0aaa62f1eb03873d321580b9d1f",
    "error": null
   }
  ],
@@ -269,10 +318,10 @@
  ],
  "report": {
   "building": "QA-DOH-ENG",
-  "summary": "Yes. On Fridays and Saturdays in autumn 2024, when Engineering was supposed to be closed, air-handling unit ENG-AHU-1 kept cooling the four teaching labs almost as if they were teaching days: 26 days between 6 Sep and 30 Nov, about 325 hours. In the simulated data, those days used around 4,400–4,600 kWh_th each on average, against a steady 167 kWh_th on the same days in autumn 2025. Correct ENG-AHU-1's weekend schedule and holiday calendar in the BMS and check it now stays off.",
+  "summary": "Yes. In autumn 2024, air-handling unit ENG-AHU-1, which serves the four teaching labs, provided cooling on 26 Fridays and Saturdays between 6 Sep and 30 Nov, roughly 07:00 to 20:00. Its laboratory schedule gives it no hours on those days. On the twin's simulated meter, Engineering used about 4,600–5,000 kWh_th a day on weekends that autumn, against about 167 kWh_th a day in autumn 2025. Barid estimates fixing it would have saved 138,950 kWh_th over that window (EST-1dd7523b33). The fault is now marked resolved, but no saving for it has been checked against the meter (M&V). All figures are simulated, not metered.",
   "findings": [
    {
-    "claim": "ENG-AHU-1 (100% outdoor-air unit for the teaching labs) cooled on 26 Fridays and Saturdays between 2024-09-06 and 2024-11-30, about 325 h in total. Its lab schedule (QA-DOH-ENG:SCHEDULE:laboratory) allows no hours on those days, and no class was timetabled in the four labs it serves. Likely causes: the weekly schedule includes the weekend, the holiday calendar was not loaded, or a manual override.",
+    "claim": "ENG-AHU-1 (the teaching-lab unit, 100% outdoor air) cooled on 26 Fridays and Saturdays from 2024-09-06 to 2024-11-30, for 325 h in total, while no room it serves had a class. Its laboratory schedule QA-DOH-ENG:SCHEDULE:laboratory gives it no hours on closed or Saturday days. On those closed days the building's simulated hourly load jumps from about 7 to about 480 kWh_th at 07:00 and drops back at 20:00, which looks like a weekday run pattern being applied to the weekend.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
@@ -282,7 +331,7 @@
      "ENG-L0-Z2",
      "ENG-L0-Z3",
      "ENG-L1-Z1",
-     "QA-DOH-ENG:SCHEDULE:laboratory"
+     "ETS-ENG"
     ],
     "evidence": [
      {
@@ -301,20 +350,28 @@
       "params": {
        "fault": "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
       }
+     },
+     {
+      "query_id": "agent_hourly_profile",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "since": "2024-09-01",
+       "until": "2024-11-30",
+       "day_type": "closed"
+      }
      }
     ],
-    "recommended_action": "Check ENG-AHU-1's weekly schedule and holiday calendar in the BMS against the lab schedule, clear any leftover manual override, and confirm with Engineering that no unscheduled weekend lab work needs cooling.",
+    "recommended_action": "In the BMS, check that ENG-AHU-1's weekly time program has no Friday/Saturday occupied periods, that the campus holiday calendar is loaded, and that no manual override is left on. Make this part of the start-of-term commissioning checklist so it can't come back next autumn.",
     "estimate_id": "EST-1dd7523b33",
-    "confidence": 0.92
+    "confidence": 0.9
    },
    {
-    "claim": "The meter data (simulated) backs this up. Fridays and Saturdays in autumn 2024 averaged about 4,391 and 4,644 kWh_th a day (peaks of about 8,500), against about 167 kWh_th on the same days in autumn 2025, while use on teaching days was about the same in both years. The hourly pattern of Friday 2024-09-06 most closely matches other weekend days from the same period, all with similar high use.",
+    "claim": "The weekend running explains a large part of the high autumn use. From 1 Sep to 15 Dec 2024, Engineering's Fridays averaged 4,954 kWh_th and Saturdays 4,644 kWh_th a day (simulated). In the same window of 2025 both averaged about 167 kWh_th, the building's closed-day baseline. Weekday term use was also somewhat higher in 2024 (about 8,100–8,800 against 7,300–8,400 kWh_th a day), but that difference has no fault attached.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
     "entity_ids": [
-     "QA-DOH-ENG",
-     "ENG-M-CHW"
+     "ENG-AHU-1"
     ],
     "evidence": [
      {
@@ -322,7 +379,7 @@
       "params": {
        "building": "QA-DOH-ENG",
        "since": "2024-09-01",
-       "until": "2024-12-31"
+       "until": "2024-12-15"
       }
      },
      {
@@ -330,30 +387,36 @@
       "params": {
        "building": "QA-DOH-ENG",
        "since": "2025-09-01",
-       "until": "2025-12-31"
-      }
-     },
-     {
-      "query_id": "agent_similar_days",
-      "params": {
-       "day": "ENG-M-CHW:2024-09-06",
-       "k": 6
+       "until": "2025-12-15"
       }
      }
     ],
-    "recommended_action": "Watch weekend chilled-water use every few weeks; Fridays and Saturdays should stay near the closed-building level of about 167 kWh_th.",
+    "recommended_action": "Use the 2025 weekend baseline of about 167 kWh_th a day as the target. Ask Barid to run an M&V check on the weekend schedule correction so the saving can be confirmed against the meter instead of only estimated.",
     "estimate_id": "EST-1dd7523b33",
-    "confidence": 0.88
+    "confidence": 0.85
    },
    {
-    "claim": "Secondary: just after the autumn, zone ENG-L1-Z2 was cooled below its setpoint with no class scheduled on 52 days (161 h, 2024-12-01 to 2025-02-27), mostly starting around 06:00. This points to early starts or overcooling on its serving unit.",
+    "claim": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
     "fault_ids": [
-     "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
+     "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600",
+     "zone_too_cold:ENG-L1-Z2:20241219T0800",
+     "zone_overcooled_unscheduled:ENG-L1-Z4:20241216T0600",
+     "zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600"
     ],
     "entity_ids": [
-     "ENG-L1-Z2"
+     "ENG-L1-Z2",
+     "ENG-AHU-2",
+     "ENG-L1-Z2-VAV",
+     "ENG-L1-Z4",
+     "ENG-L1-Z1"
     ],
     "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
+      }
+     },
      {
       "query_id": "agent_faults",
       "params": {
@@ -366,16 +429,16 @@
       }
      }
     ],
-    "recommended_action": "Check which unit serves ENG-L1-Z2 and review its start time and unoccupied setpoint.",
+    "recommended_action": "Check ENG-AHU-2's morning start time and the unoccupied setpoint on ENG-L1-Z2-VAV. Consider an optimal-start routine, or starting later than 06:00 when the first class is later in the morning.",
     "estimate_id": null,
     "confidence": 0.6
    }
   ],
   "open_questions": [
-   "Which cause it was (weekend in the weekly schedule, holiday calendar not loaded, or manual override): the BMS audit log or the controls contractor could tell you.",
-   "Was anyone actually using the labs at weekends outside the timetable, such as research or project work? The Engineering department would know.",
-   "Why did the weekend running stop after 30 Nov 2024, and how was it fixed? No verified results are recorded for any fix, so the saving is an estimate only; facilities or the controls contractor should have a record of the change.",
-   "What serves zone ENG-L1-Z2 and how its rooms are used were not looked up."
+   "What caused ENG-AHU-1 to run at weekends: a weekly program that includes Fri/Sat, a missing holiday calendar, or a manual override? The rule lists all three. The BMS change log or the controls contractor can settle it.",
+   "Was there a deliberate reason, such as weekend lab sessions or experiments needing a stable temperature, to run the labs on weekends in autumn 2024? The timetable shows no classes then. Ask the Engineering lab manager.",
+   "The fault stops after 2024-11-30. Which work order fixed it? No M&V outcome exists for Engineering, so the saving is only an estimate and has not been checked against the meter.",
+   "Weekday term use was also higher in autumn 2024 than in 2025, with no fault explaining it. Weather and occupancy differences aren't modelled here."
   ]
  },
  "report_error": null,
@@ -383,10 +446,10 @@
   "question": "Engineering's chilled-water use looked high in the autumn of 2024. Was anything running while the building was closed?",
   "model": "claude-opus-5-5",
   "building": "QA-DOH-ENG",
-  "summary": "Yes. On Fridays and Saturdays in autumn 2024, when Engineering was supposed to be closed, air-handling unit ENG-AHU-1 kept cooling the four teaching labs almost as if they were teaching days: 26 days between 6 Sep and 30 Nov, about 325 hours. In the simulated data, those days used around 4,400–4,600 kWh_th each on average, against a steady 167 kWh_th on the same days in autumn 2025. Correct ENG-AHU-1's weekend schedule and holiday calendar in the BMS and check it now stays off.",
+  "summary": "Yes. In autumn 2024, air-handling unit ENG-AHU-1, which serves the four teaching labs, provided cooling on 26 Fridays and Saturdays between 6 Sep and 30 Nov, roughly 07:00 to 20:00. Its laboratory schedule gives it no hours on those days. On the twin's simulated meter, Engineering used about 4,600–5,000 kWh_th a day on weekends that autumn, against about 167 kWh_th a day in autumn 2025. Barid estimates fixing it would have saved 138,950 kWh_th over that window (EST-1dd7523b33). The fault is now marked resolved, but no saving for it has been checked against the meter (M&V). All figures are simulated, not metered.",
   "findings": [
    {
-    "claim": "ENG-AHU-1 (100% outdoor-air unit for the teaching labs) cooled on 26 Fridays and Saturdays between 2024-09-06 and 2024-11-30, about 325 h in total. Its lab schedule (QA-DOH-ENG:SCHEDULE:laboratory) allows no hours on those days, and no class was timetabled in the four labs it serves. Likely causes: the weekly schedule includes the weekend, the holiday calendar was not loaded, or a manual override.",
+    "claim": "ENG-AHU-1 (the teaching-lab unit, 100% outdoor air) cooled on 26 Fridays and Saturdays from 2024-09-06 to 2024-11-30, for 325 h in total, while no room it serves had a class. Its laboratory schedule QA-DOH-ENG:SCHEDULE:laboratory gives it no hours on closed or Saturday days. On those closed days the building's simulated hourly load jumps from about 7 to about 480 kWh_th at 07:00 and drops back at 20:00, which looks like a weekday run pattern being applied to the weekend.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
@@ -396,7 +459,7 @@
      "ENG-L0-Z2",
      "ENG-L0-Z3",
      "ENG-L1-Z1",
-     "QA-DOH-ENG:SCHEDULE:laboratory"
+     "ETS-ENG"
     ],
     "evidence": [
      {
@@ -420,11 +483,23 @@
       },
       "call": 7,
       "row_count": 1,
-      "digest": "sha256:6be874e9c06603b0df30ceb24cd2ef4e15ff59f9da5a5fe3ca95e95dbb406883"
+      "digest": "sha256:4a5a0029343e2a76ad55a4efc4d96bb8ccf21604579061b965f8a0c59525e289"
+     },
+     {
+      "query_id": "agent_hourly_profile",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "since": "2024-09-01",
+       "until": "2024-11-30",
+       "day_type": "closed"
+      },
+      "call": 9,
+      "row_count": 24,
+      "digest": "sha256:7141c365f67c518fb1102768de1840966b40034f6398b518f7abda83927ed418"
      }
     ],
-    "recommended_action": "Check ENG-AHU-1's weekly schedule and holiday calendar in the BMS against the lab schedule, clear any leftover manual override, and confirm with Engineering that no unscheduled weekend lab work needs cooling.",
-    "confidence": 0.92,
+    "recommended_action": "In the BMS, check that ENG-AHU-1's weekly time program has no Friday/Saturday occupied periods, that the campus holiday calendar is loaded, and that no manual override is left on. Make this part of the start-of-term commissioning checklist so it can't come back next autumn.",
+    "confidence": 0.9,
     "severity": 0.7,
     "severity_level": "high",
     "saving": {
@@ -481,13 +556,12 @@
     "issues": []
    },
    {
-    "claim": "The meter data (simulated) backs this up. Fridays and Saturdays in autumn 2024 averaged about 4,391 and 4,644 kWh_th a day (peaks of about 8,500), against about 167 kWh_th on the same days in autumn 2025, while use on teaching days was about the same in both years. The hourly pattern of Friday 2024-09-06 most closely matches other weekend days from the same period, all with similar high use.",
+    "claim": "The weekend running explains a large part of the high autumn use. From 1 Sep to 15 Dec 2024, Engineering's Fridays averaged 4,954 kWh_th and Saturdays 4,644 kWh_th a day (simulated). In the same window of 2025 both averaged about 167 kWh_th, the building's closed-day baseline. Weekday term use was also somewhat higher in 2024 (about 8,100–8,800 against 7,300–8,400 kWh_th a day), but that difference has no fault attached.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
     "entity_ids": [
-     "QA-DOH-ENG",
-     "ENG-M-CHW"
+     "ENG-AHU-1"
     ],
     "evidence": [
      {
@@ -495,36 +569,26 @@
       "params": {
        "building": "QA-DOH-ENG",
        "since": "2024-09-01",
-       "until": "2024-12-31"
+       "until": "2024-12-15"
       },
       "call": 5,
-      "row_count": 14,
-      "digest": "sha256:9428fd31ed395c40c799e2391c95a053dcfffb2b15ff0b40da5c68493b449abd"
+      "row_count": 7,
+      "digest": "sha256:cfabd79aecb95117f6d7afcd7a376f96badcf66434602dae522b5b2e7b894666"
      },
      {
       "query_id": "agent_energy_by_day_type",
       "params": {
        "building": "QA-DOH-ENG",
        "since": "2025-09-01",
-       "until": "2025-12-31"
+       "until": "2025-12-15"
       },
       "call": 6,
-      "row_count": 14,
-      "digest": "sha256:dcca761da6c85e6756323fc3c37e7f8f4eb03899aa8425aa6d46776229258f5f"
-     },
-     {
-      "query_id": "agent_similar_days",
-      "params": {
-       "day": "ENG-M-CHW:2024-09-06",
-       "k": 6
-      },
-      "call": 9,
-      "row_count": 6,
-      "digest": "sha256:14bdccb2d75ce482ff88a09eea4ed90079a1b4058a8b2b4bdf768262b90a3392"
+      "row_count": 7,
+      "digest": "sha256:7847492dd66913c2b460ecdf74b738c452a7a195fdf62c60e3d858acd8cad0a6"
      }
     ],
-    "recommended_action": "Watch weekend chilled-water use every few weeks; Fridays and Saturdays should stay near the closed-building level of about 167 kWh_th.",
-    "confidence": 0.88,
+    "recommended_action": "Use the 2025 weekend baseline of about 167 kWh_th a day as the target. Ask Barid to run an M&V check on the weekend schedule correction so the saving can be confirmed against the meter instead of only estimated.",
+    "confidence": 0.85,
     "severity": 0.7,
     "severity_level": "high",
     "saving": {
@@ -581,14 +645,30 @@
     "issues": []
    },
    {
-    "claim": "Secondary: just after the autumn, zone ENG-L1-Z2 was cooled below its setpoint with no class scheduled on 52 days (161 h, 2024-12-01 to 2025-02-27), mostly starting around 06:00. This points to early starts or overcooling on its serving unit.",
+    "claim": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
     "fault_ids": [
-     "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
+     "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600",
+     "zone_too_cold:ENG-L1-Z2:20241219T0800",
+     "zone_overcooled_unscheduled:ENG-L1-Z4:20241216T0600",
+     "zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600"
     ],
     "entity_ids": [
-     "ENG-L1-Z2"
+     "ENG-L1-Z2",
+     "ENG-AHU-2",
+     "ENG-L1-Z2-VAV",
+     "ENG-L1-Z4",
+     "ENG-L1-Z1"
     ],
     "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
+      },
+      "call": 11,
+      "row_count": 1,
+      "digest": "sha256:99e57d046ac7bfdc752a76359d7bf5e94bcac0aaa62f1eb03873d321580b9d1f"
+     },
      {
       "query_id": "agent_faults",
       "params": {
@@ -604,7 +684,7 @@
       "digest": "sha256:9b0db0297e1351f4c0f35b93a3795248191376471fb9b471b46ed3230b4216aa"
      }
     ],
-    "recommended_action": "Check which unit serves ENG-L1-Z2 and review its start time and unoccupied setpoint.",
+    "recommended_action": "Check ENG-AHU-2's morning start time and the unoccupied setpoint on ENG-L1-Z2-VAV. Consider an optimal-start routine, or starting later than 06:00 when the first class is later in the morning.",
     "confidence": 0.6,
     "severity": 0.776,
     "severity_level": "critical",
@@ -622,21 +702,21 @@
    }
   ],
   "open_questions": [
-   "Which cause it was (weekend in the weekly schedule, holiday calendar not loaded, or manual override): the BMS audit log or the controls contractor could tell you.",
-   "Was anyone actually using the labs at weekends outside the timetable, such as research or project work? The Engineering department would know.",
-   "Why did the weekend running stop after 30 Nov 2024, and how was it fixed? No verified results are recorded for any fix, so the saving is an estimate only; facilities or the controls contractor should have a record of the change.",
-   "What serves zone ENG-L1-Z2 and how its rooms are used were not looked up."
+   "What caused ENG-AHU-1 to run at weekends: a weekly program that includes Fri/Sat, a missing holiday calendar, or a manual override? The rule lists all three. The BMS change log or the controls contractor can settle it.",
+   "Was there a deliberate reason, such as weekend lab sessions or experiments needing a stable temperature, to run the labs on weekends in autumn 2024? The timetable shows no classes then. Ask the Engineering lab manager.",
+   "The fault stops after 2024-11-30. Which work order fixed it? No M&V outcome exists for Engineering, so the saving is only an estimate and has not been checked against the meter.",
+   "Weekday term use was also higher in autumn 2024 than in 2025, with no fault explaining it. Weather and occupancy differences aren't modelled here."
   ],
   "issues": []
  },
  "usage": {
-  "input_tokens": 12,
-  "output_tokens": 4548,
-  "cache_read_tokens": 75817,
-  "cache_creation_tokens": 21463,
-  "cost_usd": 0.27800590000000003,
-  "duration_ms": 44699,
-  "duration_api_ms": 45955,
+  "input_tokens": 14,
+  "output_tokens": 4213,
+  "cache_read_tokens": 108254,
+  "cache_creation_tokens": 23652,
+  "cost_usd": 0.2953133,
+  "duration_ms": 44892,
+  "duration_api_ms": 45627,
   "num_turns": 13
  },
  "stop_reason": "success"

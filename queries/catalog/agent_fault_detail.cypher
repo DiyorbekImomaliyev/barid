@@ -7,7 +7,9 @@
 //   supply from the district plant down to the faulted equipment, each symptom zone with its
 //   rooms and how many class meetings a week each room has in the timetable, and the operating
 //   schedule that the faulted unit (or, for a zone, the units serving it) follows. The weekend
-//   and Ramadan rules judge a unit against that schedule's hours for the day's type.
+//   and Ramadan rules judge a unit against that schedule's hours for the day's type. A work
+//   order can change a unit's schedule from a date: each version is in force from its `from` to
+//   its `until` date, and only the versions in force at some time during the fault are shown.
 // params:
 //   fault: Fault id.
 // returns:
@@ -26,10 +28,12 @@
 //   note: Human-readable account of the fault.
 //   supply_path: Ids from the cooling plant down to the equipment.
 //   zones: Symptom zones, each with its rooms and their weekly scheduled meetings.
-//   schedules: Operating schedules, each {unit, schedule, hours}. hours lists every day type in
-//     the order that decides a date's type (closed, saturday, ramadan, term, break) with its
-//     local opening hours as HH:MM-HH:MM; an empty list means the unit should be off all day.
-//     Closed days are Fridays, Saturdays outside term, public holidays and Eid closures.
+//   schedules: Operating schedules in force during the fault, each {unit, schedule, from, until,
+//     hours}. from and until are the inclusive dates the unit follows it, null when unbounded.
+//     hours lists every day type in the order that decides a date's type (closed, saturday,
+//     ramadan, term, break) with its local opening hours as HH:MM-HH:MM; an empty list means
+//     the unit should be off all day. Closed days are Fridays, Saturdays outside term, public
+//     holidays and Eid closures.
 // ---
 MATCH (f:Fault {id: $fault})-[:ON]->(eq)
 OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
@@ -60,13 +64,16 @@ RETURN f.id AS fault,
        } AS zones,
        COLLECT {
          MATCH (u)-[:FEEDS|SERVES*0..2]->(eq)
-         MATCH (u)-[:FOLLOWS_SCHEDULE]->(s:OperatingSchedule)
-         RETURN DISTINCT {unit: u.id, schedule: s.id, hours: [k IN s.precedence | {day_type: k, hours: [
+         MATCH (u)-[v:FOLLOWS_SCHEDULE]->(s:OperatingSchedule)
+         WHERE (v.from IS NULL OR date(v.from) <= date(coalesce(f.last_seen, f.first_seen)))
+           AND (v.until IS NULL OR date(v.until) >= date(f.first_seen))
+         RETURN DISTINCT {unit: u.id, schedule: s.id, from: toString(v.from), until: toString(v.until),
+                          hours: [k IN s.precedence | {day_type: k, hours: [
            i IN range(0, size(s[k + '_start_min']) - 1) |
            right('0' + toString(s[k + '_start_min'][i] / 60), 2) + ':'
            + right('0' + toString(s[k + '_start_min'][i] % 60), 2) + '-'
            + right('0' + toString(s[k + '_end_min'][i] / 60), 2) + ':'
            + right('0' + toString(s[k + '_end_min'][i] % 60), 2)
-         ]}]} AS unit ORDER BY unit.unit
+         ]}]} AS unit ORDER BY unit.unit, coalesce(unit.from, '')
        } AS schedules
 LIMIT 1
