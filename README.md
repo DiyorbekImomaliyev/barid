@@ -1,8 +1,9 @@
 # Barid
 
-A graph twin of building cooling for Gulf climates: a guarded AI agent reads a
-[Relate](https://github.com/relatedb/relate) graph to find where cooling is wasted, proposes a
-fix, and measured savings grade its judgment.
+**Find wasted cooling in Gulf buildings, explain it through a [Relate](https://github.com/relatedb/relate) graph, and measure the saving.**
+
+A graph twin of building cooling for Gulf climates: a guarded AI agent reads the graph to find
+where cooling is wasted, proposes a fix, and measured savings grade its judgment.
 
 *Barid* (بارد) is Arabic for *cold*.
 
