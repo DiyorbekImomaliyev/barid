@@ -145,6 +145,8 @@ COP_PLR_REF = 0.7
 COP_PLR_PENALTY = 0.6
 TR_KW = 3.517
 LIGHT_OCCUPIED, LIGHT_ON_EMPTY, LIGHT_OFF = 0.9, 0.3, 0.05
+PRESENT = 0.5
+"""People in a zone above which it counts as occupied (lights on, no setback)."""
 NOISE = {"zone_temp": 0.15, "sat": 0.25, "ets_temp": 0.08, "meter": 0.01, "flow": 0.02, "valve": 1.0}
 
 
@@ -359,7 +361,7 @@ def _zone_standby(
             c.oa[mask, z] = 0.0
 
 
-def _schedule_change(
+def _schedule_hours(
     campus: CampusScenario, i: Intervention, layout: Layout, occ: Occupancy, c: Controls
 ) -> None:
     """From ``i.date`` on, the zones of ``i.entities.equipment`` run on the new schedule's hours."""
@@ -371,14 +373,37 @@ def _schedule_change(
         c.on[when, z] = hours[when]
 
 
+def _schedule_setback(
+    campus: CampusScenario, i: Intervention, layout: Layout, occ: Occupancy, c: Controls
+) -> None:
+    """From ``i.date`` on, hold the units' unoccupied zones at the unoccupied setpoint on the new
+    schedule's setback day types.
+
+    A zone is unoccupied for the whole day when nobody is in it at any hour (no class, no
+    booking, no presence), so a zone people use keeps the occupied setpoint all day, and an
+    empty one is still cooled whenever it would rise above the setback, never left to float.
+    """
+    table = campus.schedules[i.text("schedule")]
+    if not table.setback:
+        return
+    n_days = len(occ.days)
+    empty = (occ.people.reshape(n_days, 24, layout.n_zones) <= PRESENT).all(axis=1)
+    setback_day = np.array([d.day_type in table.setback and d.day >= i.date for d in occ.days])
+    for z in _zones_of(layout, i.entities["equipment"]):
+        hours = np.repeat(setback_day & empty[:, z], 24) & c.on[:, z]
+        c.setpoint[hours, z] = campus.setpoints.unoccupied_c
+
+
 InterventionEffect = Callable[[CampusScenario, Intervention, Layout, Occupancy, Controls], None]
 
-INTERVENTION_EFFECTS: dict[str, InterventionEffect] = {
+INTERVENTION_HOURS: dict[str, InterventionEffect] = {"schedule_change": _schedule_hours}
+"""Interventions that change when units run: applied with the schedule faults, before setpoints
+follow the on/off state."""
+INTERVENTION_SETPOINTS: dict[str, InterventionEffect] = {
     "zone_standby": _zone_standby,
-    "schedule_change": _schedule_change,
+    "schedule_change": _schedule_setback,
 }
-"""How each intervention ``kind`` changes the BMS; a schedule change runs with the schedule faults,
-before setpoints follow the on/off state, and a standby after them."""
+"""Interventions that change setpoints or outdoor air: applied once setpoints follow on/off."""
 
 
 def controls(
@@ -411,16 +436,16 @@ def controls(
         if s.kind in SCHEDULE_KINDS:
             SCENARIO_EFFECTS[s.kind](s, layout, occ, c, when(s))
     for i in fixes:
-        if i.kind == "schedule_change":
-            INTERVENTION_EFFECTS[i.kind](campus, i, layout, occ, c)
+        if i.kind in INTERVENTION_HOURS:
+            INTERVENTION_HOURS[i.kind](campus, i, layout, occ, c)
     c.setpoint[:] = np.where(c.on, campus.setpoints.occupied_c, campus.setpoints.unoccupied_c)
     c.oa[:] = np.where(c.on, layout.zone_oa[None, :], 0.0)
     for s in planted:
         if s.kind not in SCHEDULE_KINDS:
             SCENARIO_EFFECTS[s.kind](s, layout, occ, c, when(s))
     for i in fixes:
-        if i.kind != "schedule_change":
-            INTERVENTION_EFFECTS[i.kind](campus, i, layout, occ, c)
+        if i.kind in INTERVENTION_SETPOINTS:
+            INTERVENTION_SETPOINTS[i.kind](campus, i, layout, occ, c)
     return c
 
 
@@ -429,7 +454,7 @@ def controls(
 
 def _internal_gains(layout: Layout, occ: Occupancy, on: BoolArray) -> tuple[FloatArray, FloatArray]:
     """(lights, plug) electric power per zone, W; all of it ends up as sensible heat."""
-    occupied = occ.people > 0.5
+    occupied = occ.people > PRESENT
     light = layout.zone_lpd_w * np.where(occupied, LIGHT_OCCUPIED, np.where(on, LIGHT_ON_EMPTY, LIGHT_OFF))
     use = np.clip(occ.people / np.maximum(0.5 * layout.zone_capacity, 1.0), 0.0, 1.0)
     base = layout.zone_epd_base

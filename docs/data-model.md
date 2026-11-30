@@ -77,7 +77,7 @@ compact name of their Brick class (for example `HVAC_Zone`).
 |---|---|---|
 | `Course` | A taught course in the timetable | its weekly meetings are `SCHEDULED_IN` relationships |
 | `Event` | A calendar period that affects the site | `kind`: `academic_term`, `ramadan`, `eid`, `public_holiday`, `holiday`, `outdoor_work_ban` |
-| `OperatingSchedule` | The hours a building's equipment is meant to keep, by day type | `precedence` (how a date's day type is resolved), and start and end minutes per day type (`term`, `ramadan`, `saturday`, `break`, `closed`); a version introduced or retired by a schedule change also has `effective_from` or `effective_until` (DATE) |
+| `OperatingSchedule` | The hours a building's equipment is meant to keep, by day type | `precedence` (how a date's day type is resolved), and start and end minutes per day type (`term`, `ramadan`, `saturday`, `break`, `closed`); a version introduced or retired by a schedule change also has `effective_from` or `effective_until` (DATE); a schedule with a setback has `<day type>_setback_c`, the setpoint a zone nobody occupies all day is held at within that day type's hours |
 | `DayProfile` | One meter on one day | `day`, `dow`, `day_type`, `season`, `building`, `kwh` (the day's total), `peak_kwh`, `shape :: VECTOR<FLOAT32>(24)`: each hour's share of the day's total |
 
 `DayProfile` ids are `<meter id>:<YYYY-MM-DD>`, for example `LH-M-CHW:2025-03-10`.
@@ -164,10 +164,11 @@ are checked by `queries/checks/`.
 inclusive, and a missing bound is unbounded, so an edge with neither is in force on every
 date. At most one edge of a unit is in force on any date (`check_schedule_versions`), and the
 calendar fault rules judge each local date by that edge. A work order that changes a unit's
-hours closes its old edge on the eve of the change and opens one to a new `OperatingSchedule`
-node. On the campus, intervention I2 moves LH-AHU-1 and LH-AHU-2 from
+hours or setpoints closes its old edge on the eve of the change and opens one to a new
+`OperatingSchedule` node. On the campus, intervention I2 moves LH-AHU-1 and LH-AHU-2 from
 `QA-DOH-LH:SCHEDULE:teaching` (`until: 2026-01-03`) to
-`QA-DOH-LH:SCHEDULE:teaching_break_standby` (`from: 2026-01-04`).
+`QA-DOH-LH:SCHEDULE:teaching_break_setback` (`from: 2026-01-04`): the same hours, with
+`break_setback_c: 28.0`. I2's `param_change` says what the version changes (`setpoint`).
 
 ## Indexes
 

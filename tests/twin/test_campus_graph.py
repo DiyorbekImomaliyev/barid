@@ -202,7 +202,7 @@ def test_schedule_change_versions_the_units_edges(applied: relate.Connection) ->
         "MATCH (u:AHU)-[v:FOLLOWS_SCHEDULE]->(s:OperatingSchedule) WHERE u.id STARTS WITH 'LH-' "
         "RETURN u.id AS unit, s.id AS schedule, v.from AS first, v.until AS last ORDER BY unit, schedule"
     ).fetchall()
-    old, new = "QA-DOH-LH:SCHEDULE:teaching", "QA-DOH-LH:SCHEDULE:teaching_break_standby"
+    old, new = "QA-DOH-LH:SCHEDULE:teaching", "QA-DOH-LH:SCHEDULE:teaching_break_setback"
     assert [(r["unit"], r["schedule"], r["first"], r["last"]) for r in rows] == [
         ("LH-AHU-1", old, None, dt.date(2026, 1, 3)),
         ("LH-AHU-1", new, dt.date(2026, 1, 4), None),
@@ -212,12 +212,12 @@ def test_schedule_change_versions_the_units_edges(applied: relate.Connection) ->
     nodes = applied.execute(
         "MATCH (b:Building {id: 'QA-DOH-LH'})-[:HAS_OPERATING_SCHEDULE]->(s:OperatingSchedule) "
         "WHERE s.name STARTS WITH 'teaching' RETURN s.id AS id, s.effective_from AS first, "
-        "s.effective_until AS last, s.break_start_min AS brk "
+        "s.effective_until AS last, s.break_start_min AS brk, s.break_setback_c AS setback "
         "ORDER BY id"
     ).fetchall()
-    assert [(n["id"], n["first"], n["last"], n["brk"]) for n in nodes] == [
-        (old, None, dt.date(2026, 1, 3), [420]),
-        (new, dt.date(2026, 1, 4), None, []),
+    assert [(n["id"], n["first"], n["last"], n["brk"], n["setback"]) for n in nodes] == [
+        (old, None, dt.date(2026, 1, 3), [420], None),
+        (new, dt.date(2026, 1, 4), None, [420], 28.0),
     ]
     unversioned = _one(
         applied,
@@ -232,12 +232,18 @@ def test_schedule_change_is_applied_to_its_units_and_zones(
 ) -> None:
     (row,) = applied.execute(
         "MATCH (i:Intervention {id: 'I2'}) "
-        "RETURN i.kind AS kind, i.fixes AS fixes, i.param_schedule AS schedule, i.start AS start, "
+        "RETURN i.kind AS kind, i.fixes AS fixes, i.param_schedule AS schedule, i.param_change AS change, "
+        "i.start AS start, "
         "COLLECT { MATCH (i)-[:APPLIED_TO]->(a:AHU) RETURN a.id ORDER BY a.id } AS units, "
         "COLLECT { MATCH (i)-[:APPLIED_TO]->(z:Zone) RETURN z.id ORDER BY z.id } AS zones"
     ).fetchall()
     fix = campus.interventions[1]
-    assert (row["kind"], row["fixes"], row["schedule"]) == ("schedule_change", None, "teaching_break_standby")
+    assert (row["kind"], row["fixes"], row["schedule"], row["change"]) == (
+        "schedule_change",
+        None,
+        "teaching_break_setback",
+        "setpoint",
+    )
     assert row["start"] == dt.date(2026, 1, 4)
     assert row["units"] == ["LH-AHU-1", "LH-AHU-2"] and row["zones"] == sorted(fix.entities["zones"])
 

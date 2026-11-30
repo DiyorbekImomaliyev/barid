@@ -176,6 +176,32 @@ def test_i1_saves_chilled_water_against_the_fault_carrying_on(result: Simulation
     assert saved > 0.05 * alt.building_chw_w[after, b].sum()
 
 
+def test_i2_holds_empty_zones_at_the_setback_and_keeps_occupied_ones_comfortable(
+    result: SimulationResult,
+) -> None:
+    """On break days after I2 the AHUs keep their hours; only zones nobody uses that day set back."""
+    fix = result.campus.interventions[1]
+    alt = result.counterfactuals[fix.id]
+    layout, act = result.layout, result.actual
+    breaks = np.array([d.day_type == "break" and d.day >= fix.date for d in result.days])
+    hours = np.repeat(breaks, 24)
+    np.testing.assert_array_equal(act.controls.on, alt.controls.on)
+    on = act.controls.on
+    for zone in ("LH-L0-Z3", "LH-L1-Z6"):  # the lobbies have visitors on break days
+        z = layout.zone_index(zone)
+        assert (act.controls.setpoint[hours & on[:, z], z] == result.campus.setpoints.occupied_c).all()
+    for zone in ("LH-L0-Z1", "LH-L1-Z1"):  # an auditorium and a classroom zone, empty on break days
+        z = layout.zone_index(zone)
+        held = hours & on[:, z]
+        assert held.sum() > 0
+        assert (act.controls.setpoint[held, z] == result.campus.setpoints.unoccupied_c).all()
+        temp = act.zone_temp[:, z]
+        warm = held[1:] & held[:-1] & (temp[:-1] > result.campus.setpoints.unoccupied_c + 0.1)
+        assert warm.sum() > 0 and (temp[1:][warm] < temp[:-1][warm]).all()  # cooled, never floating
+    b = layout.building_ids.index(fix.building)
+    assert alt.building_chw_w[hours, b].sum() > act.building_chw_w[hours, b].sum()
+
+
 def test_plant_cop_falls_with_wet_bulb_and_part_load() -> None:
     wet = plant_cop(np.array([20.0, 28.0]), np.array([0.7, 0.7]))
     assert wet[0] > wet[1]

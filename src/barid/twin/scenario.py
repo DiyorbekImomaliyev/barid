@@ -13,7 +13,7 @@ from collections.abc import Iterator
 from functools import cached_property
 from importlib import resources
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -95,6 +95,9 @@ class Schedule(_Model):
     ramadan: tuple[Window, ...] = ()
     saturday: tuple[Window, ...] = ()
     closed: tuple[Window, ...] = ()
+    setback: tuple[DayType, ...] = ()
+    """Day types on which, within the windows, a zone nobody occupies that day is held at the
+    unoccupied setpoint rather than the occupied one (a setback, not an hours change)."""
 
     @field_validator("term", "break_", "ramadan", "saturday", "closed", mode="before")
     @classmethod
@@ -103,6 +106,14 @@ class Schedule(_Model):
 
     def windows(self, day_type: DayType) -> tuple[Window, ...]:
         return self.break_ if day_type == "break" else getattr(self, day_type)
+
+    @model_validator(mode="after")
+    def _setback_has_hours(self) -> Schedule:
+        idle = [t for t in self.setback if not self.windows(t)]
+        if idle:
+            msg = f"a setback needs hours to apply in; none on {', '.join(idle)}"
+            raise ValueError(msg)
+        return self
 
 
 class RoomSpec(_Model):
@@ -445,10 +456,22 @@ class CampusScenario(_Model):
         raise KeyError(msg)
 
     def _schedule_change_problems(self, item: Intervention) -> list[str]:
-        """A schedule change names a known schedule and lists exactly the zones its units serve."""
+        """A schedule change names known schedules, says truly what it changes (``change``:
+        hours, setpoint or both) and lists exactly the zones its units serve."""
         problems: list[str] = []
-        if item.params.get("schedule") not in self.schedules:
-            problems.append(f"{item.id}: unknown schedule {item.params.get('schedule')!r}")
+        new, old = (
+            self.schedules.get(str(item.params.get("schedule"))),
+            self.schedules.get(str(item.params.get("replaces"))),
+        )
+        if new is None or old is None:
+            problems.append(f"{item.id}: schedule and replaces must both name known schedules")
+        else:
+            hours = any(new.windows(t) != old.windows(t) for t in get_args(DayType))
+            setpoint = new.setback != old.setback
+            change = {(True, False): "hours", (False, True): "setpoint", (True, True): "hours_and_setpoint"}
+            expected = change.get((hours, setpoint))
+            if item.params.get("change") != expected:
+                problems.append(f"{item.id}: change must be {expected!r} for these schedules")
         units = item.entities.get("equipment", ())
         if set(item.entities.get("zones", ())) != _served_zones(self, units):
             problems.append(f"{item.id}: entities.zones must be exactly the zones {list(units)} serve")

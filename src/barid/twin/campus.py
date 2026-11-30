@@ -23,7 +23,9 @@ Conventions other stages rely on
       ``<day type>_end_min`` lists (minutes after local midnight, one entry per window, empty
       when off) for the day types ``term``, ``break``, ``ramadan``, ``saturday`` and ``closed``.
       A date takes the first day type of ``precedence`` that applies to it (see
-      :data:`DAY_TYPE_PRECEDENCE`), so a term Saturday in Ramadan keeps Saturday hours.
+      :data:`DAY_TYPE_PRECEDENCE`), so a term Saturday in Ramadan keeps Saturday hours. A
+      schedule with a setback also has ``<day type>_setback_c``: within that day type's hours,
+      a zone nobody occupies all day is held at this setpoint instead of the occupied one.
     * ``FOLLOWS_SCHEDULE`` is versioned: its ``from`` and ``until`` DATE properties (both
       inclusive, a missing bound unbounded) say when the unit keeps those hours, and at most one
       edge of a unit is in force on any date. A schedule-change intervention closes the old edge
@@ -671,6 +673,8 @@ def _schedule_row(campus: CampusScenario, building: str, name: str) -> Row:
         windows = table.windows(day_type)
         row[f"{day_type}_start_min"] = [w[0] for w in windows]
         row[f"{day_type}_end_min"] = [w[1] for w in windows]
+    for day_type in table.setback:
+        row[f"{day_type}_setback_c"] = campus.setpoints.unoccupied_c
     return row
 
 

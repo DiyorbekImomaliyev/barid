@@ -236,21 +236,21 @@
       ],
       "counterfactual": "I2 withheld: the campus carries on as before 2026-01-04",
       "savings": {
-        "chw_kwh_th": 120262.1,
-        "chw_pct_of_counterfactual": 11.53,
-        "building_elec_kwh": 5734.1,
-        "plant_elec_kwh": 29561.8,
-        "total_elec_kwh": 35295.9
+        "chw_kwh_th": 22499.7,
+        "chw_pct_of_counterfactual": 2.16,
+        "building_elec_kwh": 850.5,
+        "plant_elec_kwh": 5427.6,
+        "total_elec_kwh": 6278.2
       },
       "monthly_chw_savings_kwh_th": {
-        "2026-01": 113.9,
+        "2026-01": 107.2,
         "2026-02": 0.0,
         "2026-03": 0.0,
         "2026-04": 0.0,
-        "2026-05": 8167.5,
-        "2026-06": -133.6,
-        "2026-07": 25931.0,
-        "2026-08": 86183.2,
+        "2026-05": 2382.8,
+        "2026-06": -27.6,
+        "2026-07": 5201.5,
+        "2026-08": 14835.8,
         "2026-09": 0.0,
         "2026-10": 0.0
       }

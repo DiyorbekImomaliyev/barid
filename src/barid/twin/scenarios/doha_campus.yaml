@@ -87,14 +87,17 @@ schedules:
     break: [["07:00", "17:00"]]
     ramadan: [["09:00", "14:00"]]
     saturday: []
-  # Intervention I2 (from 2026-01-04): the teaching schedule without its break-day block. The
-  # AHUs that follow it stay off on break days and their zones float, as on weekends; the
-  # campus has no room bookings that could call them on.
-  teaching_break_standby:
+  # Intervention I2 (from 2026-01-04): the teaching schedule's hours, unchanged, with a
+  # setback on break days. Within those hours a zone nobody occupies all day (no class, no
+  # booking, no presence) is held at the unoccupied setpoint: cooled whenever it would rise
+  # above 28 degC, never left to float. A zone with people keeps the occupied setpoint.
+  # `setback` lists the day types it applies to; the value is setpoints.unoccupied_c.
+  teaching_break_setback:
     term: [["06:00", "20:30"]]
-    break: []
+    break: [["07:00", "15:00"]]
     ramadan: [["09:00", "14:00"]]
     saturday: []
+    setback: [break]
   always:
     term: [["00:00", "24:00"]]
     break: [["00:00", "24:00"]]
@@ -515,24 +518,25 @@ interventions:
 
   # The agent's break-day finding (finding 2 of the flagship and s1 sessions), approved as a
   # work order: it repairs no planted fault, but a weakness of the teaching schedule itself.
-  # The graph shows it as a schedule version: the two AHUs FOLLOWS_SCHEDULE teaching until
-  # 2026-01-03 and teaching_break_standby from 2026-01-04. The baseline is the year after I1.
+  # It changes a setpoint, not the hours. The graph shows it as a schedule version: the two
+  # AHUs FOLLOWS_SCHEDULE teaching until 2026-01-03 and teaching_break_setback, the same
+  # hours with a break-day setback, from 2026-01-04. The baseline is the year after I1.
   - id: I2
     kind: schedule_change
-    title: Break-day standby for the Lecture Hall AHUs
+    title: Break-day setback for unbooked Lecture Hall zones
     action: >
-      LH-AHU-1 and LH-AHU-2 no longer run the teaching schedule's flat 07:00-15:00 block on
-      break days: with no classes or bookings they stay off, as on weekends, and their zones
-      float. The two lobby zones, the Foyer (LH-L0-Z3) and the first-floor breakout
-      (LH-L1-Z6), keep a few visitors on break days and float with them. Term, Ramadan and
-      closed-day hours are unchanged.
+      On break days LH-AHU-1 and LH-AHU-2 keep the teaching schedule's 07:00-15:00 hours, but
+      a zone with no class, no booking and nobody in it that day is held at the 28 degC
+      unoccupied setpoint instead of 23.5 degC. Zones with people, such as the Foyer
+      (LH-L0-Z3) and the first-floor breakout (LH-L1-Z6), keep the occupied setpoint. Term,
+      Ramadan and closed-day hours and setpoints are unchanged.
     building: QA-DOH-LH
     date: 2026-01-04
     entities:
       equipment: [LH-AHU-1, LH-AHU-2]
       zones: [LH-L0-Z1, LH-L0-Z2, LH-L0-Z3, LH-L0-Z4, LH-L1-Z1, LH-L1-Z2, LH-L1-Z3, LH-L1-Z4, LH-L1-Z6]
       meters: [LH-M-CHW]
-    params: {schedule: teaching_break_standby, replaces: teaching}
+    params: {schedule: teaching_break_setback, replaces: teaching, change: setpoint}
     mv:
       baseline: [2025-01-12, 2026-01-03]
       reporting: [2026-01-04, 2026-10-31]

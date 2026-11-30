@@ -46,18 +46,18 @@ Counterfactual: S1 carries on to 2026-10-31. Savings on LH-M-CHW over the M&V re
 
 ## Intervention I2 (repairs no planted fault, from 2026-01-04)
 
-Counterfactual: I2 withheld: the campus carries on as before 2026-01-04. Savings on LH-M-CHW over the M&V reporting window 2026-01-04 .. 2026-10-31: 120,262 kWh_th (11.5 %) of chilled water and 35,296 kWh of electricity.
+Counterfactual: I2 withheld: the campus carries on as before 2026-01-04. Savings on LH-M-CHW over the M&V reporting window 2026-01-04 .. 2026-10-31: 22,500 kWh_th (2.2 %) of chilled water and 6,278 kWh of electricity.
 
 | month | chilled-water savings kWh_th |
 |---|---|
-| 2026-01 | 114 |
+| 2026-01 | 107 |
 | 2026-02 | 0 |
 | 2026-03 | 0 |
 | 2026-04 | 0 |
-| 2026-05 | 8,168 |
-| 2026-06 | -134 |
-| 2026-07 | 25,931 |
-| 2026-08 | 86,183 |
+| 2026-05 | 2,383 |
+| 2026-06 | -28 |
+| 2026-07 | 5,202 |
+| 2026-08 | 14,836 |
 | 2026-09 | 0 |
 | 2026-10 | 0 |
 

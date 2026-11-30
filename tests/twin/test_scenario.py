@@ -46,12 +46,29 @@ def test_intervention_follows_the_fault_it_fixes(campus: CampusScenario) -> None
     assert set(fix.entities["zones"]) == set(fault.entities["zones"])
 
 
-def test_schedule_change_names_a_schedule_and_every_zone_its_units_serve(campus: CampusScenario) -> None:
+def test_i2_is_a_break_day_setback_not_an_hours_change(campus: CampusScenario) -> None:
     fix = campus.interventions[1]
     assert (fix.kind, fix.fixes, fix.date) == ("schedule_change", None, dt.date(2026, 1, 4))
-    assert fix.text("schedule") in campus.schedules and fix.text("replaces") in campus.schedules
+    assert fix.text("change") == "setpoint"
+    new, old = campus.schedules[fix.text("schedule")], campus.schedules[fix.text("replaces")]
+    for day_type in ("term", "break", "ramadan", "saturday", "closed"):
+        assert new.windows(day_type) == old.windows(day_type), day_type
+    assert (new.setback, old.setback) == (("break",), ())
     assert fix.reporting == (dt.date(2026, 1, 4), dt.date(2026, 10, 31))
-    assert not campus.schedules[fix.text("schedule")].windows("break")
+
+
+def test_schedule_change_must_say_what_it_changes() -> None:
+    raw = _raw()
+    raw["interventions"][1]["params"]["change"] = "hours"
+    with pytest.raises(ValidationError, match="change must be 'setpoint'"):
+        CampusScenario.model_validate(raw)
+
+
+def test_a_setback_needs_hours_to_apply_in() -> None:
+    raw = _raw()
+    raw["schedules"]["teaching_break_setback"]["setback"] = ["saturday"]
+    with pytest.raises(ValidationError, match="none on saturday"):
+        CampusScenario.model_validate(raw)
 
 
 def test_schedule_change_missing_a_served_zone_is_rejected() -> None:
