@@ -63,6 +63,8 @@ def bdg2_quality_command(
 
 CAMPUS_SCENARIO = REPO_ROOT / "src" / "barid" / "twin" / "scenarios" / "doha_campus.yaml"
 CAMPUS_SERIES = REPO_ROOT / "stores" / "timeseries" / "qa-doh-campus"
+"""Series ``barid mv verify`` reads by default: the full campus to 2026-10-31, the only one
+whose reporting windows cover both I1 and I2, and the run :data:`CAMPUS_TRUTH` comes from."""
 CAMPUS_TRUTH = REPO_ROOT / "reports" / "twin" / "campus_ground_truth.json"
 
 

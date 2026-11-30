@@ -31,7 +31,10 @@ app = typer.Typer(
 console = Console()
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CAMPUS_STORE = REPO_ROOT / "stores" / "qa-doh-campus.rl"
+CAMPUS_STORE = REPO_ROOT / "stores" / "qa-doh-campus-2025.rl"
+"""The store ``barid fdd campus`` scores by default: the campus as of 2025-12-31. Every planted
+fault (S1-S5) falls in 2024-2025, so the full store's 2026 alarms would only be scored as
+false alarms against them; this is also the store the agent's recorded sessions judge."""
 CAMPUS_SCENARIO = REPO_ROOT / "src" / "barid" / "twin" / "scenarios" / "doha_campus.yaml"
 
 
@@ -140,7 +143,9 @@ def _shown(path: Path) -> str:
 @app.command()
 def campus(
     *,
-    store: Annotated[Path, typer.Option(help="The campus store (opened read-only).")] = CAMPUS_STORE,
+    store: Annotated[
+        Path, typer.Option(help="The campus store (opened read-only); by default the 2025 snapshot.")
+    ] = CAMPUS_STORE,
     series: Annotated[
         Path | None,
         typer.Option(help="Folder of long-form Parquet series [default: stores/timeseries/<store name>]."),

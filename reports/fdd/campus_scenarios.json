@@ -1,6 +1,6 @@
 {
   "dataset": {
-    "store": "stores/qa-doh-campus.rl",
+    "store": "stores/qa-doh-campus-2025.rl",
     "scenario_file": "src/barid/twin/scenarios/doha_campus.yaml",
     "simulated": true,
     "period": [

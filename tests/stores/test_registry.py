@@ -69,6 +69,36 @@ def test_campus_snapshot_is_the_same_build_cut_at_2025() -> None:
     )
 
 
+def test_all_builds_the_campus_snapshot_before_the_store_whose_ledger_reads_it() -> None:
+    assert STORES["qa-doh-campus"].after == ("qa-doh-campus-2025",)
+    order = registry.build_order(STORES)
+    assert sorted(order) == sorted(STORES)
+    assert order.index("qa-doh-campus-2025") < order.index("qa-doh-campus")
+    assert registry.build_order(["qa-doh-campus"]) == ["qa-doh-campus"]
+
+
+def test_build_order_rejects_a_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    for sid, other in (("a", "b"), ("b", "a")):
+        monkeypatch.setitem(
+            STORES, sid, StoreSpec(id=sid, title=sid, builder="x:y", licence="t", after=(other,))
+        )
+    with pytest.raises(ValueError, match="cycle"):
+        registry.build_order(["a", "b"])
+
+
+def test_build_all_follows_the_build_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    built: list[str] = []
+
+    def fake_build(sid: str) -> registry.BuildResult:
+        built.append(sid)
+        return registry.BuildResult(store_id=sid, bundle=Path(f"{sid}.rl"), bytes=1, counts={})
+
+    monkeypatch.setattr("barid.stores.cli.build", fake_build)
+    result = CliRunner().invoke(app, ["build", "--all"])
+    assert result.exit_code == 0, result.output
+    assert built == registry.build_order(STORES)
+
+
 def test_unknown_store_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(KeyError, match="unknown store"):
         build("nowhere", root=tmp_path)

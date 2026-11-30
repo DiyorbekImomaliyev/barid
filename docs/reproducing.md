@@ -68,10 +68,15 @@ uv run barid check-stores                     # every check on every bundle; exi
 
 A build writes a fresh `stores/work/<id>/`, runs the store's builder and post-build hooks,
 stamps the `Bundle` node and packages `stores/<id>.rl` with `relate clone`
-([ADR 0003](adr/0003-store-layout.md)). The campus build runs, in order: the simulation
-(writing `stores/timeseries/qa-doh-campus/` and the twin reports), the graph, intervention
-I1, the fault rules, M&V of I1 (writing `reports/mv/campus_I1.*`), and the agent ledger from
-the committed sessions that still replay.
+([ADR 0003](adr/0003-store-layout.md)). Two stores come from the campus. `qa-doh-campus`
+covers 2024-01-01 to 2026-10-31; `qa-doh-campus-2025` is the same simulation cut at
+2025-12-31, and `barid stores build --all` builds it first, since the full store's agent
+ledger replays sessions recorded against it. Each campus build runs, in order: the
+simulation (writing `stores/timeseries/<id>/`, and for the full store the twin reports), the
+graph, the interventions dated by its horizon (I1, and I2 in the full store), the fault
+rules, M&V of each intervention (writing `reports/mv/campus_I1.*` and `campus_I2.*`), and
+the agent ledger from the committed sessions that still replay. The snapshot writes its
+reports under `stores/work/` instead, since they repeat the full store's.
 
 The federation store records seed 0 of the federated experiment. Building it reuses the
 outcome cached by `barid federated run`, and otherwise runs the experiment, which takes about
@@ -81,8 +86,8 @@ an hour on a laptop.
 
 | Report | Command |
 |---|---|
-| `reports/twin/campus_ground_truth.*`, `campus_calibration.*`, `reports/mv/campus_I1.*` | `uv run barid stores build qa-doh-campus` |
-| `reports/fdd/campus_scenarios.*` | `uv run barid fdd campus` |
+| `reports/twin/campus_ground_truth.*`, `campus_calibration.*`, `reports/mv/campus_I1.*`, `campus_I2.*` | `uv run barid stores build qa-doh-campus` (`barid mv verify` reads `stores/timeseries/qa-doh-campus/` by default) |
+| `reports/fdd/campus_scenarios.*` | `uv run barid fdd campus` (scores `stores/qa-doh-campus-2025.rl` by default: every planted fault falls in 2024-2025) |
 | `reports/fdd/lbnl_eval.*` (and the `lbnl-ahu` store) | `uv run barid fdd evaluate` |
 | `reports/mv/bdg2_baseline_quality.*` | `uv run barid mv bdg2-quality` |
 | `reports/fl/*` (and the BDG2 and federation stores) | `uv run barid federated run` (5 seeds; `barid federated report` re-renders from the cache) |

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import importlib
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
@@ -37,6 +37,7 @@ __all__ = [
     "Builder",
     "StoreSpec",
     "build",
+    "build_order",
     "bundle_path",
     "repo_root",
 ]
@@ -89,6 +90,8 @@ class StoreSpec:
     params: Mapping[str, str] = field(default_factory=dict[str, str])
     """Free-form settings passed to the builder and hooks as :attr:`BuildContext.params`, so one
     builder can make several stores (the campus snapshot's ``horizon``)."""
+    after: tuple[str, ...] = field(default=())
+    """Stores a build of this one reads, so ``--all`` builds them first (see :func:`build_order`)."""
 
     def load_builder(self) -> Builder:
         return _load(self.builder)
@@ -124,6 +127,9 @@ STORES: dict[str, StoreSpec] = {
             licence=_CAMPUS_LICENCE,
             sources=_CAMPUS_SOURCES,
             post_build=_CAMPUS_HOOKS,
+            # The agent ledger hook replays the recorded sessions, which were recorded against
+            # the snapshot, so the snapshot must be built first.
+            after=("qa-doh-campus-2025",),
         ),
         StoreSpec(
             id="qa-doh-campus-2025",
@@ -179,6 +185,33 @@ class BuildResult:
     bundle: Path
     bytes: int
     counts: Mapping[str, int]
+
+
+def build_order(store_ids: Iterable[str]) -> list[str]:
+    """``store_ids`` with every store after the stores it names in ``after`` (by id otherwise).
+
+    Only the given stores are ordered; a dependency outside them is assumed to be built.
+    """
+    wanted = sorted(set(store_ids))
+    done: list[str] = []
+    visiting: set[str] = set()
+
+    def visit(store_id: str) -> None:
+        if store_id in done:
+            return
+        if store_id in visiting:
+            msg = f"stores depend on each other in a cycle through {store_id!r}"
+            raise ValueError(msg)
+        visiting.add(store_id)
+        for dependency in sorted(STORES[store_id].after):
+            if dependency in wanted:
+                visit(dependency)
+        visiting.discard(store_id)
+        done.append(store_id)
+
+    for store_id in wanted:
+        visit(store_id)
+    return done
 
 
 def bundle_path(root: Path, store_id: str) -> Path:

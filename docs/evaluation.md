@@ -7,8 +7,8 @@ summarises them. Data labelled *simulated* demonstrates a method and is not a me
 | Area | Data | Command | Report |
 |---|---|---|---|
 | Fault rules, labelled faults | LBNL SDAHU (simulated) | `barid fdd evaluate` | [reports/fdd/lbnl_eval.md](../reports/fdd/lbnl_eval.md) |
-| Fault rules, planted faults | QA-DOH campus (simulated) | `barid fdd campus` | [reports/fdd/campus_scenarios.md](../reports/fdd/campus_scenarios.md) |
-| M&V of intervention I1 | QA-DOH campus (simulated) | `barid stores build qa-doh-campus` (runs `barid mv verify`) | [reports/mv/campus_I1.md](../reports/mv/campus_I1.md) |
+| Fault rules, planted faults | QA-DOH campus to 2025-12-31 (simulated) | `barid fdd campus` | [reports/fdd/campus_scenarios.md](../reports/fdd/campus_scenarios.md) |
+| M&V of interventions I1 and I2 | QA-DOH campus to 2026-10-31 (simulated) | `barid stores build qa-doh-campus` (runs `barid mv verify`) | [campus_I1.md](../reports/mv/campus_I1.md), [campus_I2.md](../reports/mv/campus_I2.md) |
 | Baseline quality | BDG2 v1.0 (metered, US) | `barid mv bdg2-quality` | [reports/mv/bdg2_baseline_quality.md](../reports/mv/bdg2_baseline_quality.md) |
 | Federated forecasting | BDG2 v1.0 (metered, US) | `barid federated run` | [reports/fl/results.md](../reports/fl/results.md) |
 | Campus ground truth and calibration | QA-DOH campus (simulated) | `barid stores build qa-doh-campus` | [campus_ground_truth.md](../reports/twin/campus_ground_truth.md), [campus_calibration.md](../reports/twin/campus_calibration.md) |
