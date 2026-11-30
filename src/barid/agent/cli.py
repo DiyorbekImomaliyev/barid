@@ -205,14 +205,22 @@ def approve_command(
     by: Annotated[str, typer.Option(help="Who approves (a role, not a personal name).")] = "facility-manager",
     applied_on: Annotated[str | None, typer.Option(help="Date the work was applied, YYYY-MM-DD.")] = None,
     work_order: Annotated[str | None, typer.Option(help="Id the work is verified under, e.g. I1.")] = None,
+    action: Annotated[
+        str | None,
+        typer.Option(help="What a new work order carries out; needed when the finding has no estimate."),
+    ] = None,
 ) -> None:
-    """Record a person's approval of a judgment's recommendation."""
+    """Record a person's approval of a judgment's recommendation.
+
+    Any judgment can be approved. One with no saving estimate needs --work-order, and --action
+    too when that work order is new.
+    """
 
     db = _harness(store, write=True)
     try:
         day = None if applied_on is None else dt.date.fromisoformat(applied_on)
-        target = approve(db, judgment, by=by, applied_on=day, work_order=work_order)
-    except LookupError as exc:
+        target = approve(db, judgment, by=by, applied_on=day, work_order=work_order, action=action)
+    except (LookupError, ValueError) as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1) from exc
     finally:

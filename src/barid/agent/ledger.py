@@ -10,10 +10,11 @@ After a session the harness (never the agent) writes, for each finding of the Di
 A finding proposes an Intervention only when it carries a Barid saving estimate
 (:mod:`barid.agent.scope`): the model asked ``estimate_saving`` to size a fix for the faults
 the finding cites, and the estimate covers them, as a number, as not quantified or as not
-estimable. That is the measure the facility manager can approve. A finding that only
-reports, monitors or advises cites no estimate, or repeats an estimate an earlier finding
-carries, and stays a Judgment with no proposal. The rule reads recorded facts, never the
-wording of the recommendation. A judgment states how its estimate reads (``saving_status``
+estimable. That is a measure Barid sized. A finding that only reports, monitors or advises
+cites no estimate, or repeats an estimate an earlier finding carries, and stays a Judgment
+with no proposal. The rule reads recorded facts, never the wording of the recommendation,
+so it decides what Barid proposes, not what a person may act on (below). A judgment states
+how its estimate reads (``saving_status``
 and ``saving_note``) and holds kWh only where the estimate is quantified for it, so one
 estimate is never stored as two savings.
 
@@ -21,7 +22,10 @@ A judgment is ``as_of`` the last day of the store the session was recorded again
 "today" was for the agent, distinct from ``created_at``, when the recording was made.
 
 A person then approves a recommendation (``barid agent approve``), optionally under the work
-order it was carried out as, and M&V records the Outcome of that work order. ``barid agent
+order it was carried out as, and M&V records the Outcome of that work order. Whether a
+finding is work to do is the person's decision, so any judgment can be approved: one with
+no proposal is approved under the work order the person names, an existing one or a new one
+whose action they state, and M&V grades it like any other. ``barid agent
 grade`` copies the Outcome's verdict onto each judgment that recommended it. A store build
 applies the committed approvals (:mod:`barid.agent.approvals`) with the times they state, so
 a rebuilt store is the same store. The grade is
@@ -210,6 +214,7 @@ def approve(
     by: str,
     applied_on: dt.date | None = None,
     work_order: str | None = None,
+    action: str | None = None,
     at: dt.datetime | None = None,
 ) -> str:
     """Record a person's approval of ``judgment``'s recommendation; returns the intervention id.
@@ -218,20 +223,38 @@ def approve(
     Intervention with that id already exists, the judgment is linked to it and the proposal
     is folded into it; otherwise the proposal is renamed. The proposal's id is kept as
     ``proposal`` either way. ``at`` is when it was approved (default: now).
+
+    A judgment with no proposal needs a ``work_order``, since nothing is there to approve as
+    it stands. It is linked to that work order if the store has it. Otherwise the approval
+    opens it, carrying out ``action`` on the equipment, spaces and schedules the judgment is
+    about; the person states the action, because such a finding may offer several.
     """
     rows = db.execute(
-        f"MATCH (j:{Label.JUDGMENT} {{id: $j}})-[:{Rel.RECOMMENDS}]->(i:{Label.INTERVENTION}) "
+        f"MATCH (j:{Label.JUDGMENT} {{id: $j}}) "
+        f"OPTIONAL MATCH (j)-[:{Rel.RECOMMENDS}]->(i:{Label.INTERVENTION}) "
         "RETURN i.id AS id LIMIT 1",
         {"j": judgment},
     ).fetchall()
     if not rows:
-        msg = f"judgment {judgment!r} not found, or it recommends nothing"
+        msg = f"judgment {judgment!r} not found"
         raise LookupError(msg)
-    proposal = str(rows[0]["id"])
+    proposal = None if rows[0]["id"] is None else str(rows[0]["id"])
     target = work_order or proposal
+    if target is None:
+        msg = f"judgment {judgment!r} proposes no sized measure; name the work order it is carried out as"
+        raise ValueError(msg)
+    opens = proposal is None and not _exists(db, target)
+    if opens and not (action and action.strip()):
+        msg = f"work order {target!r} is new; state the action it carries out"
+        raise ValueError(msg)
     now = _when(at)
     with transaction(db):
-        if target != proposal:
+        if proposal is None:
+            db.execute(
+                _OPEN if opens else _LINK,
+                {"j": judgment, "w": target, "action": action, "kinds": _TARGETS},
+            ).consume()
+        elif target != proposal:
             _adopt(db, judgment, proposal, target)
         db.execute(
             f"MATCH (i:{Label.INTERVENTION} {{id: $id}}) "
@@ -255,11 +278,33 @@ def approve(
     return target
 
 
-def _adopt(db: relate.Connection, judgment: str, proposal: str, target: str) -> None:
-    exists = db.execute(
-        f"MATCH (w:{Label.INTERVENTION} {{id: $id}}) RETURN count(w) AS n LIMIT 1", {"id": target}
+_LINK = (
+    f"MATCH (j:{Label.JUDGMENT} {{id: $j}}), (w:{Label.INTERVENTION} {{id: $w}}) "
+    f"MERGE (j)-[:{Rel.RECOMMENDS}]->(w)"
+)
+"""A judgment with no proposal, approved as a work order the store already has."""
+_OPEN = (
+    f"MATCH (j:{Label.JUDGMENT} {{id: $j}}) "
+    f"MERGE (w:{Label.INTERVENTION} {{id: $w}}) "
+    "ON CREATE SET w.status = 'proposed', w.action = $action, w.proposed_by = $j "
+    f"MERGE (j)-[:{Rel.RECOMMENDS}]->(w) "
+    "WITH j, w "
+    f"MATCH (j)-[:{Rel.ABOUT}]->(x) "
+    "WHERE any(label IN labels(x) WHERE label IN $kinds) "
+    f"MERGE (w)-[:{Rel.APPLIED_TO}]->(x)"
+)
+"""A judgment with no proposal, approved as a new work order: applied to what it is about."""
+
+
+def _exists(db: relate.Connection, intervention: str) -> bool:
+    rows = db.execute(
+        f"MATCH (w:{Label.INTERVENTION} {{id: $id}}) RETURN count(w) AS n LIMIT 1", {"id": intervention}
     ).fetchall()
-    if int(exists[0]["n"]):
+    return bool(int(rows[0]["n"]))
+
+
+def _adopt(db: relate.Connection, judgment: str, proposal: str, target: str) -> None:
+    if _exists(db, target):
         db.execute(
             f"MATCH (j:{Label.JUDGMENT} {{id: $j}}), (w:{Label.INTERVENTION} {{id: $w}}) "
             f"MERGE (j)-[:{Rel.RECOMMENDS}]->(w) "

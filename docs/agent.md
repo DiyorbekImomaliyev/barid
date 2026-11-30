@@ -125,7 +125,10 @@ The ledger closes the loop:
 
 1. **Approve.** `barid agent approve <judgment> --store <dir> --work-order I1` records that a
    person (a role, such as `facility-manager`, never a name) approved the recommendation,
-   optionally under the work order it was carried out as.
+   optionally under the work order it was carried out as. Any finding can be approved, since
+   what is worth doing is the person's decision. A finding with no saving estimate has no
+   proposal, so its approval names the work order, and states the `--action` when that work
+   order is new. M&V alone then grades it.
 2. **Verify.** M&V records the Outcome of that work order (`barid mv verify`).
 3. **Grade.** `barid agent grade --store <dir>` copies each Outcome's verdict onto the
    judgments that recommended it. The grade is M&V's verdict as recorded; the ledger never

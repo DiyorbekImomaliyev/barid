@@ -23,7 +23,6 @@ from barid.agent.guard import READ_CYPHER
 from barid.agent.ledger import approve, clear_agent_ledger, grade, judgment_id, write_judgments
 from barid.agent.render import render_trail
 from barid.agent.savings import SavingEstimate
-from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord, ToolCall, Usage, load_session
 from barid.agent.settings import APPROVALS, SESSIONS
 from barid.catalog import Catalog
@@ -198,8 +197,60 @@ def test_only_a_finding_that_carries_an_estimate_proposes_a_measure(ledger_db: r
     assert "estimated_kwh" not in again and "finding 1" in again["saving_note"]
     plain = _one(ledger_db, "MATCH (j:Judgment {id: $id}) RETURN properties(j) AS p", {"id": advice})["p"]
     assert "saving_status" not in plain and "estimate_id" not in plain
-    with pytest.raises(LookupError, match="recommends nothing"):
+    with pytest.raises(ValueError, match="proposes no sized measure; name the work order"):
         approve(ledger_db, advice, by="fm")
+
+
+def test_a_finding_without_an_estimate_is_approved_under_an_existing_work_order(
+    ledger_db: relate.Connection, catalog: Catalog
+) -> None:
+    """The person decides it is work to do; M&V alone grades it, and it counts as not quantified."""
+    _, advice, _ = write_judgments(ledger_db, _record())
+    assert approve(ledger_db, advice, by="facility-manager", work_order="I1") == "I1"
+    grade(ledger_db)
+    trace = _one(ledger_db, catalog.get("agent_judgment_trace").statement, {"judgment": advice})
+    judgment, work = trace["judgment"], trace["intervention"]
+    assert (judgment["status"], judgment["approved_by"]) == ("verified", "facility-manager")
+    assert judgment["saving_status"] is None and judgment["estimated_kwh"] is None
+    assert judgment["measured_kwh"] == 174561.0
+    assert (work["id"], work["action"], work["proposal"]) == ("I1", "standby", None)
+    accuracy = _one(ledger_db, catalog.get("agent_ledger_accuracy").statement, {"model": None})
+    assert (accuracy["approved"], accuracy["graded"]) == (1, 1)
+    assert (accuracy["quantified"], accuracy["not_quantified"]) == (0, 1)
+
+
+def test_a_finding_without_an_estimate_opens_a_new_work_order_with_the_action_the_person_states(
+    ledger_db: relate.Connection,
+) -> None:
+    _, advice, _ = write_judgments(ledger_db, _record())
+    for blank in (None, "  "):
+        with pytest.raises(ValueError, match="work order 'WO-9' is new; state the action"):
+            approve(ledger_db, advice, by="fm", work_order="WO-9", action=blank)
+    assert _one(ledger_db, "MATCH (i:Intervention) RETURN count(i) AS n")["n"] == 2  # I1 and the proposal
+    day = dt.date(2025, 2, 1)
+    assert (
+        approve(ledger_db, advice, by="fm", work_order="WO-9", action="Rebalance A1.", applied_on=day)
+        == "WO-9"
+    )
+    row = _one(
+        ledger_db,
+        "MATCH (:Judgment {id: $id})-[:RECOMMENDS]->(i:Intervention) "
+        "RETURN i.id AS id, i.status AS s, i.action AS a, i.proposed_by AS j, toString(i.applied_on) AS d, "
+        "COLLECT { MATCH (i)-[:APPLIED_TO]->(x) RETURN x.id ORDER BY x.id } AS on",
+        {"id": advice},
+    )
+    assert row == {
+        "id": "WO-9",
+        "s": "approved",
+        "a": "Rebalance A1.",
+        "j": advice,
+        "d": "2025-02-01",
+        "on": ["A1"],
+    }
+    assert approve(ledger_db, advice, by="someone-else") == "WO-9"  # approving again changes nothing
+    assert _one(ledger_db, "MATCH (i:Intervention {id: 'WO-9'}) RETURN i.approved_by AS by")["by"] == "fm"
+    assert clear_agent_ledger(ledger_db) == 3
+    assert _one(ledger_db, "MATCH (i:Intervention) RETURN collect(i.id) AS ids")["ids"] == ["I1"]
 
 
 def test_approving_under_an_existing_work_order_folds_the_proposal_into_it(
@@ -412,7 +463,6 @@ def test_an_approval_waits_for_its_session_and_its_date(ledger_db: relate.Connec
     [
         ({"claim": "0" * 12}, "re-key the approval"),
         ({"finding": 4}, "the session has 3 findings"),
-        ({"finding": 2, "claim": claim_digest("A1 serves it.")}, "proposes no measure"),
         ({"work_order": "I9"}, "work order I9 is not in the store"),
         ({"approved_at": "2024-12-31T10:00:00+03:00"}, "approved before the judgment's date 2025-01-01"),
     ],
@@ -423,6 +473,29 @@ def test_an_approval_that_does_not_match_fails_loudly(
     write_judgments(ledger_db, _record())
     with pytest.raises(ApprovalError, match=match):
         apply_approvals(ledger_db, _approvals(**change), {"s1": _record()}, horizon=dt.date(2025, 12, 31))
+
+
+def test_the_approvals_file_can_approve_a_finding_without_an_estimate(ledger_db: relate.Connection) -> None:
+    _, advice, _ = write_judgments(ledger_db, _record())
+    plan = _approvals(finding=2, claim=claim_digest("A1 serves it."))
+    counts = apply_approvals(ledger_db, plan, {"s1": _record()}, horizon=dt.date(2025, 12, 31))
+    assert counts == {"agent_approvals": 1, "agent_approvals_pending": 0, "agent_graded": 1}
+    row = _one(
+        ledger_db,
+        "MATCH (j:Judgment {id: $id})-[:RECOMMENDS]->(i:Intervention) "
+        "RETURN i.id AS work, j.status AS s, j.outcome_verdict AS v",
+        {"id": advice},
+    )
+    assert row == {"work": "I1", "s": "verified", "v": "verified_not_g14_compliant"}
+
+
+def test_a_finding_that_recommends_no_action_cannot_be_approved() -> None:
+    record = _record()
+    silent = record.diagnosis.findings[1].model_copy(update={"recommended_action": " "})
+    record.diagnosis.findings[1] = silent
+    plan = _approvals(finding=2, claim=claim_digest(silent.claim))
+    with pytest.raises(ApprovalError, match="recommends no action to approve"):
+        judgment_for(plan.approvals[0], record)
 
 
 def test_the_approvals_file_is_ordered_in_time(tmp_path: Path) -> None:
@@ -437,15 +510,14 @@ def test_the_approvals_file_is_ordered_in_time(tmp_path: Path) -> None:
         load_approvals(path)
 
 
-def test_the_committed_approval_keys_a_recorded_measure() -> None:
+def test_the_committed_approval_keys_a_recorded_finding_with_an_action() -> None:
     approvals = load_approvals(APPROVALS)
     for approval in approvals.approvals:
         record = load_session(SESSIONS / f"{approval.session}.json")
         jid = judgment_for(approval, record)
-        index = approval.finding - 1
-        assert jid == judgment_id(record.id, index, record.diagnosis.findings[index].claim)
-        view = saving_views(record.diagnosis.findings)[index]
-        assert view is not None and view.carried
+        finding = record.diagnosis.findings[approval.finding - 1]
+        assert jid == judgment_id(record.id, approval.finding - 1, finding.claim)
+        assert finding.recommended_action.strip()
 
 
 @pytest.mark.xfail(

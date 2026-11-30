@@ -7,6 +7,10 @@ ways: the session, its number in the diagnosis (1-based, as the report shows it)
 digest of its claim. A finding that moved or changed its wording, as a new recording of the
 session would, fails the build loudly rather than lending the approval to another claim.
 
+Any finding that recommends an action can be approved, with or without a saving estimate:
+what is worth doing is the person's decision. A finding Barid could not size is graded by
+its work order's M&V Outcome alone, and counts as not quantified in the ledger's accuracy.
+
 An approval has happened in a store only when its work was applied within the store's
 horizon (:mod:`barid.agent.horizon`). The end-2025 snapshot therefore carries the judgment as
 proposed, and the campus through 2026-10-31 carries it approved under its work order and
@@ -25,7 +29,6 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from barid.agent.digest import digest
 from barid.agent.ledger import approve, grade, judgment_id
-from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord
 from barid.schema import Label
 
@@ -115,9 +118,8 @@ def judgment_for(approval: Approval, record: SessionRecord) -> str:
             f"(`barid agent findings {record.id}` lists the digests)"
         )
         raise ApprovalError(msg)
-    view = saving_views(findings)[index]
-    if view is None or not view.carried:
-        msg = f"{where}: the finding proposes no measure to approve"
+    if not finding.recommended_action.strip():
+        msg = f"{where}: the finding recommends no action to approve"
         raise ApprovalError(msg)
     if record.as_of is not None and approval.approved_at.date() < dt.date.fromisoformat(record.as_of):
         msg = f"{where}: approved before the judgment's date {record.as_of}"

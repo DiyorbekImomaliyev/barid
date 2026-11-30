@@ -15,13 +15,13 @@ import relate
 from typer.testing import CliRunner
 
 from barid.agent import build, cli, runner
-from barid.agent.approvals import claim_digest, load_approvals
+from barid.agent.approvals import claim_digest, judgment_for, load_approvals
 from barid.agent.guard import ESTIMATE_SAVING, GET_SCHEMA, LIST_QUERIES, READ_CYPHER
 from barid.agent.ledger import judgment_id
 from barid.agent.mcp import McpExecutor
 from barid.agent.runner import run_session
 from barid.agent.session import SessionRecord, load_session, save_session
-from barid.agent.settings import APPROVALS, SESSIONS, AgentSettings
+from barid.agent.settings import APPROVALS, CAMPUS_BUNDLE, SESSIONS, SNAPSHOT, AgentSettings
 from barid.catalog import Catalog
 from barid.store import clone, open_store
 from barid.stores.registry import STORES, BuildContext, stamp_bundle
@@ -113,7 +113,8 @@ def test_ledger_commands_on_a_folder_store(tmp_path: Path, ledger_graph: str, ca
     db.execute(ledger_graph).consume()
     db.execute(
         "CREATE (:Judgment {id: 'J-1', model: 'claude-opus-5-5', claim: 'c', status: 'proposed'})"
-        "-[:RECOMMENDS]->(:Intervention {id: 'INT-1', action: 'a', status: 'proposed'})"
+        "-[:RECOMMENDS]->(:Intervention {id: 'INT-1', action: 'a', status: 'proposed'}), "
+        "(:Judgment {id: 'J-2', model: 'claude-opus-5-5', claim: 'no estimate', status: 'proposed'})"
     ).consume()
     db.close()
     assert "no judgment recommends" in invoke(cli.app, ["grade", "--store", str(store)]).output
@@ -129,7 +130,14 @@ def test_ledger_commands_on_a_folder_store(tmp_path: Path, ledger_graph: str, ca
     assert trace.exit_code == 0 and '"verdict": "verified_not_g14_compliant"' in trace.output
     assert invoke(cli.app, ["ledger", "--store", str(store), "--judgment", "J-0"]).exit_code == 1
     assert invoke(cli.app, ["approve", "J-0", "--store", str(store)]).exit_code == 1
-    assert invoke(cli.app, ["grade", "--store", "stores/qa-doh-campus.rl"]).exit_code != 0
+    unsized = ["approve", "J-2", "--store", str(store)]
+    bare = invoke(cli.app, unsized)
+    assert bare.exit_code == 1 and "name the work order" in bare.output
+    new = invoke(cli.app, [*unsized, "--work-order", "WO-2"])
+    assert new.exit_code == 1 and "state the action" in new.output
+    stated = invoke(cli.app, [*unsized, "--work-order", "WO-2", "--action", "Rebalance the unit."])
+    assert stated.exit_code == 0 and "intervention WO-2" in stated.output
+    assert invoke(cli.app, ["grade", "--store", "stores/qa-doh-campus-2025.rl"]).exit_code != 0
 
 
 async def _over_mcp(
@@ -166,7 +174,7 @@ def _model(scripted: Callable[..., Any], fault: str, *, schema: bool = False) ->
                 {
                     "claim": "LH-L1-Z3 is cooled with no classes.",
                     "fault_ids": [fault],
-                    "entity_ids": ["LH-L1-Z3", "LH-AHU-2", *(["qa-doh-campus"] if schema else [])],
+                    "entity_ids": ["LH-L1-Z3", "LH-AHU-2", *(["qa-doh-campus-2025"] if schema else [])],
                     "evidence": [{"query_id": "agent_fault_detail", "params": {"fault": fault}}],
                     "recommended_action": "Standby.",
                     "estimate_id": model.estimates[0]["estimate_id"],
@@ -257,7 +265,7 @@ def test_a_session_recorded_on_the_stamped_bundle_verifies_on_the_unstamped_work
 ) -> None:
     """The registry stamps the Bundle node after the ledger hook, so the hook sees a store without it."""
     stamped = clone(bundle, tmp_path / "stamped")
-    stamp_bundle(stamped, STORES["qa-doh-campus"])
+    stamp_bundle(stamped, STORES["qa-doh-campus-2025"])
     work = clone(bundle, tmp_path / "work")
     db = open_store(work)
     db.execute("MATCH (b:Bundle) DETACH DELETE b").consume()
@@ -388,6 +396,32 @@ def test_replay_eval_and_the_ledger_loop_through_relate_serve(
 def test_committed_sessions_replay_against_the_committed_bundle(session: Path) -> None:
     result = invoke(cli.app, ["replay", str(session)])
     assert result.exit_code == 0, result.output
+
+
+def test_the_committed_campus_carries_each_approval_graded_and_the_snapshot_its_proposal(
+    catalog: Catalog,
+) -> None:
+    approvals = load_approvals(APPROVALS)
+    for approval in approvals.approvals:
+        record = load_session(SESSIONS / f"{approval.session}.json")
+        jid = judgment_for(approval, record)
+        stores = {}
+        for store in (SNAPSHOT, CAMPUS_BUNDLE):
+            db = relate.connect(str(store), read_only=True)
+            try:
+                rows = db.execute(catalog.get("agent_judgment_trace").statement, {"judgment": jid}).fetchall()
+                assert rows, f"{store.name} lacks {jid}"
+                stores[store] = dict(rows[0])
+            finally:
+                db.close()
+        before, after = stores[SNAPSHOT], stores[CAMPUS_BUNDLE]
+        assert before["judgment"]["status"] == "proposed" and before["judgment"]["as_of"] == record.as_of
+        assert after["judgment"]["as_of"] == record.as_of
+        assert after["judgment"]["approved_at"] == approval.approved_at.isoformat()
+        assert after["judgment"]["graded_at"] == approvals.graded_at.isoformat()
+        assert after["intervention"]["id"] == approval.work_order
+        assert after["intervention"]["applied_on"] == approval.applied_on.isoformat()
+        assert after["judgment"]["outcome_verdict"] == after["outcome"]["verdict"] is not None
 
 
 @pytest.mark.cli
