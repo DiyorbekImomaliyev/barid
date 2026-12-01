@@ -1,0 +1,574 @@
+{
+  "data": "simulated: fictional twins driven by real ERA5 weather for Doha",
+  "calendar": {
+    "start": "2025-01-01",
+    "end": "2025-12-31"
+  },
+  "weather_years": [
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "pairs": [
+    [
+      2016,
+      2017
+    ],
+    [
+      2017,
+      2018
+    ],
+    [
+      2018,
+      2019
+    ],
+    [
+      2019,
+      2020
+    ],
+    [
+      2020,
+      2021
+    ],
+    [
+      2021,
+      2022
+    ],
+    [
+      2022,
+      2023
+    ],
+    [
+      2023,
+      2024
+    ],
+    [
+      2024,
+      2025
+    ]
+  ],
+  "true_saving_kwh_th": 0.0,
+  "barid_version": "0.1.0",
+  "twins": {
+    "campus": {
+      "scenario": "qa-doh-campus",
+      "scenario_version": 1,
+      "seed": 20241,
+      "meters": {
+        "building": 4,
+        "air_unit": 7
+      }
+    },
+    "hotel": {
+      "scenario": "qa-doh-hotel",
+      "scenario_version": 1,
+      "seed": 20263,
+      "meters": {
+        "building": 1,
+        "air_unit": 7,
+        "riser": 2
+      }
+    }
+  },
+  "units": 189,
+  "weather": {
+    "source": "ERA5 hourly reanalysis via Open-Meteo, datasets D005 and D008",
+    "attribution": [
+      "Weather data by Open-Meteo.com (CC BY 4.0)",
+      "Contains modified Copernicus Climate Change Service information"
+    ],
+    "leap_day": "29 February of a leap weather year is left out: the calendar has none",
+    "annual_means": {
+      "2016": {
+        "t_out_c": 27.77,
+        "t_dew_c": 17.47
+      },
+      "2017": {
+        "t_out_c": 28.27,
+        "t_dew_c": 17.92
+      },
+      "2018": {
+        "t_out_c": 28.57,
+        "t_dew_c": 17.77
+      },
+      "2019": {
+        "t_out_c": 28.28,
+        "t_dew_c": 17.72
+      },
+      "2020": {
+        "t_out_c": 28.2,
+        "t_dew_c": 17.76
+      },
+      "2021": {
+        "t_out_c": 28.68,
+        "t_dew_c": 17.87
+      },
+      "2022": {
+        "t_out_c": 28.43,
+        "t_dew_c": 17.69
+      },
+      "2023": {
+        "t_out_c": 28.58,
+        "t_dew_c": 18.19
+      },
+      "2024": {
+        "t_out_c": 28.51,
+        "t_dew_c": 18.16
+      },
+      "2025": {
+        "t_out_c": 28.1,
+        "t_dew_c": 16.91
+      }
+    }
+  },
+  "building_cooling_mwh_th": {
+    "campus": {
+      "2016": 4815.7,
+      "2017": 5084.0,
+      "2018": 5141.6,
+      "2019": 5062.3,
+      "2020": 4972.2,
+      "2021": 5162.6,
+      "2022": 5122.0,
+      "2023": 5132.7,
+      "2024": 5182.7,
+      "2025": 4791.8
+    },
+    "hotel": {
+      "2016": 10131.8,
+      "2017": 10532.2,
+      "2018": 10556.1,
+      "2019": 10428.6,
+      "2020": 10368.8,
+      "2021": 10646.5,
+      "2022": 10541.9,
+      "2023": 10582.6,
+      "2024": 10582.2,
+      "2025": 10129.2
+    }
+  },
+  "change_by_role": {
+    "campus building": {
+      "units": 36,
+      "mean_pct": 0.05,
+      "sd_pct": 3.5,
+      "min_pct": -9.99,
+      "max_pct": 6.76,
+      "median_abs_pct": 1.42
+    },
+    "campus air_unit": {
+      "units": 63,
+      "mean_pct": 0.05,
+      "sd_pct": 3.86,
+      "min_pct": -11.43,
+      "max_pct": 7.39,
+      "median_abs_pct": 1.63
+    },
+    "hotel building": {
+      "units": 9,
+      "mean_pct": 0.02,
+      "sd_pct": 2.35,
+      "min_pct": -4.28,
+      "max_pct": 3.95,
+      "median_abs_pct": 0.98
+    },
+    "hotel air_unit": {
+      "units": 63,
+      "mean_pct": -0.03,
+      "sd_pct": 4.18,
+      "min_pct": -11.76,
+      "max_pct": 12.02,
+      "median_abs_pct": 1.56
+    },
+    "hotel riser": {
+      "units": 18,
+      "mean_pct": 0.17,
+      "sd_pct": 2.85,
+      "min_pct": -4.22,
+      "max_pct": 5.34,
+      "median_abs_pct": 1.74
+    }
+  },
+  "change_by_meter": [
+    {
+      "meter": "ADM-M-CHW",
+      "twin": "campus",
+      "role": "building",
+      "building": "QA-DOH-ADM",
+      "annual_mwh_th": 405.7,
+      "units": 9,
+      "mean_pct": 0.19,
+      "sd_pct": 2.56,
+      "min_pct": -3.73,
+      "max_pct": 4.06,
+      "median_abs_pct": 1.13
+    },
+    {
+      "meter": "ENG-M-CHW",
+      "twin": "campus",
+      "role": "building",
+      "building": "QA-DOH-ENG",
+      "annual_mwh_th": 1660.8,
+      "units": 9,
+      "mean_pct": -0.12,
+      "sd_pct": 4.64,
+      "min_pct": -9.99,
+      "max_pct": 6.76,
+      "median_abs_pct": 1.5
+    },
+    {
+      "meter": "LH-M-CHW",
+      "twin": "campus",
+      "role": "building",
+      "building": "QA-DOH-LH",
+      "annual_mwh_th": 1269.8,
+      "units": 9,
+      "mean_pct": 0.03,
+      "sd_pct": 4.14,
+      "min_pct": -8.28,
+      "max_pct": 6.44,
+      "median_abs_pct": 1.73
+    },
+    {
+      "meter": "LIB-M-CHW",
+      "twin": "campus",
+      "role": "building",
+      "building": "QA-DOH-LIB",
+      "annual_mwh_th": 1710.4,
+      "units": 9,
+      "mean_pct": 0.08,
+      "sd_pct": 2.87,
+      "min_pct": -5.48,
+      "max_pct": 4.17,
+      "median_abs_pct": 1.27
+    },
+    {
+      "meter": "ADM-AHU-1-M-CHW",
+      "twin": "campus",
+      "role": "air_unit",
+      "building": "QA-DOH-ADM",
+      "annual_mwh_th": 170.6,
+      "units": 9,
+      "mean_pct": 0.21,
+      "sd_pct": 2.88,
+      "min_pct": -4.26,
+      "max_pct": 4.55,
+      "median_abs_pct": 1.24
+    },
+    {
+      "meter": "ENG-AHU-1-M-CHW",
+      "twin": "campus",
+      "role": "air_unit",
+      "building": "QA-DOH-ENG",
+      "annual_mwh_th": 1180.9,
+      "units": 9,
+      "mean_pct": -0.19,
+      "sd_pct": 5.17,
+      "min_pct": -11.43,
+      "max_pct": 7.39,
+      "median_abs_pct": 1.63
+    },
+    {
+      "meter": "ENG-AHU-2-M-CHW",
+      "twin": "campus",
+      "role": "air_unit",
+      "building": "QA-DOH-ENG",
+      "annual_mwh_th": 364.2,
+      "units": 9,
+      "mean_pct": 0.08,
+      "sd_pct": 4.03,
+      "min_pct": -7.81,
+      "max_pct": 6.27,
+      "median_abs_pct": 1.8
+    },
+    {
+      "meter": "LH-AHU-1-M-CHW",
+      "twin": "campus",
+      "role": "air_unit",
+      "building": "QA-DOH-LH",
+      "annual_mwh_th": 624.3,
+      "units": 9,
+      "mean_pct": -0.01,
+      "sd_pct": 4.46,
+      "min_pct": -9.15,
+      "max_pct": 6.68,
+      "median_abs_pct": 1.71
+    },
+    {
+      "meter": "LH-AHU-2-M-CHW",
+      "twin": "campus",
+      "role": "air_unit",
+      "building": "QA-DOH-LH",
+      "annual_mwh_th": 548.4,
+      "units": 9,
+      "mean_pct": 0.07,
+      "sd_pct": 4.4,
+      "min_pct": -8.54,
+      "max_pct": 7.14,
+      "median_abs_pct": 1.97
+    },
+    {
+      "meter": "LIB-AHU-1-M-CHW",
+      "twin": "campus",
+      "role": "air_unit",
+      "building": "QA-DOH-LIB",
+      "annual_mwh_th": 1012.0,
+      "units": 9,
+      "mean_pct": 0.09,
+      "sd_pct": 3.46,
+      "min_pct": -6.58,
+      "max_pct": 4.98,
+      "median_abs_pct": 1.55
+    },
+    {
+      "meter": "LIB-AHU-2-M-CHW",
+      "twin": "campus",
+      "role": "air_unit",
+      "building": "QA-DOH-LIB",
+      "annual_mwh_th": 386.0,
+      "units": 9,
+      "mean_pct": 0.12,
+      "sd_pct": 3.63,
+      "min_pct": -6.87,
+      "max_pct": 5.5,
+      "median_abs_pct": 1.53
+    },
+    {
+      "meter": "HTL-M-CHW",
+      "twin": "hotel",
+      "role": "building",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 10450.0,
+      "units": 9,
+      "mean_pct": 0.02,
+      "sd_pct": 2.35,
+      "min_pct": -4.28,
+      "max_pct": 3.95,
+      "median_abs_pct": 0.98
+    },
+    {
+      "meter": "HTL-AHU-BALL-M-CHW",
+      "twin": "hotel",
+      "role": "air_unit",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 190.1,
+      "units": 9,
+      "mean_pct": 0.08,
+      "sd_pct": 3.95,
+      "min_pct": -4.05,
+      "max_pct": 7.67,
+      "median_abs_pct": 3.64
+    },
+    {
+      "meter": "HTL-AHU-LOBBY-M-CHW",
+      "twin": "hotel",
+      "role": "air_unit",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 387.3,
+      "units": 9,
+      "mean_pct": -0.06,
+      "sd_pct": 3.11,
+      "min_pct": -6.34,
+      "max_pct": 4.88,
+      "median_abs_pct": 1.32
+    },
+    {
+      "meter": "HTL-AHU-MEET-M-CHW",
+      "twin": "hotel",
+      "role": "air_unit",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 116.0,
+      "units": 9,
+      "mean_pct": 0.01,
+      "sd_pct": 2.99,
+      "min_pct": -5.59,
+      "max_pct": 4.25,
+      "median_abs_pct": 1.26
+    },
+    {
+      "meter": "HTL-AHU-POOL-M-CHW",
+      "twin": "hotel",
+      "role": "air_unit",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 393.7,
+      "units": 9,
+      "mean_pct": -0.21,
+      "sd_pct": 5.57,
+      "min_pct": -11.76,
+      "max_pct": 9.72,
+      "median_abs_pct": 1.42
+    },
+    {
+      "meter": "HTL-AHU-REST-M-CHW",
+      "twin": "hotel",
+      "role": "air_unit",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 645.0,
+      "units": 9,
+      "mean_pct": -0.11,
+      "sd_pct": 3.84,
+      "min_pct": -8.15,
+      "max_pct": 5.63,
+      "median_abs_pct": 1.6
+    },
+    {
+      "meter": "HTL-MAU-CORR-M-CHW",
+      "twin": "hotel",
+      "role": "air_unit",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 1259.5,
+      "units": 9,
+      "mean_pct": -0.17,
+      "sd_pct": 4.29,
+      "min_pct": -9.76,
+      "max_pct": 6.22,
+      "median_abs_pct": 1.47
+    },
+    {
+      "meter": "HTL-MAU-KITCHEN-M-CHW",
+      "twin": "hotel",
+      "role": "air_unit",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 344.9,
+      "units": 9,
+      "mean_pct": 0.21,
+      "sd_pct": 6.08,
+      "min_pct": -8.5,
+      "max_pct": 12.02,
+      "median_abs_pct": 3.01
+    },
+    {
+      "meter": "HTL-RISER-E-M-CHW",
+      "twin": "hotel",
+      "role": "riser",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 1740.9,
+      "units": 9,
+      "mean_pct": 0.17,
+      "sd_pct": 2.99,
+      "min_pct": -4.22,
+      "max_pct": 5.34,
+      "median_abs_pct": 1.75
+    },
+    {
+      "meter": "HTL-RISER-W-M-CHW",
+      "twin": "hotel",
+      "role": "riser",
+      "building": "QA-DOH-HTL",
+      "annual_mwh_th": 1839.6,
+      "units": 9,
+      "mean_pct": 0.16,
+      "sd_pct": 2.88,
+      "min_pct": -3.97,
+      "max_pct": 5.09,
+      "median_abs_pct": 1.73
+    }
+  ],
+  "outputs": {
+    "folder": "data/processed/placebo",
+    "rebuild": "barid twin placebo",
+    "digest": "7fa7e41f592233776c9d6d5ffebe794ec55f3f7b747a6504c37e1bb0d594a7c0",
+    "files": {
+      "campus/2016.parquet": {
+        "sha256": "4119be8298f954bc7eed4a6dd39db5a4d0705dd109e5c7a8c1df98f6ad727662"
+      },
+      "campus/2017.parquet": {
+        "sha256": "a2935b3b70404d8ad27a9c8bb3a26a279aa31a428e240c1160159a6f0b4b8cc7"
+      },
+      "campus/2018.parquet": {
+        "sha256": "f607831547be7805e5da7c2fa042e08c49bee134de4284ddbfa15aa3e7dc9ab6"
+      },
+      "campus/2019.parquet": {
+        "sha256": "8140650516f8b6c0ae3cc82107d052a0e10a19c9076f2ad6fb90d84cec751bd4"
+      },
+      "campus/2020.parquet": {
+        "sha256": "fdbf79e2b2250a59088c33b771bf3c49344ff3b046bf033bfc9691585acdf76b"
+      },
+      "campus/2021.parquet": {
+        "sha256": "2b52f2c3d3df64f0869507216326a72af2c9cd059f9be8f77a52e4130af23eac"
+      },
+      "campus/2022.parquet": {
+        "sha256": "bd3ea65bf50d68630ada3965b77151350c16bf82685a1b3bd1c9c0d703fb306d"
+      },
+      "campus/2023.parquet": {
+        "sha256": "3147ec0ffbb2cb4780aeb2fe87d4f406b7c05e5e2c9532e9672dfbd73b1f3575"
+      },
+      "campus/2024.parquet": {
+        "sha256": "0bf6e48dffad471470b0fbe456fcf773c66fbd81625b17bf916dc070de3e0941"
+      },
+      "campus/2025.parquet": {
+        "sha256": "b33d0fa8d0758fd019f95cf9cd9b2339ce0f030c39e3256072802aed05da1ea8"
+      },
+      "hotel/2016.parquet": {
+        "sha256": "e03328a888795cafa9e2960be3ee658c06e78a3b6de2d38729d83a6a03ecf62d"
+      },
+      "hotel/2017.parquet": {
+        "sha256": "53414252e64e3464259f9e06487e1d00a12952b51b27b8a57cc47298fffce502"
+      },
+      "hotel/2018.parquet": {
+        "sha256": "4774196eefb863ed84357c0a37232cb293e0db182b7dd78c0025d0d627447a51"
+      },
+      "hotel/2019.parquet": {
+        "sha256": "995219d22364ceb50048385522b519134b34a0f140bf1eae03bad95f9308debe"
+      },
+      "hotel/2020.parquet": {
+        "sha256": "3ce9e69b57fec1dc85845ff12e5cca4ae3e6964a9dbf89fd4f9c7e671f34ccab"
+      },
+      "hotel/2021.parquet": {
+        "sha256": "ea53edec621df3038b8839fb6788c61c4d896fd42503a043ce3136f7704a51ef"
+      },
+      "hotel/2022.parquet": {
+        "sha256": "4a4d64cec61db22e7195848f41507fa43422816c0f7f5de970b5869e1d878bdf"
+      },
+      "hotel/2023.parquet": {
+        "sha256": "46efee36a61aef97580dfb39f54f6ca0853368dd83d6c586dc9a8a8b6fdf1415"
+      },
+      "hotel/2024.parquet": {
+        "sha256": "c386981492be1cf8b41d2bcc26c75f9596b2221b053bb5dadcb59eaf1ccb97ca"
+      },
+      "hotel/2025.parquet": {
+        "sha256": "dfc2a05cfc965c3875723fdf892421e2c5b267b08340b7f1556b3dc7ad552758"
+      },
+      "units.csv": {
+        "sha256": "c777c958820b4115402cb63c860ce1d5b0c334f2cfa1fdf92cfe6978a783e254"
+      },
+      "weather/2016.parquet": {
+        "sha256": "3e23266455a2e0d3d547ed4d7f7b4d66eb84a84b150cfaf90f6aa30787816d2c"
+      },
+      "weather/2017.parquet": {
+        "sha256": "33cebd72c0c3ed4b26178b31cfe11d350ae27b7e64897b51c34acbe4f15c8e46"
+      },
+      "weather/2018.parquet": {
+        "sha256": "a2020c3c8cc80729f0bda78dde0adde88582c6adb9317d7d922b18b1f6e39fe5"
+      },
+      "weather/2019.parquet": {
+        "sha256": "20f941e9fcdc8cf9b08762417ffd900d3d35c741f9c64fcba0d9e5f188b6ddf4"
+      },
+      "weather/2020.parquet": {
+        "sha256": "a3614ec745f19f9f95bb5d842459deaaee0327ec2088bde9580f412cea7fd731"
+      },
+      "weather/2021.parquet": {
+        "sha256": "e974d34bdb2a0bfeee81f38f3882f41d2b9a3fc77662cf6d59ad0c2b13ff34a4"
+      },
+      "weather/2022.parquet": {
+        "sha256": "fdee778a02805d74b13af8d0843184085308fcf80c2815285b67a3312a5d68eb"
+      },
+      "weather/2023.parquet": {
+        "sha256": "ca1b35df72822955021a1ff9e210070bec7672ea3a73d0348aefe1a8f0875f7c"
+      },
+      "weather/2024.parquet": {
+        "sha256": "e5429997d7c7144269d98a5af19ae102bf0618924bb383a01d080f9739768512"
+      },
+      "weather/2025.parquet": {
+        "sha256": "d3ea249313b4964de459d538bea88f54586e04a382920396d6da2e3f770f1daf"
+      }
+    }
+  }
+}
