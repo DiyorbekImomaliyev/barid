@@ -29,10 +29,18 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - name: Install Relate CLI (signature-verified)
+        working-directory: .
+        run: |
+          scripts/install-relate.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: npm run typecheck
       - run: npx tsc -p e2e
       - run: npm run lint
-      - run: npm test
+      - name: Unit tests, with the browser engine checked against the Relate CLI
+        run: npm test
+        env:
+          BARID_PARITY: "1"
       - run: npm run build
       - name: Size budget
         run: node ../scripts/size-budget.mjs dist 350
