@@ -30,8 +30,8 @@ import numpy.typing as npt
 import pandas as pd
 from scipy import stats
 
-from barid.mv.metrics import fit_metrics, lag1_autocorrelation
 from barid.mv.towt import ModalTOWTFit, TOWTFit, covariate_names, fit_modal_towt, fit_towt
+from barid.stats.metrics import fit_metrics, lag1_autocorrelation
 
 __all__ = [
     "G14_FSU_CONFIDENCE",

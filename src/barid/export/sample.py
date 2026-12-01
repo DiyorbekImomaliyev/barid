@@ -28,10 +28,10 @@ import relate
 
 from barid.export.series import MvPoint
 from barid.mv.impact import DEFAULT_FACTORS, MeterKind, meter_unit
-from barid.mv.metrics import fit_metrics, lag1_autocorrelation
 from barid.mv.outcome import Measurement, outcome_properties
 from barid.mv.savings import G14_FSU_CONFIDENCE, G14_MAX_FSU, BaselineEvidence, SavingsResult
 from barid.schema import BRICK_CLASS, DAY_PROFILE_DIM, Label, Rel
+from barid.stats.metrics import fit_metrics, lag1_autocorrelation
 from barid.store import merge_nodes, merge_relationships, open_store, transaction
 from barid.stores.registry import StoreSpec, stamp_bundle
 

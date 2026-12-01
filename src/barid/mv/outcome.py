@@ -33,9 +33,9 @@ from typing import Any
 import relate
 
 from barid.mv.impact import DEFAULT_FACTORS, ImpactFactors, MeterKind, impact, meter_unit
-from barid.mv.metrics import HOURLY
 from barid.mv.savings import SavingsResult
 from barid.schema import Label, Rel
+from barid.stats.metrics import HOURLY
 
 __all__ = [
     "OUTCOME_CONTRACT",

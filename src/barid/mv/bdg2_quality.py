@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 
 from barid.federated.bdg2 import PROVENANCE, TEST_YEAR, TRAIN_YEAR, Bdg2
-from barid.mv.metrics import HOURLY, FitMetrics, fit_metrics
 from barid.mv.towt import fit_towt
+from barid.stats.metrics import HOURLY, FitMetrics, fit_metrics
 
 __all__ = ["HOT_SITES", "MeterQuality", "assess_meters", "markdown", "summarise"]
 

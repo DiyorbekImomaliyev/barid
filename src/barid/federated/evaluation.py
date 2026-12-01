@@ -19,7 +19,7 @@ import numpy as np
 import numpy.typing as npt
 
 from barid.federated.dataset import ClientData
-from barid.mv.metrics import HOURLY, fit_metrics
+from barid.stats.metrics import HOURLY, fit_metrics
 
 __all__ = ["ClientScore", "Predictor", "score_client", "stacked_rows"]
 

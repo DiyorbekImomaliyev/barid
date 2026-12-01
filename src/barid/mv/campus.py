@@ -25,11 +25,11 @@ import yaml
 from barid.features.calendar import QATAR, calendar_frame, hijri_date, islamic_year
 from barid.features.psychro import humidity_ratio
 from barid.mv.impact import KWH_TH_PER_TR_HOUR, MeterKind, impact
-from barid.mv.metrics import HOURLY
 from barid.mv.outcome import Measurement, baseline_meets_g14, outcome_properties
 from barid.mv.savings import BaselineEvidence, SavingsResult, verify_savings
-from barid.mv.svg import Svg, fmt, nice_ticks
 from barid.mv.towt import ModalTOWTFit, TOWTFit
+from barid.stats.metrics import HOURLY
+from barid.stats.svg import Svg, fmt, nice_ticks
 
 __all__ = [
     "MVPlan",

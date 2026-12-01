@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from barid.mv.metrics import HOURLY, MONTHLY, cv_rmse, fit_metrics, lag1_autocorrelation, nmbe
 from barid.mv.towt import DEFAULT_KNOTS_C, fit_modal_towt, fit_towt, segment_temperature, time_of_week
+from barid.stats.metrics import HOURLY, MONTHLY, cv_rmse, fit_metrics, lag1_autocorrelation, nmbe
 
 
 def test_metrics_by_hand() -> None:

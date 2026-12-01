@@ -29,7 +29,7 @@ from barid.federated.experiment import (
     raw_upload_bytes,
 )
 from barid.federated.signature import SIGNATURE_FEATURES
-from barid.mv.svg import SERIES, Svg, fmt, nice_ticks
+from barid.stats.svg import SERIES, Svg, fmt, nice_ticks
 
 __all__ = ["charts", "results", "results_markdown"]
 
