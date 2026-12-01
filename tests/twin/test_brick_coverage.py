@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from _brick_model import MODEL
 
+from barid.fdd import coverage as brick_coverage
+from barid.fdd.coverage import SOURCES, Source, coverage, coverage_markdown
 from barid.stores.registry import repo_root
-from barid.twin import brick_coverage
-from barid.twin.brick_coverage import SOURCES, Source, coverage, coverage_markdown
 
 REPO = repo_root()
 

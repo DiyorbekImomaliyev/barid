@@ -1,4 +1,4 @@
-"""``barid fdd``: run the rules on a store, and evaluate them on the LBNL dataset."""
+"""``barid fdd``: run the rules on a store, evaluate them, and measure which Brick models they fit."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from rich.table import Table
 from barid.fdd.campus import evaluate_campus, summarise_campus
 from barid.fdd.campus_report import write_campus_reports
 from barid.fdd.config import FddConfig
+from barid.fdd.coverage import coverage, coverage_markdown
 from barid.fdd.engine import fault_records, run_rules
 from barid.fdd.evaluate import evaluate_lbnl, summarise
 from barid.fdd.lbnl import SDAHU_DIR
@@ -22,6 +23,7 @@ from barid.fdd.roles import unbound_reasons
 from barid.fdd.rules import rules_for
 from barid.fdd.series import ParquetSource
 from barid.fdd.writer import write_run
+from barid.paths import repo_root, write_report
 from barid.store import open_store
 from barid.twin.scenario import load_scenario
 
@@ -172,3 +174,17 @@ def campus(
             f"  {fault['id']} {fault['kind']:<32} P {score['precision']}  R {score['recall']}"
             f"  first alarm {score['first_alarm']}"
         )
+
+
+@app.command("brick-coverage")
+def brick_coverage_command() -> None:
+    """Map every Mortar, BTS and LBNL Brick model and write reports/twin/brick_coverage.{json,md}."""
+    root = repo_root()
+    payload = coverage(root / "data" / "raw", root / "queries")
+    if not payload["sources"]:
+        console.print("[red]no Brick models under data/raw[/]; run `barid data fetch` for D002, D003, D004")
+        raise typer.Exit(code=1)
+    out = root / "reports" / "twin" / "brick_coverage.json"
+    write_report(payload, out, coverage_markdown(payload))
+    models = sum(s["models"] for s in payload["sources"].values())
+    console.print(f"[green]coverage[/] {out} ({models} models)")

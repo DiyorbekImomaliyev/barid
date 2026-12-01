@@ -29,7 +29,7 @@ import pandas as pd
 
 from barid.fdd.cli import run as fdd_run
 from barid.mv.cli import verify_command as mv_verify
-from barid.paths import BuildContext
+from barid.paths import BuildContext, write_report
 from barid.schema import Label, Rel
 from barid.store import open_store, transaction
 from barid.twin.campus import build_graph, write_interventions
@@ -40,7 +40,6 @@ from barid.twin.outputs import (
     cut_weather,
     ground_truth,
     read_weather,
-    write_report,
     write_timeseries,
     write_weather,
 )

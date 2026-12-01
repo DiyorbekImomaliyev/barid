@@ -91,7 +91,7 @@ an hour on a laptop.
 | `reports/fdd/lbnl_eval.*` (and the `lbnl-ahu` store) | `uv run barid fdd evaluate` |
 | `reports/mv/bdg2_baseline_quality.*` | `uv run barid mv bdg2-quality` |
 | `reports/fl/*` (and the BDG2 and federation stores) | `uv run barid federated run` (5 seeds; `barid federated report` re-renders from the cache) |
-| `reports/twin/brick_coverage.*` | `uv run barid twin brick-coverage` |
+| `reports/twin/brick_coverage.*` | `uv run barid fdd brick-coverage` |
 | `reports/agent/eval.*` | `uv run barid agent eval` (replays the committed sessions; no API key) |
 
 Every report states the command and data that produced it. The federated experiment runs

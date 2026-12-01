@@ -10,6 +10,7 @@ import pytest
 import relate
 
 from barid.fdd.binding import QUERIES, bind, rule_queries
+from barid.fdd.coverage import Source, coverage, coverage_markdown
 from barid.fdd.roles import (
     AHU_ROLES,
     PART_ROLES,
@@ -23,7 +24,6 @@ from barid.fdd.roles import (
 from barid.fdd.rules import REGISTRY, RuleSpec
 from barid.schema import Label, Rel
 from barid.store import merge_nodes, merge_relationships, open_store
-from barid.twin.brick_coverage import Source, coverage, coverage_markdown
 
 AHU_RULES = [r for r in REGISTRY if r.equipment is Label.AHU]
 

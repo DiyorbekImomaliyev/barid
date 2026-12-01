@@ -12,7 +12,7 @@ summarises them. Data labelled *simulated* demonstrates a method and is not a me
 | Baseline quality | BDG2 v1.0 (metered, US) | `barid mv bdg2-quality` | [reports/mv/bdg2_baseline_quality.md](../reports/mv/bdg2_baseline_quality.md) |
 | Federated forecasting | BDG2 v1.0 (metered, US) | `barid federated run` | [reports/fl/results.md](../reports/fl/results.md) |
 | Campus ground truth and calibration | QA-DOH campus (simulated) | `barid stores build qa-doh-campus` | [campus_ground_truth.md](../reports/twin/campus_ground_truth.md), [campus_calibration.md](../reports/twin/campus_calibration.md) |
-| Brick mapping coverage | Mortar, BTS, LBNL models | `barid twin brick-coverage` | [reports/twin/brick_coverage.md](../reports/twin/brick_coverage.md) |
+| Brick mapping coverage | Mortar, BTS, LBNL models | `barid fdd brick-coverage` | [reports/twin/brick_coverage.md](../reports/twin/brick_coverage.md) |
 | The agent | QA-DOH campus (simulated) | `barid agent eval` | [reports/agent/eval.md](../reports/agent/eval.md) |
 
 ## Fault detection

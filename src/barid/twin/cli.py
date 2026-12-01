@@ -12,9 +12,8 @@ from rich.console import Console
 from barid.paths import repo_root
 from barid.twin.brick import map_model, parse, to_interchange
 from barid.twin.brick_classes import build_table, table_path
-from barid.twin.brick_coverage import coverage, coverage_markdown
 from barid.twin.build import prepare_weather, simulate_campus, write_campus_reports
-from barid.twin.outputs import write_report, write_timeseries
+from barid.twin.outputs import write_timeseries
 from barid.twin.scenario import load_scenario
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -75,20 +74,6 @@ def brick_classes_command() -> None:
     path = table_path()
     path.write_text(json.dumps(table, indent=0, separators=(",", ":")) + "\n", encoding="utf-8")
     console.print(f"[green]class table[/] {path} ({len(table['classes'])} classes)")
-
-
-@app.command("brick-coverage")
-def brick_coverage_command() -> None:
-    """Map every Mortar, BTS and LBNL Brick model and write reports/twin/brick_coverage.{json,md}."""
-    root = repo_root()
-    payload = coverage(root / "data" / "raw", root / "queries")
-    if not payload["sources"]:
-        console.print("[red]no Brick models under data/raw[/]; run `barid data fetch` for D002, D003, D004")
-        raise typer.Exit(code=1)
-    out = root / "reports" / "twin" / "brick_coverage.json"
-    write_report(payload, out, coverage_markdown(payload))
-    models = sum(s["models"] for s in payload["sources"].values())
-    console.print(f"[green]coverage[/] {out} ({models} models)")
 
 
 @app.command("brick-export")

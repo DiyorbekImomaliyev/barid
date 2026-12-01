@@ -165,5 +165,3 @@ def test_brick_commands_need_the_downloads(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
     runner = CliRunner()
     assert runner.invoke(cli.app, ["brick-classes"]).exit_code == 1
-    (tmp_path / "queries").mkdir()
-    assert runner.invoke(cli.app, ["brick-coverage"]).exit_code == 1

@@ -1,16 +1,18 @@
-"""Where Barid's files live, and what a store build reads and writes.
+"""Where Barid's files live, what a store build reads and writes, and how a report is written.
 
-These answers sit in the graph-access layer so that every stage can ask them without
+These answers sit in the graph-access layer so that every stage can use them without
 importing the store registry, which composes the stages and so sits above all of them.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-__all__ = ["BuildContext", "bundle_path", "repo_root"]
+__all__ = ["BuildContext", "bundle_path", "repo_root", "write_report"]
 
 
 def repo_root() -> Path:
@@ -44,3 +46,10 @@ class BuildContext:
 def bundle_path(root: Path, store_id: str) -> Path:
     """The distributable bundle of a store (``stores/<id>.rl``)."""
     return root / "stores" / f"{store_id}.rl"
+
+
+def write_report(payload: dict[str, Any], json_path: Path, markdown: str) -> None:
+    """Write a report as JSON plus a Markdown summary next to it."""
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(json.dumps(payload, indent=2, default=str) + "\n")
+    json_path.with_suffix(".md").write_text(markdown)

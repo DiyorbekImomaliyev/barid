@@ -14,7 +14,6 @@ from the repository without downloading anything.
 from __future__ import annotations
 
 import datetime as dt
-import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -35,7 +34,6 @@ __all__ = [
     "ground_truth",
     "read_weather",
     "weather_stream_info",
-    "write_report",
     "write_timeseries",
     "write_weather",
 ]
@@ -376,10 +374,3 @@ def bdg2_reference(data_dir: Path) -> dict[str, Any] | None:
             for site, group in eui.groupby(meta.loc[eui.index, "site_id"])
         }
     return out
-
-
-def write_report(payload: dict[str, Any], json_path: Path, markdown: str) -> None:
-    """Write a report as JSON plus a Markdown summary next to it."""
-    json_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(json.dumps(payload, indent=2, default=str) + "\n")
-    json_path.with_suffix(".md").write_text(markdown)
