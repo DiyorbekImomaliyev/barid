@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from barid.agent.guard import (
+    BOUNDS,
     ESTIMATE_SAVING,
     GET_SCHEMA,
     LIST_QUERIES,
@@ -128,8 +131,154 @@ def test_parameters_must_match_the_declaration(guard: Guard, params: dict[str, o
 
 def test_similar_days_bounds_k(catalog: Catalog) -> None:
     query = catalog.get("agent_similar_days")
-    assert check_params(query, {"day": "x", "k": 51}) == ["k must be an integer from 1 to 50"]
-    assert check_params(query, {"day": "x", "k": 5}) == []
+    day = "ENG-M-CHW:2024-09-06"
+    assert check_params(query, {"day": day, "k": 51}) == ["k must be an integer from 1 to 50; got 51"]
+    assert check_params(query, {"day": day, "k": 5}) == []
+
+
+SPECS = """// ---
+// id: agent_typed
+// title: Every parameter kind
+// description: A fixture with one parameter of each kind.
+// params:
+//   name:
+//     type: string
+//     pattern: ^[A-Z]+-
+//     description: An id.
+//   state:
+//     type: string?
+//     values: [open, resolved]
+//     description: A state, or null.
+//   day:
+//     type: date
+//     description: A local day.
+//   count:
+//     type: int
+//     range: [1, 10]
+//     description: A count.
+//   share:
+//     type: number?
+//     range: [0, 1]
+//     unit: fraction
+//     description: A share.
+//   ids:
+//     type: strings
+//     description: Some ids.
+//   shape:
+//     type: numbers
+//     description: A vector.
+// ---
+RETURN $name AS name, $state AS state, $day AS day, $count AS count, $share AS share,
+       $ids AS ids, $shape AS shape
+LIMIT 1
+"""
+GOOD_ARGS = {
+    "name": "ENG-AHU-1",
+    "state": None,
+    "day": "2025-03-01",
+    "count": 3,
+    "share": 0.5,
+    "ids": ["a", "b"],
+    "shape": [1, 2.5],
+}
+
+
+@pytest.fixture
+def typed(tmp_path: Path) -> Guard:
+    (tmp_path / "catalog").mkdir()
+    (tmp_path / "catalog" / "agent_typed.cypher").write_text(SPECS, encoding="utf-8")
+    return Guard(Catalog.load(tmp_path))
+
+
+def test_arguments_of_the_declared_types_pass(typed: Guard) -> None:
+    decision = typed.decide(READ_CYPHER, {"statement": "agent_typed", "parameters": GOOD_ARGS})
+    assert decision.allow and decision.params == GOOD_ARGS
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("name", 7, "name must be a string matching ^[A-Z]+-; got 7"),
+        ("name", "eng-ahu-1", 'name must be a string matching ^[A-Z]+-; got "eng-ahu-1"'),
+        ("name", None, "name must not be null: pass a string matching ^[A-Z]+-"),
+        ("state", "opened", "state must be one of 'open', 'resolved', or null; got \"opened\""),
+        ("day", "2025-02-30", 'day must be a local date YYYY-MM-DD; got "2025-02-30"'),
+        ("day", "2025-03-01T00:00:00", "day must be a local date YYYY-MM-DD"),
+        ("day", "1 March 2025", "day must be a local date YYYY-MM-DD"),
+        ("count", 2.5, "count must be an integer from 1 to 10; got 2.5"),
+        ("count", "3", 'count must be an integer from 1 to 10; got "3"'),
+        ("count", True, "count must be an integer from 1 to 10; got true"),
+        ("count", 11, "count must be an integer from 1 to 10; got 11"),
+        ("share", 1.5, "share must be a number from 0 to 1, in fraction, or null; got 1.5"),
+        ("share", float("nan"), "share must be a number"),
+        ("ids", "a", 'ids must be a list of strings; got "a"'),
+        ("ids", ["a", 1], 'ids must be a list of strings; got ["a", 1]'),
+        ("shape", [1, "2"], "shape must be a list of numbers"),
+    ],
+)
+def test_a_mistyped_argument_is_refused_before_relate_with_the_declaration(
+    typed: Guard, name: str, value: object, message: str
+) -> None:
+    decision = typed.decide(
+        READ_CYPHER, {"statement": "agent_typed", "parameters": {**GOOD_ARGS, name: value}}
+    )
+    assert not decision.allow and decision.updated_input is None
+    assert message in decision.reason
+    assert (
+        "Declared parameters: name: An id (a string matching ^[A-Z]+-); state: A state, or null ("
+        in decision.reason
+    )
+
+
+def test_every_problem_is_named_at_once(typed: Guard) -> None:
+    decision = typed.decide(
+        READ_CYPHER, {"statement": "agent_typed", "parameters": {**GOOD_ARGS, "count": 0, "day": "today"}}
+    )
+    assert "day must be" in decision.reason and "count must be" in decision.reason
+
+
+def test_catalogue_types_refuse_a_wrong_status_and_a_wrong_day(guard: Guard) -> None:
+    wrong = guard.decide(
+        READ_CYPHER, {"statement": "agent_faults", "parameters": {**FAULTS, "status": "active"}}
+    )
+    assert not wrong.allow
+    assert "status must be one of 'open', 'resolved', or null; got \"active\"" in wrong.reason
+    day = guard.decide(
+        READ_CYPHER, {"statement": "agent_faults", "parameters": {**FAULTS, "since": "2025-13-01"}}
+    )
+    assert not day.allow and "since must be a local date YYYY-MM-DD, or null" in day.reason
+
+
+def test_a_made_up_fault_id_is_refused_by_its_pattern(guard: Guard) -> None:
+    decision = guard.decide(
+        READ_CYPHER, {"statement": "agent_fault_detail", "parameters": {"fault": "F-000"}}
+    )
+    assert not decision.allow and "fault must be a string matching" in decision.reason
+
+
+@pytest.mark.parametrize(
+    ("text", "sent"),
+    [
+        ('"valve leak" (ahu)', "valve leak ahu"),
+        ("wal^3 tests^x", "wal^3 tests x"),
+        ("overcool* AND note:ramadan", "overcool* AND note:ramadan"),
+        ("damper\\ stuck'", "damper stuck"),
+    ],
+)
+def test_full_text_input_loses_what_the_parser_rejects(guard: Guard, text: str, sent: str) -> None:
+    params = {"text": text, "building": None, "status": None, "limit": 10}
+    decision = guard.decide(READ_CYPHER, {"statement": "fdd_fault_search", "parameters": params})
+    assert decision.allow and decision.updated_input is not None
+    assert decision.updated_input["parameters"]["text"] == sent
+    assert decision.params == {**params, "text": sent}
+
+
+def test_typed_bounds_stay_inside_the_guards_caps(catalog: Catalog) -> None:
+    for query in catalog:
+        for name, largest in BOUNDS.items():
+            spec = query.types.get(name)
+            if spec is not None:
+                assert spec.range is not None and 1 <= spec.range[0] <= spec.range[1] <= largest, query.id
 
 
 def test_parameters_must_be_an_object(guard: Guard) -> None:

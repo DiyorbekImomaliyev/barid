@@ -2,10 +2,12 @@
 
 The model never writes Cypher of its own. ``read_cypher`` passes only when its statement is
 a catalogue entry the agent may use, given by id or by exact text, with exactly the entry's
-declared parameters; the guard then hands the server the catalogue's own text, with the
-statement budget :data:`QUERY_TIMEOUT_S` in place of any the model sent. Everything else is
-denied with a message that says what would have been allowed, so a denial teaches the model
-instead of stalling it.
+declared parameters, each of its declared type (front matter v2: kind, allowed values, range,
+pattern); the guard then hands the server the catalogue's own text, with the statement budget
+:data:`QUERY_TIMEOUT_S` in place of any the model sent. A full-text search string loses the
+characters Relate 1.4's full-text parser rejects (quotes, parentheses, backslashes, a ``^``
+that is not a boost) before it is sent. Everything else is denied with a message that says
+what would have been allowed, so a denial teaches the model instead of stalling it.
 
 Which entries the agent may use:
 
@@ -25,11 +27,14 @@ flagged in the session record.
 from __future__ import annotations
 
 import difflib
+import json
+import math
 import re
 from dataclasses import dataclass, field
-from typing import Any
+from datetime import date
+from typing import Any, cast
 
-from barid.catalog import Catalog, Query, normalise
+from barid.catalog import Catalog, Param, Query, normalise
 from barid.schema import Label, Rel
 
 __all__ = [
@@ -151,6 +156,7 @@ class Guard:
                 allow=False,
                 reason=f"read_cypher only runs catalogue queries. {self._hint(statement)}",
             )
+        params = sanitise_fulltext(query, params)
         problems = check_params(query, params)
         if problems:
             return Decision(
@@ -198,7 +204,11 @@ class Guard:
 
 
 def check_params(query: Query, params: dict[str, Any]) -> list[str]:
-    """Problems with ``params`` for ``query``: missing, unexpected or out-of-bounds values."""
+    """Problems with ``params`` for ``query``: missing, unexpected, mistyped or out-of-bounds values.
+
+    A parameter declared with a type (front matter v2) is checked against it here, so a wrong
+    value is refused before anything reaches Relate, with the declaration in the message.
+    """
     problems: list[str] = []
     missing = sorted(set(query.params) - set(params))
     extra = sorted(set(params) - set(query.params))
@@ -206,13 +216,84 @@ def check_params(query: Query, params: dict[str, Any]) -> list[str]:
         problems.append(f"missing parameters {missing} (pass null where the description allows it)")
     if extra:
         problems.append(f"unexpected parameters {extra}")
+    problems += [
+        problem
+        for name, spec in query.types.items()
+        if name in params and (problem := type_problem(spec, params[name]))
+    ]
     for name, largest in BOUNDS.items():
-        if name not in query.params or name not in params:
+        if name not in query.params or name not in params or name in query.types:
             continue
         value = params[name]
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= largest:
             problems.append(f"{name} must be an integer from 1 to {largest}")
     return problems
+
+
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def type_problem(spec: Param, value: Any) -> str | None:
+    """Why ``value`` does not fit ``spec``, in words the model can act on; None when it fits."""
+    if value is None:
+        return None if spec.nullable else f"{spec.name} must not be null: pass {spec.summary()}"
+    items: list[Any] = cast("list[Any]", value) if isinstance(value, list) else []
+    fits = (
+        _scalar_fits(spec, value)
+        if spec.type in _SCALARS
+        else isinstance(value, list) and all(_scalar_fits(spec, item) for item in items)
+    )
+    if fits:
+        return None
+    return f"{spec.name} must be {spec.summary()}; got {json.dumps(value, default=str)[:80]}"
+
+
+_SCALARS = frozenset({"string", "date", "int", "number"})
+
+
+def _scalar_fits(spec: Param, value: Any) -> bool:
+    """One value against the declared type; a list type checks each item against its item type."""
+    base = spec.type.removesuffix("s") if spec.type in ("strings", "numbers") else spec.type
+    if base in ("string", "date"):
+        return (
+            isinstance(value, str)
+            and (base == "string" or _is_day(value))
+            and (not spec.values or value in spec.values)
+            and (spec.pattern is None or re.search(spec.pattern, value) is not None)
+        )
+    numeric = not isinstance(value, bool) and isinstance(value, int | float) and math.isfinite(value)
+    return (
+        numeric
+        and (base == "number" or isinstance(value, int))
+        and (spec.range is None or spec.range[0] <= value <= spec.range[1])
+    )
+
+
+def _is_day(value: str) -> bool:
+    if not _DAY.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+_FULLTEXT = re.compile(r"FULLTEXT\s+INDEX\s+\w+\s+FOR\s+\$(\w+)", re.IGNORECASE)
+_UNSAFE_TERMS = re.compile(r"[\"'()\\]|\^(?![0-9])")
+"""What Relate 1.4's full-text parser rejects in typed text: quotes and parentheses (no phrase search,
+no grouping from a person's input), backslashes, and a ``^`` that is not a boost."""
+
+
+def sanitise_fulltext(query: Query, params: dict[str, Any]) -> dict[str, Any]:
+    """``params`` with each full-text search string cleaned of what Relate 1.4 cannot parse."""
+    fields = set(_FULLTEXT.findall(query.statement))
+    return {
+        name: " ".join(_UNSAFE_TERMS.sub(" ", value).split())
+        if name in fields and isinstance(value, str)
+        else value
+        for name, value in params.items()
+    }
 
 
 def _budgeted(statement: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -221,7 +302,14 @@ def _budgeted(statement: str, params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _describe(query: Query) -> str:
-    return "; ".join(f"{name}: {text.rstrip('.')}" for name, text in query.params.items()) or "none"
+    return (
+        "; ".join(
+            f"{name}: {text.rstrip('.')}"
+            + (f" ({query.types[name].summary()})" if name in query.types else "")
+            for name, text in query.params.items()
+        )
+        or "none"
+    )
 
 
 def _tool_list() -> str:
