@@ -27,6 +27,7 @@ import {
   keptLimit,
   readingAt,
   stayText,
+  floorBands,
   roomsOfCards,
   roomStates,
   sharedWords,
@@ -523,16 +524,19 @@ function TonightScreen() {
   const titleOf = useMemo(() => new Map(items.map((i) => [i.card.id, i.card.title])), [items]);
 
   // The floors that carry a running card nobody has decided: a band on the floor, as Today colours its twin.
-  const bands = useMemo(() => {
-    const out = new Map<number, Status>();
-    for (const { card } of needs) {
-      for (const [zone, open] of byCard.get(card.id) ?? []) {
-        const level = open ? zoneRoom.get(zone)?.floor : undefined;
-        if (level !== undefined && out.get(level) !== "fault") out.set(level, statusOf(card));
-      }
-    }
-    return out;
-  }, [needs, byCard, zoneRoom]);
+  // With a card picked, only that card's floors.
+  const bands = useMemo(
+    () =>
+      floorBands<Status>(
+        needs.map(({ card }) => ({ id: card.id, tone: statusOf(card) })),
+        byCard,
+        (zone) => zoneRoom.get(zone)?.floor,
+        picked,
+        "fault",
+      ),
+    [needs, byCard, zoneRoom, picked],
+  );
+  const bandsText = [...bands.keys()].sort((a, b) => a - b).join(" ");
 
   const look = useMemo<TowerLook>(() => {
     const rooms = new Map<string, string>();
@@ -660,7 +664,7 @@ function TonightScreen() {
 
             <div className="col-span-5 flex flex-col gap-4 max-tablet:order-1 max-tablet:col-span-full">
               {data ? (
-                <section aria-label="Tower" className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+                <section aria-label="Tower" data-bands={bandsText} className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
                   <Tower3D
                     className="h-(--tower-h-side)"
                     tower={data.tower}
@@ -675,7 +679,7 @@ function TonightScreen() {
                       setRoom(id);
                       setFloor(data.tower.rooms.find((r) => r.id === id)?.floor ?? floor);
                     }}
-                    label={`Hotel tower in 3D at ${hourText}. ${floor !== null ? `Floor ${String(floor)} is open.` : "All floors closed."} Floors with a coloured band have findings that need you.`}
+                    label={`Hotel tower in 3D at ${hourText}. ${floor !== null ? `Floor ${String(floor)} is open.` : "All floors closed."} ${picked !== null && bands.size > 0 ? "The coloured bands are the floors of the selected finding." : "Floors with a coloured band have findings that need you."}`}
                   />
                 </section>
               ) : (

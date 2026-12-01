@@ -44,6 +44,20 @@ test.describe("Tonight on the hotel's graph", () => {
     await expect(first.locator("[data-shared]")).toContainText("levels 8 and 9");
   });
 
+  test("picking a card narrows the tower's bands to that card's floors", async ({ page }) => {
+    await open(page, "/tonight");
+    const tower = page.getByRole("region", { name: "Tower" });
+    const floors = async () => ((await tower.getAttribute("data-bands")) ?? "").split(" ").filter(Boolean);
+    // Before a pick: every floor where an undecided, running card has a room.
+    await expect(tower).toHaveAttribute("data-bands", /^\d+( \d+){2,}$/);
+    const all = await floors();
+    const card = needsCards(page).filter({ has: page.locator("[data-shared]", { hasText: "levels 8 and 9" }) }).first();
+    await card.getByRole("button", { name: "Show rooms in the tower" }).click();
+    await expect(tower).toHaveAttribute("data-bands", "8 9");
+    await card.getByRole("button", { name: "Hide rooms in the tower" }).click();
+    await expect(tower).toHaveAttribute("data-bands", all.join(" "));
+  });
+
   test("the room states at the hour shown are the store's, counted from queries", async ({ page }) => {
     await open(page, "/tonight");
     const d = disk();

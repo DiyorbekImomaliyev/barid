@@ -17,6 +17,7 @@ import {
   readingsOf,
   readingsSpan,
   roomsOfCards,
+  floorBands,
   occupiedAt,
   roomStates,
   rulesOf,
@@ -245,5 +246,34 @@ describe("a card in words", () => {
     });
     expect(whereLine(card({ rooms: 1, rooms_open: 1, room_names: ["Room 1005"] }))).toEqual({ place: "", rooms: "1 room", names: "Room 1005" });
     expect(whereLine(card({ place: "Ballroom" }))).toEqual({ place: "Ballroom", rooms: null, names: null });
+  });
+});
+
+describe("the tower's floor bands", () => {
+  const byCard = new Map([
+    ["humid", new Map([["Z801", true], ["Z901", true], ["Z1001", false]])],
+    ["out", new Map([["Z901", true], ["Z1801", true]])],
+  ]);
+  const floorOf = (zone: string): number | undefined => ({ Z801: 8, Z901: 9, Z1001: 10, Z1801: 18 })[zone];
+  const cards = [
+    { id: "humid", tone: "fault" },
+    { id: "out", tone: "warn" },
+  ];
+
+  it("bands every floor with an open room of a card, and never paints over the worst tone", () => {
+    const bands = floorBands(cards, byCard, floorOf, null, "fault");
+    expect([...bands].sort(([a], [b]) => a - b)).toEqual([
+      [8, "fault"],
+      [9, "fault"],
+      [18, "warn"],
+    ]);
+  });
+
+  it("bands only the picked card's floors", () => {
+    expect([...floorBands(cards, byCard, floorOf, "out", "fault")].sort(([a], [b]) => a - b)).toEqual([
+      [9, "warn"],
+      [18, "warn"],
+    ]);
+    expect(floorBands(cards, byCard, floorOf, "gone", "fault").size).toBe(0);
   });
 });

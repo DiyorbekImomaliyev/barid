@@ -346,6 +346,28 @@ export function roomsOfCards(findings: readonly Finding[]): Map<string, Map<stri
   return out;
 }
 
+/**
+ * The floors the tower bands: every floor where one of these cards has a room with an open finding, in the card's
+ * tone (the `worst` tone is never painted over). With a card picked the bands are that card's alone, so the tower
+ * answers "where is this one?".
+ */
+export function floorBands<S>(
+  cards: readonly { id: string; tone: S }[],
+  byCard: ReadonlyMap<string, ReadonlyMap<string, boolean>>,
+  floorOf: (zone: string) => number | undefined,
+  picked: string | null,
+  worst: S,
+): Map<number, S> {
+  const out = new Map<number, S>();
+  for (const card of picked === null ? cards : cards.filter((c) => c.id === picked)) {
+    for (const [zone, open] of byCard.get(card.id) ?? []) {
+      const level = open ? floorOf(zone) : undefined;
+      if (level !== undefined && out.get(level) !== worst) out.set(level, card.tone);
+    }
+  }
+  return out;
+}
+
 /** "levels 8 and 9", "level 12" or "levels 18 to 23": a card's floors in words, from the levels the tower gives them. */
 export function floorsWords(floorIds: readonly string[], tower: Tower): string {
   const byId = new Map(tower.rooms.map((r) => [r.floorId, r.floor]));
