@@ -42,6 +42,7 @@ forbidden_modules = [
   "barid.twin.occupancy",
   "barid.twin.outputs",
   "barid.twin.placebo",
+  "barid.twin.publish",
   "barid.twin.reports",
   "barid.twin.scenario",
   "barid.twin.simulate",

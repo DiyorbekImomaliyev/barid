@@ -5,11 +5,11 @@
 //   Whether a stream can be trusted before a finding or a saving leans on it. Given a Point or
 //   a Meter id, one row for that stream; given any other id (an AHU, an ETS, a zone, a guest
 //   room, a building), one row per point of it and per meter on it. A stream's health is what
-//   the live feed last stated on it (ok, late, stale or rejected, with the time it became so
-//   and its late and rejected sample counts); with no feed state it is silent while a data gap
-//   on it is open, otherwise unknown. Data gaps are the silent spans fault detection found on
-//   the stream (open while it is still silent), listed where the graph lets a gap sit on the
-//   stream's equipment, zone or meter.
+//   the live twin last derived for it (fresh, stale, silent or rejecting, with the time it
+//   became so and its late and rejected reading counts); with no live state it is silent while
+//   a data gap on it is open, otherwise unknown. Data gaps are the silent spans fault detection
+//   found on the stream (open while it is still silent), listed where the graph lets a gap sit
+//   on the stream's equipment, zone or meter.
 // params:
 //   id:
 //     type: string
@@ -25,11 +25,12 @@
 //   of: The equipment or space the point belongs to, or the node the meter meters.
 //   class: The point's Brick class, or the meter's kind (chilledwater, electricity, ...).
 //   unit: Unit of the stream's values.
-//   health: ok, late, stale, rejected (from the feed), silent (an open data gap) or unknown.
-//   health_since: When the feed last changed the health (ISO 8601), or null.
-//   last_ts: The last sample the feed delivered (ISO 8601), or null.
-//   late_count: Samples the feed received late.
-//   reject_count: Samples the feed rejected.
+//   health: fresh, stale (behind its clock), silent (more than three intervals behind), rejecting
+//     (its latest reading was refused) from the live twin; else silent (an open data gap) or unknown.
+//   health_since: Since when the stream has had that health (ISO 8601), or null.
+//   last_ts: The stream's latest reading the live twin accepted (ISO 8601), or null.
+//   late_count: Readings that came later than the lateness allowed.
+//   reject_count: Readings the live twin rejected.
 //   open_gaps: Data gaps on the stream that are still open.
 //   gaps: The five latest data gaps [{id, status, first_seen, last_seen, silent_hours}], newest first.
 // ---

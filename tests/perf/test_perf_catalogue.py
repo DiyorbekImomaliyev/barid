@@ -139,6 +139,7 @@ PARAMS: dict[str, tuple[str, str]] = {
     "web_explore_campus": (CAMPUS, "RETURN {} AS p"),
     "web_explore_faults": (CAMPUS, "RETURN {} AS p"),
     "web_explore_rules": (CAMPUS, "RETURN {} AS p"),
+    "web_live_state": (CAMPUS, "MATCH (s:Site) WITH s ORDER BY s.id LIMIT 1 RETURN {site: s.id} AS p"),
     "web_savings_outcomes": (CAMPUS, "RETURN {limit: 50} AS p"),
     "web_savings_waiting": (CAMPUS, "RETURN {limit: 50} AS p"),
     "web_today_context": (CAMPUS, "RETURN {limit: 500} AS p"),

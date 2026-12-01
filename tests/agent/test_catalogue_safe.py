@@ -53,6 +53,7 @@ STATIC: dict[str, Any] = {
     "known_at": None,
     "findings": ["no-such-finding"],
     "scope": None,
+    "site": "QA-DOH",
 }
 LOOKUP = {
     "fault": "MATCH (f:Fault) RETURN f.id AS v ORDER BY f.active_minutes DESC, v LIMIT 1",

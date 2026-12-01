@@ -67,8 +67,12 @@ _DELETE_PREVIOUS = f"""
 MATCH (x:`{Label.FAULT}`)-[:`{Rel.DETECTED_BY}`]->(r:`{Label.RULE}`)
 WHERE r.id IN $rules AND coalesce(x.scenario, '') = $scenario
   AND EXISTS {{ MATCH (x)-[:`{Rel.ON}`]->(eq) WHERE eq.id IN $equipment }}
+  AND NOT ($keep_linked AND EXISTS {{ MATCH (x)<--() }})
 DETACH DELETE x
 """
+"""A fault is replaced by the run that finds it again. With ``keep_linked`` (the live twin, whose
+store already has cards, judgments and notes) a fault anything points at is kept and updated in
+place, so a card or a judgment never loses its finding."""
 
 _MERGE_FAULTS = f"""
 UNWIND $faults AS f
@@ -289,8 +293,12 @@ def write_run(
     config: FddConfig,
     *,
     scenario: str | None = None,
+    keep_linked: bool = False,
 ) -> Mapping[str, int]:
-    """Upsert the evaluated rules, replace their earlier faults, and write ``records``."""
+    """Upsert the evaluated rules, replace their earlier faults, and write ``records``.
+
+    ``keep_linked`` keeps an earlier fault that a card, a judgment or a note points at.
+    """
     evaluated = [d.binding for d in result.detections]
     rules = {b.rule.id: b.rule for b in evaluated} | {r.rule.id: r.rule for r in records}
     thresholds = json.dumps(config.model_dump(mode="json"), sort_keys=True)
@@ -308,6 +316,7 @@ def write_run(
                 "rules": sorted(rules),
                 "equipment": sorted({b.equipment_id for b in evaluated} | {r.equipment_id for r in records}),
                 "scenario": scenario or "",
+                "keep_linked": keep_linked,
             },
         ).consume()
         if rows:

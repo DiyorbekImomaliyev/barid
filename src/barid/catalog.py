@@ -186,6 +186,23 @@ class Query:
         return set(self.types) == set(self.params)
 
 
+_PARSED: dict[tuple[Path, str], tuple[tuple[int, int, int], Query]] = {}
+"""Queries already parsed, by file and the file's (inode, size, mtime): a long-running process
+(the live twin) loads the catalogue on every window, and the YAML headers cost seconds."""
+
+
+def _parsed(path: Path, kind: str) -> Query:
+    stat = path.stat()
+    signature = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+    key = (path, kind)
+    cached = _PARSED.get(key)
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+    query = _parse(path, kind)
+    _PARSED[key] = (signature, query)
+    return query
+
+
 def _parse(path: Path, kind: str) -> Query:
     text = path.read_text(encoding="utf-8")
     match = _HEADER.match(text)
@@ -236,7 +253,7 @@ class Catalog:
     @classmethod
     def load(cls, root: str | Path) -> Catalog:
         base = Path(root)
-        return cls([_parse(p, p.parent.name) for p in sorted(base.rglob("*.cypher"))])
+        return cls([_parsed(p, p.parent.name) for p in sorted(base.rglob("*.cypher"))])
 
     def __len__(self) -> int:
         return len(self._by_id)

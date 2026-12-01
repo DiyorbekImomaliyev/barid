@@ -40,6 +40,7 @@ _STAGES: dict[str, str] = {
     "federated": "Federated forecasting across building stores.",
     "agent": "The diagnostic agent: live, replay and evaluation.",
     "export": "Export stores for the browser explorer.",
+    "live": "The live twin: publish readings, ingest them, derive cards, apply commands.",
 }
 
 

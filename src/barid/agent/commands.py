@@ -36,6 +36,7 @@ import relate
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from barid.agent.audit import LedgerError, LedgerEvent, append, event_at, head
+from barid.agent.digest import canonical
 from barid.agent.inbox import effect_text, shown_work_order
 from barid.catalog import Catalog, Query
 from barid.schema import Label, Rel
@@ -60,6 +61,7 @@ __all__ = [
     "expect_from",
     "parse",
     "preview",
+    "recorded",
     "statement_for",
     "undo",
 ]
@@ -566,3 +568,22 @@ def _shown(value: Any) -> str:
     if isinstance(value, str):
         return value if len(value) <= 80 else value[:77] + "..."
     return "null" if value is None else str(value)
+
+
+# --- Delivered again ---------------------------------------------------------------------------------
+
+_RECORDED = f"""
+MATCH (e:{Label.LEDGER_EVENT} {{kind: $kind, subject: $subject}})
+RETURN e.payload_json AS payload
+LIMIT 1
+"""
+
+
+def recorded(db: relate.Connection, command: Command) -> bool:
+    """Whether the ledger already holds this very command, so a queue that delivers it again skips it.
+
+    The same id with other content is not this command: applying it is refused by :func:`apply`.
+    """
+    kind, subject = command.event
+    rows = db.execute(_RECORDED, {"kind": kind, "subject": subject}).fetchall()
+    return bool(rows) and rows[0]["payload"] == canonical(command.payload())
