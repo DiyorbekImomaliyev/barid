@@ -103,7 +103,8 @@ test.describe("Today and Review on the store", () => {
 
     // The card's place opens Explore on it, though it no longer needs anyone.
     await page.getByRole("navigation", { name: /^Where:/ }).first().getByRole("link").first().click();
-    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toBeVisible();
+    // The first visit to Explore loads its code and the 3D engine, so the scene may take a while.
+    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toBeVisible({ timeout: 25_000 });
     await expect(page).toHaveURL(new RegExp(`finding=${encodeURIComponent(CLASSROOMS)}`));
     expect(await sampleFields(page)).toEqual([]);
   });

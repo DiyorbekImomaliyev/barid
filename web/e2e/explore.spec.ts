@@ -59,7 +59,7 @@ test.describe("Explore on the store", () => {
     await open(page, "/today");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("navigation", { name: /^Where:/ }).getByRole("link").first().click();
     await expect(page).toHaveURL(new RegExp(`finding=${encodeURIComponent(CLASSROOMS)}`));
-    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toHaveAttribute("aria-label", /Open floor: Lecture Hall, /);
+    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toHaveAttribute("aria-label", /Open floor: Lecture Hall, /, { timeout: 25_000 });
     await selectedCard(page, CLASSROOMS);
   });
 
