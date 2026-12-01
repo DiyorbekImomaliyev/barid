@@ -1,0 +1,58 @@
+{
+ "id": "D008",
+ "slug": "doha_weather_2018_2022",
+ "title": "Doha hourly weather 2018-2022 (Open-Meteo ERA5), for the twin's weather-swap placebo runs",
+ "homepage": "https://open-meteo.com/en/docs/historical-weather-api",
+ "citation": "Hersbach H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. Copernicus Climate Change Service (C3S) Climate Data Store, doi:10.24381/cds.adbb2d47; served by Open-Meteo (Zippenfenig P., 2023, doi:10.5281/zenodo.7970649)",
+ "redistribution": "Open-Meteo CC BY 4.0 and the Copernicus ERA5 licence: derived data may be committed with the attributions 'Weather data by Open-Meteo.com' and 'Contains modified Copernicus Climate Change Service information'.",
+ "default_variant": "api",
+ "variants": {
+  "api": {
+   "licence": "CC BY 4.0 (Open-Meteo) + Copernicus ERA5 licence",
+   "source": "https://archive-api.open-meteo.com/v1/archive (models=era5, UTC); the same point, variables and request form as D005",
+   "note": "Point 25.2854 N, 51.5310 E (ERA5 cell 25.25 N, 51.50 E). With D005 (2016-2017, 2023-2025) this gives every year 2016-2025. The one-day file holds the UTC hours before local 2016-01-01 00:00 (Asia/Qatar is UTC+3), which D005 does not. API responses are not byte-stable, so their pins record the copy Barid was built with.",
+   "files": [
+    {
+     "path": "open_meteo_era5_2015_12_31.json",
+     "method": "http",
+     "url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.2854&longitude=51.531&start_date=2015-12-31&end_date=2015-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cshortwave_radiation%2Cdirect_normal_irradiance%2Cdiffuse_radiation%2Cwind_speed_10m%2Csurface_pressure&timezone=GMT&models=era5&wind_speed_unit=ms",
+     "bytes": 2005,
+     "sha256": "8bfa9512d471877fbacafd26d22470ab3b0932a22b8a92039daf0565ed541574",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "doha_hourly_era5_2015_12_31.csv",
+     "method": "derived",
+     "derive": "open_meteo_csv",
+     "inputs": [
+      "open_meteo_era5_2015_12_31.json"
+     ],
+     "bytes": 1724,
+     "sha256": "e5409750723ef351cddb8ee72464c1506ab0796f2c106679d48d2a91b17ce32e",
+     "volatile": true
+    },
+    {
+     "path": "open_meteo_era5_2018_2022.json",
+     "method": "http",
+     "url": "https://archive-api.open-meteo.com/v1/archive?latitude=25.2854&longitude=51.531&start_date=2018-01-01&end_date=2022-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cdew_point_2m%2Cshortwave_radiation%2Cdirect_normal_irradiance%2Cdiffuse_radiation%2Cwind_speed_10m%2Csurface_pressure&timezone=GMT&models=era5&wind_speed_unit=ms",
+     "bytes": 2564568,
+     "sha256": "3cd47c0121d769ffc8821a61b1f97984b8d997e79a76bb5e64157307d1fce24d",
+     "volatile": true,
+     "note": "API response; the provider may re-serialise it"
+    },
+    {
+     "path": "doha_hourly_era5_2018_2022.csv",
+     "method": "derived",
+     "derive": "open_meteo_csv",
+     "inputs": [
+      "open_meteo_era5_2018_2022.json"
+     ],
+     "bytes": 2864731,
+     "sha256": "8e36ef5b1a3973dcf22a049b26702c99f337fa0085e5611980392876fb4fefae",
+     "volatile": true
+    }
+   ]
+  }
+ }
+}
