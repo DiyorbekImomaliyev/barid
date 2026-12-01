@@ -1,3 +1,4 @@
+import { bundleFile, SITE } from "@/data/fields/bundle";
 import type { FieldReader } from "@/data/fields/compose";
 import { EXPLORE_READ } from "@/data/fields/explore";
 import { FIELDS, type FieldRegistry } from "@/data/fields/registry";
@@ -11,8 +12,7 @@ import type { Manifest, Params, RunResult } from "@/relate/types";
  * module's engine half, the worker and the `.wasm` binary load as their own files, outside the initial JS.
  */
 
-/** The bundle the campus screens read: the campus the fixtures describe. */
-export const SITE = "qa-doh-campus";
+export { SITE };
 
 /** Starting the engine and loading the bundle, including the engine's 2.6 MB download on a cold cache. */
 export const ENGINE_TIMEOUT_MS = 20_000;
@@ -20,9 +20,12 @@ export const ENGINE_TIMEOUT_MS = 20_000;
 /** A catalogue query answers in milliseconds; one that has not answered by now has hung the engine. */
 export const QUERY_TIMEOUT_MS = 5_000;
 
-/** A field one catalogue query serves exactly: the query, its parameters, and the rows shaped into the field. */
+/**
+ * A field one catalogue query serves: the query, its parameters, and the rows shaped into the field, joined with the
+ * bundle file `with` names (the manifest, say) when the field also reads what the export wrote beside the graph.
+ */
 export type FieldQuery<K extends DatasetField> = {
-  [Id in QueryId]: { query: Id; params: QueryParams<Id>; shape: (result: RunResult) => Dataset[K] };
+  [Id in QueryId]: { query: Id; params: QueryParams<Id>; with?: string; shape: (result: RunResult, file: unknown) => Dataset[K] };
 }[QueryId];
 
 export type FieldQueries = { [K in DatasetField]?: FieldQuery<K> };
@@ -134,21 +137,23 @@ export function runQuery<Id extends QueryId>(id: Id, params: QueryParams<Id>): P
 
 export interface RelateOptions {
   session?: Pick<RelateSession, "run">;
+  /** Reads the bundle file a field's query is joined with. */
+  bundle?: (name: string) => Promise<unknown>;
   read?: FieldQueries;
   registry?: FieldRegistry;
 }
 
 /** Reads each field whose registry entry is a catalogue query, by running that query and shaping its rows. */
-export function relateReader({ session: engine = session, read = READ, registry = FIELDS }: RelateOptions = {}): FieldReader {
+export function relateReader({ session: engine = session, bundle = bundleFile, read = READ, registry = FIELDS }: RelateOptions = {}): FieldReader {
   return async <K extends DatasetField>(field: K): Promise<Dataset[K]> => {
     const entry = registry[field];
     const spec = read[field];
     if (entry.origin !== "relate" || spec?.query !== entry.query) {
       throw new Error(`"${field}" has no catalogue reader for the query its registry entry names.`);
     }
-    const result = await engine.run(spec.query, spec.params);
+    const [result, file] = await Promise.all([engine.run(spec.query, spec.params), spec.with ? bundle(spec.with) : undefined]);
     try {
-      return spec.shape(result);
+      return spec.shape(result, file);
     } catch (cause) {
       throw new DataError("invalid", `The rows of ${spec.query} do not make ${entry.label}.`, { cause });
     }

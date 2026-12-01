@@ -10,7 +10,8 @@ import { fixtureFetch } from "@/test/fixtures";
 import { bundle, newDb } from "@/test/relate";
 
 import { composeSource } from "./fields/compose";
-import { FIELDS, type FieldRegistry } from "./fields/registry";
+import { bundleReader } from "./fields/bundle";
+import { FIELDS } from "./fields/registry";
 import { DataError, type Dataset } from "./source";
 import { fixtureReader } from "./source-fixture";
 import { asDataError, READ, relateReader, RelateSession, SITE, type Connection, type FieldQueries } from "./source-wasm";
@@ -32,36 +33,28 @@ function engineConnection(): Connection {
   return { alive: true, run: (query, params) => loaded.run(query, params) };
 }
 
-/** A registry and reader that also serve `meta` from a catalogue query, to drive the seam end to end. */
-const metaFromStore: FieldRegistry = { ...FIELDS, meta: { origin: "relate", query: "agent_store_horizon", label: "the as-of time" } };
-const metaReader: FieldQueries = {
-  ...READ,
-  meta: {
-    query: "agent_store_horizon",
-    params: {},
-    shape: ({ rows }) => {
-      const last = rows[0]?.last_day;
-      if (typeof last !== "string") throw new Error("no last day");
-      return { as_of: last, exported_at: last, stores: [SITE] };
-    },
-  },
-};
+/** A file of the site's bundle, from disk, as the page fetches it. */
+const bundleJson = (name: string): Promise<unknown> =>
+  Promise.resolve(JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/data/${SITE}/${name}`, import.meta.url)), "utf8")));
 
 function load(session: Pick<RelateSession, "run">): Promise<Dataset> {
   const fixture = fixtureReader({ fetch: fixtureFetch().fetch, online });
-  return composeSource({ fixture, relate: relateReader({ session, read: metaReader, registry: metaFromStore }) }, metaFromStore).load();
+  return composeSource({ fixture, relate: relateReader({ session, bundle: bundleJson }), bundle: bundleReader({ read: bundleJson }) }).load();
 }
 
 describe("Relate source", () => {
-  it("serves a field from its catalogue query in the engine, beside the fixture fields", async () => {
+  it("serves the store's fields from their catalogue queries in the engine, beside the bundle and fixture fields", async () => {
     const session = new RelateSession(() => Promise.resolve(engineConnection()), online);
     const data = await load(session);
-    expect(data.meta.as_of).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(data.meta.as_of).toMatch(/^\d{4}-\d{2}-\d{2}T23:00:00\+03:00$/);
+    expect(data.meta.store).toBe(`${SITE}.rl`);
     expect(data.faults.length).toBeGreaterThan(0);
+    expect(data.series.streams["LH-L1-Z4.ZN_T"]).toHaveLength(data.series.hours);
   });
 
   it("serves Explore's fields from their catalogue queries", () => {
     expect(Object.fromEntries(Object.entries(READ).map(([field, spec]) => [field, spec.query]))).toEqual({
+      meta: "agent_store_horizon",
       campus: "web_explore_campus",
       faults: "web_explore_faults",
       rules: "web_explore_rules",
@@ -70,8 +63,8 @@ describe("Relate source", () => {
 
   it("fails a field whose registry entry and reader name different queries", async () => {
     const session = new RelateSession(() => Promise.resolve(engineConnection()), online);
-    const wrong: FieldQueries = { meta: { query: "mv_outcomes", params: { limit: 1 }, shape: () => ({ as_of: "", exported_at: "", stores: [] }) } };
-    const read = relateReader({ session, read: wrong, registry: metaFromStore });
+    const wrong: FieldQueries = { meta: { query: "mv_outcomes", params: { limit: 1 }, shape: () => ({ as_of: "", store: "", build: { barid: "", schema: "", relate: "", digest: "" } }) } };
+    const read = relateReader({ session, bundle: bundleJson, read: wrong, registry: FIELDS });
     await expect(read("meta")).rejects.toThrow(/no catalogue reader/);
   });
 
@@ -92,7 +85,7 @@ describe("Relate session states", () => {
       return attempts === 1 ? Promise.reject(stopped) : Promise.resolve(engineConnection());
     }, online);
     await expect(load(session)).rejects.toMatchObject({ kind: "unreachable", message: stopped.message });
-    expect((await load(session)).meta.stores).toEqual([SITE]);
+    expect((await load(session)).meta.store).toBe(`${SITE}.rl`);
     expect(attempts).toBe(2);
   });
 
@@ -112,7 +105,7 @@ describe("Relate session states", () => {
     const dead: Connection = { alive: false, run: () => Promise.reject(stopped) };
     const connections = [dead, engineConnection()];
     const session = new RelateSession(() => Promise.resolve(connections.shift() ?? dead), online);
-    expect((await load(session)).meta.stores).toEqual([SITE]);
+    expect((await load(session)).meta.store).toBe(`${SITE}.rl`);
   });
 
   it("keeps the loading state while the engine starts", async () => {

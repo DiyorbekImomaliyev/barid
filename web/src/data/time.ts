@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { CampusData } from "@/data/source";
+import type { Series } from "@/data/types";
 
 /**
  * One time for the whole app. `null` means "latest" (the snapshot's as-of time).
@@ -31,18 +31,31 @@ function useRaw(): number | null {
   );
 }
 
-/** The hours the time can stand on: the hourly series, from its first full hour to the snapshot. */
-export function timeWindow(data: CampusData): { min: number; max: number } {
-  return { min: new Date(data.series.start).getTime() + HOUR, max: new Date(data.meta.as_of).getTime() };
+/** What the time reads from a screen's data: its as-of instant. */
+export interface Clock {
+  meta: { as_of: string };
 }
 
-export const clampTime = (data: CampusData, t: number) => {
+/** The days the time can stand in: the year to the as-of day. */
+export const WINDOW_DAYS = 365;
+
+/**
+ * The hours the time can stand on: the last 365 days to the as-of instant, from the first day's first full hour.
+ * Faults, the calendar and daily energy cover all of it; hourly readings cover only their own last weeks.
+ */
+export function timeWindow(data: Clock): { min: number; max: number } {
+  const max = new Date(data.meta.as_of).getTime();
+  const first = new Date(`${localDay(max)}T00:00:00+03:00`).getTime() - (WINDOW_DAYS - 1) * DAY;
+  return { min: first + HOUR, max };
+}
+
+export const clampTime = (data: Clock, t: number) => {
   const w = timeWindow(data);
   return Math.max(w.min, Math.min(w.max, Math.round(t / HOUR) * HOUR));
 };
 
 /** The time every view stands on, and whether it is the latest data. */
-export function useNow(data: CampusData): { t: Date; latest: boolean } {
+export function useNow(data: Clock): { t: Date; latest: boolean } {
   const raw = useRaw();
   const { max } = timeWindow(data);
   const t = raw === null ? max : clampTime(data, raw);
@@ -50,7 +63,7 @@ export function useNow(data: CampusData): { t: Date; latest: boolean } {
 }
 
 /** Index into the hourly series of the hour that ends at `t` (a "now" reading is the last full hour). */
-export function readingIndex(data: CampusData, t: number): number {
+export function readingIndex(data: { series: Pick<Series, "start"> }, t: number): number {
   return Math.round((t - new Date(data.series.start).getTime()) / HOUR) - 1;
 }
 

@@ -1,11 +1,12 @@
 import type { FieldQueries } from "@/data/source-wasm";
-import type { Campus, Fault, Rule } from "@/data/types";
-import type { Row, RunResult } from "@/relate/types";
+import type { Campus, Fault, Meta, Rule } from "@/data/types";
+import type { Manifest, Row, RunResult } from "@/relate/types";
 
 /**
- * The fields Explore draws from the store: the campus, its faults and the detection rules, each from one catalogue
- * query (`queries/catalog/web_explore_*.cypher`) and shaped here into the Dataset field. The stores and the fixtures
- * carry the same properties; a stored node's `primary_label` is the store's own bookkeeping and is dropped.
+ * The fields Explore draws from the store: its clock, the campus, its faults and the detection rules, each from one
+ * catalogue query (`queries/catalog/web_explore_*.cypher`, `agent_store_horizon`) and shaped here into the Dataset
+ * field. The stores and the fixtures carry the same properties; a stored node's `primary_label` is the store's own
+ * bookkeeping and is dropped. Its readings come from the bundle's files (`fields/bundle.ts`).
  */
 
 type Props = Record<string, unknown>;
@@ -79,8 +80,23 @@ export function rulesOf({ rows }: Pick<RunResult, "rows">): Rule[] {
   return rows.map((row: Row) => propsOf(row.props) as unknown as Rule);
 }
 
+/**
+ * `agent_store_horizon` with the bundle's manifest: the store's last day of data is the day Explore stands on, at its
+ * last hour (the site is on Doha time, +03:00 all year); the manifest names the store and what built the bundle.
+ */
+export function metaOf({ rows }: Pick<RunResult, "rows">, manifest: unknown): Meta {
+  const last = rows[0]?.last_day;
+  if (typeof last !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(last)) throw new Error("the store has no last day of data");
+  const m = propsOf(manifest) as Partial<Manifest>;
+  const store = m.provenance?.store;
+  if (!store || !m.versions || !m.digest) throw new Error("the manifest names no store, versions or digest");
+  const { barid, schema, relate } = m.versions;
+  return { as_of: `${last}T23:00:00+03:00`, store, build: { barid, schema, relate, digest: m.digest } };
+}
+
 /** The Relate source's readers for Explore's fields. */
 export const EXPLORE_READ = {
+  meta: { query: "agent_store_horizon", params: {}, with: "manifest.json", shape: metaOf },
   campus: { query: "web_explore_campus", params: {}, shape: campusOf },
   faults: { query: "web_explore_faults", params: {}, shape: faultsOf },
   rules: { query: "web_explore_rules", params: {}, shape: rulesOf },

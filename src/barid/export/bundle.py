@@ -7,7 +7,9 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
     rels.jsonl      {"s", "t", "type", "props"} per line
     catalog.json    queries/catalog entries that EXPLAIN classifies as pure reads
     commands.json   the queries/commands statements a person's command runs, and the ledger append
-    series.json     daily meter totals, annual building energy and the M&V series
+    series.json     daily meter totals and the site calendar, annual building energy and the M&V series
+    hourly.json     the last days of the few hourly streams the explorer shows at the app time, when
+                    the store's Parquet streams are beside it (``timeseries/<store id>/``)
 
 The parent folder also gets ``index.json``, which lists every bundle beside it so the
 explorer can offer a store switcher. Output is deterministic (sorted, no timestamps) so a
@@ -16,10 +18,11 @@ re-export of an unchanged store produces no diff.
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -29,6 +32,7 @@ import relate
 from barid import __version__
 from barid.catalog import Catalog, Query
 from barid.export.graph import Budget, select_graph
+from barid.export.hourly import HOURLY_DAYS, hourly_readings
 from barid.export.proofs import FILENAME as PROOFS
 from barid.export.proofs import proofs_json
 from barid.export.provenance import LicenceFrom, attribution_lines, read_bundle, source_entries
@@ -36,6 +40,7 @@ from barid.export.series import (
     ANNUAL_DAYS,
     MvPoint,
     annual_building_energy,
+    campus_calendar,
     daily_meter_totals,
     read_mv_series,
 )
@@ -72,6 +77,9 @@ class ExportOptions:
     queries: Path | None = None
     """Root of the query catalogue; only its ``catalog`` kind is exported."""
     mv_series: Path | None = None
+    timeseries: Path | None = None
+    """The store's hourly Parquet streams; ``export_store`` finds them beside the store when unset."""
+    hourly_days: int = HOURLY_DAYS
     simulated: bool | None = None
     """``None`` reads the ``simulated`` flag from the store's Site or Building nodes."""
     title: str | None = None
@@ -208,8 +216,10 @@ def export_connection(
     facts = _store_facts(db)
     provenance = _provenance(db, facts, options, source_name)
     catalog, skipped = _catalog(db, options.queries)
+    calendar = campus_calendar(db, options.series_days)
     series = {
         "meters": daily_meter_totals(db, options.series_days),
+        "calendar": calendar,
         "annual": annual_building_energy(db, options.annual_days),
         "mv": [point.to_json() for point in mv],
     }
@@ -224,6 +234,10 @@ def export_connection(
         "series": ("series.json", (_dump(series) + "\n").encode()),
         "proofs": (PROOFS, proofs_json()),
     }
+    if options.timeseries is not None and calendar:
+        last_day = dt.date.fromisoformat(str(calendar[-1][0]))
+        hourly = hourly_readings(db, options.timeseries, last_day, options.hourly_days)
+        files["hourly"] = ("hourly.json", (_dump(hourly) + "\n").encode())
     for name, data in files.values():
         (out / name).write_bytes(data)
 
@@ -274,6 +288,9 @@ def export_store(store: Path, out: Path, options: ExportOptions | None = None) -
         msg = f"{store}: no such store"
         raise ExportError(msg)
     opts = options or ExportOptions()
+    beside = store.parent / "timeseries" / store.name.removesuffix(".rl")
+    if opts.timeseries is None and beside.is_dir():
+        opts = replace(opts, timeseries=beside)
     mv = read_mv_series(opts.mv_series) if opts.mv_series else []
     db = open_store(store, read_only=True)
     try:

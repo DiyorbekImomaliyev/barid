@@ -6,10 +6,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { Campus, Fault, Rule } from "@/data/types";
 import { Catalogue } from "@/relate/catalogue";
 import { Engine, prepareStore } from "@/relate/engine";
-import type { CatalogQuery } from "@/relate/types";
+import type { CatalogQuery, Manifest } from "@/relate/types";
 import { bundle, newDb } from "@/test/relate";
 
-import { campusOf, EXPLORE_READ, faultsOf, rulesOf } from "./explore";
+import { campusOf, EXPLORE_READ, faultsOf, metaOf, rulesOf } from "./explore";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/${path}`, import.meta.url)), "utf8"));
 
@@ -38,18 +38,29 @@ const asSet = (items: readonly unknown[]) => new Set(items.map((x) => JSON.strin
 
 describe("Explore's fields from the campus bundle", () => {
   let catalogue: Catalogue;
+  let manifest: Manifest;
 
   beforeAll(() => {
-    const { manifest, graph } = bundle(SITE);
+    const site = bundle(SITE);
+    manifest = site.manifest;
     const db = newDb();
-    prepareStore(db, manifest.schema, graph, manifest.types);
+    prepareStore(db, manifest.schema, site.graph, manifest.types);
     catalogue = new Catalogue(new Engine(db, "memory"), (json(`data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries);
   });
 
   const read = async <K extends keyof typeof EXPLORE_READ>(field: K) => {
     const spec = EXPLORE_READ[field];
-    return spec.shape(await catalogue.run(spec.query, spec.params)) as ReturnType<(typeof EXPLORE_READ)[K]["shape"]>;
+    return spec.shape(await catalogue.run(spec.query, spec.params), manifest) as ReturnType<(typeof EXPLORE_READ)[K]["shape"]>;
   };
+
+  it("stands on the store's last day of data, at its last hour, and names the store and the build", async () => {
+    const meta = await read("meta");
+    expect(meta.as_of).toBe("2026-10-31T23:00:00+03:00");
+    expect(meta.store).toBe("qa-doh-campus.rl");
+    expect(meta.build).toEqual({ ...manifest.versions, digest: manifest.digest });
+    expect(() => metaOf({ rows: [] }, manifest)).toThrow(/last day/);
+    expect(() => metaOf({ rows: [{ last_day: "2026-10-31" }] }, {})).toThrow(/manifest/);
+  });
 
   it("draws the campus the fixture describes: every building, floor, zone, room, unit, schedule, event and class", async () => {
     const campus = await read("campus");

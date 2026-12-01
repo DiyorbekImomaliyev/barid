@@ -1,7 +1,7 @@
 import { composeSource, type FieldReader } from "@/data/fields/compose";
 import { ALL_FIXTURES } from "@/data/fields/registry";
 import { DataError, LOAD_TIMEOUT_MS, unreachableText, type DataSource, type Dataset, type DatasetField } from "@/data/source";
-import type { Fault, Rule } from "@/data/types";
+import type { DailyEnergy, DayRow, EnergyDay, Fault, Rule, SampleMeta } from "@/data/types";
 
 /**
  * The fixture source: every field read from a JSON file under `public/fixtures/` (fetched, never bundled), or from a
@@ -15,19 +15,37 @@ interface FaultsFile {
   rules: Rule[];
 }
 
+/** The sample's days in the shape the store's calendar takes: each day's kind, and the cooling each meter drew. */
+function calendarOf(rows: DayRow[]): DailyEnergy {
+  const days = new Map<string, EnergyDay>();
+  for (const r of rows) {
+    const day = days.get(r.day) ?? { day: r.day, day_type: r.day_type, kwh: {} };
+    day.kwh[r.meter] = r.kwh;
+    days.set(r.day, day);
+  }
+  return days;
+}
+
 const READ: { [K in DatasetField]: (json: ReadJson) => Promise<Dataset[K]> } = {
-  meta: (json) => json("meta.json"),
+  // The store's fields, as the sample has them, so the fixture source serves a whole Dataset.
+  meta: async (json) => {
+    const { as_of, stores } = await json<SampleMeta>("meta.json");
+    return { as_of, store: stores[0] ?? "", build: { barid: "sample", schema: "sample", relate: "sample", digest: "sample" } };
+  },
   campus: (json) => json("campus.json"),
   faults: async (json) => (await json<FaultsFile>("faults.json")).faults,
   rules: async (json) => (await json<FaultsFile>("faults.json")).rules,
+  series: (json) => json("series-dec-2025.json"),
+  daily: async (json) => calendarOf(await json<DayRow[]>("daily.json")),
   judgments: (json) => json("judgments.json"),
   interventions: (json) => json("interventions.json"),
   evidence: (json) => json("evidence.json"),
-  series: (json) => json("series-dec-2025.json"),
-  daily: (json) => json("daily.json"),
   mv: (json) => json("mv-daily.json"),
-  hotel: async () => (await import("@/data/hotel-sample")).sampleHotel(),
   annotations: async () => (await import("@/data/samples")).SAMPLE_ANNOTATIONS,
+  sampleMeta: (json) => json("meta.json"),
+  sampleSeries: (json) => json("series-dec-2025.json"),
+  sampleDaily: (json) => json("daily.json"),
+  hotel: async () => (await import("@/data/hotel-sample")).sampleHotel(),
 };
 
 export interface FixtureOptions {

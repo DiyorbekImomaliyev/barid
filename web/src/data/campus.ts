@@ -5,7 +5,7 @@ import { findingsAt, findingTwin, twinAt, type Finding, type Twin } from "@/data
 import { namesOf, type Names } from "@/data/names";
 import { STOPPED } from "@/data/slip";
 import { usePrices } from "@/data/prefs";
-import { CAMPUS_FIELDS, type CampusData } from "@/data/source";
+import { CAMPUS_FIELDS, sampleCampus, type CampusData } from "@/data/source";
 
 export interface CampusState {
   data: CampusData;
@@ -117,7 +117,7 @@ function derive(data: CampusData, tariff: number | null): CampusState {
 
 /** Everything a campus screen derives from the data, computed once per dataset and rate. */
 export function useCampus(): CampusState {
-  const data = useData(CAMPUS_FIELDS);
+  const data = sampleCampus(useData(CAMPUS_FIELDS));
   const { tariff } = usePrices();
   return derive(data, tariff);
 }

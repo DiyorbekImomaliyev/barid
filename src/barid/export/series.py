@@ -1,9 +1,10 @@
 """Small pre-aggregated series for the explorer's charts.
 
-The browser never receives raw readings. It gets three compact series:
+The browser never receives raw readings. It gets these compact series:
 
 * **Daily meter totals**, summed from DayProfile aggregates in the store (not just the
-  exported subset), capped to the most recent ``days`` per meter.
+  exported subset), capped to the most recent ``days`` per meter, and the site calendar's
+  kind of each of those days.
 * **Annual building energy**: for each meter kind, every building's metered energy over
   one stated window (the last 365 days of that kind's data), with the floor-area intensity
   when the building's meters cover every day of it. The browser holds only the recent
@@ -34,6 +35,7 @@ __all__ = [
     "MV_COLUMNS",
     "MvPoint",
     "annual_building_energy",
+    "campus_calendar",
     "daily_meter_totals",
     "mv_points",
     "read_mv_series",
@@ -57,6 +59,10 @@ _DAILY = (
     f"MATCH (m:`{Label.METER}`)-[:`{Rel.HAS_DAY}`]->(d:`{Label.DAY_PROFILE}`) "
     "RETURN m.id AS meter, d.day AS day, sum(d.kwh) AS kwh "
     "ORDER BY meter, day LIMIT $limit"
+)
+_CALENDAR = (
+    f"MATCH (d:`{Label.DAY_PROFILE}`) WHERE d.day_type IS NOT NULL "
+    "RETURN d.day AS day, min(d.day_type) AS day_type ORDER BY day LIMIT $limit"
 )
 # Meters on the Building itself: a plant or transfer-station meter is not one building's use.
 _BUILDING_DAYS = (
@@ -86,6 +92,16 @@ class MvPoint:
             "lower": None if self.lower is None else round(self.lower, 2),
             "upper": None if self.upper is None else round(self.upper, 2),
         }
+
+
+def campus_calendar(db: relate.Connection, days: int) -> list[list[JsonValue]]:
+    """The site calendar's kind of each day (term, break, ramadan, saturday, closed): the last ``days``.
+
+    Every DayProfile of a day carries that day's type from the one site calendar, so one type per day
+    is the calendar; the browser reads it for the day the app time stands on.
+    """
+    rows = db.execute(_CALENDAR, {"limit": _ROW_CAP}).fetchall()
+    return [[row["day"].isoformat(), str(row["day_type"])] for row in rows][-days:]
 
 
 def daily_meter_totals(db: relate.Connection, days: int) -> list[dict[str, JsonValue]]:

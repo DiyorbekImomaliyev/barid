@@ -273,11 +273,34 @@ export interface DayRow {
   idle: boolean;
 }
 
+/** The clock of the screens that read the store, and what built the bundle they read. */
 export interface Meta {
+  /** The instant those screens stand on: 23:00 on the store's last day of data. */
+  as_of: string;
+  /** The store file the bundle was exported from. */
+  store: string;
+  /** The versions that built the bundle, and the digest of its graph. */
+  build: { barid: string; schema: string; relate: string; digest: string };
+}
+
+/** The sample fixtures' clock: their as-of time, when they were made and the stores they were made from. */
+export interface SampleMeta {
   as_of: string;
   exported_at: string;
   stores: string[];
 }
+
+/** One day of the site: the calendar's kind of day and the cooling each metered building, unit or plant drew. */
+export interface EnergyDay {
+  day: string;
+  /** "term", "break", "ramadan", "saturday" or "closed" (Fridays and holidays). */
+  day_type: string;
+  /** kWh of chilled water, by the id of what the meter meters. */
+  kwh: Record<string, number>;
+}
+
+/** The last year of days to the store's last day of data, by day, oldest first. */
+export type DailyEnergy = ReadonlyMap<string, EnergyDay>;
 
 /** A note a person left on a finding. */
 export interface Note {

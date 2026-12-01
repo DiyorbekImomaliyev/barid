@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 
-import { CAMPUS_FIELDS, HOTEL_FIELDS } from "@/data/source";
+import { CAMPUS_FIELDS, EXPLORE_FIELDS, HOTEL_FIELDS } from "@/data/source";
 import { READ } from "@/data/source-wasm";
 
 import { FieldsInUse } from "./in-use";
 import { DATASET_FIELDS, FIELDS, fixtureFields, type FieldRegistry } from "./registry";
 
 describe("field registry", () => {
-  it("names every Dataset field once, and the campus and hotel screens cover them all", () => {
+  it("names every Dataset field once, and Explore, the sample campus and the hotel cover them all", () => {
     expect(new Set(DATASET_FIELDS).size).toBe(DATASET_FIELDS.length);
-    expect([...CAMPUS_FIELDS, ...HOTEL_FIELDS].sort()).toEqual([...DATASET_FIELDS].sort());
+    expect([...new Set([...EXPLORE_FIELDS, ...CAMPUS_FIELDS, ...HOTEL_FIELDS])].sort()).toEqual([...DATASET_FIELDS].sort());
+  });
+
+  it("serves Explore from the store and its bundle only, never a fixture", () => {
+    expect(fixtureFields(EXPLORE_FIELDS)).toEqual([]);
+    expect(EXPLORE_FIELDS.map((f) => FIELDS[f].origin)).toEqual(["relate", "relate", "relate", "relate", "bundle", "bundle"]);
   });
 
   it("gives every field words for the Sample pill", () => {
@@ -24,14 +29,14 @@ describe("field registry", () => {
   });
 
   it("keeps only the fixture fields among those read, in registry order", () => {
-    expect(fixtureFields(["series", "meta", "series"])).toEqual(["meta", "series"]);
+    expect(fixtureFields(["sampleSeries", "meta", "judgments", "sampleSeries"])).toEqual(["judgments", "sampleSeries"]);
     expect(fixtureFields([])).toEqual([]);
   });
 
   it("drops a field from the pill once it comes from a catalogue query", () => {
-    const swapped: FieldRegistry = { ...FIELDS, meta: { origin: "relate", query: "web_meta", label: "the as-of time" } };
-    expect(fixtureFields(["meta", "judgments"], swapped)).toEqual(["judgments"]);
-    expect(fixtureFields(["meta"], swapped)).toEqual([]);
+    const swapped: FieldRegistry = { ...FIELDS, mv: { origin: "bundle", file: "series.json", label: "measured savings" } };
+    expect(fixtureFields(["mv", "judgments"], swapped)).toEqual(["judgments"]);
+    expect(fixtureFields(["mv"], swapped)).toEqual([]);
   });
 });
 

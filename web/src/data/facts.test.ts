@@ -5,12 +5,12 @@ import { dollars } from "@/lib/format";
 
 import { factsOf, type F } from "./facts";
 import { PEG } from "./prefs";
-import type { Dataset } from "./source";
+import { sampleCampus, type CampusData } from "./source";
 import { fixtureSource } from "./source-fixture";
 
-let data: Dataset;
+let data: CampusData;
 beforeAll(async () => {
-  data = await fixtureSource({ fetch: fixtureFetch().fetch, online: () => true }).load();
+  data = sampleCampus(await fixtureSource({ fetch: fixtureFetch().fetch, online: () => true }).load());
 });
 
 /** Every fact in the registry, wherever it sits in the result. */

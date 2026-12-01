@@ -6,7 +6,7 @@ import { parseCard, type CardValue, type InboxCard, type NoteCommand, type Reaso
 import { SCREEN_READS } from "@/data/fields/registry";
 import type { Status, Twin } from "@/data/model";
 import { DataError, unreachableText } from "@/data/source";
-import { SITE } from "@/data/source-wasm";
+import { bundleFile } from "@/data/fields/bundle";
 import { forcedStateOf, type ForcedState } from "@/data/states";
 import { ScreenContext, setReady } from "@/data/use-data";
 import type { Row, RunResult } from "@/relate/types";
@@ -629,22 +629,6 @@ export function useCardDetail(card: string | null): Read<CardDetail> {
     };
   }, [phase, decisions, card]);
   return forced(forcedState, state.card === card ? state.read : never, (value) => value);
-}
-
-/** A bundle file of the campus, fetched once per page. */
-const bundleFiles = new Map<string, Promise<unknown>>();
-
-export function bundleFile(name: string): Promise<unknown> {
-  let pending = bundleFiles.get(name);
-  if (!pending) {
-    pending = fetch(new URL(`data/${SITE}/${name}`, document.baseURI)).then(async (response) => {
-      if (!response.ok) throw new Error(`Barid could not load ${name} (HTTP ${String(response.status)}).`);
-      return (await response.json()) as unknown;
-    });
-    pending.catch(() => bundleFiles.delete(name));
-    bundleFiles.set(name, pending);
-  }
-  return pending;
 }
 
 function useBundle<T>(name: string, shape: (json: unknown) => T): Read<T> {
