@@ -232,6 +232,8 @@
 {"props":{},"s":"INT-e8ced5148a09","t":"LH-L1-Z3-VAV","type":"APPLIED_TO"}
 {"props":{},"s":"INT-e8ced5148a09","t":"LH-L1-Z4","type":"APPLIED_TO"}
 {"props":{},"s":"INT-e8ced5148a09","t":"LH-L1-Z4-VAV","type":"APPLIED_TO"}
+{"props":{},"s":"I1","t":"LH-AHU-2-M-CHW","type":"BOUNDED_BY"}
+{"props":{},"s":"I2","t":"LH-M-CHW","type":"BOUNDED_BY"}
 {"props":{},"s":"DCP-1-TES","t":"DCP-1","type":"BUFFERS"}
 {"props":{},"s":"ETS-ADM","t":"ADM-AHU-1","type":"CHW_SUPPLIES"}
 {"props":{},"s":"ETS-ADM","t":"ADM-L0-Z3-FCU","type":"CHW_SUPPLIES"}
@@ -1039,7 +1041,7 @@
 {"props":{},"s":"QA-DOH-ENG","t":"QA-DOH","type":"LOCATED_AT"}
 {"props":{},"s":"QA-DOH-LH","t":"QA-DOH","type":"LOCATED_AT"}
 {"props":{},"s":"QA-DOH-LIB","t":"QA-DOH","type":"LOCATED_AT"}
-{"props":{},"s":"I1-outcome","t":"LH-M-CHW","type":"MEASURED_ON"}
+{"props":{},"s":"I1-outcome","t":"LH-AHU-2-M-CHW","type":"MEASURED_ON"}
 {"props":{},"s":"I2-outcome","t":"LH-M-CHW","type":"MEASURED_ON"}
 {"props":{},"s":"ADM-AHU-1-M-CHW","t":"ADM-AHU-1","type":"METERS"}
 {"props":{},"s":"ADM-M-CHW","t":"QA-DOH-ADM","type":"METERS"}

@@ -93,10 +93,28 @@ ALTER CURRENT GRAPH TYPE SET {
     param_name :: STRING, param_min :: FLOAT, param_max :: FLOAT, param_grid :: LIST<FLOAT NOT NULL>,
     preview_kwh_grid :: LIST<FLOAT NOT NULL>, preview_worst_zone_c_grid :: LIST<FLOAT NOT NULL>,
     external_id :: STRING, priority :: STRING, assigned_role :: STRING, due_date :: DATE,
-    failure_code :: STRING, cause_code :: STRING, actual_hours :: FLOAT, completed_at :: ZONED DATETIME}),
+    failure_code :: STRING, cause_code :: STRING, actual_hours :: FLOAT, completed_at :: ZONED DATETIME,
+    mv_plan :: STRING, mv_plan_digest :: STRING, mv_plan_version :: INTEGER,
+    mv_plan_history :: LIST<STRING NOT NULL>, mv_plan_rules :: STRING, mv_window :: STRING,
+    mv_model :: STRING, mv_features :: LIST<STRING NOT NULL>, mv_interval_method :: STRING,
+    mv_calibration :: STRING}),
   // The property contract is barid.mv.outcome.OUTCOME_CONTRACT; the meter is MEASURED_ON.
+  // An intervention's mv_* properties are its M&V plan (barid.mv.plan): fixed at approval,
+  // versioned, never tuned afterwards. An outcome names the plan it was measured on, carries
+  // the interval calibrated on the twin's no-fix units and the one calibrated on real meters,
+  // and repeats the measurement on the whole-building meter beside the meter the fix acts on.
   (outcome:Outcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL, option :: STRING,
-    interval_method :: STRING, ci_low_cal :: FLOAT, ci_high_cal :: FLOAT, n_calibration :: INTEGER}),
+    interval_method :: STRING, ci_low_cal :: FLOAT, ci_high_cal :: FLOAT, n_calibration :: INTEGER,
+    window :: STRING, plan_version :: INTEGER, plan_digest :: STRING,
+    calibration_set :: STRING, calibration_report :: STRING, calibration_coverage_pct :: FLOAT,
+    ci_low_cal_elec :: FLOAT, ci_high_cal_elec :: FLOAT,
+    ci_low_real :: FLOAT, ci_high_real :: FLOAT, real_includes_zero :: BOOLEAN,
+    n_real_calibration :: INTEGER, real_calibration_report :: STRING,
+    whole_building_meter :: STRING, whole_building_saved_kwh :: FLOAT, whole_building_saved_pct :: FLOAT,
+    whole_building_ci_low_cal :: FLOAT, whole_building_ci_high_cal :: FLOAT,
+    whole_building_verdict :: STRING, whole_building_verdict_reason :: STRING,
+    whole_building_ci_low_real :: FLOAT, whole_building_ci_high_real :: FLOAT,
+    whole_building_real_includes_zero :: BOOLEAN}),
 
   // Inbox, decisions and memory (bi-temporal: valid time and record time; SUPERSEDES corrects)
   // A card's text, place and value are what queries/commands/card_upsert writes. Its text,
