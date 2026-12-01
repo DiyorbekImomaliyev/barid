@@ -1,0 +1,106 @@
+// ---
+// id: agent_inbox
+// title: The inbox in rank order, one card per finding, with its value, decision and evidence
+// description: >
+//   One row per inbox card, in rank order (severity, then value, then the newest finding), for
+//   the site or one building. A row is the card as the inbox card contract shapes it: the text,
+//   value and effect lines code rendered when the card was built, the decision in force (the
+//   head of its SUPERSEDES chain) and the query chips behind each fact. The value is electricity
+//   in kWh. It reads measured only when the approved work order has an M&V outcome with verdict
+//   verified; otherwise it is the card's estimate, or none with a note. Filter states in the
+//   caller: new is "needs you"; the others are decided, suppressed or verified.
+// params:
+//   building: Building id, or null for the whole site.
+//   limit: Maximum number of cards to return.
+// returns:
+//   id: Card id (C-<finding id>).
+//   state: new, suppressed, approved, dismissed, withdrawn or verified.
+//   rank: Order in the inbox, 1 first.
+//   title: One line in the building's words.
+//   summary: The reason in plain words.
+//   recommended_action: The action approval opens a work order for.
+//   text_source: model or fallback.
+//   judgment: The judgment behind the text, or null.
+//   work_order: The work order approval opens or approves.
+//   effect_text: Two lines on what approval does and does not do.
+//   opened_at: When the card opened.
+//   updated_at: When a decision last changed it, or null.
+//   finding: The finding (id, kind, status, rule, severity, safety_floor, first_seen, last_seen).
+//   where: site, building, zone, unit, meter and symptom zones.
+//   value: what, basis, kwh, low, high, qar, tco2, period, simulated, source, verdict, note.
+//   decision: The decision in force, or null.
+//   flags: suppressed_by, rank_lowered_by, conflict, review_due.
+//   cost_usd: Cost of the model call behind the text, or null.
+//   evidence: Query chips (fact, query, params), at most 3.
+// ---
+MATCH (c:InboxItem)-[:RAISED_FOR]->(f:Finding)
+WHERE $building IS NULL OR c.building = $building
+OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
+OPTIONAL MATCH (c)-[:EXPLAINED_BY]->(j:Judgment)
+OPTIONAL MATCH (d:Decision)-[:DECIDES]->(c)
+WHERE NOT EXISTS { MATCH (:Decision)-[:SUPERSEDES]->(d) }
+OPTIONAL MATCH (d)-[:SUPERSEDES]->(prior:Decision)
+OPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)-[:VERIFIED_BY]->(o:Outcome)
+WHERE d.kind = 'approve'
+WITH c, f, r, j, d, prior, w, o
+ORDER BY o.verdict = 'verified' DESC, o.id
+WITH c, f, r, j, d, prior, head(collect(w)) AS w, head(collect(o)) AS o
+WITH c, f, r, j, d, prior, w, o, o IS NOT NULL AND o.verdict = 'verified' AS measured,
+     CASE WHEN o IS NULL OR o.saved_kwh = 0 THEN null ELSE o.saved_kwh_elec / o.saved_kwh END AS to_elec
+RETURN c.id AS id,
+       c.state AS state,
+       c.rank AS rank,
+       c.title AS title,
+       c.summary AS summary,
+       c.recommended_action AS recommended_action,
+       c.text_source AS text_source,
+       j.id AS judgment,
+       c.work_order AS work_order,
+       c.effect_text AS effect_text,
+       toString(c.opened_at) AS opened_at,
+       toString(c.updated_at) AS updated_at,
+       {id: f.id,
+        kind: CASE WHEN f:Anomaly THEN 'anomaly' WHEN f:DataGap THEN 'data_gap' ELSE 'fault' END,
+        status: f.status,
+        rule: r.id,
+        severity: c.severity,
+        safety_floor: coalesce(r.safety_floor, false),
+        first_seen: toString(f.first_seen),
+        last_seen: toString(f.last_seen)} AS finding,
+       {site: c.site, building: c.building, zone: c.zone, unit: c.unit, meter: c.meter,
+        zones: coalesce(c.zones, [])} AS where,
+       CASE WHEN measured
+         THEN {what: 'saving', basis: 'measured', kwh: o.saved_kwh_elec,
+               low: round(coalesce(o.ci_low_cal, o.ci_low) * to_elec, 1),
+               high: round(coalesce(o.ci_high_cal, o.ci_high) * to_elec, 1),
+               qar: o.saved_qar, tco2: o.saved_tco2,
+               period: 'measured from ' + o.reporting_start + ' to ' + o.reporting_end,
+               simulated: coalesce(o.simulated, c.simulated), source: o.id, verdict: o.verdict, note: null}
+         ELSE {what: c.value_what, basis: c.value_basis, kwh: c.value_kwh, low: c.value_low,
+               high: c.value_high, qar: c.value_qar, tco2: c.value_tco2, period: c.value_period,
+               simulated: c.simulated, source: c.value_source, verdict: o.verdict, note: c.value_note}
+       END AS value,
+       CASE WHEN d IS NULL THEN null
+         ELSE {id: d.id, kind: d.kind, role: d.role, at: toString(d.at), command_id: d.command_id,
+               card: c.id, reason: d.reason, reason_code: d.reason_code, work_order: d.work_order,
+               supersedes: prior.id}
+       END AS decision,
+       {suppressed_by: c.suppressed_by, rank_lowered_by: c.rank_lowered_by,
+        conflict: coalesce(c.conflict, false), review_due: coalesce(c.review_due, false)} AS flags,
+       c.cost_usd AS cost_usd,
+       [chip IN [
+          CASE WHEN f:Fault THEN {fact: 'finding', query: 'agent_fault_detail', params: {fault: f.id}} END,
+          CASE WHEN j IS NOT NULL THEN {fact: 'reason', query: 'agent_judgment_trace', params: {judgment: j.id}} END,
+          CASE
+            WHEN measured THEN {fact: 'value', query: 'agent_outcome_lookup', params: {ids: [w.id]}}
+            WHEN c.value_query = 'agent_saving_zone_inputs'
+              THEN {fact: 'value', query: c.value_query, params: {fault: f.id}}
+            WHEN c.value_query = 'agent_saving_days'
+              THEN {fact: 'value', query: c.value_query, params: {fault: f.id, day_types: c.value_day_types}}
+            WHEN c.value_query = 'agent_daily_energy'
+              THEN {fact: 'value', query: c.value_query,
+                    params: {building: c.building, since: toString(f.day), until: toString(f.day), limit: 1}}
+          END
+        ] WHERE chip IS NOT NULL] AS evidence
+ORDER BY rank, id
+LIMIT $limit
