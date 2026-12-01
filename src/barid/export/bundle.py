@@ -8,6 +8,7 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
     catalog.json    queries/catalog entries that EXPLAIN classifies as pure reads
     commands.json   the queries/commands statements a person's command runs, and the ledger append
     series.json     daily meter totals and the site calendar, annual building energy and the M&V series
+    savings.json    each measured fix's daily baseline and meter (kWh of electricity), from its report
     hourly.json     the last days of the few hourly streams the explorer shows at the app time, when
                     the store's Parquet streams are beside it (``timeseries/<store id>/``)
 
@@ -36,6 +37,7 @@ from barid.export.hourly import HOURLY_DAYS, hourly_readings
 from barid.export.proofs import FILENAME as PROOFS
 from barid.export.proofs import proofs_json
 from barid.export.provenance import LicenceFrom, attribution_lines, read_bundle, source_entries
+from barid.export.savings import savings_series
 from barid.export.series import (
     ANNUAL_DAYS,
     MvPoint,
@@ -234,6 +236,8 @@ def export_connection(
         "series": ("series.json", (_dump(series) + "\n").encode()),
         "proofs": (PROOFS, proofs_json()),
     }
+    if (savings := savings_series(db)) is not None:
+        files["savings"] = ("savings.json", (_dump(savings) + "\n").encode())
     if options.timeseries is not None and calendar:
         last_day = dt.date.fromisoformat(str(calendar[-1][0]))
         hourly = hourly_readings(db, options.timeseries, last_day, options.hourly_days)

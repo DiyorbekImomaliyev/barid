@@ -124,6 +124,8 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     web_explore_campus: {},
     web_explore_faults: {},
     web_explore_rules: {},
+    web_savings_outcomes: { limit: 50 },
+    web_savings_waiting: { limit: 50 },
     web_today_context: { limit: 500 },
     web_today_outcome: { card },
     web_today_path: { card },

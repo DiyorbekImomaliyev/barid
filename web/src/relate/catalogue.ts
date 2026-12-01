@@ -80,6 +80,8 @@ export const PARAMS = {
   web_explore_campus: {},
   web_explore_faults: {},
   web_explore_rules: {},
+  web_savings_outcomes: { limit: "int" },
+  web_savings_waiting: { limit: "int" },
   web_today_context: { limit: "int" },
   web_today_outcome: { card: "string" },
   web_today_path: { card: "string" },

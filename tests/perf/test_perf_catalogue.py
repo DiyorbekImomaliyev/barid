@@ -126,6 +126,8 @@ PARAMS: dict[str, tuple[str, str]] = {
     "web_explore_campus": (CAMPUS, "RETURN {} AS p"),
     "web_explore_faults": (CAMPUS, "RETURN {} AS p"),
     "web_explore_rules": (CAMPUS, "RETURN {} AS p"),
+    "web_savings_outcomes": (CAMPUS, "RETURN {limit: 50} AS p"),
+    "web_savings_waiting": (CAMPUS, "RETURN {limit: 50} AS p"),
     "web_today_context": (CAMPUS, "RETURN {limit: 500} AS p"),
     "web_today_outcome": (CAMPUS, f"{_CARD} RETURN {{card: c.id}} AS p"),
     "web_today_path": (CAMPUS, f"{_CARD} RETURN {{card: c.id}} AS p"),
