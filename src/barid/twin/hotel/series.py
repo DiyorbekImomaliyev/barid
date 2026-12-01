@@ -47,6 +47,7 @@ __all__ = [
     "ROOM_TRENDS",
     "HotelSeries",
     "HotelStream",
+    "hotel_meter_series",
     "hotel_series",
     "stream_noise",
 ]
@@ -532,6 +533,16 @@ def _guest_events(w: _Writer, result: HotelResult, window: BoolArray) -> None:
         }
     )
     w.series.events = frame.sort_values(["stream_id", "timestamp"], kind="stable").reset_index(drop=True)
+
+
+def hotel_meter_series(result: HotelResult) -> HotelSeries:
+    """The hotel's meters alone, read exactly as :func:`hotel_series` publishes them.
+
+    A run that never reaches the GRMS trend window (a placebo year) has no room trends to publish.
+    """
+    w = _Writer(result)
+    _meters(w, result)
+    return w.series
 
 
 def hotel_series(result: HotelResult) -> HotelSeries:

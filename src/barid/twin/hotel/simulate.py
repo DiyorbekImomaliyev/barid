@@ -907,11 +907,20 @@ class HotelResult:
         return self.weather.index
 
 
-def simulate_hotel(hotel: HotelScenario, weather: Weather, *, counterfactuals: bool = True) -> HotelResult:
+def simulate_hotel(
+    hotel: HotelScenario,
+    weather: Weather,
+    *,
+    counterfactuals: bool = True,
+    sizing: HotelSizing | None = None,
+) -> HotelResult:
     """Simulate the hotel with every planted scenario active.
 
     With ``counterfactuals``, also re-run with each scenario switched off in turn, so the
     exact energy impact of every planted fault is known.
+
+    Equipment is autosized over the design period of this run unless ``sizing`` installs it:
+    the building keeps its equipment when only the weather changes (:mod:`barid.twin.placebo`).
     """
     expected = pd.date_range(
         pd.Timestamp(hotel.start, tz=hotel.site.tz),
@@ -939,8 +948,12 @@ def simulate_hotel(hotel: HotelScenario, weather: Weather, *, counterfactuals: b
             sizing=sizing,
         )
 
-    design = (weather.index.date >= hotel.start) & (weather.index.date <= hotel.design_end)
-    sizing = size_equipment(one([], None), design)
+    if sizing is None:
+        design = (weather.index.date >= hotel.start) & (weather.index.date <= hotel.design_end)
+        sizing = size_equipment(one([], None), design)
+    elif sizing.unit_capacity_w.shape != (layout.n_units,):
+        msg = f"the sizing is for {len(sizing.unit_capacity_w)} units; the hotel has {layout.n_units}"
+        raise ValueError(msg)
     actual_controls = guest_controls(hotel, occupants, everything)
     actual = one(everything, sizing, actual_controls)
     alternatives: dict[str, MeterLoads] = {}

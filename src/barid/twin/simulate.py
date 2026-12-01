@@ -909,12 +909,21 @@ def _streams(campus: CampusScenario, layout: Layout, weather: Weather, r: Run) -
     return w
 
 
-def simulate(campus: CampusScenario, weather: Weather, *, counterfactuals: bool = True) -> SimulationResult:
+def simulate(
+    campus: CampusScenario,
+    weather: Weather,
+    *,
+    counterfactuals: bool = True,
+    sizing: Sizing | None = None,
+) -> SimulationResult:
     """Simulate the campus over the weather index with every planted scenario active.
 
     With ``counterfactuals``, also re-run with each scenario switched off in turn, and each
     intervention withheld (the fault it repairs, if any, carrying on), so every exact energy
     impact is known.
+
+    Equipment is autosized over the design period of this run unless ``sizing`` installs it:
+    a building keeps its equipment when only the weather changes (:mod:`barid.twin.placebo`).
     """
     expected = pd.date_range(
         pd.Timestamp(campus.start, tz=campus.site.tz),
@@ -929,8 +938,12 @@ def simulate(campus: CampusScenario, weather: Weather, *, counterfactuals: bool 
     days = tuple(day_calendar(campus))
     courses = tuple(generate_courses(campus, rng))
     occ = build_occupancy(campus, layout, days, courses, weather.index, rng=rng)
-    sizing_run = run(campus, layout, occ, weather, active=frozenset(), sizing=None)
-    sizing = size_equipment(layout, sizing_run, occ.day_mask(campus.start, campus.design_end))
+    if sizing is None:
+        sizing_run = run(campus, layout, occ, weather, active=frozenset(), sizing=None)
+        sizing = size_equipment(layout, sizing_run, occ.day_mask(campus.start, campus.design_end))
+    elif sizing.unit_capacity_w.shape != (layout.n_units,):
+        msg = f"the sizing is for {len(sizing.unit_capacity_w)} units; the campus has {layout.n_units}"
+        raise ValueError(msg)
     everything = frozenset(s.id for s in campus.scenarios) | frozenset(i.id for i in campus.interventions)
     actual = run(campus, layout, occ, weather, active=everything, sizing=sizing)
     alternatives: dict[str, Run] = {}

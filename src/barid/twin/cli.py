@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 from typing import Annotated
 
@@ -14,6 +15,7 @@ from barid.twin.brick import map_model, parse, to_interchange
 from barid.twin.brick_classes import build_table, table_path
 from barid.twin.build import prepare_weather, simulate_campus, write_campus_reports
 from barid.twin.outputs import write_timeseries
+from barid.twin.placebo import OUTPUT_DIR, REPORT, committed_digest, run_placebos, write_placebo_report
 from barid.twin.scenario import load_scenario
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -53,6 +55,32 @@ def simulate_command() -> None:
         f"site EUI {campus['site_eui_kwh_per_m2_yr']} kWh/m2/yr, "
         f"chilled water {campus['chw_kwh_th_per_m2_yr']} kWh_th/m2/yr"
     )
+
+
+@app.command("placebo")
+def placebo_command() -> None:
+    """Run the weather-swap placebos (both twins, no fix, ERA5 2016-2025); write their units and report."""
+    root = repo_root()
+    started = time.perf_counter()
+    previous = committed_digest(root / REPORT)
+    try:
+        build = run_placebos(root, root / "data" / "raw", root / OUTPUT_DIR)
+    except FileNotFoundError as err:
+        console.print(f"[red]{err}[/]")
+        raise typer.Exit(code=1) from err
+    write_placebo_report(build, OUTPUT_DIR.as_posix(), root / REPORT)
+    elapsed = time.perf_counter() - started
+    if previous is None:
+        verdict = "no earlier report to compare"
+    else:
+        verdict = (
+            "the same bytes as the report's" if previous == build.digest else "changed from the report's"
+        )
+    console.print(
+        f"[green]placebo units[/] {len(build.units)} in {elapsed:.0f} s; "
+        f"{len(build.files)} files in {OUTPUT_DIR.as_posix()}"
+    )
+    console.print(f"digest {build.digest}: {verdict}")
 
 
 @app.command("brick-classes")
