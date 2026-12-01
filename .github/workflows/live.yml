@@ -1,0 +1,82 @@
+name: Live twin
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "src/barid/ingest/**"
+      - "src/barid/live/**"
+      - "src/barid/twin/publish.py"
+      - "src/barid/agent/commands.py"
+      - "src/barid/fdd/**"
+      - "queries/**"
+      - "tests/live/**"
+      - "deploy/mosquitto/**"
+      - "scripts/live.sh"
+      - ".github/workflows/live.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DO_NOT_TRACK: "1"
+  RELATE_AGENT_MODE: "0"
+
+jobs:
+  tests:
+    name: Failure modes F1-F18 (no broker, no network)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras --locked
+
+      - name: Install Relate CLI (signature-verified)
+        run: |
+          scripts/install-relate.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Live tests
+        run: uv run pytest -q tests/live
+
+      - name: The model fallbacks and the slow read (F15, F16, F18)
+        run: >
+          uv run pytest -q
+          "tests/agent/test_workflow.py::test_the_fallback_card_is_complete_without_a_model"
+          "tests/agent/test_workflow.py::test_an_answer_the_grader_refuses_leaves_the_fallback_card"
+          "tests/test_obs.py::test_a_slow_query_on_a_timeout_logs_query_timeout_and_still_raises"
+
+      - name: make demo's live scene (replay file, no key, no broker)
+        run: uv run barid live demo
+
+  mosquitto:
+    name: make live against Mosquitto
+    runs-on: ubuntu-latest
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras --locked
+
+      - name: Install Relate CLI (signature-verified)
+        run: |
+          scripts/install-relate.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: make live (Mosquitto from deploy/mosquitto/compose.yaml, the scene over MQTT)
+        run: make live

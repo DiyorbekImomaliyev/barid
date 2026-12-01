@@ -5,7 +5,7 @@ export DO_NOT_TRACK := 1
 # Scripts must see full CLI output, even inside agent environments.
 export RELATE_AGENT_MODE := 0
 
-.PHONY: help setup relate check lint imports format types test data stores demo web-data web clean
+.PHONY: help setup relate check lint imports format types test data stores demo live web-data web clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[1m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -43,8 +43,12 @@ data: ## Download the datasets the stores and reports are built from (D001-D005,
 stores: ## Build every store from data/raw and package compacted .rl bundles
 	uv run barid stores build --all
 
-demo: ## Run the end-to-end demo against the committed stores (no API key needed)
+demo: ## Run the end-to-end demo against the committed stores (no API key, no broker needed)
 	uv run barid demo
+	uv run barid live demo
+
+live: ## The live twin over MQTT: Mosquitto, the consumer and the 2:07 a.m. scene (needs Mosquitto or Docker)
+	scripts/live.sh
 
 web-data: ## Re-export the committed stores as browser bundles (run after any store or catalogue change)
 	uv run barid export stores/qa-doh-campus.rl --out web/public/data/qa-doh-campus \

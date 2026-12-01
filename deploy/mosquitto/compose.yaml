@@ -1,0 +1,8 @@
+# The broker for `make live` where Mosquitto is not installed: docker compose -f deploy/mosquitto/compose.yaml up -d
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.20
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./docker.conf:/mosquitto/config/mosquitto.conf:ro
