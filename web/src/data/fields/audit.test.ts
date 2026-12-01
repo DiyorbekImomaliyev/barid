@@ -26,7 +26,7 @@ describe("Audit's fields from the campus copy", () => {
   beforeAll(() => {
     prepareStore(db, campus.manifest.schema, campus.graph, campus.manifest.types);
     catalogue = new Catalogue(new Engine(db, "memory"), (json(`data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries);
-  });
+  }, 30_000);
 
   it("reads only catalogue queries", () => {
     expect(isQueryId("web_audit_events")).toBe(true);

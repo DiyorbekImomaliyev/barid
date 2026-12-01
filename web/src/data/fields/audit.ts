@@ -180,7 +180,7 @@ export function gradesOf({ rows }: { rows: Row[] }): Grades {
 
 /** What the store holds of how the agent's judgments were graded: one line, from its counts. */
 export function gradesLine(g: Grades): string {
-  const judgments = `${String(g.judgments)} ${pluralise(g.judgments, "judgment")}`;
+  const judgments = pluralise(g.judgments, "judgment");
   if (g.judgments === 0) return "The store holds no agent judgments.";
   if (g.graded === 0) return `Nothing is graded yet. The store holds ${judgments}, ${String(g.approved)} approved; one is graded once the fix it led to has been measured.`;
   return `${String(g.graded)} of ${judgments} graded: ${String(g.verified)} verified, ${String(g.inconclusive)} inconclusive, ${String(g.refuted)} refuted.`;
