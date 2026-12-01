@@ -62,3 +62,5 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Run queries/checks against every committed store
         run: uv run barid check-stores
+      - name: Same checks through the Relate CLI, read-only, 30 s per statement
+        run: scripts/ci-gate.sh
