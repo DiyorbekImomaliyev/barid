@@ -153,10 +153,10 @@
       "judged": true,
       "judged_days": 789,
       "unjudged_days": 0,
-      "anomalies": 0
+      "anomalies": 40
     }
   },
-  "anomaly_nodes": 505,
+  "anomaly_nodes": 545,
   "evaluation": {
     "development": {
       "from": "2024-09-03",
@@ -301,16 +301,18 @@
     "test": {
       "from": "2025-04-01",
       "to": "2026-10-31",
-      "planted_faults": 2,
+      "planted_faults": 6,
       "not_judged": [
-        "S2 on LIB-M-CHW"
+        "S2 on LIB-M-CHW",
+        "S7 on LIB-M-CHW",
+        "S9 on ADM-M-CHW"
       ],
-      "detected": 1,
+      "detected": 3,
       "detection_rate": 0.5,
-      "median_delay_days": 6.0,
-      "day_precision": 0.175,
+      "median_delay_days": 8.0,
+      "day_precision": 0.271,
       "day_precision_counts": {
-        "raised_in_window": 53,
+        "raised_in_window": 93,
         "raised_outside_windows": 250
       },
       "faults": [
@@ -370,31 +372,145 @@
           "true_effect_native": 4221.1,
           "measured_native": 4162.7,
           "native_unit": "kWh"
+        },
+        {
+          "fault": "S6",
+          "kind": "low_delta_t",
+          "meter": "LIB-M-ELEC",
+          "window": [
+            "2026-06-14",
+            "2026-10-31"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 140,
+          "raised_days": 40,
+          "detected": true,
+          "first_raised": "2026-07-27",
+          "delay_days": 43,
+          "excess_kwh_elec": 35695.3,
+          "true_effect_native": 10979.0,
+          "measured_native": 35695.3,
+          "native_unit": "kWh"
+        },
+        {
+          "fault": "S7",
+          "kind": "ahu_cooling_capacity_fault",
+          "meter": "LIB-M-CHW",
+          "window": [
+            "2026-07-19",
+            "2026-10-31"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 0,
+          "raised_days": 0,
+          "detected": false,
+          "first_raised": null,
+          "delay_days": null,
+          "excess_kwh_elec": 0.0,
+          "true_effect_native": -26605.6,
+          "measured_native": 0,
+          "native_unit": "kWh_th"
+        },
+        {
+          "fault": "S7",
+          "kind": "ahu_cooling_capacity_fault",
+          "meter": "LIB-M-ELEC",
+          "window": [
+            "2026-07-19",
+            "2026-10-31"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 105,
+          "raised_days": 40,
+          "detected": true,
+          "first_raised": "2026-07-27",
+          "delay_days": 8,
+          "excess_kwh_elec": 31048.6,
+          "true_effect_native": 22555.0,
+          "measured_native": 31048.6,
+          "native_unit": "kWh"
+        },
+        {
+          "fault": "S8",
+          "kind": "overcooling_unscheduled_rooms",
+          "meter": "ENG-M-CHW",
+          "window": [
+            "2026-09-06",
+            "2026-10-31"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 56,
+          "raised_days": 0,
+          "detected": false,
+          "first_raised": null,
+          "delay_days": null,
+          "excess_kwh_elec": 1615.4,
+          "true_effect_native": 6739.4,
+          "measured_native": 6312.4,
+          "native_unit": "kWh_th"
+        },
+        {
+          "fault": "S9",
+          "kind": "ahu_after_hours_operation",
+          "meter": "ADM-M-CHW",
+          "window": [
+            "2026-10-03",
+            "2026-10-31"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 0,
+          "raised_days": 0,
+          "detected": false,
+          "first_raised": null,
+          "delay_days": null,
+          "excess_kwh_elec": 0.0,
+          "true_effect_native": 2692.0,
+          "measured_native": 0,
+          "native_unit": "kWh_th"
+        },
+        {
+          "fault": "S9",
+          "kind": "ahu_after_hours_operation",
+          "meter": "ADM-M-ELEC",
+          "window": [
+            "2026-10-03",
+            "2026-10-31"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 29,
+          "raised_days": 0,
+          "detected": false,
+          "first_raised": null,
+          "delay_days": null,
+          "excess_kwh_elec": 260.8,
+          "true_effect_native": 509.6,
+          "measured_native": 260.8,
+          "native_unit": "kWh"
         }
       ],
       "fault_free": {
-        "meter_months": 145,
+        "meter_months": 137,
         "meter_months_with_alarm": 33,
-        "share_of_months_with_alarm": 0.228,
-        "judged_meter_days": 4419,
+        "share_of_months_with_alarm": 0.241,
+        "judged_meter_days": 4174,
         "raised_meter_days": 250,
-        "false_alarm_rate_per_day": 0.0566,
+        "false_alarm_rate_per_day": 0.0599,
         "false_alarm_episodes": 42,
         "by_slice": {
           "all": {
-            "days": 4419,
+            "days": 4174,
             "events": 250,
-            "rate": 0.0566
+            "rate": 0.0599
           },
           "summer": {
-            "days": 1830,
+            "days": 1678,
             "events": 32,
-            "rate": 0.0175
+            "rate": 0.0191
           },
           "shoulder": {
-            "days": 1621,
+            "days": 1528,
             "events": 94,
-            "rate": 0.058
+            "rate": 0.0615
           },
           "winter": {
             "days": 968,
@@ -412,9 +528,9 @@
             "rate": 0.0652
           },
           "weekend": {
-            "days": 1268,
+            "days": 1196,
             "events": 71,
-            "rate": 0.056
+            "rate": 0.0594
           }
         }
       }

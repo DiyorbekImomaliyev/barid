@@ -37,10 +37,10 @@ app = typer.Typer(
 console = Console()
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CAMPUS_STORE = REPO_ROOT / "stores" / "qa-doh-campus-2025.rl"
-"""The store ``barid fdd campus`` scores by default: the campus as of 2025-12-31. Every planted
-fault (S1-S5) falls in 2024-2025, so the full store's 2026 alarms would only be scored as
-false alarms against them; this is also the store the agent's recorded sessions judge."""
+CAMPUS_STORE = REPO_ROOT / "stores" / "qa-doh-campus.rl"
+"""The store ``barid fdd campus`` scores by default: the campus to 2026-10-31, the only store that
+holds every planted fault (S1-S5 in 2024-2025, S6-S9 still running when the data ends). The
+2025 snapshot the recorded sessions judge holds the same 2024-2025 values."""
 CAMPUS_SCENARIO = REPO_ROOT / "src" / "barid" / "twin" / "scenarios" / "doha_campus.yaml"
 HOTEL_STORE = REPO_ROOT / "stores" / "qa-doh-hotel.rl"
 HOTEL_TRUTH = REPO_ROOT / "reports" / "twin" / "hotel_ground_truth.json"
@@ -166,7 +166,7 @@ def _shown(path: Path) -> str:
 def campus(
     *,
     store: Annotated[
-        Path, typer.Option(help="The campus store (opened read-only); by default the 2025 snapshot.")
+        Path, typer.Option(help="The campus store (opened read-only); by default the full campus store.")
     ] = CAMPUS_STORE,
     series: Annotated[
         Path | None,

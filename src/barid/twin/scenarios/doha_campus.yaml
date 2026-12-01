@@ -493,6 +493,80 @@ scenarios:
     params: {schedule: [["06:30", "15:30"]]}
     evidence: Equipment runs 06:30-15:30 on Ramadan workdays; Ramadan 2024 ran 08:30-14:30.
 
+  # Faults planted in 2026 and still running when the data ends (2026-10-31): what the
+  # campus's last day has to act on. None is in the Lecture Hall, whose meter carries the
+  # savings of I1 and I2, and none starts before 2026, so no value of 2024-2025 changes.
+  - id: S6
+    kind: low_delta_t
+    title: Low chilled-water delta-T at ETS-LIB
+    description: >
+      A secondary-loop balancing valve at the library's energy transfer station was left part
+      open after maintenance. Some supply water returns without passing a coil: the delta-T
+      falls from about 8 K to about 5 K and the secondary flow rises to carry the same load.
+    building: QA-DOH-LIB
+    entities:
+      equipment: [ETS-LIB]
+      points: [ETS-LIB.CHWS_T, ETS-LIB.CHWR_T, ETS-LIB.CHW_FLOW]
+      meters: [LIB-M-ELEC]
+    start: 2026-06-14
+    end: 2026-10-31
+    params: {delta_t_factor: 0.6}
+    evidence: CHWR_T minus CHWS_T below 6 K at loads where it is normally 6-8 K, with higher flow.
+
+  - id: S7
+    kind: ahu_cooling_capacity_fault
+    title: LIB-AHU-1 cannot meet its supply-air setpoint (clogged strainer)
+    description: >
+      A clogged strainer ahead of the coil of the library's ground- and first-floor AHU starves
+      it of chilled water, leaving 35 % of its capacity. When the reading hall and the stacks
+      are busy, or the building is pulled down after a closure, the supply air stays warm with
+      the chilled-water valve fully open.
+    building: QA-DOH-LIB
+    entities:
+      equipment: [LIB-AHU-1]
+      zones: [LIB-L0-Z1, LIB-L0-Z2, LIB-L1-Z1, LIB-L1-Z2]
+      points: [LIB-AHU-1.SAT, LIB-AHU-1.SAT_SP, LIB-AHU-1.CHW_VLV]
+    start: 2026-07-19
+    end: 2026-10-31
+    params: {capacity_factor: 0.35}
+    evidence: SAT above SAT_SP by more than 2 K with CHW_VLV above 95 % while the fan runs.
+
+  - id: S8
+    kind: overcooling_unscheduled_rooms
+    title: Classrooms 102-107 held at 21.5 degC outside their classes
+    description: >
+      When the autumn timetable was loaded, an override left zone ENG-L1-Z2 in occupied mode at
+      a 21.5 degC setpoint (2 K below the campus standard) whenever ENG-AHU-2 runs. Its six
+      classrooms are cooled hard before, between and after their classes.
+    building: QA-DOH-ENG
+    entities:
+      zones: [ENG-L1-Z2]
+      rooms: [ENG-R102, ENG-R103, ENG-R104, ENG-R105, ENG-R106, ENG-R107]
+      equipment: [ENG-AHU-2]
+      points: [ENG-L1-Z2.ZN_SP, ENG-L1-Z2.ZN_T]
+      meters: [ENG-M-CHW]
+    start: 2026-09-06
+    end: 2026-10-31
+    params: {setpoint_c: 21.5}
+    evidence: Zone setpoint 21.5 degC; zone below 22.5 degC while served with none of its rooms in a class.
+
+  - id: S9
+    kind: ahu_after_hours_operation
+    title: ADM-AHU-1 runs on Saturdays
+    description: >
+      An override entered for one Saturday open day was saved as a weekly rule: the
+      administration AHU starts every Saturday from 07:00 to 15:00, when the building is closed.
+    building: QA-DOH-ADM
+    entities:
+      equipment: [ADM-AHU-1]
+      zones: [ADM-L0-Z1, ADM-L0-Z2, ADM-L1-Z2]
+      points: [ADM-AHU-1.FAN_STATUS, ADM-AHU-1.CHW_VLV]
+      meters: [ADM-M-CHW, ADM-M-ELEC]
+    start: 2026-10-03
+    end: 2026-10-31
+    params: {days: [6], hours: ["07:00", "15:00"]}
+    evidence: FAN_STATUS on and the cooling valve open on Saturday daytime; elevated Saturday chilled-water use.
+
 # The operational fixes whose effect M&V must verify. A store build writes each one dated on
 # or before its horizon as an approved Intervention APPLIED_TO what it changes (the twin
 # plays the operator), then M&V records its Outcome; the agent's ledger links its own

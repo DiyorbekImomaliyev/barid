@@ -28,7 +28,7 @@ import relate
 from barid.fdd.binding import stream_units
 from barid.fdd.config import FddConfig
 from barid.fdd.context import to_timestamp
-from barid.fdd.engine import RunResult, evaluate_bindings, run_rules
+from barid.fdd.engine import RunResult, evaluate_bindings, fault_records, run_rules
 from barid.fdd.evaluate import operating_days
 from barid.fdd.roles import unbound_reasons
 from barid.fdd.rules import SCHEDULES
@@ -152,6 +152,8 @@ class FaultScore:
     """Active entity-days on which the twin's own evidence criterion holds, where it states one."""
     evidence_alarmed: int = 0
     """How many of those entity-days the fault's rules alarmed on."""
+    open_cases: tuple[tuple[str, str, dt.datetime], ...] = ()
+    """Cases of the fault's rules on its entities still open when the data ends (rule, entity, since)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,6 +291,7 @@ def evaluate_campus(
             covered.setdefault(rule, set()).update(active)
     unexplained = {rule: found - covered.get(rule, set()) for rule, found in alarms.items()}
     scheduled, withheld = _without_schedules(db, source, result, config)
+    still_open = [r for r in fault_records(result, config) if r.status == "open"]
     fallback = alarm_units(withheld, tz)
 
     faults: list[FaultScore] = []
@@ -316,6 +319,11 @@ def evaluate_campus(
                 missed=tuple(sorted({d for _, d in active - any_alarm})),
                 evidence=evidence,
                 evidence_alarmed=len(evidence & any_alarm) if evidence is not None else 0,
+                open_cases=tuple(
+                    (r.rule.id, r.equipment_id, r.case.first_seen.tz_convert(tz).to_pydatetime())
+                    for r in still_open
+                    if r.rule.id in expected and r.equipment_id in observed
+                ),
             )
         )
     return CampusEvaluation(
@@ -451,6 +459,10 @@ def summarise_campus(evaluation: CampusEvaluation, *, store: str, scenario_file:
                 "combined": _rule_summary(fault.combined, s.start),
                 "missed_days": [d.isoformat() for d in fault.missed],
                 "evidence_check": _evidence_summary(fault),
+                "open_at_end": [
+                    {"rule": rule, "equipment": entity, "since": since.isoformat()}
+                    for rule, entity, since in fault.open_cases
+                ],
             }
         )
     per_rule = {

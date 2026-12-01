@@ -174,9 +174,12 @@ def test_campus_command_scores_the_twin(tmp_path: Path) -> None:
     summary = json.loads((tmp_path / "campus_scenarios.json").read_text())
     assert summary["dataset"]["scenario_file"] == str(CAMPUS_SCENARIO.relative_to(CAMPUS_SCENARIO.parents[4]))
     faults = {f["id"]: f["combined"] for f in summary["faults"]}
-    assert set(faults) == {"S1", "S2", "S3", "S4", "S5"}
+    assert set(faults) == {"S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"}
     assert all(score["tp"] > 0 for score in faults.values()), "every planted fault is detected"
-    assert faults["S3"]["precision"] == faults["S4"]["precision"] == 1.0
+    assert faults["S3"]["precision"] == faults["S4"]["precision"] == faults["S6"]["precision"] == 1.0
+    running = {f["id"] for f in summary["faults"] if f["open_at_end"]}
+    assert running == {"S6", "S7", "S8", "S9"}, "the faults still running hold an open case on the last day"
+    assert "## Still running when the data ends" in (tmp_path / "campus_scenarios.md").read_text()
     schedules = {row["rule"]: row for row in summary["operating_schedules"]}
     ramadan = schedules["ahu_cooling_ramadan_offhours"]
     assert ramadan["false_alarms_removed"]["entity_days"] > 0 and ramadan["newly_missed"] == []
