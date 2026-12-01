@@ -51,6 +51,7 @@ describe("read-only guard", () => {
     "CALL db.labels() YIELD label RETURN label",
     "MATCH (d:DayProfile) SEARCH d IN (VECTOR INDEX v FOR $q LIMIT 3) SCORE AS s RETURN d, s",
     "RETURN COUNT { MATCH (z:Zone) } AS zones",
+    "MATCH path = (start:ModelVersion {id: $model})-[set:DERIVED_FROM*0..3]->(m) RETURN m.id LIMIT 1",
   ])("allows %s", (statement) => {
     expect(checkReadOnly(statement).ok).toBe(true);
   });

@@ -71,11 +71,13 @@ export function checkReadOnly(statement: string): GuardVerdict {
       return { ok: false, reason: `procedure ${procedure} is not on the read-only list` };
     }
   }
-  // Words that are property keys (n.set), labels (:Set), parameters ($set) or map keys
-  // ({set: 1}) are not clauses; drop them before looking for clause keywords.
+  // Words that are property keys (n.set), labels (:Set), parameters ($set), map keys ({set: 1})
+  // or variables before a label ((start:Model)) are not clauses; drop them before looking for
+  // clause keywords. Names after `.`, `:` and `$` go first, keeping the punctuation, so the
+  // variable in front of a label is still followed by its colon.
   const words =
     text
-      .replace(/[.:$]\s*[A-Za-z_]\w*/g, " ")
+      .replace(/([.:$])\s*[A-Za-z_]\w*/g, "$1")
       .replace(/[A-Za-z_]\w*\s*:/g, " ")
       .match(/[A-Za-z_]\w*/g) ?? [];
   for (let i = 0; i < words.length; i += 1) {
