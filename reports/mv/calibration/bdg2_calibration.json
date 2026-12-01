@@ -1,0 +1,224 @@
+{
+ "title": "Savings interval calibrated on real chilled-water meters (BDG2)",
+ "reproduce": "python -m barid.mv.calibrate",
+ "data": {
+  "source": "Building Data Genome 2 v1.0, Zenodo record 3887306 (doi:10.5281/zenodo.3887306); Miller C. et al. (2020), Scientific Data 7, 368, doi:10.1038/s41597-020-00712-x. Real metered buildings.",
+  "licence": "CC BY 4.0",
+  "simulated": false
+ },
+ "energy_unit": "kWh, as BDG2 labels these chilled-water meters",
+ "estimator": "barid.mv.savings.verify_savings: TOWT (LBNL) fitted on 2016 with the site's own weather, predicting every hour of 2017; the reporting window is the whole year",
+ "selection": {
+  "rule": "BDG2 cleaned chilled-water meters at Fox, Bull and Panther with at most 20 % missing hours and a positive 2016 mean",
+  "manifest": "src/barid/data/manifests/bdg2_calibration_meters.csv",
+  "considered": 213,
+  "fitted": 213
+ },
+ "level_pct": 90.0,
+ "target": {
+  "coverage_pct": 90,
+  "tolerance_pct": 5
+ },
+ "fit": {
+  "all": {
+   "meters": 213,
+   "meets_g14_2016": 93,
+   "meets_g14_2017": 78
+  },
+  "by_site": {
+   "Bull": {
+    "meters": 95,
+    "meets_g14_2016": 41,
+    "meets_g14_2017": 53
+   },
+   "Fox": {
+    "meters": 97,
+    "meets_g14_2016": 42,
+    "meets_g14_2017": 23
+   },
+   "Panther": {
+    "meters": 21,
+    "meets_g14_2016": 10,
+    "meets_g14_2017": 2
+   }
+  }
+ },
+ "coverage": {
+  "method": "leave one site out: calibrate on the other sites' placebo errors; a held-out meter is covered when its interval contains its true saving, zero",
+  "by_site": {
+   "Bull": {
+    "units": 95,
+    "covered": 91,
+    "coverage_pct": 95.79,
+    "binomial_95_pct": [
+     89.57,
+     98.84
+    ],
+    "within_target": false,
+    "q_lo_pct": -75.347,
+    "q_hi_pct": 41.571,
+    "calibration_units": 118
+   },
+   "Fox": {
+    "units": 97,
+    "covered": 67,
+    "coverage_pct": 69.07,
+    "binomial_95_pct": [
+     58.88,
+     78.07
+    ],
+    "within_target": false,
+    "q_lo_pct": -21.368,
+    "q_hi_pct": 37.223,
+    "calibration_units": 116
+   },
+   "Panther": {
+    "units": 21,
+    "covered": 17,
+    "coverage_pct": 80.95,
+    "binomial_95_pct": [
+     58.09,
+     94.55
+    ],
+    "within_target": false,
+    "q_lo_pct": -46.024,
+    "q_hi_pct": 34.279,
+    "calibration_units": 192
+   }
+  },
+  "pooled": {
+   "units": 213,
+   "covered": 175,
+   "coverage_pct": 82.16,
+   "binomial_95_pct": [
+    76.35,
+    87.05
+   ],
+   "within_target": false
+  },
+  "all_units": {
+   "q_lo_pct": -47.206,
+   "q_hi_pct": 36.094,
+   "calibration_units": 213
+  },
+  "g14_fsu": {
+   "units": 213,
+   "covered": 50,
+   "coverage_pct": 23.47,
+   "binomial_95_pct": [
+    17.95,
+    29.75
+   ],
+   "within_target": false
+  }
+ },
+ "sensitivity": {
+  "label": "not the headline, and chosen after the headline was known: calibration and held-out meters are restricted to baselines that meet Guideline 14 on 2016, the only ones a verdict can use",
+  "by_site": {
+   "Bull": {
+    "units": 41,
+    "covered": 39,
+    "coverage_pct": 95.12,
+    "binomial_95_pct": [
+     83.47,
+     99.4
+    ],
+    "within_target": false,
+    "q_lo_pct": -32.853,
+    "q_hi_pct": 21.407,
+    "calibration_units": 52
+   },
+   "Fox": {
+    "units": 42,
+    "covered": 37,
+    "coverage_pct": 88.1,
+    "binomial_95_pct": [
+     74.37,
+     96.02
+    ],
+    "within_target": true,
+    "q_lo_pct": -18.53,
+    "q_hi_pct": 23.172,
+    "calibration_units": 51
+   },
+   "Panther": {
+    "units": 10,
+    "covered": 9,
+    "coverage_pct": 90.0,
+    "binomial_95_pct": [
+     55.5,
+     99.75
+    ],
+    "within_target": true,
+    "q_lo_pct": -27.761,
+    "q_hi_pct": 20.173,
+    "calibration_units": 83
+   }
+  },
+  "pooled": {
+   "units": 93,
+   "covered": 85,
+   "coverage_pct": 91.4,
+   "binomial_95_pct": [
+    83.75,
+    96.21
+   ],
+   "within_target": true
+  },
+  "all_units": {
+   "q_lo_pct": -27.761,
+   "q_hi_pct": 21.407,
+   "calibration_units": 93
+  }
+ },
+ "recovery": {
+  "label": "code check and power curve, not coverage: for this estimator the error does not depend on the injected saving",
+  "meters": 78,
+  "meters_meeting_g14_2016": 53,
+  "verified_rule": "the calibrated interval is above zero and the 2016 baseline meets Guideline 14",
+  "code_check": {
+   "cases": 312,
+   "tolerance_share_of_baseline": 1e-09,
+   "passed": true
+  },
+  "placebo_covered": 78,
+  "known_inside_equals_placebo_covered": true,
+  "power": [
+   {
+    "share_pct": 2.0,
+    "cases": 78,
+    "verified": 0,
+    "verified_pct": 0.0,
+    "known_inside": 78
+   },
+   {
+    "share_pct": 5.0,
+    "cases": 78,
+    "verified": 0,
+    "verified_pct": 0.0,
+    "known_inside": 78
+   },
+   {
+    "share_pct": 10.0,
+    "cases": 78,
+    "verified": 0,
+    "verified_pct": 0.0,
+    "known_inside": 78
+   },
+   {
+    "share_pct": 20.0,
+    "cases": 78,
+    "verified": 0,
+    "verified_pct": 0.0,
+    "known_inside": 78
+   }
+  ],
+  "power_target_pct": 80,
+  "smallest_verified_share_pct": null,
+  "per_meter": {
+   "meters_that_can_be_verified": 53,
+   "median_share_pct": 39.5,
+   "share_for_power_pct": 42.4
+  }
+ }
+}
