@@ -16,7 +16,12 @@ __all__ = [
     "AparThresholds",
     "ContextThresholds",
     "FddConfig",
+    "FunctionSpaceThresholds",
+    "GuestRoomThresholds",
+    "LearnedThresholds",
     "PlantThresholds",
+    "StreamThresholds",
+    "WeatherThresholds",
     "ZoneThresholds",
 ]
 
@@ -81,6 +86,106 @@ class PlantThresholds(_Frozen):
         default=0.1,
         description="Below this fraction of the observed peak flow the delta-T is not judged (no load).",
     )
+    balance_tolerance: float = Field(
+        default=0.2,
+        description="Share by which the heat the ETS sensors compute (flow x delta-T) may differ from "
+        "the building's chilled-water meter in one hour: two independent instruments and an hourly "
+        "average, so only a gross disagreement (a meter or sensor fault) counts.",
+    )
+
+
+class GuestRoomThresholds(_Frozen):
+    """Guest-room control, as ASHRAE 90.1-2019 addendum bk (section 6.4.3.3.5) states it.
+
+    A reference standard, not local law: Qatar's adoption of 90.1 for hotels is not verified.
+    The humidity values are Barid's editable proposals, not taken from any standard.
+    """
+
+    unrented_setpoint_c: float = Field(
+        default=(80.0 - 32.0) / 1.8,
+        description="Unrented and unoccupied: the cooling set point resets to 80 degF (26.7 degC) or higher.",
+    )
+    rented_rise_k: float = Field(
+        default=4.0 / 1.8,
+        description="Rented and unoccupied: the set point rises by at least 4 degF (about 2.2 K).",
+    )
+    setback_min: int = Field(default=20, description="Either setback is due within 20 minutes.")
+    pre_arrival_min: int = Field(
+        default=60,
+        description="Exception 1: set points may return up to 60 minutes before a scheduled arrival.",
+    )
+    setpoint_tolerance_k: float = Field(
+        default=0.1,
+        description="Set points are commands, not measurements: the tolerance only absorbs unit "
+        "rounding (80 degF is 26.67 degC).",
+    )
+    humidity_alarm_pct: float = Field(
+        default=65.0, description="Relative-humidity alarm (editable proposal; the cap is 60 %)."
+    )
+    humidity_persistence_min: int = Field(
+        default=240,
+        description="How long a room must stay above the alarm: four hours, so a shower or a door "
+        "left open does not count as a humidity fault.",
+    )
+
+
+class FunctionSpaceThresholds(_Frozen):
+    """Units that serve rooms booked through an events calendar (Barid's own allowances)."""
+
+    precool_min: int = Field(
+        default=120,
+        description="Cooling may start this long before a booking: a large hall's optimum start "
+        "rarely needs more than two hours.",
+    )
+    after_min: int = Field(default=60, description="Cooling may run this long after a booking ends.")
+
+
+class LearnedThresholds(_Frozen):
+    """Rules that compare a unit with its own development period (the first weeks of its data).
+
+    The development period is assumed healthy, and nothing learned from it is scored: scoring
+    starts after it.
+    """
+
+    development_days: int = Field(default=56, description="Length of the development period (8 weeks).")
+    speed_band: float = Field(
+        default=0.10,
+        description="A fan speed within this much (fraction of full speed) of its learned reduced level "
+        "is reduced; five times APAR's 2 % actuator tolerance, for a modulating signal.",
+    )
+    reheat_share: float = Field(
+        default=0.10,
+        description="A unit that heats and cools at once in this share of its running development "
+        "hours reheats by design (a dehumidifying unit) and is not judged for it.",
+    )
+
+
+class WeatherThresholds(_Frozen):
+    """Weather-aware zone rules: a hot, humid hour is not a fault by itself."""
+
+    aware: bool = Field(
+        default=False,
+        description="Gate the overcooling zone rules on the weather (on in the hotel build; off in the "
+        "campus build until its recorded sessions are re-recorded, because it changes their findings).",
+    )
+    design_quantile: float = Field(
+        default=0.996,
+        description="Hours hotter or more humid than the site's 0.4 % design condition (the annual "
+        "99.6th percentile of dry bulb or wet bulb over the development year, as ASHRAE defines its "
+        "cooling design conditions) are beyond design: a warm zone then is not a fault.",
+    )
+    development_days: int = Field(
+        default=365, description="The development year the design condition is read from."
+    )
+
+
+class StreamThresholds(_Frozen):
+    """Data gaps: a stream silent long enough that the rules reading it cannot judge."""
+
+    gap_hours: float = Field(
+        default=6.0,
+        description="A stream with no value for this long has a data gap (six hourly samples).",
+    )
 
 
 class ContextThresholds(_Frozen):
@@ -112,6 +217,11 @@ class FddConfig(_Frozen):
     zone: ZoneThresholds = ZoneThresholds()
     plant: PlantThresholds = PlantThresholds()
     context: ContextThresholds = ContextThresholds()
+    guest_room: GuestRoomThresholds = GuestRoomThresholds()
+    function_space: FunctionSpaceThresholds = FunctionSpaceThresholds()
+    learned: LearnedThresholds = LearnedThresholds()
+    weather: WeatherThresholds = WeatherThresholds()
+    stream: StreamThresholds = StreamThresholds()
     case_gap_hours: float = Field(
         default=168.0,
         description="Episodes of one rule on one piece of equipment closer than this are one fault "

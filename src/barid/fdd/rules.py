@@ -18,7 +18,6 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 
 import numpy as np
 import pandas as pd
@@ -26,6 +25,7 @@ import pandas as pd
 from barid.fdd.config import FddConfig
 from barid.fdd.context import local_index, minute_of_day, scheduled_mask, to_timestamp, window_mask
 from barid.fdd.episodes import Episode, FaultCase
+from barid.fdd.hotel_rules import HOTEL_RULES
 from barid.fdd.modes import COIL_OFF, MECHANICAL_COOLING, Mode, classify_modes, minutes_in_state, settled
 from barid.fdd.schedule import (
     ScheduleVersion,
@@ -42,109 +42,15 @@ from barid.fdd.schedule import (
     version_index,
     versions_by_sample,
 )
+from barid.fdd.spec import Diagnosis, RuleInput, RuleSpec, Verdict, mappings, verdict
 from barid.schema import Label
 
-__all__ = ["REGISTRY", "Diagnosis", "RuleInput", "RuleSpec", "Verdict", "rules_for"]
+__all__ = ["ALL_RULES", "REGISTRY", "Diagnosis", "RuleInput", "RuleSpec", "Verdict", "rules_for"]
 
 
-class Diagnosis(StrEnum):
-    """The fault class a rule points to. Used to score diagnoses, not only detections."""
-
-    COOLING_CAPACITY = "cooling_capacity"
-    COOLING_VALVE_LEAK = "cooling_valve_leak"
-    COOLING_VALVE_STUCK = "cooling_valve_stuck"
-    OA_DAMPER = "oa_damper"
-    TEMPERATURE_SENSOR = "temperature_sensor"
-    SCHEDULE = "schedule"
-    OVERCOOLING = "overcooling"
-    VAV_DAMPER = "vav_damper"
-    LOW_DELTA_T = "low_delta_t"
-
-
-@dataclass(frozen=True, slots=True)
-class RuleInput:
-    """Bound streams (columns named by role, SI units, regular index) and static context."""
-
-    frame: pd.DataFrame
-    params: Mapping[str, object]
-    config: FddConfig
-    step: pd.Timedelta
-
-    def __getitem__(self, role: str) -> pd.Series:
-        return pd.Series(self.frame[role], index=self.frame.index, dtype=float)
-
-    def get(self, role: str) -> pd.Series | None:
-        if role not in self.frame.columns:
-            return None
-        series = self[role]
-        return series if bool(series.notna().to_numpy().any()) else None
-
-    def number(self, key: str, default: float) -> float:
-        value = self.params.get(key)
-        return float(str(value)) if value is not None else default
-
-    def items(self, key: str) -> list[Mapping[str, object]]:
-        return _mappings(self.params, key)
-
-    def text(self, key: str, default: str) -> str:
-        value = self.params.get(key)
-        return str(value) if value else default
-
-
-@dataclass(frozen=True, slots=True)
-class Verdict:
-    evaluable: pd.Series
-    condition: pd.Series
-    excess: pd.Series
-
-
-Condition = Callable[[RuleInput], Verdict]
 Stamps = tuple[pd.Timestamp, pd.Timestamp]
 Hours = tuple[int, int]
 """A daily window in local minutes after midnight."""
-Explain = Callable[[Mapping[str, object], FddConfig, FaultCase], str]
-"""Context for one fault case's note, from the binding's params (which schedule applied, and how)."""
-
-
-def _mappings(params: Mapping[str, object], key: str) -> list[Mapping[str, object]]:
-    value = params.get(key)
-    if not isinstance(value, Sequence) or isinstance(value, str):
-        return []
-    return [item for item in value if isinstance(item, Mapping)]  # pyright: ignore[reportUnknownVariableType]
-
-
-@dataclass(frozen=True, slots=True)
-class RuleSpec:
-    """A rule's identity, its roles, and how its result reads to a person."""
-
-    id: str
-    code: str
-    title: str
-    equipment: Label
-    diagnosis: Diagnosis
-    source: str
-    required: tuple[str, ...]
-    optional: tuple[str, ...]
-    unit: str
-    scale: float
-    """Excess (in ``unit``) that counts as fully severe."""
-    symptom: str
-    causes: tuple[str, ...]
-    condition: Condition
-    explain: Explain | None = None
-    """Adds case-specific context to the fault note; rules without one need none."""
-
-    @property
-    def roles(self) -> tuple[str, ...]:
-        return self.required + self.optional
-
-
-def _verdict(evaluable: pd.Series, excess: pd.Series, *, also: pd.Series | None = None) -> Verdict:
-    evaluable = evaluable.fillna(False).astype(bool) & excess.notna()
-    condition = evaluable & (excess > 0)
-    if also is not None:
-        condition &= also.fillna(False).astype(bool)
-    return Verdict(evaluable=evaluable, condition=condition, excess=excess.where(condition, 0.0))
 
 
 @dataclass(frozen=True, slots=True)
@@ -185,19 +91,19 @@ def _sat_high_cooling_saturated(inp: RuleInput) -> Verdict:
     apar, state = inp.config.apar, _ahu_state(inp)
     evaluable = state.settled & _in_modes(state.mode, MECHANICAL_COOLING)
     saturated = (inp["ccv_cmd"] - 1.0).abs() <= apar.eps_cc
-    return _verdict(evaluable, inp["sat"] - inp["sat_sp"] - apar.eps_t, also=saturated)
+    return verdict(evaluable, inp["sat"] - inp["sat_sp"] - apar.eps_t, also=saturated)
 
 
 def _sat_below_mat_valve_closed(inp: RuleInput) -> Verdict:
     apar, state = inp.config.apar, _ahu_state(inp)
     evaluable = state.settled & _in_modes(state.mode, COIL_OFF)
-    return _verdict(evaluable, inp["mat"] + apar.dt_supply_fan - apar.eps_t - inp["sat"])
+    return verdict(evaluable, inp["mat"] + apar.dt_supply_fan - apar.eps_t - inp["sat"])
 
 
 def _sat_above_mat_coil_off(inp: RuleInput) -> Verdict:
     apar, state = inp.config.apar, _ahu_state(inp)
     evaluable = state.settled & (state.mode == Mode.FREE_COOLING)
-    return _verdict(evaluable, inp["sat"] - inp["mat"] - apar.dt_supply_fan - apar.eps_t)
+    return verdict(evaluable, inp["sat"] - inp["mat"] - apar.dt_supply_fan - apar.eps_t)
 
 
 def _oa_fraction_off_minimum(inp: RuleInput) -> Verdict:
@@ -208,13 +114,13 @@ def _oa_fraction_off_minimum(inp: RuleInput) -> Verdict:
     evaluable = state.settled & at_minimum & (spread.abs() >= apar.dt_min)
     oa_fraction = (mat - rat) / (oat - rat).where(spread.abs() >= apar.dt_min)
     design = inp.number("min_oa_fraction", inp.config.ahu.min_oa_fraction)
-    return _verdict(evaluable, (oa_fraction - design).abs() - apar.eps_f)
+    return verdict(evaluable, (oa_fraction - design).abs() - apar.eps_f)
 
 
 def _mat_not_oat_full_economizer(inp: RuleInput) -> Verdict:
     apar, state = inp.config.apar, _ahu_state(inp)
     evaluable = state.settled & (state.mode == Mode.MECH_COOLING_FULL_OA)
-    return _verdict(evaluable, (inp["oat"] - inp["mat"]).abs() - apar.eps_t)
+    return verdict(evaluable, (inp["oat"] - inp["mat"]).abs() - apar.eps_t)
 
 
 def _mat_outside_oa_ra_range(inp: RuleInput) -> Verdict:
@@ -222,31 +128,31 @@ def _mat_outside_oa_ra_range(inp: RuleInput) -> Verdict:
     mat, rat, oat = inp["mat"], inp["rat"], inp["oat"]
     below = np.minimum(rat, oat) - apar.eps_t - mat
     above = mat - np.maximum(rat, oat) - apar.eps_t
-    return _verdict(state.settled, pd.Series(np.maximum(below, above), index=mat.index))
+    return verdict(state.settled, pd.Series(np.maximum(below, above), index=mat.index))
 
 
 def _fan_on_unoccupied(inp: RuleInput) -> Verdict:
     fan, occ = inp["fan"], inp["occ"]
     evaluable = fan.notna() & occ.notna()
     running_empty = ((fan > 0.5) & (occ <= 0.5)).astype(float)
-    return _verdict(evaluable, running_empty.where(running_empty > 0, -1.0))
+    return verdict(evaluable, running_empty.where(running_empty > 0, -1.0))
 
 
 def _cooling_valve_not_closing(inp: RuleInput) -> Verdict:
     eps, cmd, pos = inp.config.zone.eps_feedback, inp["ccv_cmd"], inp["ccv_pos"]
     evaluable = _operating(inp) & (cmd <= inp.config.apar.eps_cc)
-    return _verdict(evaluable, pos - cmd - eps)
+    return verdict(evaluable, pos - cmd - eps)
 
 
 def _cooling_valve_not_tracking(inp: RuleInput) -> Verdict:
     eps, cmd, pos = inp.config.zone.eps_feedback, inp["ccv_cmd"], inp["ccv_pos"]
     evaluable = _operating(inp) & (cmd > inp.config.apar.eps_cc)
-    return _verdict(evaluable, (pos - cmd).abs() - eps)
+    return verdict(evaluable, (pos - cmd).abs() - eps)
 
 
 def _oa_damper_feedback_mismatch(inp: RuleInput) -> Verdict:
     eps = inp.config.zone.eps_feedback
-    return _verdict(_operating(inp), (inp["oad_pos"] - inp["oad_cmd"]).abs() - eps)
+    return verdict(_operating(inp), (inp["oad_pos"] - inp["oad_cmd"]).abs() - eps)
 
 
 # --- Zone, terminal-unit and plant rules -------------------------------------------------
@@ -256,12 +162,12 @@ def _zone_too_cold(inp: RuleInput) -> Verdict:
     operating = _operating(inp)
     warm_up_done = minutes_in_state(operating, inp.step) >= inp.config.apar.occupancy_delay_min
     lower = inp.number("heating_setpoint_c", inp.number("setpoint_c", float("nan")))
-    return _verdict(operating & warm_up_done, lower - inp.config.zone.eps_t - inp["zone_temp"])
+    return verdict(operating & warm_up_done, lower - inp.config.zone.eps_t - inp["zone_temp"])
 
 
 def _vav_damper_feedback_mismatch(inp: RuleInput) -> Verdict:
     eps = inp.config.zone.eps_feedback
-    return _verdict(_operating(inp), (inp["damper_pos"] - inp["damper_cmd"]).abs() - eps)
+    return verdict(_operating(inp), (inp["damper_pos"] - inp["damper_cmd"]).abs() - eps)
 
 
 def _ets_low_delta_t(inp: RuleInput) -> Verdict:
@@ -272,7 +178,7 @@ def _ets_low_delta_t(inp: RuleInput) -> Verdict:
         flow > plant.min_flow_fraction * float(flow.quantile(0.99)) if flow is not None else delta_t.notna()
     )
     design = inp.number("design_delta_t", plant.design_delta_t)
-    return _verdict(loaded, design - plant.eps_delta_t - delta_t)
+    return verdict(loaded, design - plant.eps_delta_t - delta_t)
 
 
 # --- Context rules: telemetry joined with the timetable and the calendar ------------------
@@ -312,7 +218,7 @@ def _zone_overcooled_unscheduled(inp: RuleInput) -> Verdict:
     fan = inp.get("fan")
     conditioned = fan > 0.5 if fan is not None else temp.notna()
     floor = inp.number("setpoint_c", float("nan")) - ctx.overcool_band
-    return _verdict(unscheduled & conditioned, floor - temp)
+    return verdict(unscheduled & conditioned, floor - temp)
 
 
 def _weekend_dows(params: Mapping[str, object], config: FddConfig) -> set[int]:
@@ -324,9 +230,9 @@ def _weekend_dows(params: Mapping[str, object], config: FddConfig) -> set[int]:
 
 def _calendar(params: Mapping[str, object], tz: str) -> SiteCalendar:
     return site_calendar(
-        closures=_mappings(params, "closures"),
-        terms=_mappings(params, "terms"),
-        ramadan=_mappings(params, "ramadan"),
+        closures=mappings(params, "closures"),
+        terms=mappings(params, "terms"),
+        ramadan=mappings(params, "ramadan"),
         tz=tz,
     )
 
@@ -356,14 +262,14 @@ def _cooling_on_weekend(inp: RuleInput) -> Verdict:
         weekend = np.isin(_weekday(local), sorted(_weekend_dows(inp.params, inp.config)))
         closed |= unscheduled & (weekend | window_mask(local, _windows(inp, "closures", tz)))
     unused = pd.Series(closed & ~_timetabled(inp, local, tz), index=running.index)
-    return _verdict(unused, _cooling_effort(inp, running))
+    return verdict(unused, _cooling_effort(inp, running))
 
 
 def _ramadan_hours(params: Mapping[str, object], config: FddConfig, tz: str) -> list[tuple[Stamps, Hours]]:
     """Each Ramadan event's dates and working window: the event's own hours, else the configured ones."""
     ctx = config.context
     spans: list[tuple[Stamps, Hours]] = []
-    for event in _mappings(params, "ramadan"):
+    for event in mappings(params, "ramadan"):
         start, end = to_timestamp(event["start"], tz), to_timestamp(event["end"], tz)
         hours = (
             int(str(event.get("work_start_min") or ctx.ramadan_hours[0])),
@@ -406,7 +312,7 @@ def _cooling_ramadan_offhours(inp: RuleInput) -> Verdict:
             event_hours |= during & ((minute < open_min - ctx.precool_min) | (minute >= close_min))
         off_hours |= unscheduled & event_hours & ~weekend
     unused = pd.Series(off_hours & ~_timetabled(inp, local, tz), index=running.index)
-    return _verdict(unused, _cooling_effort(inp, running))
+    return verdict(unused, _cooling_effort(inp, running))
 
 
 # --- Fault-note context for the calendar rules --------------------------------------------
@@ -846,15 +752,20 @@ REGISTRY: tuple[RuleSpec, ...] = (
     ),
 )
 
-_BY_ID = {rule.id: rule for rule in REGISTRY}
+ALL_RULES: tuple[RuleSpec, ...] = REGISTRY + HOTEL_RULES
+"""Every rule Barid has. ``REGISTRY`` keeps the portable AHU, zone and plant rules that the LBNL
+evaluation and the Brick coverage measure; the hotel rules bind only where a graph has guest
+rooms, bookings or fresh-air units, so running them on a campus binds nothing."""
+
+_BY_ID = {rule.id: rule for rule in ALL_RULES}
 
 
 def rules_for(ids: Sequence[str] | None = None) -> tuple[RuleSpec, ...]:
-    """The rules to run: all of them, or the named ones in registry order."""
+    """The rules to run: every rule on by default, or the named ones (held-back rules too) in order."""
     if ids is None:
-        return REGISTRY
+        return tuple(rule for rule in ALL_RULES if rule.default)
     unknown = sorted(set(ids) - _BY_ID.keys())
     if unknown:
         msg = f"unknown rule id(s): {', '.join(unknown)}"
         raise KeyError(msg)
-    return tuple(rule for rule in REGISTRY if rule.id in set(ids))
+    return tuple(rule for rule in ALL_RULES if rule.id in set(ids))

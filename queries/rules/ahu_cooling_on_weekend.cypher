@@ -11,7 +11,8 @@
 //   judged by the weekend days (building first, then site, else the Qatar default) and the
 //   closures instead. The
 //   timetable of every room the AHU serves is gathered too, so a class scheduled on a closed
-//   day legitimately keeps the cooling on.
+//   day legitimately keeps the cooling on. A hotel is open every day and is not judged; its
+//   function rooms are judged by their bookings instead (function_space_unbooked_cooling).
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:
@@ -25,6 +26,7 @@
 MATCH (ahu:AHU)-[:FEEDS]->(:VAV)-[:SERVES]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)-[:LOCATED_AT]->(site:Site)
 WHERE $equipment IS NULL OR ahu.id IN $equipment
 WITH ahu, head(collect(DISTINCT b)) AS b, head(collect(DISTINCT site)) AS site
+WHERE coalesce(b.use_type, '') <> 'hotel'
 WITH ahu, b, site, COLLECT {
   MATCH (p:Point)-[:POINT_OF]->(ahu)
   WHERE p.stream_id IS NOT NULL AND coalesce(p.quality, 'ok') <> 'unreliable'

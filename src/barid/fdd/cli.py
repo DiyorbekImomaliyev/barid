@@ -12,16 +12,19 @@ from rich.table import Table
 
 from barid.fdd.campus import evaluate_campus, summarise_campus
 from barid.fdd.campus_report import write_campus_reports
-from barid.fdd.config import FddConfig
+from barid.fdd.config import FddConfig, WeatherThresholds
 from barid.fdd.coverage import coverage, coverage_markdown
 from barid.fdd.engine import fault_records, run_rules
+from barid.fdd.estimate import with_estimates
 from barid.fdd.evaluate import evaluate_lbnl, summarise
+from barid.fdd.hotel import evaluate_hotel, hotel_config, load_truth, summarise_hotel
+from barid.fdd.hotel_report import write_hotel_reports
 from barid.fdd.lbnl import SDAHU_DIR
 from barid.fdd.lbnl_store import LBNL_STORE_ID, build_lbnl_store
 from barid.fdd.report import write_reports
 from barid.fdd.roles import unbound_reasons
 from barid.fdd.rules import rules_for
-from barid.fdd.series import ParquetSource
+from barid.fdd.series import ParquetSource, source_for
 from barid.fdd.writer import write_run
 from barid.paths import repo_root, write_report
 from barid.store import open_store
@@ -38,6 +41,9 @@ CAMPUS_STORE = REPO_ROOT / "stores" / "qa-doh-campus-2025.rl"
 fault (S1-S5) falls in 2024-2025, so the full store's 2026 alarms would only be scored as
 false alarms against them; this is also the store the agent's recorded sessions judge."""
 CAMPUS_SCENARIO = REPO_ROOT / "src" / "barid" / "twin" / "scenarios" / "doha_campus.yaml"
+HOTEL_STORE = REPO_ROOT / "stores" / "qa-doh-hotel.rl"
+HOTEL_TRUTH = REPO_ROOT / "reports" / "twin" / "hotel_ground_truth.json"
+"""The hotel twin's planted faults (H1-H8) as the twin wrote them; scoring reads only this file."""
 
 
 @app.command()
@@ -54,15 +60,16 @@ def run(
     tz: Annotated[str, typer.Option(help="Time zone of naive timestamps in the series.")] = "Asia/Qatar",
     write: Annotated[bool, typer.Option(help="Write Rule and Fault nodes (--no-write only reports).")] = True,
     output: Annotated[Path | None, typer.Option(help="Also write the fault cases to this JSON file.")] = None,
+    weather_aware: Annotated[
+        bool, typer.Option(help="Gate the overcooling zone rules on the weather (rules v2).")
+    ] = False,
 ) -> None:
     """Bind every rule through the graph, judge the bound series, and write the faults found."""
-    config = FddConfig()
-    source = ParquetSource(
-        series or REPO_ROOT / "stores" / "timeseries" / store.name.removesuffix(".rl"), tz=tz
-    )
+    config = FddConfig(weather=WeatherThresholds(aware=weather_aware))
+    source = source_for(series or REPO_ROOT / "stores" / "timeseries" / store.name.removesuffix(".rl"), tz=tz)
     db = open_store(store, read_only=not write)
     result = run_rules(db, source, config, rules=rules_for(rule), equipment=equipment)
-    records = fault_records(result, config, scenario=scenario)
+    records = with_estimates(fault_records(result, config, scenario=scenario), source, tz)
     if write:
         write_run(db, result, records, config, scenario=scenario)
     reasons = unbound_reasons(db, result.unbound)
@@ -173,6 +180,38 @@ def campus(
         console.print(
             f"  {fault['id']} {fault['kind']:<32} P {score['precision']}  R {score['recall']}"
             f"  first alarm {score['first_alarm']}"
+        )
+
+
+@app.command()
+def hotel(
+    *,
+    store: Annotated[Path, typer.Option(help="The hotel store (opened read-only).")] = HOTEL_STORE,
+    series: Annotated[
+        Path | None,
+        typer.Option(help="Folder of long-form Parquet series [default: stores/timeseries/<store name>]."),
+    ] = None,
+    truth: Annotated[Path, typer.Option(help="The twin's ground-truth file (H1-H8).")] = HOTEL_TRUTH,
+    tz: Annotated[str, typer.Option(help="The hotel's time zone.")] = "Asia/Qatar",
+    out: Annotated[Path, typer.Option(help="Where to write hotel_scenarios.{json,md}.")] = REPO_ROOT
+    / "reports"
+    / "fdd",
+) -> None:
+    """Score the rules against the faults planted in the hotel twin, without writing to the store."""
+    config = hotel_config()
+    source = source_for(series or REPO_ROOT / "stores" / "timeseries" / store.name.removesuffix(".rl"), tz=tz)
+    db = open_store(store, read_only=True)
+    truths = load_truth(truth, db)
+    result = run_rules(db, source, config, rules=rules_for())
+    db.close()
+    evaluation = evaluate_hotel(result, truths, config, tz=tz)
+    summary = summarise_hotel(evaluation, store=_shown(store), ground_truth=_shown(truth))
+    for path in write_hotel_reports(summary, out):
+        console.print(f"wrote {path}")
+    for fault in summary["faults"]:
+        console.print(
+            f"  {fault['id']} {fault['rule']:<34} {'found' if fault['found'] else 'MISSED':<6}"
+            f"  detect {fault['hours_to_detect']} h  FA {fault['false_alarms']}  P {fault['precision']}"
         )
 
 

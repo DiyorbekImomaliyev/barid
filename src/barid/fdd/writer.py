@@ -30,6 +30,7 @@ EQUIPMENT: tuple[Label, ...] = (
     Label.AHU,
     Label.VAV,
     Label.FCU,
+    Label.MAU,
     Label.ZONE,
 )
 """Labels a fault can be ON."""
@@ -108,11 +109,18 @@ def fault_note(record: FaultRecord, zones: Sequence[str]) -> str:
     hours = case.active_minutes / 60.0
     where = ", ".join(zones) if zones else "none mapped"
     context = f"{record.context} " if record.context else ""
+    cost = record.estimate
+    estimated = (
+        f"Estimated {cost.kwh:,.0f} kWh_th of chilled water (range {cost.low_kwh:,.0f} to "
+        f"{cost.high_kwh:,.0f}): a {cost.method}. "
+        if cost is not None
+        else ""
+    )
     return (
         f"{rule.code} {rule.title} on {record.equipment_id}: {rule.symptom}. "
         f"Beyond the threshold by {case.magnitude:.2f} {rule.unit} on average (peak {case.peak:.2f}) "
         f"for {hours:.1f} h over {len(case.episodes)} episode(s), "
-        f"{case.first_seen:%Y-%m-%d %H:%M} to {case.last_seen:%Y-%m-%d %H:%M}. {context}"
+        f"{case.first_seen:%Y-%m-%d %H:%M} to {case.last_seen:%Y-%m-%d %H:%M}. {context}{estimated}"
         f"Likely causes: {'; '.join(rule.causes)}. Zones showing symptoms: {where}. "
         f"Diagnosis: {rule.diagnosis.replace('_', ' ')}."
     )
@@ -132,6 +140,20 @@ def _rule_row(rule: RuleSpec, thresholds: str) -> dict[str, object]:
         "required_roles": list(rule.required),
         "optional_roles": list(rule.optional),
         "thresholds": thresholds,
+        "safety_floor": rule.safety_floor,
+    }
+
+
+def _estimate_props(record: FaultRecord) -> dict[str, object]:
+    cost = record.estimate
+    if cost is None:
+        return {}
+    return {
+        "estimate_kwh": cost.kwh,
+        "estimate_low_kwh": cost.low_kwh,
+        "estimate_high_kwh": cost.high_kwh,
+        "estimate_meter": cost.meter,
+        "estimate_method": cost.method,
     }
 
 
@@ -163,6 +185,7 @@ def _fault_row(record: FaultRecord, zones: Sequence[str]) -> dict[str, object]:
             "unit": record.rule.unit,
             "scenario": record.scenario,
             "note": fault_note(record, zones),
+            **_estimate_props(record),
         },
     }
 

@@ -9,13 +9,13 @@ import relate
 
 from barid.catalog import Query
 from barid.fdd.binding import BindingError, bind, rule_queries, stream_units
-from barid.fdd.rules import REGISTRY, rules_for
+from barid.fdd.rules import ALL_RULES, REGISTRY, rules_for
 
 QUERIES = rule_queries()
 
 
 def test_every_rule_has_a_documented_binding_query_and_vice_versa() -> None:
-    assert set(QUERIES) == {rule.id for rule in REGISTRY}
+    assert set(QUERIES) == {rule.id for rule in ALL_RULES}
     for query in QUERIES.values():
         assert "equipment" in query.params, query.id
         assert "LIMIT" in query.statement, query.id

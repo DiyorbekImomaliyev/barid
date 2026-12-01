@@ -11,7 +11,7 @@
 //   hours (work_start_min, work_end_min, else the configured Qatar window) on every non-weekend
 //   Ramadan day. The weekly timetable of every room the AHU serves (with its
 //   Ramadan or regular regime and the academic terms it runs in) exempts classes that run
-//   outside those hours.
+//   outside those hours. A hotel keeps its hours through Ramadan and is not judged.
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:
@@ -26,6 +26,7 @@ MATCH (ahu:AHU)-[:FEEDS]->(:VAV)-[:SERVES]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS
 WHERE ($equipment IS NULL OR ahu.id IN $equipment)
   AND EXISTS { MATCH (:Event {kind: 'ramadan'})-[:AFFECTS]->(site) }
 WITH ahu, head(collect(DISTINCT b)) AS b, head(collect(DISTINCT site)) AS site
+WHERE coalesce(b.use_type, '') <> 'hotel'
 WITH ahu, b, site, COLLECT {
   MATCH (p:Point)-[:POINT_OF]->(ahu)
   WHERE p.stream_id IS NOT NULL AND coalesce(p.quality, 'ok') <> 'unreliable'

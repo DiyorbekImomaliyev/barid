@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import datetime as dt
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import cast
 
 import pandas as pd
 import relate
 
-from barid.catalog import Query
-from barid.fdd.binding import Binding, bind, rule_queries, stream_units
+from barid.catalog import Catalog, Query
+from barid.fdd.binding import QUERIES, Binding, bind, rule_queries, stream_units
 from barid.fdd.config import FddConfig
+from barid.fdd.context import local_index
 from barid.fdd.episodes import (
     Episode,
     FaultCase,
@@ -25,12 +27,14 @@ from barid.fdd.episodes import (
     severity_level,
     severity_score,
 )
+from barid.fdd.expected import EXPECTED_USE, ExpectedUse
 from barid.fdd.modes import infer_step, step_minutes
 from barid.fdd.rules import RuleInput, RuleSpec, rules_for
 from barid.fdd.series import MissingStreamError, SeriesSource, to_si
 
 __all__ = [
     "Detection",
+    "Estimate",
     "FaultRecord",
     "RunResult",
     "detect",
@@ -48,6 +52,8 @@ class Detection:
     episodes: tuple[Episode, ...]
     evaluable_minutes: float
     step: pd.Timedelta
+    judged: pd.DatetimeIndex | None = None
+    """The samples the rule could judge, so a score can count the units it judged."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +65,19 @@ class RunResult:
     """Rules that bound to nothing in this graph."""
     start: pd.Timestamp | None
     end: pd.Timestamp | None
+
+
+@dataclass(frozen=True, slots=True)
+class Estimate:
+    """A screening estimate of the chilled water a fault case cost (kWh_th), never a measured saving."""
+
+    kwh: float
+    low_kwh: float
+    high_kwh: float
+    meter: str
+    hours: int
+    """Flagged hours the estimate sums over."""
+    method: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +95,9 @@ class FaultRecord:
     """When a resolved case's condition last cleared (the sample after its last episode); None while open."""
     context: str = ""
     """The rule's account of this case in its graph context (e.g. the schedule it was judged by)."""
+    meter: str | None = None
+    """The chilled-water meter on the equipment's own branch, when the binding names one."""
+    estimate: Estimate | None = None
 
     @property
     def id(self) -> str:
@@ -87,9 +109,25 @@ def detect(binding: Binding, frame: pd.DataFrame, config: FddConfig) -> Detectio
     """Judge one binding over a frame whose columns are already named by role."""
     step = infer_step(pd.DatetimeIndex(frame.index))
     verdict = binding.rule.condition(RuleInput(frame, binding.params, config, step))
-    episodes = find_episodes(verdict.condition, verdict.excess, step, config.apar.persistence_min)
+    episodes = find_episodes(verdict.condition, verdict.excess, step, binding.rule.persistence(config))
     minutes = float(verdict.evaluable.sum()) * step_minutes(step)
-    return Detection(binding, tuple(episodes), minutes, step)
+    judged = pd.DatetimeIndex(frame.index[verdict.evaluable.to_numpy(dtype=bool)])
+    return Detection(binding, tuple(episodes), minutes, step, judged)
+
+
+def _with_expected_use(
+    binding: Binding, frame: pd.DataFrame, expected: ExpectedUse, config: FddConfig
+) -> Binding:
+    params = binding.params
+    tz = str(params.get("tz") or config.context.timezone)
+    local = local_index(pd.DatetimeIndex(frame.index), tz)
+    spaces = params.get("spaces")
+    rooms = [str(s) for s in spaces] if isinstance(spaces, Sequence) and not isinstance(spaces, str) else []
+    first, last = cast(pd.Timestamp, local.min()), cast(pd.Timestamp, local.max())
+    rows = expected.for_spaces(
+        rooms, scope=str(params.get("scope") or ""), since=first.date(), until=last.date(), tz=tz
+    )
+    return replace(binding, params={**params, EXPECTED_USE: rows})
 
 
 def run_rules(
@@ -116,8 +154,17 @@ def evaluate_bindings(
     *,
     selected: Sequence[RuleSpec] = (),
 ) -> RunResult:
-    """Judge already-bound rules over ``source``; ``selected`` rules that bound nothing are reported."""
+    """Judge already-bound rules over ``source``; ``selected`` rules that bound nothing are reported.
+
+    A rule bound to expected-use states gets the intervals of the rooms its binding names
+    (``spaces``, read once per ``scope``) over the local dates its streams cover.
+    """
     units = stream_units(db, [stream for b in bindings for stream in b.roles.values()])
+    expected = (
+        ExpectedUse(db, Catalog.load(QUERIES).get(EXPECTED_USE))
+        if any(b.rule.expected_use for b in bindings)
+        else None
+    )
     detections: list[Detection] = []
     no_data: list[tuple[Binding, str]] = []
     start: pd.Timestamp | None = None
@@ -129,7 +176,12 @@ def evaluate_bindings(
             no_data.append((binding, f"missing stream(s): {err.args[0]}"))
             continue
         frame = pd.DataFrame({role: raw[stream] for role, stream in binding.roles.items()}, index=raw.index)
-        detections.append(detect(binding, frame, config))
+        judged = (
+            _with_expected_use(binding, frame, expected, config)
+            if expected is not None and binding.rule.expected_use and len(frame.index)
+            else binding
+        )
+        detections.append(detect(judged, frame, config))
         if len(frame.index):
             start = frame.index[0] if start is None else min(start, frame.index[0])
             end = frame.index[-1] if end is None else max(end, frame.index[-1])
@@ -162,6 +214,7 @@ def fault_records(result: RunResult, config: FddConfig, *, scenario: str | None 
                     scenario=scenario,
                     resolved_at=None if recent else case.last_seen + detection.step,
                     context=rule.explain(params, config, case) if rule.explain is not None else "",
+                    meter=str(params["meter"]) if params.get("meter") else None,
                 )
             )
     return records
