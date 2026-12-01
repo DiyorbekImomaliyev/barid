@@ -33,8 +33,8 @@ from barid.agent.replay import replay
 from barid.agent.session import SessionRecord, load_session
 from barid.agent.settings import APPROVALS, QUERIES, REPO_ROOT, SESSIONS
 from barid.catalog import Catalog
+from barid.paths import BuildContext, bundle_path
 from barid.store import open_store
-from barid.stores.registry import BuildContext, bundle_path
 
 __all__ = ["ledger_from_sessions", "write_agent_ledger"]
 

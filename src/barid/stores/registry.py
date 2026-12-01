@@ -27,6 +27,7 @@ from typing import cast
 import relate
 
 from barid import __version__
+from barid.paths import BuildContext, bundle_path, repo_root
 from barid.schema import SCHEMA_VERSION, Label
 from barid.store import clone, open_store
 
@@ -41,34 +42,6 @@ __all__ = [
     "bundle_path",
     "repo_root",
 ]
-
-
-def repo_root() -> Path:
-    """The repository root (stores, data and reports live under it)."""
-    return Path(__file__).resolve().parents[3]
-
-
-@dataclass(frozen=True)
-class BuildContext:
-    """Where a builder reads from and writes to."""
-
-    store_id: str
-    root: Path
-    work_dir: Path
-    """Fresh, empty working folder store location (``stores/work/<id>``)."""
-    data_dir: Path
-    """Downloaded datasets (``data/raw``); may lack a dataset, which the builder reports."""
-    params: Mapping[str, str] = field(default_factory=dict[str, str])
-    """The spec's :attr:`StoreSpec.params`, for builders shared by several stores."""
-
-    @property
-    def timeseries_dir(self) -> Path:
-        """Committed long-form Parquet streams for this store (``stores/timeseries/<id>``)."""
-        return self.root / "stores" / "timeseries" / self.store_id
-
-    @property
-    def reports_dir(self) -> Path:
-        return self.root / "reports"
 
 
 Builder = Callable[[BuildContext], Mapping[str, int]]
@@ -212,10 +185,6 @@ def build_order(store_ids: Iterable[str]) -> list[str]:
     for store_id in wanted:
         visit(store_id)
     return done
-
-
-def bundle_path(root: Path, store_id: str) -> Path:
-    return root / "stores" / f"{store_id}.rl"
 
 
 _STAMP = f"MERGE (b:{Label.BUNDLE} {{id: $id}}) SET b += $props"

@@ -16,7 +16,7 @@ from rich.table import Table
 
 from barid.data.derive import DERIVERS
 from barid.data.registry import DATASETS, FAILED, Dataset, FileStatus, fetch, present_variant, verify
-from barid.stores.registry import repo_root
+from barid.paths import repo_root
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 console = Console()

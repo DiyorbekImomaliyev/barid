@@ -29,9 +29,9 @@ import pandas as pd
 
 from barid.fdd.cli import run as fdd_run
 from barid.mv.cli import verify_command as mv_verify
+from barid.paths import BuildContext
 from barid.schema import Label, Rel
 from barid.store import open_store, transaction
-from barid.stores.registry import BuildContext
 from barid.twin.campus import build_graph, write_interventions
 from barid.twin.era5 import ERA5_FILES, load_weather
 from barid.twin.outputs import (

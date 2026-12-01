@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from barid.stores.registry import repo_root
+from barid.paths import repo_root
 from barid.twin.brick import map_model, parse, to_interchange
 from barid.twin.brick_classes import build_table, table_path
 from barid.twin.brick_coverage import coverage, coverage_markdown

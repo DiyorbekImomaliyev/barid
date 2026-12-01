@@ -33,7 +33,7 @@ __all__ = [
 
 
 class Context(Protocol):
-    """The part of ``barid.stores.registry.BuildContext`` these builders use."""
+    """The part of ``barid.paths.BuildContext`` these builders use."""
 
     @property
     def work_dir(self) -> Path: ...

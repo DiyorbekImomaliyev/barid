@@ -20,7 +20,7 @@ from barid.fdd.writer import write_run
 from barid.store import clone, open_store
 
 if TYPE_CHECKING:
-    from barid.stores.registry import BuildContext
+    from barid.paths import BuildContext
 
 __all__ = ["LBNL_STORE_ID", "build_from_context", "build_lbnl_store", "write_lbnl_store"]
 

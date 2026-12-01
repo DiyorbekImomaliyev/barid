@@ -1,0 +1,46 @@
+"""Where Barid's files live, and what a store build reads and writes.
+
+These answers sit in the graph-access layer so that every stage can ask them without
+importing the store registry, which composes the stages and so sits above all of them.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+
+__all__ = ["BuildContext", "bundle_path", "repo_root"]
+
+
+def repo_root() -> Path:
+    """The repository root (stores, data and reports live under it)."""
+    return Path(__file__).resolve().parents[2]
+
+
+@dataclass(frozen=True)
+class BuildContext:
+    """Where a builder reads from and writes to."""
+
+    store_id: str
+    root: Path
+    work_dir: Path
+    """Fresh, empty working folder store location (``stores/work/<id>``)."""
+    data_dir: Path
+    """Downloaded datasets (``data/raw``); may lack a dataset, which the builder reports."""
+    params: Mapping[str, str] = field(default_factory=dict[str, str])
+    """The spec's :attr:`~barid.stores.registry.StoreSpec.params`, for builders shared by several stores."""
+
+    @property
+    def timeseries_dir(self) -> Path:
+        """Committed long-form Parquet streams for this store (``stores/timeseries/<id>``)."""
+        return self.root / "stores" / "timeseries" / self.store_id
+
+    @property
+    def reports_dir(self) -> Path:
+        return self.root / "reports"
+
+
+def bundle_path(root: Path, store_id: str) -> Path:
+    """The distributable bundle of a store (``stores/<id>.rl``)."""
+    return root / "stores" / f"{store_id}.rl"
