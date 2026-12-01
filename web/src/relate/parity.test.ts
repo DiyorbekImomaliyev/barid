@@ -114,6 +114,11 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     mv_anomalies: { limit: 500, meter: null, since: null, until: null },
     mv_outcomes: { limit: 100 },
     mv_unverified_interventions: { limit: 100 },
+    web_explore_campus: {},
+    web_explore_daily: {},
+    web_explore_faults: {},
+    web_explore_meta: {},
+    web_explore_rules: {},
   };
   const swapped = Object.values(READ).map((spec): [QueryId, Params] => [spec.query, spec.params]);
   return [...swapped, ...Object.entries(cases).filter(([id]) => isQueryId(id)).map(([id, p]): [QueryId, Params] => [id as QueryId, p])];

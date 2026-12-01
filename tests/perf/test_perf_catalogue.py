@@ -98,6 +98,11 @@ PARAMS: dict[str, tuple[str, str]] = {
     "mv_anomalies": (CAMPUS, "RETURN {meter: null, since: null, until: null, limit: 500} AS p"),
     "mv_outcomes": (CAMPUS, "RETURN {limit: 500} AS p"),
     "mv_unverified_interventions": (CAMPUS, "RETURN {limit: 500} AS p"),
+    "web_explore_campus": (CAMPUS, "RETURN {} AS p"),
+    "web_explore_daily": (CAMPUS, "RETURN {} AS p"),
+    "web_explore_faults": (CAMPUS, "RETURN {} AS p"),
+    "web_explore_meta": (CAMPUS, "RETURN {} AS p"),
+    "web_explore_rules": (CAMPUS, "RETURN {} AS p"),
 }
 """For each entry: the store it runs on and a statement returning its parameters as one map ``p``."""
 
