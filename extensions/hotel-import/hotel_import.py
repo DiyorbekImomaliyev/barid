@@ -555,6 +555,8 @@ def diff(
             continue
         first = span[record.room][0]
         cut = min(first, arrivals.get(record.room, first))
+        if isinstance(record, Stay) and record.depart <= cut:
+            continue  # over before the feed's stays begin: nothing to resolve
         if isinstance(record, Stay) and record.arrive < cut:
             changes.ended += 1
             changes.upsert.append(replace(record, depart=cut).row())
@@ -582,8 +584,13 @@ def _spans(span: dict[str, Span]) -> list[Row]:
     return [{"room": r, "first": a.isoformat(), "last": b.isoformat()} for r, (a, b) in sorted(span.items())]
 
 
-def existing_stays(client: Any, span: dict[str, Span]) -> list[Stay]:
-    found = client.call("read_cypher", {"statement": EXISTING_STAYS, "parameters": {"rooms": _spans(span)}})
+def existing_stays(client: Any, span: dict[str, Span], planned: Sequence[Stay] = ()) -> list[Stay]:
+    """The stored stays in the feed's rooms from the earliest night the feed reaches back to."""
+    reach = dict(span)
+    for stay in planned:
+        first, last = reach[stay.room]
+        reach[stay.room] = (min(first, stay.arrive), last)
+    found = client.call("read_cypher", {"statement": EXISTING_STAYS, "parameters": {"rooms": _spans(reach)}})
     return [
         Stay(
             r["id"],
@@ -733,7 +740,7 @@ def run(client: Any, envelope: dict[str, Any]) -> Report:
     room_feed.accepted = len(accepted)
     planned, span = plan_stays(accepted)
     known = widen(span, rooms.known)
-    stays = diff(planned, existing_stays(client, span) if span else [], span)
+    stays = diff(planned, existing_stays(client, span, planned) if span else [], span)
     report = Report(rooms.building, room_feed, stays, known)
 
     if envelope.get("events"):

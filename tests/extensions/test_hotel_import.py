@@ -232,6 +232,22 @@ def test_a_stay_the_feed_contradicts_ends_no_later_than_the_stay_that_arrived_ea
     ]
 
 
+def test_a_stored_stay_over_before_the_first_night_is_seen_and_cut_back() -> None:
+    span = {"HTL-R1201": (D("2026-11-01"), D("2026-11-04"))}
+    planned = [_stay(1201, "rented", "2026-10-28", "2026-11-03", 2)]
+    existing = [
+        _stay(1201, "rented", "2026-10-25", "2026-10-30", 1),  # leaves after the new stay arrived: ended
+        _stay(1201, "rented", "2026-10-29", "2026-11-01", 1),  # began after it arrived: removed
+        _stay(1201, "rented", "2026-10-20", "2026-10-28", 1),  # left before it arrived: untouched
+    ]
+    changes = ext.diff(planned, existing, span)
+    assert changes.remove == ["RS-HTL-R1201-2026-10-29"]
+    assert [(r["id"], r["depart"]) for r in changes.upsert] == [
+        ("RS-HTL-R1201-2026-10-28", "2026-11-03"),
+        ("RS-HTL-R1201-2026-10-25", "2026-10-28"),
+    ]
+
+
 def test_bookings_keep_the_kind_times_and_count_only() -> None:
     accepted, rejected = ext.bookings(_screened(EVENTS, ext.EVENT_FIELDS), _rooms())
     assert rejected == {ext.NO_SPACE: [3], ext.BAD_KIND: [4], ext.BAD_SPAN: [5]}
@@ -415,6 +431,26 @@ def test_a_stored_stay_the_feed_contradicts_leaves_no_overlap(tmp_path: Path) ->
     report = ext.run(LocalHost(db), {"file": str(feed), "events": "", "building": ""})
     assert report.stays.new == 1 and report.stays.remove == ["RS-HTL-R1204-2026-10-29"]
     assert db.execute(_checks()["check_stays_do_not_overlap"]).fetchall() == []
+    db.close()
+
+
+def test_a_stored_stay_over_before_the_feed_leaves_no_overlap_and_a_rerun_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    db = _hotel_copy(tmp_path)
+    feed = tmp_path / "reach.csv"
+    # the store holds 1205 stays 10-21..10-26, 10-26..10-27 and 10-28..11-01; the feed's guest arrived 10-24
+    feed.write_text(
+        "room_id,business_date,status,arrival_date,departure_date\n"
+        "1205,2026-11-01,rented,2026-10-24,2026-11-03\n"
+        "1205,2026-11-02,rented,2026-10-24,2026-11-03\n"
+    )
+    envelope = {"file": str(feed), "events": "", "building": ""}
+    ext.run(LocalHost(db), envelope)
+    assert db.execute(_checks()["check_stays_do_not_overlap"]).fetchall() == []
+    host = LocalHost(db)
+    ext.run(host, envelope)
+    assert host.writes == 0
     db.close()
 
 
