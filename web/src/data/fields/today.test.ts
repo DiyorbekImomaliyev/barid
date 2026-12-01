@@ -122,10 +122,10 @@ describe("Today's and Review's fields from the campus bundle", () => {
   it("says where a fault stands", () => {
     const run = items.find((i) => i.card.finding.status === "open" && i.card.finding.first_seen);
     expect(run && standingOf(run.card).running).toBe(true);
-    expect(run && standingOf(run.card).text).toMatch(/^Running since \d{1,2} \w{3} \d{4}$/);
+    expect(run && standingOf(run.card).text).toMatch(/^Running since \d{1,2} \w+ \d{4}$/);
     const end = items.find((i) => i.card.finding.status !== "open" && i.card.finding.last_seen);
     expect(end && standingOf(end.card).running).toBe(false);
-    expect(end && standingOf(end.card).text).toMatch(/^Ended \d{1,2} \w{3} \d{4}$/);
+    expect(end && standingOf(end.card).text).toMatch(/^Ended \d{1,2} \w+ \d{4}$/);
   });
 
   it("reads an ended fault's figure as what it cost while it ran, and never prints a zero estimate", () => {

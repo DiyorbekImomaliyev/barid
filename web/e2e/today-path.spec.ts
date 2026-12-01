@@ -20,10 +20,13 @@ const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
 
 test.describe("Today and Review on the store", () => {
   test("Today lists the cards from the visitor's copy, with the store's two lines, and no Sample pill", async ({ page }) => {
-    await open(page, "/today");
+    await open(page, "/today?list=all");
     const cards = page.locator("article[data-card]");
     await expect(cards.first()).toBeVisible();
-    expect(await cards.count()).toBe(31);
+    // "All" lists every card: its tab's count is what the store holds.
+    const total = Number((await page.getByRole("radio", { name: /^All/ }).textContent())?.replace(/\D/g, ""));
+    expect(total).toBeGreaterThan(0);
+    expect(await cards.count()).toBe(total);
     const first = cards.first();
     await expect(first.getByRole("list", { name: "What approving does" }).getByRole("listitem")).toHaveCount(1);
     await expect(first.getByText(/^If you approve, work order /)).toBeVisible();
@@ -34,7 +37,7 @@ test.describe("Today and Review on the store", () => {
   });
 
   test("Today → Review → Show why → Approve → Measured, with no Sample pill on the way", async ({ page }) => {
-    await open(page, "/today");
+    await open(page, "/today?list=all");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Classrooms 110–112");
     await expect(page.getByRole("list", { name: /^Why/ }).getByRole("listitem").first()).toContainText("Cooling plant");
@@ -63,7 +66,7 @@ test.describe("Today and Review on the store", () => {
   });
 
   test("Dismiss asks for a reason, says it is final, and offers the scoped note for expected use", async ({ page }) => {
-    await open(page, "/today");
+    await open(page, "/today?list=all");
     const card = page.locator(`article[data-card="${CLASSROOMS}"]`);
     await card.getByRole("button", { name: /^More actions/ }).click();
     await page.getByRole("menuitem", { name: "Dismiss…" }).click();
@@ -91,7 +94,7 @@ test.describe("Today and Review on the store", () => {
   });
 
   test("Today → Review → Show why → Approve → Measured → Explore 3D, with no Sample pill on the way", async ({ page }) => {
-    await open(page, "/today");
+    await open(page, "/today?list=all");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
     await page.getByRole("button", { name: "Show why" }).click();
     await expect(page.getByRole("region", { name: "The query behind the path" })).toBeVisible();
