@@ -71,7 +71,8 @@ UNWIND $faults AS f
 MATCH (r:`{Label.RULE}` {{id: f.rule_id}})
 MATCH (eq:$(f.label) {{id: f.equipment_id}})
 MERGE (x:`{Label.FAULT}` {{id: f.id}})
-SET x += f.props,
+SET x:`{Label.FINDING}`,
+    x += f.props,
     x.first_seen = datetime(f.first_seen),
     x.last_seen = datetime(f.last_seen),
     x.detected_at = datetime(f.detected_at),
