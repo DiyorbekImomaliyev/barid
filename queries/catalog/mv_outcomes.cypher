@@ -19,7 +19,7 @@
 //   verdict: verified, verified_not_g14_compliant, inconclusive or increased.
 //   verdict_reason: Why, in one sentence.
 //   simulated: True when the data are simulated.
-//   meter: Meter the saving is measured on.
+//   meter: Meter the saving is measured on (MEASURED_ON).
 //   meter_kind: chilledwater or electricity.
 //   unit: Unit of saved_kwh, ci_low and ci_high (kWh_th or kWh).
 //   saved_kwh: Avoided energy over the reporting period, in unit.
@@ -40,6 +40,7 @@
 //   method: Baseline and uncertainty method.
 // ---
 MATCH (i:Intervention)-[:VERIFIED_BY]->(o:Outcome)
+OPTIONAL MATCH (o)-[:MEASURED_ON]->(m:Meter)
 RETURN i.id AS intervention,
        i.action AS action,
        i.status AS status,
@@ -47,7 +48,7 @@ RETURN i.id AS intervention,
        o.verdict AS verdict,
        o.verdict_reason AS verdict_reason,
        o.simulated AS simulated,
-       o.meter AS meter,
+       m.id AS meter,
        o.meter_kind AS meter_kind,
        o.unit AS unit,
        o.saved_kwh AS saved_kwh,

@@ -1,11 +1,13 @@
-"""Record a verified saving in the judgment ledger: ``(Intervention)-[:VERIFIED_BY]->(Outcome)``.
+"""Record a verified saving in the judgment ledger.
 
-The Outcome node closes the loop from an agent's judgment to reality, so it carries the whole
+The Outcome node closes the loop from an agent's judgment to reality,
+``(Intervention)-[:VERIFIED_BY]->(Outcome)-[:MEASURED_ON]->(Meter)``, so it carries the whole
 evidence trail. Its properties are a contract, :data:`OUTCOME_CONTRACT`: every name, meaning
 and unit is listed there, and :func:`check_outcome` refuses anything else, so the agent and
 the web views (which only display these values, never compute them) can rely on it.
 ``simulated`` is mandatory, so a number from the simulated Doha campus can never be read
-later as a metered one.
+later as a metered one. Queries reach the meter through ``MEASURED_ON``; the ``meter``
+property repeats its id for display only.
 
 Verdict rules (:func:`verdict`), applied in order:
 
@@ -72,6 +74,11 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
     {
         # identity and provenance
         "id": _F("Outcome id, '<intervention id>-outcome'."),
+        "primary_label": _F(
+            "The node's label, 'Outcome', stamped with the store (barid.schema.labels); kept on rewrite.",
+            "",
+            True,
+        ),
         "simulated": _F(
             "True when the data are simulated (the Doha campus twin); show it beside every number."
         ),
@@ -79,7 +86,9 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         "selected_baseline": _F(
             "Name of the baseline model recorded, e.g. 'Calendar-aware TOWT + humidity'."
         ),
-        "meter": _F("Id of the Meter the saving is measured on."),
+        "meter": _F(
+            "Id of the Meter the saving is measured on, for display; queries follow MEASURED_ON to it."
+        ),
         "meter_kind": _F("'chilledwater' (thermal energy) or 'electricity', as Meter.kind."),
         "unit": _F("Unit of every <unit> field: 'kWh_th' for chilled water, 'kWh' for electricity."),
         "baseline_start": _F("First day of the baseline period, ISO date, inclusive."),
@@ -94,6 +103,20 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         "ci_low": _F("Lower bound of saved_kwh's interval at `confidence`.", "<unit>"),
         "ci_high": _F("Upper bound of saved_kwh's interval at `confidence`.", "<unit>"),
         "confidence": _F("Confidence level of ci_low and ci_high, e.g. 0.9.", "fraction"),
+        # the frozen M&V plan and the calibrated interval
+        "option": _F(
+            "IPMVP option of the frozen plan: 'B' (the unit's meter) or 'C' (whole building).", "", True
+        ),
+        "window": _F("Reporting days the saving covers: 'all', or a day type the measure acts on.", "", True),
+        "interval_method": _F(
+            "How the headline interval was made: 'g14_fsu' (ci_low, ci_high) or 'placebo_conformal' "
+            "(ci_low_cal, ci_high_cal).",
+            "",
+            True,
+        ),
+        "ci_low_cal": _F("Lower bound of the placebo-calibrated interval at `confidence`.", "<unit>", True),
+        "ci_high_cal": _F("Upper bound of the placebo-calibrated interval at `confidence`.", "<unit>", True),
+        "n_calibration": _F("Placebo windows the calibrated interval was fitted on.", "", True),
         # baseline fitness (ASHRAE Guideline 14)
         "cv_rmse": _F("Baseline CV(RMSE), in-sample with n - p.", "%"),
         "nmbe": _F("Baseline NMBE, in-sample with n - p.", "%"),
@@ -228,8 +251,15 @@ def check_outcome(props: Mapping[str, Any]) -> None:
 _RECORD = (
     f"MATCH (i:{Label.INTERVENTION} {{id: $intervention}}) "
     f"MERGE (o:{Label.OUTCOME} {{id: $outcome}}) "
-    "SET o = $props, o.id = $outcome "
+    "WITH i, o, o.primary_label AS stamped "
+    "SET o = $props, o.id = $outcome, o.primary_label = stamped "
     f"MERGE (i)-[:{Rel.VERIFIED_BY}]->(o) "
+    "WITH o "
+    f"OPTIONAL MATCH (o)-[moved:{Rel.MEASURED_ON}]->(other:{Label.METER}) WHERE other.id <> $meter "
+    "DELETE moved "
+    "WITH DISTINCT o "
+    f"OPTIONAL MATCH (m:{Label.METER} {{id: $meter}}) "
+    f"FOREACH (meter IN CASE WHEN m IS NULL THEN [] ELSE [m] END | MERGE (o)-[:{Rel.MEASURED_ON}]->(meter)) "
     "RETURN o.id AS id"
 )
 
@@ -245,13 +275,20 @@ def record_outcome(
 
     ``props`` come from :func:`outcome_properties` and are checked against the contract
     again here. Raises ``LookupError`` when the intervention is not in the store: an outcome
-    without the intervention it verifies would be an orphan claim.
+    without the intervention it verifies would be an orphan claim. The outcome is linked
+    ``MEASURED_ON`` its meter when the store holds that meter (a re-recording on another meter
+    moves the link); the ``outcome_measured_on`` check proves every stored outcome has one.
+    A rewrite keeps the labelling :func:`barid.schema.stamp_labels` gave the node.
     """
     check_outcome(props)
     target = outcome_id or f"{intervention_id}-outcome"
-    rows = db.execute(
-        _RECORD, {"intervention": intervention_id, "outcome": target, "props": dict(props)}
-    ).fetchall()
+    params = {
+        "intervention": intervention_id,
+        "outcome": target,
+        "meter": props["meter"],
+        "props": dict(props),
+    }
+    rows = db.execute(_RECORD, params).fetchall()
     if not rows:
         msg = f"intervention {intervention_id!r} not found; create it before recording its outcome"
         raise LookupError(msg)
