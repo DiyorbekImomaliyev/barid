@@ -25,6 +25,8 @@ from barid.schema import Label, Rel, apply_schema
 __all__ = [
     "BATCH_SIZE",
     "clone",
+    "count_rows",
+    "intervention_ids",
     "merge_nodes",
     "merge_relationships",
     "open_store",
@@ -124,6 +126,28 @@ def merge_relationships(
         db.execute(statement, {"rows": list(batch)}).consume()
         written += len(batch)
     return written
+
+
+def count_rows(store: str | Path, statement: str) -> int:
+    """The ``n`` of a ``... RETURN count(x) AS n`` statement, run on a store opened read-only.
+
+    Post-build hooks report what they wrote this way, after their own writer has closed.
+    """
+    db = open_store(store, read_only=True)
+    try:
+        return int(db.execute(statement).fetchall()[0]["n"])
+    finally:
+        db.close()
+
+
+def intervention_ids(store: str | Path) -> list[str]:
+    """The id of every ``Intervention`` in a store opened read-only, in id order."""
+    db = open_store(store, read_only=True)
+    try:
+        rows = db.execute(f"MATCH (i:{Label.INTERVENTION}) RETURN i.id AS id ORDER BY id").fetchall()
+        return [str(row["id"]) for row in rows]
+    finally:
+        db.close()
 
 
 def relate_cli() -> str:

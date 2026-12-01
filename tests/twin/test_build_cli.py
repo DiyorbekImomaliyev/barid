@@ -9,16 +9,11 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
+from barid.mv.hooks import verify_campus_interventions
 from barid.store import open_store
 from barid.stores.registry import BuildContext
 from barid.twin import cli
-from barid.twin.build import (
-    build_campus_store,
-    prepare_weather,
-    store_reports_dir,
-    verify_campus_interventions,
-    write_campus_interventions,
-)
+from barid.twin.build import build_campus_store, prepare_weather, write_campus_interventions
 from barid.twin.era5 import Weather
 from barid.twin.outputs import read_weather, write_weather
 from barid.twin.scenario import CampusScenario
@@ -73,7 +68,7 @@ def test_snapshot_store_is_the_full_run_cut_at_its_horizon(root: Path, campus: C
     shared = pd.read_parquet(root / "stores/timeseries/qa-doh-campus/weather.parquet")
     kept = pd.DataFrame(shared.loc[pd.DatetimeIndex(shared["timestamp"]) <= last].reset_index(drop=True))
     pd.testing.assert_frame_equal(pd.read_parquet(ctx.timeseries_dir / "weather.parquet"), kept)
-    reports = store_reports_dir(ctx)
+    reports = ctx.reports_dir
     assert reports == root / "stores/work/qa-doh-campus-2025-reports"
     assert (reports / "twin/campus_ground_truth.json").exists()
     assert not (root / "reports").exists()

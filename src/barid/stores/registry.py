@@ -80,8 +80,8 @@ def _load(name: str) -> Builder:
 
 _CAMPUS_HOOKS = (
     "barid.twin.build:write_campus_interventions",
-    "barid.twin.build:detect_campus_faults",
-    "barid.twin.build:verify_campus_interventions",
+    "barid.fdd.hooks:detect_campus_faults",
+    "barid.mv.hooks:verify_campus_interventions",
     "barid.agent.build:write_agent_ledger",
 )
 _CAMPUS_LICENCE = "CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)"

@@ -40,6 +40,13 @@ class BuildContext:
 
     @property
     def reports_dir(self) -> Path:
+        """Where this store's reports go: ``reports/``, except for a snapshot.
+
+        A snapshot (a store with a ``horizon`` param) repeats the full store's reports on a
+        shorter period, so its builder and hooks write them beside its work store instead.
+        """
+        if self.params.get("horizon"):
+            return self.work_dir.with_name(f"{self.store_id}-reports")
         return self.root / "reports"
 
 
