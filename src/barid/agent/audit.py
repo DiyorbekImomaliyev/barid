@@ -193,7 +193,8 @@ def append(
     """Append one event at the head through ``ledger_append``; returns it.
 
     An empty chain starts with its genesis at the same time. An event the chain already holds
-    for this kind and subject is returned as recorded; for a command's event the payload must
+    for this kind and subject is returned as recorded (written again, which changes nothing but
+    restores its link to a subject a rebuild replaced); for a command's event the payload must
     then be the same command, or the append is refused.
     """
     if kind not in EVENT_KINDS or kind == "genesis":
@@ -205,7 +206,7 @@ def append(
         if event.payload_json != canonical(payload) and kind not in _ONCE:
             msg = f"{event.id} already records {kind} {subject} with another payload"
             raise LedgerError(msg)
-        return event
+        return _write(db, catalog, event)
     last = head(db)
     if last is None:
         site = site_of(db)

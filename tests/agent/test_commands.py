@@ -18,7 +18,7 @@ import pytest
 import relate
 from jsonschema import Draft202012Validator
 
-from barid.agent.audit import events, verify
+from barid.agent.audit import events, head, verify
 from barid.agent.commands import (
     DECISION_KINDS,
     REASON_CODES,
@@ -139,14 +139,14 @@ def test_an_approval_writes_a_decision_and_one_ledger_event_once(
 
 def test_a_refused_command_writes_nothing_and_says_why(campus: relate.Connection, catalog: Catalog) -> None:
     card = _cards(campus, catalog)[0]
-    size = _size(campus)
+    size, chain = _size(campus), events(campus)
     with pytest.raises(CommandRefusedError, match="only an approved card can be withdrawn"):
         apply(campus, catalog, _command("withdraw", card["id"], reason="x"))
     with pytest.raises(CommandRefusedError, match="no card"):
         apply(campus, catalog, _command("approve", "C-none"))
     with pytest.raises(CommandRefusedError, match="no note"):
         apply(campus, catalog, _command("retract", "F-none", reason="x"))
-    assert _size(campus) == size and not events(campus)
+    assert _size(campus) == size and events(campus) == chain
 
 
 def test_expected_use_hands_back_a_prefilled_expect_command_with_a_scope(
@@ -180,7 +180,7 @@ def test_expected_use_hands_back_a_prefilled_expect_command_with_a_scope(
 def test_confirm_and_retract_are_applied_and_retract_is_recorded(
     campus: relate.Connection, catalog: Catalog
 ) -> None:
-    card = next(c for c in _cards(campus, catalog) if c["where"]["building"])
+    card, start = next(c for c in _cards(campus, catalog) if c["where"]["building"]), len(events(campus))
     confirm = _command(
         "confirm", card["id"], reason="A real fault.", scope="building", review_at="2027-01-15"
     )
@@ -199,7 +199,8 @@ def test_confirm_and_retract_are_applied_and_retract_is_recorded(
         "MATCH (f:Feedback {id: 'F-cmd-confirm-1'}) RETURN f.closed_reason AS r, f.closed_by AS by"
     ).fetchall()
     assert dict(row[0]) == {"r": "retracted", "by": "cmd-retract-1"}, "closed, not deleted"
-    assert [e.kind for e in events(campus)] == ["genesis", "feedback_added", "feedback_retracted"]
+    added = [e.kind for e in events(campus)[start:] if e.kind != "genesis"]
+    assert added == ["feedback_added", "feedback_retracted"]
     with pytest.raises(CommandRefusedError, match="already closed"):
         apply(campus, catalog, _command("retract", "F-cmd-confirm-1", n=2, reason="again"))
 
@@ -247,19 +248,21 @@ def test_a_preview_says_what_will_change_and_leaves_the_store_as_it_was(
     campus: relate.Connection, catalog: Catalog
 ) -> None:
     card = _cards(campus, catalog)[0]
-    size = _size(campus)
+    size, chain, last = _size(campus), events(campus), head(campus)
+    seq = 1 if last is None else last.seq + 1
+    appended = {f"E-QA-DOH-{seq}"} | ({"E-QA-DOH-0"} if last is None else set())
     command = _command("approve", card["id"])
     shown = preview(campus, catalog, command)
     assert shown.refused is None
     assert shown.lines[0].startswith(f"{card['id']} ({card['title']}) moves from new to approved")
     assert shown.lines[1:3] == card["effect_text"].splitlines()
-    assert shown.lines[-1] == "The ledger appends decided D-cmd-approve-1 as E-QA-DOH-1."
+    assert shown.lines[-1] == f"The ledger appends decided D-cmd-approve-1 as E-QA-DOH-{seq}."
     changes = {c.entity: c for c in shown.changes}
     assert changes["D-cmd-approve-1"].added and "DECIDES " + card["id"] in changes["D-cmd-approve-1"].links
     assert changes[card["id"]].properties["state"] == ("new", "approved")
-    assert {"E-QA-DOH-0", "E-QA-DOH-1"} <= set(changes)
+    assert appended <= set(changes)
     assert "\n".join(changes[card["id"]].lines()).startswith(f"~ InboxItem {card['id']}\n")
-    assert _size(campus) == size and not events(campus), "the dry run is rolled back"
+    assert _size(campus) == size and events(campus) == chain, "the dry run is rolled back"
     assert diff(campus, catalog, command) == shown.changes
     refused = preview(campus, catalog, _command("withdraw", card["id"], reason="x"))
     assert refused.refused is not None and refused.changes == [] and refused.lines == [refused.refused]
@@ -317,4 +320,8 @@ def test_nothing_but_the_commands_module_writes_a_decision(catalog: Catalog) -> 
         for path in (REPO / "src").rglob("*.py")
         if "schema" not in path.parts and any(name in path.read_text("utf-8") for name in runners)
     }
-    assert modules == {"barid/agent/commands.py"}
+    assert modules == {"barid/agent/commands.py", "barid/agent/audit.py"}
+    audit = (REPO / "src" / "barid" / "agent" / "audit.py").read_text("utf-8")
+    clone = audit[audit.index("def clone_decisions(") :]
+    assert "CREATE" not in audit.removesuffix(clone), "the audit module writes only through ledger_append"
+    assert "relate.connect(str(store), read_only=True)" in clone, "and its clone copies a store it reads only"
