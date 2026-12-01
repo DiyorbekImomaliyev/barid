@@ -50,7 +50,7 @@ flowchart TB
   bdg2 --> fl["barid federated run"] --> clients[("stores/bdg2-*.rl")]
   fl --> fed[("stores/federation.rl")]
   lbnl --> lb["barid fdd evaluate<br/>and the lbnl-ahu store"] --> lrl[("stores/lbnl-ahu.rl")]
-  brick --> cov["barid twin brick-coverage"]
+  brick --> cov["barid fdd brick-coverage"]
 
   rl --> exp["barid export"] --> jsonl[("web/public/data")]
   jsonl --> web["Explorer, Relate WASM"]

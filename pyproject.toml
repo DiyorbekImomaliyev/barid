@@ -64,7 +64,7 @@ packages = ["src/barid"]
 line-length = 110
 target-version = "py312"
 src = ["src", "tests"]
-extend-exclude = [".planning", "data", "web"]
+extend-exclude = [".planning", "./data", "web"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "S", "PTH", "N", "C4", "PL", "TID"]

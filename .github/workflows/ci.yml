@@ -40,6 +40,9 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
 
+      - name: Import contracts
+        run: uv run lint-imports --no-cache --no-logo importlinter.toml
+
       - name: Pyright
         run: uv run pyright
 
