@@ -266,7 +266,8 @@ export function FloorInspector({
     const rooms = cs.data.campus.rooms.filter((r) => r.zone === z.id);
     const cited = cs.episodes.filter((f) => f.zones.includes(z.id));
     const on = z.ahu ? (reading(cs, tNow, `${z.ahu}.FAN_STATUS`) ?? 0) > 0.5 : false;
-    const isCold = cold.has(z.id);
+    // "Too cold" is said only in an hour that shows it: the rooms held below the target they should drift to.
+    const isCold = cold.has(z.id) && r.temp !== null && r.target !== null && r.temp < r.target;
     const today = localDay(tNow - 1);
     const dayWord = cs.data.daily.get(today)?.day_type ?? "";
     return (

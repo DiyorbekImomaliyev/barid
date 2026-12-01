@@ -74,7 +74,12 @@ describe("the lanes behind a finding, on the store", () => {
     const weekend = lanes(stripFor(data, running("ahu_cooling_on_weekend")));
     const cooling = weekend.set.lanes[0];
     expect(cooling?.id).toBe("cooling");
-    expect(cooling?.kind === "value" && cooling.point).toMatch(/^Cooled \d+ kWh with no class booked$/);
+    // A closed-day finding marks the closed days only: an office unit's working day is not waste.
+    expect(cooling?.kind === "value" && cooling.point).toMatch(/^Cooled \d+ kWh on a closed day$/);
+    expect(weekend.set.lanes.map((l) => l.id)).toEqual(["cooling", "open"]);
+    const closedDays = new Set(weekend.set.calendar.filter((c) => c.label === "Closed" || c.label === "Saturday").map((c) => c.from));
+    expect(closedDays.size).toBeGreaterThan(0);
+    for (const w of weekend.set.waste) expect(weekend.set.calendar.find((c) => c.from <= w.from && w.from < c.to)?.label).toMatch(/Closed|Saturday/);
     expect(cooling?.kind === "value" && cooling.values.some((v) => v !== null && v > 0)).toBe(true);
     const supply = lanes(stripFor(data, running("ahu_sat_high_cooling_saturated")));
     const lane = supply.set.lanes[0];

@@ -22,6 +22,8 @@ const DAILY_DAYS = 42;
 
 const at0 = (day: string) => new Date(`${day}T00:00:00+03:00`).getTime();
 const DAY_WORD: Readonly<Record<string, string>> = { term: "Term", closed: "Closed", saturday: "Saturday", break: "Break", ramadan: "Ramadan" };
+/** Day kinds on which the campus is closed. */
+const CLOSED_DAYS: ReadonlySet<string> = new Set(["closed", "saturday"]);
 const one = (v: number) => v.toFixed(1);
 const whole = (v: number) => String(Math.round(v));
 const median = (xs: readonly number[]): number | null => {
@@ -190,16 +192,28 @@ function unitLanes(data: Data, e: Episode, times: number[], i0: number): Built {
     };
   }
   const kwh = read(unitMeter(unit));
-  const marked = times.map((t, i) => runningIn(e, t) && running[i] === true && !booked[i]);
+  // A closed-day finding is about the day, not the timetable: a unit that serves offices has no class to compare with.
+  const byDay = e.rule === "ahu_cooling_on_weekend";
+  const closed = times.map((t) => CLOSED_DAYS.has(data.daily.get(localDay(t))?.day_type ?? ""));
+  const marked = times.map((t, i) => runningIn(e, t) && running[i] === true && (byDay ? closed[i] === true : !booked[i]));
   const spent = finite(kwh.filter((_, i) => marked[i])).reduce((a, b) => a + b, 0);
-  const point = spent > 0 ? `Cooled ${whole(spent)} kWh with no class booked` : "No cooling in the hours it ran";
+  const point = spent > 0 ? `Cooled ${whole(spent)} kWh ${byDay ? "on a closed day" : "with no class booked"}` : "No cooling in the hours it ran";
   return {
     marked,
     booked,
     point,
     lanes: [
       valueRow({ id: "cooling", title: "Cooling", values: kwh, suffix: "kWh", format: whole, point, gutterUnit: "an hour", zeroBased: true }),
-      stateRow("class", "Class booked", times, booked, "class", "none"),
+      byDay
+        ? stateRow(
+            "open",
+            "Campus",
+            times,
+            closed.map((c) => !c),
+            "open",
+            "closed",
+          )
+        : stateRow("class", "Class booked", times, booked, "class", "none"),
     ],
   };
 }
