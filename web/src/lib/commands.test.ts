@@ -215,6 +215,53 @@ describe("parity with Python", LOADS, () => {
   });
 });
 
+describe("memory's verdict, parity with Python", LOADS, () => {
+  const scenarios = (
+    read("tests/agent/fixtures/command_parity.json") as {
+      memory: { name: string; commands: Command[]; steps: { command: string; outcome: string; cards: { id: string; state: string; rank: number; flags: Record<string, unknown>; notes: string[] }[] }[] }[];
+    }
+  ).memory;
+  const find = (id: string) => {
+    const statement = catalogue.find((q) => q.id === id)?.statement;
+    if (!statement) throw new Error(id);
+    return statement;
+  };
+  const withMemory = { ...context, inForce: find("agent_feedback_in_force") };
+
+  /** The cards memory touched, as Python's script projects `agent_inbox`. */
+  function touched(db: Database) {
+    const rows = run(db, find("agent_inbox"), { building: null, limit: 500 }).rows as unknown as { id: string; state: string; rank: number; flags: Record<string, unknown>; notes: { id: string }[] }[];
+    return rows
+      .filter((r) => r.state !== "new" || r.notes.length > 0 || Object.values(r.flags).some(Boolean))
+      .map((r) => ({ id: r.id, state: r.state, rank: r.rank, flags: r.flags, notes: r.notes.map((n) => n.id) }));
+  }
+
+  it("has the scenarios the product reaches", () => {
+    expect(scenarios.length).toBeGreaterThanOrEqual(10);
+    const flags = scenarios.flatMap((s) => s.steps.flatMap((step) => step.cards.flatMap((c) => Object.entries(c.flags).filter(([, v]) => v).map(([k]) => k))));
+    expect(new Set(flags)).toEqual(new Set(["suppressed_by", "rank_lowered_by", "conflict", "review_due"]));
+  });
+
+  for (const scenario of scenarios) {
+    it(`leaves every card as Python leaves it: ${scenario.name}`, async () => {
+      const db = copy();
+      for (const [i, command] of scenario.commands.entries()) {
+        const step = scenario.steps[i];
+        expect((await applyCommand(db, commands, command, withMemory)).status).toBe(step?.outcome);
+        expect(touched(db), `after ${command.id}`).toEqual(step?.cards);
+      }
+    });
+  }
+
+  it("does nothing without the statements: a bundle that does not ship them leaves notes unattached", async () => {
+    const db = copy();
+    const first = scenarios[0]?.commands[0];
+    if (!first) throw new Error("no scenario");
+    await applyCommand(db, commands, first, context);
+    expect(touched(db)).toEqual([]);
+  });
+});
+
 describe("your copy", LOADS, () => {
   const source = (manifest: Manifest = campus.manifest): CopySource => ({ manifest, catalogue, commands: statements, graph: () => Promise.resolve(campus.graph) });
   const newer = { ...campus.manifest, digest: "sha256:" + "1".repeat(64) };

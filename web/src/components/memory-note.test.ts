@@ -35,7 +35,7 @@ const card = (over: Partial<InboxCard> = {}): InboxCard =>
     ...over,
   }) as InboxCard;
 
-const act: MemoryActions = { reopen: vi.fn(), keep: vi.fn(), renew: vi.fn() };
+const act: MemoryActions = { reopen: vi.fn(), keep: vi.fn(), renew: vi.fn(), confirm: vi.fn() };
 const html = (c: InboxCard) => renderToStaticMarkup(createElement(MemoryPanel, { card: c, act }));
 const row = (over: Partial<AuditRow>): AuditRow =>
   ({ seq: 1, verb: "approved", card: { id: "C-x", title: null, building: null }, by: "Facility manager", at: new Date("2026-12-01T06:00:00Z"), reason: null, event: { id: "E-1" }, ...over }) as AuditRow;
@@ -49,6 +49,7 @@ describe("a card kept quiet", () => {
     expect(out).toContain("“Exams this week.”");
     expect(out).toContain("Review on 5 Jan 2027");
     expect(out).toContain(">Reopen<");
+    expect(out).toContain(">Real fault<");
     expect(out).not.toContain("F-web-1234");
   });
 

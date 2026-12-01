@@ -112,7 +112,7 @@ def test_commands_carry_each_command_statement_and_the_ledger_append(sample: Sam
     assert {"card_upsert", "card_verify"}.isdisjoint(c["id"] for c in exported), (
         "the agent's writes stay behind"
     )
-    assert LEDGER_APPEND in {c["id"] for c in exported}
+    assert {LEDGER_APPEND, "card_memory"} <= {c["id"] for c in exported}
     for entry in exported:
         query = source[entry["id"]]
         assert (entry["statement"], entry["params"], entry["fingerprint"]) == (

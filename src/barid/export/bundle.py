@@ -58,6 +58,7 @@ FORMAT = "barid-browser-bundle/1"
 """Bumped when the bundle layout changes in a way the explorer must know about."""
 
 LEDGER_APPEND = "ledger_append"
+CARD_MEMORY = "card_memory"
 """The statement that appends a command's ledger event; exported beside the command statements."""
 
 # Graph type first (it owns the keys), then indexes: the order apply_schema uses.
@@ -136,15 +137,16 @@ def _catalog(db: relate.Connection, root: Path | None) -> tuple[list[dict[str, J
 def _commands(root: Path | None) -> list[dict[str, JsonValue]]:
     """The write statements a person's command may run in the browser's own copy of the graph.
 
-    Only the statements that apply a command (their ``commands`` names its kinds) and the ledger
-    append go out; the agent's and M&V's writes (``card_upsert``, ``card_verify``) stay behind.
+    Only the statements that apply a command (their ``commands`` names its kinds), the ledger append
+    and memory's verdict (``card_memory``, which a note's command is followed by) go out; the
+    agent's and M&V's writes (``card_upsert``, ``card_verify``) stay behind.
     """
     if root is None or not root.exists():
         return []
     return [
         _entry(query)
         for query in sorted(Catalog.load(root).of_kind("commands"), key=lambda q: q.id)
-        if query.meta.get("commands") or query.id == LEDGER_APPEND
+        if query.meta.get("commands") or query.id in (LEDGER_APPEND, CARD_MEMORY)
     ]
 
 

@@ -253,7 +253,8 @@ export class YourCopy {
   }
 
   apply(command: unknown): Promise<ApplyResult> {
-    return applyCommand(this.db, this.commands, command, { schemaVersion: this.source.manifest.versions.schema });
+    const inForce = this.source.catalogue.find((q) => q.id === "agent_feedback_in_force")?.statement;
+    return applyCommand(this.db, this.commands, command, { schemaVersion: this.source.manifest.versions.schema, ...(inForce ? { inForce } : {}) });
   }
 
   /** Delete the copy and make it again from the bundle the page loaded. */

@@ -11,12 +11,19 @@ The browser applies the same sequence to its own copy of the campus bundle and m
 it (``web/src/lib/commands.test.ts``); ``tests/agent/test_command_parity.py`` checks this file
 against a fresh run, so a change on either side fails a test until the file is written again.
 
+Memory is checked beside it. The browser has no inbox build, so it runs memory's verdict after each
+command that writes or closes a note (``web/src/lib/memory.ts``); Python's reference is
+``barid.agent.memory.refresh`` run after the same commands. Each scenario applies a few note
+commands to a fresh copy of the store and records, after every command, the cards memory touched:
+their state, rank, flags and the notes behind them (``agent_inbox``).
+
 Usage: uv run python scripts/command_parity.py [--check]
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import shutil
 import sys
@@ -26,9 +33,10 @@ from typing import Any
 
 import relate
 
-from barid.agent import audit, commands
+from barid.agent import audit, commands, memory
 from barid.agent.digest import rows_digest
 from barid.catalog import Catalog
+from barid.store import transaction
 
 REPO = Path(__file__).resolve().parents[1]
 STORE = REPO / "stores" / "qa-doh-campus.rl"
@@ -75,6 +83,141 @@ def sequence() -> list[dict[str, Any]]:
     by_id = {c["id"]: c for c in commands}
     refused = {**by_id["cmd-0001"], "id": "cmd-0007", "target": by_id["cmd-0003"]["target"]}
     return [*commands, by_id["cmd-0001"], refused]
+
+
+ZONE = "LH-L1-Z4"
+RULE = "zone_overcooled_unscheduled"
+FLOOR_RULE = "zone_too_cold"
+FIRST = f"C-{RULE}:{ZONE}:20251221T0700"
+SECOND = f"C-{RULE}:{ZONE}:20240623T1200"
+SAFETY = f"C-{FLOOR_RULE}:{ZONE}:20251221T0900"
+NOTE_KINDS = ("note", "expect", "confirm", "retract")
+
+
+def _note(
+    id: str,
+    kind: str,
+    role: str,
+    at: str,
+    *,
+    rule: str = RULE,
+    review_at: str | None = "2027-01-04",
+    **more: Any,
+) -> dict[str, Any]:
+    """A note command about the zone, silencing one rule."""
+    command = {
+        "id": id,
+        "kind": kind,
+        "target": FIRST if rule == RULE else SAFETY,
+        "role": role,
+        "at": at,
+        "reason": f"{kind} by {role}",
+        "scope": "zone",
+        "review_at": review_at,
+        "rule_ids": [rule],
+        **more,
+    }
+    return {k: v for k, v in command.items() if v is not None}
+
+
+def _retract(id: str, target: str, role: str, at: str) -> dict[str, Any]:
+    return {"id": id, "kind": "retract", "target": target, "role": role, "at": at, "reason": "reopened"}
+
+
+FM, CE = "facility-manager", "chief-engineer"
+SCENARIOS: dict[str, list[dict[str, Any]]] = {
+    "an expected note keeps the same zone's cards quiet": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00")
+    ],
+    "a same-role newer note supersedes the older": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00"),
+        _note("mem-2", "expect", FM, "2026-12-03T09:05:00+03:00"),
+    ],
+    "another role's confirm leaves the card new with a conflict and both notes in force": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00"),
+        _note("mem-2", "confirm", CE, "2026-12-03T09:05:00+03:00"),
+    ],
+    "the same role's confirm supersedes the note and the card reopens": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00"),
+        _note("mem-2", "confirm", FM, "2026-12-03T09:05:00+03:00"),
+    ],
+    "keeping one of two notes: retract the other, the card is quiet again": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00"),
+        _note("mem-2", "confirm", CE, "2026-12-03T09:05:00+03:00"),
+        _retract("mem-3", "F-mem-2", CE, "2026-12-03T09:10:00+03:00"),
+    ],
+    "an expected note on a safety-floor rule lowers the rank and never suppresses": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00", rule=FLOOR_RULE),
+    ],
+    "retract reopens, and saying the note again puts the card back as it was": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00"),
+        _retract("mem-2", "F-mem-1", FM, "2026-12-03T09:05:00+03:00"),
+        _note("mem-3", "expect", FM, "2026-12-03T09:10:00+03:00"),
+    ],
+    "a note whose review day has come returns the card with review_due": [
+        _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00", review_at="2026-12-05"),
+        _note("mem-2", "note", CE, "2026-12-06T09:00:00+03:00", rule=FLOOR_RULE, review_at="2027-01-04"),
+    ],
+    "a note with an end date holds until it ends": [
+        _note(
+            "mem-1",
+            "expect",
+            FM,
+            "2026-12-03T09:00:00+03:00",
+            review_at=None,
+            valid_to="2026-12-10T00:00:00+03:00",
+        ),
+        _note("mem-2", "note", CE, "2026-12-11T09:00:00+03:00", rule=FLOOR_RULE),
+    ],
+    "dismissing as expected use keeps the next card like it quiet": [
+        {
+            "id": "mem-1",
+            "kind": "dismiss",
+            "target": FIRST,
+            "role": FM,
+            "at": "2026-12-03T09:00:00+03:00",
+            "reason_code": "expected_use",
+        },
+        _note("mem-2", "expect", FM, "2026-12-03T09:00:05+03:00"),
+    ],
+}
+
+
+def _inbox_projection(db: relate.Connection, catalog: Catalog) -> list[dict[str, Any]]:
+    """The cards memory touched, as ``agent_inbox`` shows them: state, rank, flags and notes."""
+    rows = _rows(db, catalog.get("agent_inbox").statement, INBOX_PARAMS)
+    return [
+        {
+            "id": r["id"],
+            "state": r["state"],
+            "rank": r["rank"],
+            "flags": r["flags"],
+            "notes": [n["id"] for n in r["notes"]],
+        }
+        for r in rows
+        if r["state"] != "new" or r["notes"] or any(r["flags"].values())
+    ]
+
+
+def scenario(store: Path, catalog: Catalog, steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Apply the commands to a fresh copy of ``store``, running memory after each note command."""
+    with tempfile.TemporaryDirectory() as tmp:
+        target = Path(tmp) / store.name
+        shutil.copyfile(store, target)
+        db = relate.connect(str(target))
+        try:
+            result: list[dict[str, Any]] = []
+            for command in steps:
+                outcome, _ = apply(db, catalog, command)
+                if outcome == "applied" and command["kind"] in NOTE_KINDS:
+                    with transaction(db):
+                        memory.refresh(db, catalog, at=dt.datetime.fromisoformat(command["at"]))
+                result.append(
+                    {"command": command["id"], "outcome": outcome, "cards": _inbox_projection(db, catalog)}
+                )
+            return result
+        finally:
+            db.close()
 
 
 def _rows(
@@ -156,6 +299,10 @@ def expectation(store: Path = STORE) -> dict[str, Any]:
         "events": events,
         "added": {"nodes": after[0] - nodes, "relationships": after[1] - rels},
         "reads": reads,
+        "memory": [
+            {"name": name, "commands": steps, "steps": scenario(store, catalog, steps)}
+            for name, steps in SCENARIOS.items()
+        ],
     }
 
 

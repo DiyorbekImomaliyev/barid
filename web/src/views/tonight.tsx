@@ -2,11 +2,12 @@ import { ArrowDownRight, CircleAlert, CircleCheck, Clock, Droplets, Undo2 } from
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
-import { approveCard, dismissCard, expectCard, withdrawCard } from "@/components/decide";
+import { approveCard, dismissCard, expectCard, memoryActions, withdrawCard } from "@/components/decide";
 import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
 import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { StoreCard } from "@/components/finding-card";
+import { MemoryPanel } from "@/components/memory-note";
 import { MoreMenu } from "@/components/more-menu";
 import { StaleBanner } from "@/components/stale-banner";
 import { StatusIcon } from "@/components/status";
@@ -436,6 +437,7 @@ function HotelCard({
       item={item}
       selected={selected}
       place={<span className="type-copy-13 text-text-2">{where.place}</span>}
+      memory={<MemoryPanel card={card} act={memoryActions(card, HOTEL_SITE)} />}
       actions={
         <div className="flex items-center gap-1">
           <MoreMenu title={card.title} onDismiss={onDismiss} />

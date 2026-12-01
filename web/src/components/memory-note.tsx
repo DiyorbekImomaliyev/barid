@@ -70,9 +70,14 @@ export function MemoryPanel({ card, act }: { card: InboxCard; act: MemoryActions
       <Frame icon={<BellOff aria-hidden className={ICON} />} title="Kept quiet" label="Kept quiet by a note">
         <div className="flex items-start justify-between gap-3">
           <MemoryNote note={memory.note} />
-          <Button size="sm" disabled={busy} onClick={run(() => act.reopen(memory.note))}>
-            Reopen
-          </Button>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <Button size="sm" variant="ghost" disabled={busy} aria-label="Say this is a real fault" onClick={run(() => act.confirm(memory.note))}>
+              Real fault
+            </Button>
+            <Button size="sm" disabled={busy} onClick={run(() => act.reopen(memory.note))}>
+              Reopen
+            </Button>
+          </span>
         </div>
       </Frame>
     );

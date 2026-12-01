@@ -10,7 +10,9 @@ export function tokenNumber(name: string, el?: Element): number {
 /** Milliseconds from a duration token such as `--dur-7: 600ms`, or the reduced-motion value. */
 export function duration(name: string): number {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return tokenNumber(reduce ? "dur-reduced" : name);
+  // The build may write 6000ms as 6s, so the unit is read, not assumed.
+  const value = token(reduce ? "dur-reduced" : name);
+  return Number.parseFloat(value) * (/\d\s*s$/.test(value) ? 1000 : 1);
 }
 
 /** Cubic-bezier control points from an easing token. */

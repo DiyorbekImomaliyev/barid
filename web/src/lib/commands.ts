@@ -27,6 +27,7 @@ import {
   type LedgerEvent,
   type LedgerEventBody,
 } from "@/data/contract";
+import { refresh } from "@/lib/memory";
 import { run, type Database } from "@/relate/loader";
 import type { Params, Row } from "@/relate/types";
 
@@ -44,12 +45,16 @@ export interface CommandStatement {
 }
 
 export const LEDGER_APPEND = "ledger_append";
+/** Memory's verdict on a card, run after a command that writes or closes a note (`lib/memory.ts`). */
+export const CARD_MEMORY = "card_memory";
 
 export const COMMAND_KINDS = [...DECISION_KINDS, ...NOTE_KINDS, "retract"] as const satisfies readonly Command["kind"][];
 
 /** The bundle's command statements: exactly one for each command kind, and the ledger append. */
 export class CommandSet {
   readonly ledger: CommandStatement;
+  /** Memory's verdict statement; null in a bundle that does not ship it, where notes do not move cards. */
+  readonly memory: CommandStatement | null;
   private readonly byKind: ReadonlyMap<string, CommandStatement>;
 
   constructor(statements: readonly CommandStatement[]) {
@@ -66,6 +71,7 @@ export class CommandSet {
     if (!ledger) throw new Error(`The bundle has no ${LEDGER_APPEND} statement.`);
     this.byKind = byKind;
     this.ledger = ledger;
+    this.memory = statements.find((s) => s.id === CARD_MEMORY) ?? null;
   }
 
   statementFor(kind: Command["kind"]): CommandStatement {
@@ -215,7 +221,12 @@ async function append(db: Database, commands: CommandSet, body: LedgerEventBody)
 export interface LedgerContext {
   /** The schema version the genesis records (`manifest.versions.schema`). */
   schemaVersion: string;
+  /** The catalogue's `agent_feedback_in_force` statement; with it, a note's command is followed by memory's verdict. */
+  inForce?: string;
 }
+
+/** A command that writes a note or closes one: memory decides the cards again. */
+const touchesNotes = (command: Command): boolean => command.kind === "retract" || (NOTE_KINDS as readonly string[]).includes(command.kind);
 
 /**
  * Validate a command against the contract, apply it with its kind's statement and record it in the ledger.
@@ -237,13 +248,17 @@ export async function applyCommand(db: Database, commands: CommandSet, input: un
     return { status: "refused", command, reason: refusal(command, before, done), card: target === null ? null : { id: target, before, after: before } };
   }
 
+  const writes = Object.fromEntries(Object.entries(stats).filter(([, n]) => n > 0));
+  // Memory decides the cards from the notes in force as of the command, as the inbox build does in Python.
+  if (!done && context.inForce && commands.memory && touchesNotes(command)) {
+    refresh(db, { inForce: context.inForce, verdict: commands.memory.statement }, command.at);
+  }
   const card = target === null ? null : { id: target, before, after: cardState(db, target) };
   if (done) {
     // The statement set the values it set the first time; the engine counts them, but nothing changed.
     const found = run(db, EVENT, { subject, kind, payload: canonicalJson(command) }).rows[0]?.event;
     return { status: "replayed", command, row, card, event: found ? parseLedgerEvent(found) : null, writes: {} };
   }
-  const writes = Object.fromEntries(Object.entries(stats).filter(([, n]) => n > 0));
 
   const site = siteOf(db);
   let head = ledgerHead(db, site);

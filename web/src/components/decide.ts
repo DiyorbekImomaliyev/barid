@@ -53,6 +53,8 @@ export interface MemoryActions {
   reopen: (note: CardNote) => Promise<ApplyResult>;
   /** Keep one of two notes: the others are retracted; Undo says them again. */
   keep: (others: readonly CardNote[]) => Promise<ApplyResult | null>;
+  /** The quiet note is wrong: say it is a real fault. The same role's note is replaced; another role's stays, and the two disagree. */
+  confirm: (note: CardNote) => Promise<ApplyResult>;
   /** "Still true?" yes: the note is said again, asking again in 30 days. Null where no command writes that kind of note. */
   renew: (note: CardNote) => Promise<ApplyResult | null>;
 }
@@ -88,6 +90,25 @@ export function memoryActions(card: InboxCard, site: string = SITE): MemoryActio
       if (last?.status === "refused") toast(refusedText("kept", last));
       else toast("Note kept. The other is retracted.", restore(card, others, site));
       return last;
+    },
+    confirm: async (note) => {
+      const result = await decideOn(site).say(card.id, "confirm", sayAgain(card, { ...note, text: "This is a real fault." }, new Date()));
+      if (result.status === "refused") {
+        toast(refusedText("noted", result));
+        return result;
+      }
+      const made = noteOf(result);
+      // A note of another role stays in force, so this one can be taken back; the same role's was replaced.
+      const undo =
+        made && result.command.role !== note.by_role
+          ? () => {
+              void decideOn(site).retract(made).then((undone) => {
+                toast(undone.status === "refused" ? refusedText("retracted", undone) : "Note retracted.");
+              });
+            }
+          : undefined;
+      toast("Noted: a real fault. It is back in Needs you.", undo);
+      return result;
     },
     renew: async (note) => {
       const kind = commandKindOf(note);

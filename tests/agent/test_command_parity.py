@@ -73,3 +73,21 @@ def test_the_sequence_covers_every_outcome_and_a_valid_chain(committed: dict[str
         assert event["seq"] == seq and event["hash"] == digest(body) and event["prev_hash"] == prev
         assert event["payload_json"] == canonical(payload) and event["at"] == payload["at"]
         prev = event["hash"]
+
+
+def test_memory_scenarios_reach_every_flag_and_every_outcome_is_applied(committed: dict[str, Any]) -> None:
+    scenarios = committed["memory"]
+    assert len(scenarios) >= 10
+    for scenario in scenarios:
+        for command in scenario["commands"]:
+            assert not list(_validator("command").iter_errors(command)), command["id"]
+        assert {s["outcome"] for s in scenario["steps"]} == {"applied"}, scenario["name"]
+    cards = [c for s in scenarios for step in s["steps"] for c in step["cards"]]
+    assert {k for c in cards for k, v in c["flags"].items() if v} == {
+        "suppressed_by",
+        "rank_lowered_by",
+        "conflict",
+        "review_due",
+    }
+    # A safety-floor card is lowered, never suppressed.
+    assert all(c["state"] == "new" for c in cards if c["flags"]["rank_lowered_by"])

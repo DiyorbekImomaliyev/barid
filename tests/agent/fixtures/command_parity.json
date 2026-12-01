@@ -167,5 +167,945 @@
       "statement": "MATCH (e:LedgerEvent)\nOPTIONAL MATCH (e)-[:PREV]->(p:LedgerEvent)\nOPTIONAL MATCH (e)-[:RECORDS]->(s)\nRETURN e.id AS id, e.seq AS seq, e.kind AS kind, e.subject AS subject, toString(e.at) AS at,\n       e.payload_json AS payload_json, e.prev_hash AS prev_hash, e.hash AS hash,\n       p.id AS prev, s.id AS records\nORDER BY seq",
       "digest": "sha256:75ff7ae53f7e48619a4f62dad4a60af6aeeb558b1c9cd142e847f8549206c0da"
     }
-  }
+  },
+  "memory": [
+    {
+      "name": "an expected note keeps the same zone's cards quiet",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a same-role newer note supersedes the older",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        },
+        {
+          "id": "mem-2",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:05:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-2"
+              },
+              "notes": [
+                "F-mem-2"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-2"
+              },
+              "notes": [
+                "F-mem-2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "another role's confirm leaves the card new with a conflict and both notes in force",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        },
+        {
+          "id": "mem-2",
+          "kind": "confirm",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "chief-engineer",
+          "at": "2026-12-03T09:05:00+03:00",
+          "reason": "confirm by chief-engineer",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "new",
+              "rank": 6,
+              "flags": {
+                "conflict": true,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1",
+                "F-mem-2"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "new",
+              "rank": 25,
+              "flags": {
+                "conflict": true,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1",
+                "F-mem-2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the same role's confirm supersedes the note and the card reopens",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        },
+        {
+          "id": "mem-2",
+          "kind": "confirm",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:05:00+03:00",
+          "reason": "confirm by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "new",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-2"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "new",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "keeping one of two notes: retract the other, the card is quiet again",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        },
+        {
+          "id": "mem-2",
+          "kind": "confirm",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "chief-engineer",
+          "at": "2026-12-03T09:05:00+03:00",
+          "reason": "confirm by chief-engineer",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        },
+        {
+          "id": "mem-3",
+          "kind": "retract",
+          "target": "F-mem-2",
+          "role": "chief-engineer",
+          "at": "2026-12-03T09:10:00+03:00",
+          "reason": "reopened"
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "new",
+              "rank": 6,
+              "flags": {
+                "conflict": true,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1",
+                "F-mem-2"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "new",
+              "rank": 25,
+              "flags": {
+                "conflict": true,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1",
+                "F-mem-2"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-3",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an expected note on a safety-floor rule lowers the rank and never suppresses",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_too_cold"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+              "state": "new",
+              "rank": 46,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": "F-mem-1",
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "retract reopens, and saying the note again puts the card back as it was",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        },
+        {
+          "id": "mem-2",
+          "kind": "retract",
+          "target": "F-mem-1",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:05:00+03:00",
+          "reason": "reopened"
+        },
+        {
+          "id": "mem-3",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:10:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": []
+        },
+        {
+          "command": "mem-3",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-3"
+              },
+              "notes": [
+                "F-mem-3"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-3"
+              },
+              "notes": [
+                "F-mem-3"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a note whose review day has come returns the card with review_due",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2026-12-05",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        },
+        {
+          "id": "mem-2",
+          "kind": "note",
+          "target": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+          "role": "chief-engineer",
+          "at": "2026-12-06T09:00:00+03:00",
+          "reason": "note by chief-engineer",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_too_cold"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "new",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+              "state": "new",
+              "rank": 15,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-2"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "new",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a note with an end date holds until it ends",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ],
+          "valid_to": "2026-12-10T00:00:00+03:00"
+        },
+        {
+          "id": "mem-2",
+          "kind": "note",
+          "target": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+          "role": "chief-engineer",
+          "at": "2026-12-11T09:00:00+03:00",
+          "reason": "note by chief-engineer",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_too_cold"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "suppressed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-1"
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+              "state": "new",
+              "rank": 15,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-2"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "dismissing as expected use keeps the next card like it quiet",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "dismiss",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason_code": "expected_use"
+        },
+        {
+          "id": "mem-2",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:05+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "zone",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "dismissed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": []
+            }
+          ]
+        },
+        {
+          "command": "mem-2",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "state": "dismissed",
+              "rank": 6,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": []
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "state": "suppressed",
+              "rank": 25,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-mem-2"
+              },
+              "notes": [
+                "F-mem-2"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
