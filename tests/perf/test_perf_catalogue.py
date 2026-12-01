@@ -38,6 +38,11 @@ _STAY_WEEK = (
 """The first week every stay the hotel store holds is inside, whichever weeks those are."""
 _CARD = "MATCH (c:InboxItem) WITH c ORDER BY c.rank, c.id LIMIT 1 "
 PARAMS: dict[str, tuple[str, str]] = {
+    "agent_affected": (
+        HOTEL,
+        f"{_STAY_WEEK} MATCH (u:MAU) WITH since, until, u ORDER BY u.id LIMIT 1 "
+        "RETURN {id: u.id, since: since, until: until, limit: 500} AS p",
+    ),
     "agent_calendar": (CAMPUS, f"RETURN {{{_WINDOW}}} AS p"),
     "agent_campus_overview": (CAMPUS, "RETURN {limit: 50} AS p"),
     "agent_daily_energy": (CAMPUS, f"{_BUILDING} RETURN {{building: b.id, {_WINDOW}, limit: 400}} AS p"),

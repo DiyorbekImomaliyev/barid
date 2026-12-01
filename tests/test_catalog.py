@@ -331,6 +331,11 @@ def _rows(db: relate.Connection, statement: str, params: dict[str, Any]) -> str:
 _UNITS = "e:CoolingPlant OR e:ETS OR e:AHU OR e:VAV OR e:FCU OR e:Zone OR e:Room OR e:Building"
 _DAY_TYPES = "['term', 'break', 'ramadan', 'saturday', 'closed']"
 CASES: dict[str, tuple[tuple[str, ...], str]] = {
+    "agent_affected": (
+        (CAMPUS, HOTEL),
+        "MATCH (e) WHERE e:CoolingPlant OR e:ETS OR e:AHU OR e:MAU "
+        "RETURN {id: e.id, since: '2024-01-01', until: '2026-12-31', limit: 500} AS p",
+    ),
     "agent_equipment": ((CAMPUS, LBNL), f"MATCH (e) WHERE {_UNITS} RETURN {{id: e.id}} AS p"),
     "agent_ets_capacity": (
         (CAMPUS,),
@@ -386,7 +391,7 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
 """For every entry with a COLLECT {}: the stores and a statement listing its parameter sets, one per
 entity where the entry takes one (for a lineage, every leaf: its walk covers every ancestor), else
 the widest single call."""
-TOP_N = {"fdd_fault_context": frozenset({20})}
+TOP_N = {"fdd_fault_context": frozenset({20}), "agent_affected": frozenset({20})}
 """Inner limits that are a top-N the entry states in its returns, not a safety bound."""
 
 

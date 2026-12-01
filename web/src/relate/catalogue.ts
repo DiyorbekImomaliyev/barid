@@ -39,6 +39,7 @@ type ValueOf<K> = K extends `${infer B extends Kind}?` ? KindValue[B] | null : K
 
 /** Every catalogue query's parameters, by kind. */
 export const PARAMS = {
+  agent_affected: { id: "string", limit: "int", since: "date", until: "date" },
   agent_calendar: { since: "date", until: "date" },
   agent_campus_overview: { limit: "int" },
   agent_daily_energy: { building: "string", limit: "int", since: "date", until: "date" },

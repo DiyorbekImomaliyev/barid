@@ -85,6 +85,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
   const roomFindings = graph.rels.filter((r) => r.type === "ON" && guestZones.has(r.t)).map((r) => r.s).sort();
   const window = { since, until };
   const cases: Record<QueryId, Params> = {
+    agent_affected: { id: first("AHU"), limit: 500, ...window },
     agent_calendar: window,
     agent_campus_overview: { limit: 100 },
     agent_daily_energy: { building, limit: 100, ...window },
