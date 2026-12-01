@@ -42,6 +42,7 @@ from barid.agent.render import card_text, render_inbox, render_replay, value_lin
 from barid.agent.replay import CallCheck, ReplayResult
 from barid.agent.session import load_session
 from barid.catalog import Catalog
+from barid.mv.impact import ImpactFactors
 
 REPO = Path(__file__).resolve().parents[2]
 CONTRACT = REPO / "queries" / "contract"
@@ -664,3 +665,17 @@ def test_the_agent_cannot_reach_a_command(catalog: Catalog) -> None:
     """The guard serves only catalogue reads with an agent, fdd or mv id; commands are neither."""
     commands = catalog.of_kind("commands")
     assert commands and not any(q.id.startswith(("agent_", "fdd_", "mv_")) for q in commands)
+
+
+@pytest.mark.parametrize("fixture", ["inbox_campus.json", "inbox_hotel.json"])
+def test_a_cards_money_and_carbon_follow_its_kwh(fixture: str) -> None:
+    """A card's small money figure is its electricity at the one illustrative tariff, and its carbon
+    the same electricity at the grid's factor: summed over zones or carried to a year, neither
+    drifts from the kWh printed beside it."""
+    factors = ImpactFactors()
+    values = [card["value"] for card in json.loads((FIXTURES / fixture).read_text(encoding="utf-8"))["cards"]]
+    priced = [v for v in values if v["kwh"] is not None and v["qar"] is not None]
+    assert priced, "no card carries a money figure"
+    for value in priced:
+        assert abs(value["qar"] - value["kwh"] * factors.tariff_qar_per_kwh) <= 1.0, value
+        assert abs(value["tco2"] - value["kwh"] * factors.grid_kgco2_per_kwh / 1000.0) <= 0.011, value

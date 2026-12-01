@@ -1109,14 +1109,16 @@ def cause_value(
         return None if any(n is None for n in numbers) else round(sum(n or 0.0 for n in numbers), digits)
 
     per_year = all(v.per_year for v in picks)
+    kwh = total([v.kwh for v in picks], 1)
+    qar, tco2 = _beside(kwh)
     return _Value(
         what="saving",
         basis="estimate",
-        kwh=total([v.kwh for v in picks], 1),
+        kwh=kwh,
         low=total([v.low for v in picks], 1),
         high=total([v.high for v in picks], 1),
-        qar=total([v.qar for v in picks], 0),
-        tco2=total([v.tco2 for v in picks], 2),
+        qar=None if any(v.qar is None for v in picks) else qar,
+        tco2=None if any(v.tco2 is None for v in picks) else tco2,
         period=(
             f"per year if it continues, at the zones' rate from {span}"
             if per_year
@@ -1373,6 +1375,18 @@ def _screening_value(db: relate.Connection, row: dict[str, Any], *, still_open: 
     return _per_year(db, value, meter, row) if still_open else value
 
 
+def _beside(kwh: float | None) -> tuple[float | None, float | None]:
+    """The money and the carbon beside a card's electricity, from the kWh the card shows.
+
+    A sum over zones or a year's scaling works on the kWh and derives these two afterwards:
+    adding or scaling amounts that were already rounded drifts from the kWh beside them.
+    """
+    if kwh is None:
+        return None, None
+    worth = impact(kwh, MeterKind.ELECTRICITY)
+    return round(worth.saved_qar, 0), round(worth.saved_tco2, 2)
+
+
 def _per_year(db: relate.Connection, value: _Value, meter: object, row: dict[str, Any]) -> _Value:
     """An open finding's estimate carried to a year, as if it continues.
 
@@ -1401,13 +1415,14 @@ def _per_year(db: relate.Connection, value: _Value, meter: object, row: dict[str
     def scale(number: float | None, digits: int = 1) -> float | None:
         return None if number is None else round(number * factor, digits)
 
+    qar, tco2 = _beside(scale(value.kwh))
     return replace(
         value,
         kwh=scale(value.kwh),
         low=scale(value.low),
         high=scale(value.high),
-        qar=scale(value.qar, 0),
-        tco2=scale(value.tco2, 2),
+        qar=None if value.qar is None else qar,
+        tco2=None if value.tco2 is None else tco2,
         period=f"per year if it continues, at its rate since {first:%d %b %Y}",
         note=f"{value.note} Carried to a year by {basis}.",
         per_year=True,
