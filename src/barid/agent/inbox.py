@@ -81,8 +81,8 @@ RETURN f.id AS id,
        f.note AS note,
        f.reason AS gap_reason,
        f.severity_level AS severity,
-       toString(coalesce(f.detected_at, f.first_seen)) AS detected,
-       toString(coalesce(f.last_seen, f.first_seen)) AS last_seen,
+       toString(coalesce(f.detected_at, f.first_seen, f.`from`)) AS detected,
+       toString(coalesce(f.last_seen, f.`to`, f.first_seen, f.`from`)) AS last_seen,
        f.day AS day,
        f.residual_kwh AS residual_kwh,
        r.id AS rule,
@@ -411,7 +411,7 @@ def _draft(
         title = f"Data missing: {row['rule_title'] or on_id or finding}"
         fallback = str(row["gap_reason"])
         fallback_action = f"Restore the data feed of {on_id or meter or 'the silent point'}."
-        opened = str(row["detected"])
+        opened = _detected(row)
     else:
         value = _fault_value(db, catalog, finding, str(row["rule"]) if row["rule"] else None)
         target = on_id or finding
@@ -421,7 +421,7 @@ def _draft(
         fallback_action = (
             f"Check {target}; the likely causes are {'; '.join(causes)}." if causes else f"Check {target}."
         )
-        opened = str(row["detected"])
+        opened = _detected(row)
 
     proposal = judgment["work_order"] if judgment else None
     work_order = str(proposal) if proposal else "WO-" + hashlib.sha256(finding.encode()).hexdigest()[:12]
@@ -505,6 +505,14 @@ def _elec(kwh: float | None, kind: MeterKind) -> float | None:
 
 def _unit(kind: object) -> str:
     return "kWh of cooling" if kind == MeterKind.CHILLED_WATER else "kWh"
+
+
+def _detected(row: dict[str, Any]) -> str:
+    """When the finding was detected; a finding without a time cannot be dated or ranked, so it fails."""
+    if row["detected"] is None:
+        msg = f"finding {row['id']} has no detection time (detected_at, first_seen or from)"
+        raise ValueError(msg)
+    return str(row["detected"])
 
 
 def _instant(text: str) -> dt.datetime:
