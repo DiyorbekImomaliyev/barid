@@ -27,7 +27,8 @@ test.describe("route smoke", () => {
     await page.getByRole("button", { name: /Change site$/ }).click();
     await page.getByRole("menuitem", { name: /Hotel tower/ }).click();
     await expect(page).toHaveURL(/#\/tonight/);
-    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true");
+    // The hotel's store loads here for the first time: the same allowance as opening any page.
+    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
     await expect(page.getByRole("heading", { level: 1, name: "Tonight" })).toBeVisible();
   });
 

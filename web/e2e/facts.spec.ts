@@ -23,7 +23,8 @@ test("one fact shows one value on every screen", async ({ page }) => {
     snapshots.push(await collect(page, review));
   }
   const facts = snapshots.reduce((n, s) => n + s.facts.length, 0);
-  expect(facts, "tagged figures read").toBeGreaterThan(50);
+  // The check must not pass on an empty read: with one card per cause the screens carry about thirty tagged figures.
+  expect(facts, "tagged figures read").toBeGreaterThan(25);
   expect(disagreements(snapshots)).toEqual([]);
 });
 
