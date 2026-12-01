@@ -28,9 +28,12 @@ def test_brick_coverage_writes_the_report(tmp_path: Path, monkeypatch: pytest.Mo
         read.append((raw, queries))
         return payload
 
+    def fake_markdown(_payload: dict[str, Any]) -> str:
+        return "# Brick coverage\n"
+
     monkeypatch.setattr(cli, "repo_root", lambda: tmp_path)
     monkeypatch.setattr(cli, "coverage", fake_coverage)
-    monkeypatch.setattr(cli, "coverage_markdown", lambda _payload: "# Brick coverage\n")
+    monkeypatch.setattr(cli, "coverage_markdown", fake_markdown)
     result = CliRunner().invoke(cli.app, ["brick-coverage"])
     assert result.exit_code == 0, result.output
     assert read == [(tmp_path / "data" / "raw", tmp_path / "queries")]
