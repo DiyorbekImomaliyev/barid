@@ -3,6 +3,7 @@ import type { ApplyResult } from "@/data/commands";
 import type { CardNote, InboxCard, ReasonCode } from "@/data/contract";
 import { SITE } from "@/data/fields/bundle";
 import { commandKindOf, decideOn, noteOf, sayAgain, type ExpectFields } from "@/data/fields/today";
+import { dayYear, isoDay } from "@/lib/format";
 
 /** Words for a command that did not apply: the copy's own reason. */
 const refusedText = (what: string, result: ApplyResult) => (result.status === "refused" ? `Not ${what}: ${result.reason}` : "");
@@ -37,7 +38,7 @@ export async function expectCard(card: InboxCard, fields: ExpectFields, site: st
   const result = await decideOn(site).expect(card.id, fields);
   const note = noteOf(result);
   if (note)
-    toast(`Note added about ${card.where[fields.scope] ?? fields.scope}. Barid asks again on ${fields.review_at ?? ""}.`, () => {
+    toast(`Note added.${fields.review_at ? ` Barid asks again on ${dayYear(isoDay(fields.review_at.slice(0, 10)))}.` : ""}`, () => {
       void decideOn(site).retract(note).then((undone) => {
         toast(undone.status === "refused" ? refusedText("retracted", undone) : "Note retracted.");
       });

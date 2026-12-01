@@ -82,7 +82,8 @@ function DecidedRow({ item }: { item: TodayItem }) {
   const { card } = item;
   const d = card.decision;
   const at = storeTime(d?.at);
-  const who = d ? `${d.role.replace(/-/g, " ")}${at ? `, ${dayYear(at)} ${time(at)}` : ""}` : "";
+  const role = d ? d.role.replace(/-/g, " ") : "";
+  const who = d ? `${role.charAt(0).toUpperCase()}${role.slice(1)}${at ? `, ${dayYear(at)} ${time(at)}` : ""}` : "";
   const what =
     card.state === "approved"
       ? `Approved · work order ${card.work_order}`
