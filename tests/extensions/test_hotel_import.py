@@ -147,12 +147,12 @@ def _stay(room: int, status: str, arrive: str, depart: str, guests: int | None) 
 
 
 SAMPLE_STAYS = [
-    _stay(1201, "rented", "2026-11-29", "2026-12-06", 2),  # in before the feed and after it
-    _stay(1202, "rented", "2026-12-02", "2026-12-04", 1),
-    _stay(1203, "out_of_order", "2026-12-01", "2026-12-03", None),
-    _stay(1203, "rented", "2026-12-04", "2026-12-07", 3),
-    _stay(1204, "rented", "2026-11-30", "2026-12-03", 1),  # left two nights before its departure_date
-    _stay(1206, "rented", "2026-12-01", "2026-12-05", 4),  # extended: the latest row's departure wins
+    _stay(1201, "rented", "2026-11-01", "2026-11-06", 2),  # still in after the feed
+    _stay(1202, "rented", "2026-11-02", "2026-11-04", 1),
+    _stay(1203, "out_of_order", "2026-11-01", "2026-11-03", None),
+    _stay(1203, "rented", "2026-11-04", "2026-11-07", 3),
+    _stay(1204, "rented", "2026-11-01", "2026-11-03", 1),  # left two nights before its departure_date
+    _stay(1206, "rented", "2026-11-01", "2026-11-05", 4),  # extended: the latest row's departure wins
 ]
 
 
@@ -160,7 +160,7 @@ def test_the_nights_become_stays_out_of_order_blocks_and_known_spans() -> None:
     accepted, _ = ext.nights(_screened(ROOMS, ext.ROOM_FIELDS), _rooms())
     stays, span = ext.plan_stays(accepted)
     assert stays == SAMPLE_STAYS
-    assert span == {f"HTL-R{n}": (D("2026-12-01"), D("2026-12-04")) for n in range(1201, 1207)}
+    assert span == {f"HTL-R{n}": (D("2026-11-01"), D("2026-11-04")) for n in range(1201, 1207)}
 
 
 def test_a_stay_never_spans_a_night_it_was_not_stated_for() -> None:
@@ -217,36 +217,51 @@ def test_the_difference_ends_or_removes_what_the_feed_no_longer_states() -> None
     assert [row["depart"] for row in changes.upsert] == ["2026-12-03", "2026-12-01"]
 
 
+def test_a_stay_the_feed_contradicts_ends_no_later_than_the_stay_that_arrived_earlier() -> None:
+    span = {"HTL-R1201": (D("2026-11-01"), D("2026-11-04"))}
+    planned = [_stay(1201, "rented", "2026-10-30", "2026-11-03", 2)]
+    existing = [
+        _stay(1201, "rented", "2026-10-28", "2026-11-05", 1),  # still in on the first night: ended at 10-30
+        _stay(1201, "rented", "2026-10-31", "2026-11-05", 1),  # began after the new stay arrived: removed
+    ]
+    changes = ext.diff(planned, existing, span)
+    assert changes.remove == ["RS-HTL-R1201-2026-10-31"]
+    assert [(r["id"], r["depart"]) for r in changes.upsert] == [
+        ("RS-HTL-R1201-2026-10-30", "2026-11-03"),
+        ("RS-HTL-R1201-2026-10-28", "2026-10-30"),
+    ]
+
+
 def test_bookings_keep_the_kind_times_and_count_only() -> None:
     accepted, rejected = ext.bookings(_screened(EVENTS, ext.EVENT_FIELDS), _rooms())
     assert rejected == {ext.NO_SPACE: [3], ext.BAD_KIND: [4], ext.BAD_SPAN: [5]}
     assert [b.row() for b in accepted] == [
         {
-            "id": "EV-HTL-BALLROOM-2026-12-03T1800",
+            "id": "EV-HTL-BALLROOM-2026-11-03T1800",
             "room": "HTL-BALLROOM",
             "kind": "wedding",
-            "start": "2026-12-03T18:00:00+03:00",
-            "end": "2026-12-03T23:30:00+03:00",
-            "first_day": "2026-12-03",
-            "last_day": "2026-12-03",
+            "start": "2026-11-03T18:00:00+03:00",
+            "end": "2026-11-03T23:30:00+03:00",
+            "first_day": "2026-11-03",
+            "last_day": "2026-11-03",
             "attendance": 350,
         },
         {
-            "id": "EV-HTL-MEET-1-2026-12-02T0900",
+            "id": "EV-HTL-MEET-1-2026-11-02T0900",
             "room": "HTL-MEET-1",
             "kind": "conference",
-            "start": "2026-12-02T09:00:00+03:00",
-            "end": "2026-12-02T17:00:00+03:00",
-            "first_day": "2026-12-02",
-            "last_day": "2026-12-02",
+            "start": "2026-11-02T09:00:00+03:00",
+            "end": "2026-11-02T17:00:00+03:00",
+            "first_day": "2026-11-02",
+            "last_day": "2026-11-02",
             "attendance": 40,
         },
     ]
     naive = [
         {
             "space_id": "HTL-BALLROOM",
-            "start": "2026-12-03T18:00",
-            "end": "2026-12-03T19:00",
+            "start": "2026-11-03T18:00",
+            "end": "2026-11-03T19:00",
             "type": "banquet",
         }
     ]
@@ -255,7 +270,7 @@ def test_bookings_keep_the_kind_times_and_count_only() -> None:
 
 def test_statements_and_calls_stay_inside_the_caps() -> None:
     changes = ext.Changes(upsert=[s.row() for s in SAMPLE_STAYS], remove=["a", "b", "c"])
-    known = {"HTL-R1201": (D("2026-12-01"), D("2026-12-04"))}
+    known = {"HTL-R1201": (D("2026-11-01"), D("2026-11-04"))}
     items = ext.statements(changes, known, ext.Changes(), 2)
     assert [item["statement"] for item in items] == [ext.REMOVE_STAYS] * 2 + [ext.UPSERT_STAYS] * 3 + [
         ext.KNOWN_NIGHTS
@@ -291,23 +306,16 @@ class LocalHost:
         raise AssertionError(f"unexpected tool {tool}")
 
 
+def _copy(tmp_path: Path) -> Path:
+    copy = tmp_path / HOTEL.name
+    shutil.copyfile(HOTEL, copy)  # never open a committed store writable
+    return copy
+
+
 def _hotel_copy(tmp_path: Path) -> relate.Connection:
     if not HOTEL.exists():
         pytest.skip("the hotel store is not built")
-    return relate.connect(str(_unstated(tmp_path / HOTEL.name)))  # the copy already carries the schema
-
-
-def _unstated(copy: Path) -> Path:
-    """A copy of the simulated hotel that has stated no night yet.
-
-    The simulated hotel knows its nights to the end of its period, weeks before the sample feed, and
-    the import refuses a feed that would leave the nights between unknown (``widen``).
-    """
-    shutil.copyfile(HOTEL, copy)  # never open a committed store writable
-    db = relate.connect(str(copy))
-    db.execute("MATCH (r:GuestRoom) REMOVE r.stays_from, r.stays_until").consume()
-    db.close()
-    return copy
+    return relate.connect(str(_copy(tmp_path)))  # the copy already carries the schema
 
 
 ENVELOPE = {"file": str(ROOMS), "events": str(EVENTS), "building": ""}
@@ -344,13 +352,13 @@ def test_the_import_writes_the_stays_bookings_and_known_nights(imported: Any) ->
     assert (again.stays.unchanged, again.bookings.unchanged, len(again.known)) == (6, 2, 0)
     assert again.stays.upsert == again.stays.remove == again.bookings.upsert == []
     stays = db.execute(
-        "MATCH (s:RoomStay)-[:IN_ROOM]->(r:GuestRoom) WHERE s.arrive >= date('2026-11-29') "
+        "MATCH (s:RoomStay)-[:IN_ROOM]->(r:GuestRoom) WHERE s.arrive >= date('2026-11-01') "
         "RETURN s.id AS id, r.id AS room, s.status AS status, s.arrive AS arrive, s.depart AS depart, "
         "s.guests AS guests ORDER BY id"
     ).fetchall()
     assert [ext.Stay(**dict(row)) for row in stays] == SAMPLE_STAYS
     labels = db.execute(
-        "MATCH (s:RoomStay {id: 'RS-HTL-R1201-2026-11-29'}) RETURN labels(s) AS l, s.primary_label AS p"
+        "MATCH (s:RoomStay {id: 'RS-HTL-R1201-2026-11-01'}) RETURN labels(s) AS l, s.primary_label AS p"
     )
     assert dict(labels.fetchall()[0]) == {"l": ["RoomStay", "Addressable"], "p": "RoomStay"}
     text = first.text()
@@ -381,18 +389,32 @@ def test_the_privacy_check_fails_on_a_personal_field_written_by_hand(tmp_path: P
     check = _checks()["check_no_personal_data"]
     assert db.execute(check).fetchall() == []
     db.execute(
-        "MATCH (s:RoomStay {id: 'RS-HTL-R1202-2026-12-02'}) SET s.guest_name = 'Test Guest 02'"
+        "MATCH (s:RoomStay {id: 'RS-HTL-R1202-2026-11-02'}) SET s.guest_name = 'Test Guest 02'"
     ).consume()
     db.execute(
-        "MATCH (s:RoomStay {id: 'RS-HTL-R1206-2026-12-01'}) SET s.confirmation = 'CNF-000005'"
+        "MATCH (s:RoomStay {id: 'RS-HTL-R1206-2026-11-01'}) SET s.confirmation = 'CNF-000005'"
     ).consume()
-    db.execute("MATCH (e:Event {id: 'EV-HTL-BALLROOM-2026-12-03T1800'}) SET e.contact_email = 'x'").consume()
+    db.execute("MATCH (e:Event {id: 'EV-HTL-BALLROOM-2026-11-03T1800'}) SET e.contact_email = 'x'").consume()
     found = {(row["element"], row["property"]) for row in db.execute(check).fetchall()}
     assert found == {
-        ("RS-HTL-R1202-2026-12-02", "guest_name"),
-        ("RS-HTL-R1206-2026-12-01", "confirmation"),
-        ("EV-HTL-BALLROOM-2026-12-03T1800", "contact_email"),
+        ("RS-HTL-R1202-2026-11-02", "guest_name"),
+        ("RS-HTL-R1206-2026-11-01", "confirmation"),
+        ("EV-HTL-BALLROOM-2026-11-03T1800", "contact_email"),
     }
+    db.close()
+
+
+def test_a_stored_stay_the_feed_contradicts_leaves_no_overlap(tmp_path: Path) -> None:
+    db = _hotel_copy(tmp_path)
+    feed = tmp_path / "earlier.csv"
+    feed.write_text(
+        "room_id,business_date,status,arrival_date,departure_date\n"
+        "1204,2026-11-01,rented,2026-10-28,2026-11-03\n"
+        "1204,2026-11-02,rented,2026-10-28,2026-11-03\n"
+    )
+    report = ext.run(LocalHost(db), {"file": str(feed), "events": "", "building": ""})
+    assert report.stays.new == 1 and report.stays.remove == ["RS-HTL-R1204-2026-10-29"]
+    assert db.execute(_checks()["check_stays_do_not_overlap"]).fetchall() == []
     db.close()
 
 
@@ -420,31 +442,40 @@ def _query(db: relate.Connection, query_id: str, **params: Any) -> list[dict[str
 
 def test_agent_room_stays_reads_the_import_back(imported: Any) -> None:
     db, _, _ = imported
-    rows = _query(db, "agent_room_stays", space="HTL-L12", since="2026-12-01", until="2026-12-04", limit=100)
+    rows = _query(db, "agent_room_stays", space="HTL-L12", since="2026-11-01", until="2026-11-04", limit=500)
+    rows = [
+        r for r in rows if r["stay"] in {s.id for s in SAMPLE_STAYS}
+    ]  # the floor's other stays are the store's
     assert [(r["stay"], r["status"], r["arrive"], r["depart"], r["nights"], r["guests"]) for r in rows] == [
         (s.id, s.status, s.arrive.isoformat(), s.depart.isoformat(), (s.depart - s.arrive).days, s.guests)
         for s in SAMPLE_STAYS
     ]
-    assert {(r["known_from"], r["known_until"]) for r in rows} == {("2026-12-01", "2026-12-04")}
+    assert {(r["known_from"], r["known_until"]) for r in rows} == {("2026-08-01", "2026-11-04")}
 
 
+SAMPLE_ROOMS = {f"HTL-R{n}" for n in range(1201, 1207)}
 GUEST_ROOMS = [
-    ("HTL-R1201", "2026-12-01T00:00:00", "2026-12-05T00:00:00", 2, "rented", "RS-HTL-R1201-2026-11-29"),
-    ("HTL-R1202", "2026-12-01T00:00:00", "2026-12-02T00:00:00", 0, "vacant", None),
-    ("HTL-R1202", "2026-12-02T00:00:00", "2026-12-02T15:00:00", 0, "arrival", "RS-HTL-R1202-2026-12-02"),
-    ("HTL-R1202", "2026-12-02T15:00:00", "2026-12-04T12:00:00", 1, "rented", "RS-HTL-R1202-2026-12-02"),
-    ("HTL-R1202", "2026-12-04T12:00:00", "2026-12-05T00:00:00", 0, "vacant", None),
-    ("HTL-R1203", "2026-12-01T00:00:00", "2026-12-03T00:00:00", 0, "out_of_order", "RS-HTL-R1203-2026-12-01"),
-    ("HTL-R1203", "2026-12-03T00:00:00", "2026-12-04T00:00:00", 0, "vacant", None),
-    ("HTL-R1203", "2026-12-04T00:00:00", "2026-12-04T15:00:00", 0, "arrival", "RS-HTL-R1203-2026-12-04"),
-    ("HTL-R1203", "2026-12-04T15:00:00", "2026-12-05T00:00:00", 3, "rented", "RS-HTL-R1203-2026-12-04"),
-    ("HTL-R1204", "2026-12-01T00:00:00", "2026-12-03T12:00:00", 1, "rented", "RS-HTL-R1204-2026-11-30"),
-    ("HTL-R1204", "2026-12-03T12:00:00", "2026-12-05T00:00:00", 0, "vacant", None),
-    ("HTL-R1205", "2026-12-01T00:00:00", "2026-12-05T00:00:00", 0, "vacant", None),
-    ("HTL-R1206", "2026-12-01T00:00:00", "2026-12-01T15:00:00", 0, "arrival", "RS-HTL-R1206-2026-12-01"),
-    ("HTL-R1206", "2026-12-01T15:00:00", "2026-12-05T00:00:00", 4, "rented", "RS-HTL-R1206-2026-12-01"),
+    ("HTL-R1201", "2026-11-01T00:00:00", "2026-11-01T15:00:00", 0, "arrival", "RS-HTL-R1201-2026-11-01"),
+    ("HTL-R1201", "2026-11-01T15:00:00", "2026-11-05T00:00:00", 2, "rented", "RS-HTL-R1201-2026-11-01"),
+    ("HTL-R1202", "2026-11-01T12:00:00", "2026-11-02T00:00:00", 0, "vacant", None),
+    ("HTL-R1202", "2026-11-02T00:00:00", "2026-11-02T15:00:00", 0, "arrival", "RS-HTL-R1202-2026-11-02"),
+    ("HTL-R1202", "2026-11-02T15:00:00", "2026-11-04T12:00:00", 1, "rented", "RS-HTL-R1202-2026-11-02"),
+    ("HTL-R1202", "2026-11-04T12:00:00", "2026-11-05T00:00:00", 0, "vacant", None),
+    ("HTL-R1203", "2026-11-01T00:00:00", "2026-11-03T00:00:00", 0, "out_of_order", "RS-HTL-R1203-2026-11-01"),
+    ("HTL-R1203", "2026-11-03T00:00:00", "2026-11-04T00:00:00", 0, "vacant", None),
+    ("HTL-R1203", "2026-11-04T00:00:00", "2026-11-04T15:00:00", 0, "arrival", "RS-HTL-R1203-2026-11-04"),
+    ("HTL-R1203", "2026-11-04T15:00:00", "2026-11-05T00:00:00", 3, "rented", "RS-HTL-R1203-2026-11-04"),
+    ("HTL-R1204", "2026-11-01T12:00:00", "2026-11-01T15:00:00", 0, "arrival", "RS-HTL-R1204-2026-11-01"),
+    ("HTL-R1204", "2026-11-01T15:00:00", "2026-11-03T12:00:00", 1, "rented", "RS-HTL-R1204-2026-11-01"),
+    ("HTL-R1204", "2026-11-03T12:00:00", "2026-11-05T00:00:00", 0, "vacant", None),
+    ("HTL-R1205", "2026-11-01T12:00:00", "2026-11-05T00:00:00", 0, "vacant", None),
+    ("HTL-R1206", "2026-11-01T12:00:00", "2026-11-01T15:00:00", 0, "arrival", "RS-HTL-R1206-2026-11-01"),
+    ("HTL-R1206", "2026-11-01T15:00:00", "2026-11-05T00:00:00", 4, "rented", "RS-HTL-R1206-2026-11-01"),
 ]
-"""The floor's rooms from 1 to 4 December, with the building's check-in 15:00 and check-out 12:00."""
+"""The sample's rooms from 1 to 4 November, with the building's check-in 15:00 and check-out 12:00.
+
+The nights of the sample's rooms begin at the check-out hour: the simulated hotel's own stays leave then.
+"""
 
 
 def _use(rows: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
@@ -456,29 +487,32 @@ def _use(rows: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
 def test_agent_expected_use_derives_each_guest_room_state(imported: Any) -> None:
     db, _, _ = imported
     rows = _query(
-        db, "agent_expected_use", space="HTL-L12", since="2026-12-01", until="2026-12-04", limit=500
+        db, "agent_expected_use", space="HTL-L12", since="2026-11-01", until="2026-11-04", limit=500
     )
-    assert _use(rows) == GUEST_ROOMS and {r["source"] for r in rows} == {"pms"}
+    ours = [u for u in _use(rows) if u[0] in SAMPLE_ROOMS and (u[5] is None or u[5][-10:] >= "2026-11-01")]
+    assert ours == GUEST_ROOMS and {r["source"] for r in rows} == {"pms"}
     later = _query(
-        db, "agent_expected_use", space="HTL-R1205", since="2026-12-01", until="2026-12-09", limit=50
+        db, "agent_expected_use", space="HTL-R1205", since="2026-11-01", until="2026-11-09", limit=50
     )
-    assert _use(later) == [GUEST_ROOMS[11]]  # past its known nights a room's state is unknown: no row
+    assert [u for u in _use(later) if u[5] is None] == [
+        GUEST_ROOMS[13]
+    ]  # past its known nights a room's state is unknown: no row
 
 
 def test_agent_expected_use_reads_a_function_room_booking(imported: Any) -> None:
     db, _, _ = imported
     rows = _query(
-        db, "agent_expected_use", space="HTL-L01-BALL", since="2026-12-03", until="2026-12-03", limit=50
+        db, "agent_expected_use", space="HTL-L01-BALL", since="2026-11-03", until="2026-11-03", limit=50
     )
     assert [(r["source"], *use) for r, use in zip(rows, _use(rows), strict=True)] == [
         (
             "booking",
             "HTL-BALLROOM",
-            "2026-12-03T18:00:00",
-            "2026-12-03T23:30:00",
+            "2026-11-03T18:00:00",
+            "2026-11-03T23:30:00",
             350,
             "booked",
-            "EV-HTL-BALLROOM-2026-12-03T1800",
+            "EV-HTL-BALLROOM-2026-11-03T1800",
         )
     ]
 
@@ -527,7 +561,7 @@ def test_import_through_the_relate_host(tmp_path: Path) -> None:
     assert checked.returncode == 0, checked.stdout + checked.stderr
     installed = _relate("extension", "install", "hotel-import", "--from", str(PACKAGE), env=env)
     assert installed.returncode == 0, installed.stdout + installed.stderr
-    store = _unstated(tmp_path / HOTEL.name)
+    store = _copy(tmp_path)
     for attempt in ("first", "again"):
         run = _relate("run", "hotel-import", str(ROOMS), "--events", str(EVENTS), "-d", str(store), env=env)
         assert run.returncode == 0, run.stdout + run.stderr
@@ -535,7 +569,7 @@ def test_import_through_the_relate_host(tmp_path: Path) -> None:
         assert not [value for value in FAKE_VALUES if value in run.stdout]
     db = relate.connect(str(store), read_only=True)
     assert db.execute(
-        "MATCH (s:RoomStay) WHERE s.arrive >= date('2026-11-29') RETURN count(*) AS n"
+        "MATCH (s:RoomStay) WHERE s.arrive >= date('2026-11-01') RETURN count(*) AS n"
     ).fetchall()[0]["n"] == len(SAMPLE_STAYS)
     assert db.execute(_checks()["check_no_personal_data"]).fetchall() == []
     db.close()

@@ -116,13 +116,15 @@ CSV, one row per room and night:
 
 ```csv
 room_id,business_date,status,arrival_date,departure_date,ooo,adults,children
-1201,2026-12-01,rented,2026-11-29,2026-12-06,false,2,0
-1203,2026-12-01,vacant,,,true,,
+1201,2026-11-01,rented,2026-11-01,2026-11-06,false,2,0
+1203,2026-11-01,vacant,,,true,,
 ```
 
-JSON, the same rows as objects: `[{"room_id": "1201", "business_date": "2026-12-01", ...}]`.
+JSON, the same rows as objects: `[{"room_id": "1201", "business_date": "2026-11-01", ...}]`.
 Events: `space_id,start,end,type,attendance`, with `start` and `end` as ISO 8601 date-times
-with an offset (`2026-12-03T18:00:00+03:00`).
+with an offset (`2026-11-03T18:00:00+03:00`).
+
+The shipped sample (`samples/`) runs 2026-11-01 to 2026-11-04, so it continues the simulated hotel's last known night, 2026-10-31.
 
 ## Tests
 

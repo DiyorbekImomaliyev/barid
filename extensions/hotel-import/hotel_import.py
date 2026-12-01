@@ -531,11 +531,16 @@ def diff(
 
     An existing record the feed does not state, inside the feed's span, is gone from the source.
     A stay that began before the span is ended where the span starts, since the feed shows it no
-    longer there; anything else is removed.
+    longer there, or where a stay the feed states in the same room arrived, if that is earlier, so
+    the two never overlap; a stay that would end before it began, and anything else, is removed.
     """
     have = {r.id: r for r in existing}
     want = {r.id for r in planned}
     changes = Changes()
+    arrivals: dict[str, dt.date] = {}
+    for record in planned:
+        if isinstance(record, Stay):
+            arrivals[record.room] = min(record.arrive, arrivals.get(record.room, record.arrive))
     for record in planned:
         if record.id not in have:
             changes.new += 1
@@ -549,9 +554,10 @@ def diff(
         if record.id in want:
             continue
         first = span[record.room][0]
-        if isinstance(record, Stay) and record.arrive < first:
+        cut = min(first, arrivals.get(record.room, first))
+        if isinstance(record, Stay) and record.arrive < cut:
             changes.ended += 1
-            changes.upsert.append(replace(record, depart=first).row())
+            changes.upsert.append(replace(record, depart=cut).row())
         else:
             changes.remove.append(record.id)
     changes.remove.sort()
