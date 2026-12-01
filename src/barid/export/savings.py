@@ -4,7 +4,7 @@ The Outcome and the plan reach the browser through the graph. What the graph doe
 keeps series out of it) is each fix's day-by-day adjusted baseline and metered cooling over its reporting
 period. The bundle copies it from the committed report of the measurement (``reports/mv/<twin>_<id>.json``
 and ``<twin>_<id>_daily.csv``) in kWh of electricity, converted at the Outcome's own ratio, with the days
-that were measured and the site calendar's non-term stretches for shading. A fix whose report is not
+that were measured and the site calendar's break and Ramadan stretches for shading. A fix whose report is not
 on the store's meter is left out, and a store with none has no ``savings.json``.
 """
 
@@ -23,7 +23,7 @@ from barid.export.wire import JsonValue
 from barid.paths import repo_root
 from barid.schema import Label, Rel
 
-__all__ = ["FILENAME", "FORMAT", "REPORT_DIR", "savings_series"]
+__all__ = ["FILENAME", "FORMAT", "REPORT_DIR", "SHADED", "savings_series"]
 
 FORMAT = "barid-savings/1"
 """Bumped when the Savings screen must read ``savings.json`` differently."""
@@ -36,23 +36,25 @@ _MEASURED = (
     "RETURN i.id AS id, m.id AS meter ORDER BY o.reporting_end DESC, id LIMIT 100"
 )
 _CALENDAR_DAYS = 3660
+SHADED = ("break", "ramadan")
+"""The day types the chart shades: the stretches that explain a change in use."""
 
 
 def _runs(calendar: list[list[JsonValue]], start: str, end: str) -> list[list[str]]:
-    """Calendar stretches of one kind inside [start, end], term time left out: ``[first, last, kind]``."""
+    """Shaded stretches of one kind inside [start, end]: ``[first, last, kind]``."""
     runs: list[list[str]] = []
-    previous: dt.date | None = None
     for day, kind in ((str(d), str(k)) for d, k in calendar):
-        if not start <= day <= end:
+        if kind not in SHADED or not start <= day <= end:
             continue
-        date = dt.date.fromisoformat(day)
-        if kind != "term":
-            last = runs[-1] if runs else None
-            if last and last[2] == kind and previous is not None and (date - previous).days == 1:
-                last[1] = day
-            else:
-                runs.append([day, day, kind])
-        previous = date
+        last = runs[-1] if runs else None
+        if (
+            last
+            and last[2] == kind
+            and (dt.date.fromisoformat(day) - dt.date.fromisoformat(last[1])).days == 1
+        ):
+            last[1] = day
+        else:
+            runs.append([day, day, kind])
     return runs
 
 

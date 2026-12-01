@@ -45,7 +45,7 @@ def test_each_measured_fix_carries_its_report_in_electricity(campus: relate.Conn
         assert actual == pytest.approx(float(rows[3]["actual_kwh"]) * ratio, abs=0.05)
 
 
-def test_the_calendar_runs_stay_inside_the_reporting_period_and_leave_term_out(
+def test_the_calendar_runs_stay_inside_the_reporting_period_and_are_breaks_and_ramadan(
     campus: relate.Connection,
 ) -> None:
     savings = savings_series(campus)
@@ -55,7 +55,7 @@ def test_the_calendar_runs_stay_inside_the_reporting_period_and_leave_term_out(
         runs = fix["calendar"]
         assert runs, "a year of reporting holds breaks"
         assert all(start <= first <= last <= end for first, last, _ in runs)
-        assert {kind for _, _, kind in runs} <= {"break", "ramadan", "saturday", "closed"}
+        assert {kind for _, _, kind in runs} <= {"break", "ramadan"}
     assert any(kind == "ramadan" for _, _, kind in savings["fixes"]["I1"]["calendar"])
 
 
