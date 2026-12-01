@@ -1,0 +1,388 @@
+unit,twin,meter,role,fit_year,predict_year,window,selected,cv_rmse,nmbe,predicted_kwh,metered_kwh,error_pct
+ADM-AHU-1-M-CHW:2016-2017,campus,ADM-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,44.816,1.297,22909.7,23418.9,-2.2226
+ADM-AHU-1-M-CHW:2017-2018,campus,ADM-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,41.094,0.686,21982.5,21998.5,-0.0727
+ADM-AHU-1-M-CHW:2018-2019,campus,ADM-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,42.934,0.846,22720.2,22617.3,0.4530
+ADM-AHU-1-M-CHW:2019-2020,campus,ADM-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,44.497,1.328,22422.9,23124.8,-3.1305
+ADM-AHU-1-M-CHW:2020-2021,campus,ADM-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,41.519,1.040,23326.3,23601.0,-1.1778
+ADM-AHU-1-M-CHW:2021-2022,campus,ADM-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,43.001,0.813,23216.7,22321.1,3.8575
+ADM-AHU-1-M-CHW:2022-2023,campus,ADM-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,40.298,1.087,22454.7,23055.9,-2.6772
+ADM-AHU-1-M-CHW:2023-2024,campus,ADM-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,41.683,1.217,22938.2,23296.3,-1.5613
+ADM-AHU-1-M-CHW:2024-2025,campus,ADM-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,42.477,0.742,23060.3,22948.5,0.4847
+ENG-AHU-1-M-CHW:2016-2017,campus,ENG-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,15.147,0.077,150898.0,151464.3,-0.3753
+ENG-AHU-1-M-CHW:2017-2018,campus,ENG-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,13.193,0.173,131712.5,131813.8,-0.0769
+ENG-AHU-1-M-CHW:2018-2019,campus,ENG-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,14.308,0.064,135853.8,135776.2,0.0571
+ENG-AHU-1-M-CHW:2019-2020,campus,ENG-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,14.699,0.107,141999.9,143369.3,-0.9644
+ENG-AHU-1-M-CHW:2020-2021,campus,ENG-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,13.829,0.115,145027.2,145967.5,-0.6484
+ENG-AHU-1-M-CHW:2021-2022,campus,ENG-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,14.534,0.140,150447.5,148893.1,1.0332
+ENG-AHU-1-M-CHW:2022-2023,campus,ENG-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,13.313,0.068,148284.8,148872.1,-0.3961
+ENG-AHU-1-M-CHW:2023-2024,campus,ENG-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,13.947,0.125,147302.9,148397.0,-0.7428
+ENG-AHU-1-M-CHW:2024-2025,campus,ENG-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,13.484,0.168,145287.5,144200.5,0.7482
+ENG-AHU-2-M-CHW:2016-2017,campus,ENG-AHU-2-M-CHW,air_unit,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,32.788,0.782,46867.3,46438.0,0.9160
+ENG-AHU-2-M-CHW:2017-2018,campus,ENG-AHU-2-M-CHW,air_unit,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,29.242,0.562,42150.6,42395.8,-0.5818
+ENG-AHU-2-M-CHW:2018-2019,campus,ENG-AHU-2-M-CHW,air_unit,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,31.409,0.510,43251.3,43382.6,-0.3036
+ENG-AHU-2-M-CHW:2019-2020,campus,ENG-AHU-2-M-CHW,air_unit,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,32.852,0.864,44600.1,45125.6,-1.1782
+ENG-AHU-2-M-CHW:2020-2021,campus,ENG-AHU-2-M-CHW,air_unit,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,29.875,0.738,45365.2,46107.9,-1.6372
+ENG-AHU-2-M-CHW:2021-2022,campus,ENG-AHU-2-M-CHW,air_unit,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,31.268,0.804,46155.7,44818.9,2.8964
+ENG-AHU-2-M-CHW:2022-2023,campus,ENG-AHU-2-M-CHW,air_unit,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,28.945,0.460,45511.6,45833.4,-0.7071
+ENG-AHU-2-M-CHW:2023-2024,campus,ENG-AHU-2-M-CHW,air_unit,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,30.260,0.542,45429.1,45842.5,-0.9101
+ENG-AHU-2-M-CHW:2024-2025,campus,ENG-AHU-2-M-CHW,air_unit,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,30.244,0.535,46864.8,45415.5,3.0924
+LH-AHU-1-M-CHW:2016-2017,campus,LH-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,27.866,0.339,77458.3,76680.9,1.0036
+LH-AHU-1-M-CHW:2017-2018,campus,LH-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,24.769,0.351,68584.2,68870.2,-0.4170
+LH-AHU-1-M-CHW:2018-2019,campus,LH-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,26.788,0.281,70653.0,70500.2,0.2163
+LH-AHU-1-M-CHW:2019-2020,campus,LH-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,27.582,0.425,73057.1,73761.6,-0.9643
+LH-AHU-1-M-CHW:2020-2021,campus,LH-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.455,0.362,74365.4,75317.3,-1.2800
+LH-AHU-1-M-CHW:2021-2022,campus,LH-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,26.747,0.332,76173.8,74468.6,2.2385
+LH-AHU-1-M-CHW:2022-2023,campus,LH-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,24.628,0.311,75078.5,75494.5,-0.5541
+LH-AHU-1-M-CHW:2023-2024,campus,LH-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.682,0.353,74768.9,75328.1,-0.7479
+LH-AHU-1-M-CHW:2024-2025,campus,LH-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.278,0.364,76351.4,74342.3,2.6314
+LH-AHU-2-M-CHW:2016-2017,campus,LH-AHU-2-M-CHW,air_unit,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,28.900,0.488,73839.5,73127.7,0.9640
+LH-AHU-2-M-CHW:2017-2018,campus,LH-AHU-2-M-CHW,air_unit,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.197,0.586,65888.6,66200.4,-0.4732
+LH-AHU-2-M-CHW:2018-2019,campus,LH-AHU-2-M-CHW,air_unit,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,27.866,0.380,67528.6,67425.3,0.1530
+LH-AHU-2-M-CHW:2019-2020,campus,LH-AHU-2-M-CHW,air_unit,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,28.971,0.569,69999.3,70611.5,-0.8746
+LH-AHU-2-M-CHW:2020-2021,campus,LH-AHU-2-M-CHW,air_unit,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.862,0.522,71303.1,72110.4,-1.1322
+LH-AHU-2-M-CHW:2021-2022,campus,LH-AHU-2-M-CHW,air_unit,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,27.229,0.909,72081.2,70716.2,1.8938
+LH-AHU-2-M-CHW:2022-2023,campus,LH-AHU-2-M-CHW,air_unit,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.745,0.539,71677.7,72067.5,-0.5438
+LH-AHU-2-M-CHW:2023-2024,campus,LH-AHU-2-M-CHW,air_unit,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,26.829,0.753,71406.8,71701.5,-0.4127
+LH-AHU-2-M-CHW:2024-2025,campus,LH-AHU-2-M-CHW,air_unit,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,26.406,0.862,73404.6,71362.1,2.7825
+LIB-AHU-1-M-CHW:2016-2017,campus,LIB-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,76.546,0.455,114281.5,114091.4,0.1663
+LIB-AHU-1-M-CHW:2017-2018,campus,LIB-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,76.942,0.879,104400.0,105852.3,-1.3911
+LIB-AHU-1-M-CHW:2018-2019,campus,LIB-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,75.374,0.333,108903.7,108713.3,0.1748
+LIB-AHU-1-M-CHW:2019-2020,campus,LIB-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,75.580,0.455,109091.6,111957.6,-2.6272
+LIB-AHU-1-M-CHW:2020-2021,campus,LIB-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,75.558,0.567,112116.6,114369.3,-2.0092
+LIB-AHU-1-M-CHW:2021-2022,campus,LIB-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,74.476,0.436,112951.3,109310.8,3.2231
+LIB-AHU-1-M-CHW:2022-2023,campus,LIB-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,73.967,0.399,111072.4,112294.6,-1.1004
+LIB-AHU-1-M-CHW:2023-2024,campus,LIB-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,74.696,0.315,111571.6,113323.3,-1.5700
+LIB-AHU-1-M-CHW:2024-2025,campus,LIB-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,74.362,0.623,114831.3,111538.8,2.8673
+LIB-AHU-2-M-CHW:2016-2017,campus,LIB-AHU-2-M-CHW,air_unit,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,73.477,0.490,43828.6,43439.8,0.8871
+LIB-AHU-2-M-CHW:2017-2018,campus,LIB-AHU-2-M-CHW,air_unit,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,73.819,0.804,39855.1,40160.9,-0.7672
+LIB-AHU-2-M-CHW:2018-2019,campus,LIB-AHU-2-M-CHW,air_unit,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,71.962,0.317,41163.6,41130.0,0.0816
+LIB-AHU-2-M-CHW:2019-2020,campus,LIB-AHU-2-M-CHW,air_unit,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,72.557,0.459,41823.3,42544.1,-1.7234
+LIB-AHU-2-M-CHW:2020-2021,campus,LIB-AHU-2-M-CHW,air_unit,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,72.245,0.640,42620.2,43494.1,-2.0505
+LIB-AHU-2-M-CHW:2021-2022,campus,LIB-AHU-2-M-CHW,air_unit,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,71.283,0.645,42966.3,41752.7,2.8245
+LIB-AHU-2-M-CHW:2022-2023,campus,LIB-AHU-2-M-CHW,air_unit,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,70.595,0.486,42661.8,42882.6,-0.5176
+LIB-AHU-2-M-CHW:2023-2024,campus,LIB-AHU-2-M-CHW,air_unit,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,71.748,0.548,42512.3,43090.8,-1.3609
+LIB-AHU-2-M-CHW:2024-2025,campus,LIB-AHU-2-M-CHW,air_unit,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,71.366,0.611,44294.6,42660.9,3.6883
+ADM-M-CHW:2016-2017,campus,ADM-M-CHW,building,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,38.449,0.652,50599.6,51950.5,-2.6699
+ADM-M-CHW:2017-2018,campus,ADM-M-CHW,building,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,35.194,0.587,49060.1,49051.2,0.0181
+ADM-M-CHW:2018-2019,campus,ADM-M-CHW,building,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,36.823,0.625,50659.8,50339.8,0.6316
+ADM-M-CHW:2019-2020,campus,ADM-M-CHW,building,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,38.607,0.770,49747.4,51402.9,-3.3278
+ADM-M-CHW:2020-2021,campus,ADM-M-CHW,building,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,35.541,0.795,51785.9,52399.8,-1.1856
+ADM-M-CHW:2021-2022,campus,ADM-M-CHW,building,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,36.838,0.443,51180.8,49593.2,3.1019
+ADM-M-CHW:2022-2023,campus,ADM-M-CHW,building,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,34.847,0.555,49529.5,51199.4,-3.3716
+ADM-M-CHW:2023-2024,campus,ADM-M-CHW,building,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,36.030,0.794,51147.5,51737.8,-1.1541
+ADM-M-CHW:2024-2025,campus,ADM-M-CHW,building,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,36.414,0.508,50754.1,50973.3,-0.4319
+ENG-M-CHW:2016-2017,campus,ENG-M-CHW,building,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,20.365,1.928,205242.3,207003.1,-0.8579
+ENG-M-CHW:2017-2018,campus,ENG-M-CHW,building,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,17.769,1.905,182328.6,182925.8,-0.3275
+ENG-M-CHW:2018-2019,campus,ENG-M-CHW,building,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,19.198,1.548,188235.5,188057.8,0.0944
+ENG-M-CHW:2019-2020,campus,ENG-M-CHW,building,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,19.982,2.043,194700.8,197547.0,-1.4618
+ENG-M-CHW:2020-2021,campus,ENG-M-CHW,building,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,18.403,1.732,199290.8,201269.3,-0.9928
+ENG-M-CHW:2021-2022,campus,ENG-M-CHW,building,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,19.369,1.706,205517.2,202475.0,1.4803
+ENG-M-CHW:2022-2023,campus,ENG-M-CHW,building,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,17.913,1.743,201662.3,203712.2,-1.0165
+ENG-M-CHW:2023-2024,campus,ENG-M-CHW,building,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,19.012,1.595,200596.2,203331.7,-1.3637
+ENG-M-CHW:2024-2025,campus,ENG-M-CHW,building,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,18.343,1.975,201253.8,198587.5,1.3248
+LH-M-CHW:2016-2017,campus,LH-M-CHW,building,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,27.170,2.021,156379.6,155322.6,0.6759
+LH-M-CHW:2017-2018,campus,LH-M-CHW,building,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,24.163,1.815,139400.9,140405.9,-0.7209
+LH-M-CHW:2018-2019,campus,LH-M-CHW,building,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,26.434,1.653,143132.2,143346.7,-0.1499
+LH-M-CHW:2019-2020,campus,LH-M-CHW,building,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,27.078,2.001,148151.4,149866.4,-1.1576
+LH-M-CHW:2020-2021,campus,LH-M-CHW,building,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,24.929,1.850,150743.3,152991.2,-1.4912
+LH-M-CHW:2021-2022,campus,LH-M-CHW,building,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,26.203,1.861,154262.1,150531.4,2.4184
+LH-M-CHW:2022-2023,campus,LH-M-CHW,building,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,24.131,1.659,151787.5,153028.3,-0.8175
+LH-M-CHW:2023-2024,campus,LH-M-CHW,building,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.359,1.758,151233.4,152539.5,-0.8637
+LH-M-CHW:2024-2025,campus,LH-M-CHW,building,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,25.023,1.760,154954.8,151159.0,2.4496
+LIB-M-CHW:2016-2017,campus,LIB-M-CHW,building,2016,2017,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,62.424,6.402,165663.6,166370.0,-0.4264
+LIB-M-CHW:2017-2018,campus,LIB-M-CHW,building,2017,2018,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,63.721,6.008,152674.3,154836.9,-1.4165
+LIB-M-CHW:2018-2019,campus,LIB-M-CHW,building,2018,2019,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,62.041,6.423,159186.6,158676.8,0.3203
+LIB-M-CHW:2019-2020,campus,LIB-M-CHW,building,2019,2020,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,62.176,5.286,158480.3,163334.5,-3.0630
+LIB-M-CHW:2020-2021,campus,LIB-M-CHW,building,2020,2021,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,61.934,5.943,163621.9,166706.2,-1.8850
+LIB-M-CHW:2021-2022,campus,LIB-M-CHW,building,2021,2022,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,61.407,5.892,164430.1,159863.7,2.7771
+LIB-M-CHW:2022-2023,campus,LIB-M-CHW,building,2022,2023,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,61.374,6.279,160865.7,163997.7,-1.9470
+LIB-M-CHW:2023-2024,campus,LIB-M-CHW,building,2023,2024,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,61.557,5.569,162748.2,165239.3,-1.5306
+LIB-M-CHW:2024-2025,campus,LIB-M-CHW,building,2024,2025,"break 07:00-15:00, days 01-04..10-31",Calendar-aware TOWT + humidity,61.347,5.299,165927.6,163034.3,1.7437
+ADM-AHU-1-M-CHW:2016-2017,campus,ADM-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,44.816,1.297,160599.6,163737.4,-1.9538
+ADM-AHU-1-M-CHW:2017-2018,campus,ADM-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,41.094,0.686,166126.1,166202.8,-0.0462
+ADM-AHU-1-M-CHW:2018-2019,campus,ADM-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,42.934,0.846,159676.8,162433.0,-1.7261
+ADM-AHU-1-M-CHW:2019-2020,campus,ADM-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,44.497,1.328,158311.5,160447.2,-1.3490
+ADM-AHU-1-M-CHW:2020-2021,campus,ADM-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,41.519,1.040,164657.7,167812.5,-1.9159
+ADM-AHU-1-M-CHW:2021-2022,campus,ADM-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,43.001,0.813,166463.7,166404.9,0.0353
+ADM-AHU-1-M-CHW:2022-2023,campus,ADM-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,40.298,1.087,165662.4,166498.2,-0.5045
+ADM-AHU-1-M-CHW:2023-2024,campus,ADM-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,41.683,1.217,166236.7,166088.0,0.0894
+ADM-AHU-1-M-CHW:2024-2025,campus,ADM-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,42.477,0.742,155676.5,159333.6,-2.3492
+ENG-AHU-1-M-CHW:2016-2017,campus,ENG-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,15.147,0.077,1162285.3,1164546.5,-0.1945
+ENG-AHU-1-M-CHW:2017-2018,campus,ENG-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,13.193,0.173,1177120.5,1180615.1,-0.2969
+ENG-AHU-1-M-CHW:2018-2019,campus,ENG-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,14.308,0.064,1157145.4,1157903.9,-0.0656
+ENG-AHU-1-M-CHW:2019-2020,campus,ENG-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,14.699,0.107,1124081.7,1125611.3,-0.1361
+ENG-AHU-1-M-CHW:2020-2021,campus,ENG-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,13.829,0.115,1170032.7,1171503.6,-0.1257
+ENG-AHU-1-M-CHW:2021-2022,campus,ENG-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,14.534,0.140,1170250.7,1168013.6,0.1912
+ENG-AHU-1-M-CHW:2022-2023,campus,ENG-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,13.313,0.068,1171667.2,1169550.3,0.1807
+ENG-AHU-1-M-CHW:2023-2024,campus,ENG-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,13.947,0.125,1192697.4,1190101.6,0.2176
+ENG-AHU-1-M-CHW:2024-2025,campus,ENG-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,13.484,0.168,1047669.8,1053688.4,-0.5745
+ENG-AHU-2-M-CHW:2016-2017,campus,ENG-AHU-2-M-CHW,air_unit,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,32.788,0.782,362430.4,366600.8,-1.1507
+ENG-AHU-2-M-CHW:2017-2018,campus,ENG-AHU-2-M-CHW,air_unit,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,29.242,0.562,369245.2,371545.7,-0.6230
+ENG-AHU-2-M-CHW:2018-2019,campus,ENG-AHU-2-M-CHW,air_unit,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,31.409,0.510,360275.2,363836.9,-0.9886
+ENG-AHU-2-M-CHW:2019-2020,campus,ENG-AHU-2-M-CHW,air_unit,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,32.852,0.864,355118.2,357601.7,-0.6993
+ENG-AHU-2-M-CHW:2020-2021,campus,ENG-AHU-2-M-CHW,air_unit,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,29.875,0.738,369430.5,373392.8,-1.0726
+ENG-AHU-2-M-CHW:2021-2022,campus,ENG-AHU-2-M-CHW,air_unit,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,31.268,0.804,369968.0,370110.4,-0.0385
+ENG-AHU-2-M-CHW:2022-2023,campus,ENG-AHU-2-M-CHW,air_unit,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,28.945,0.460,369322.0,370151.7,-0.2247
+ENG-AHU-2-M-CHW:2023-2024,campus,ENG-AHU-2-M-CHW,air_unit,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,30.260,0.542,375064.2,373848.8,0.3241
+ENG-AHU-2-M-CHW:2024-2025,campus,ENG-AHU-2-M-CHW,air_unit,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,30.244,0.535,341355.3,345313.3,-1.1595
+LH-AHU-1-M-CHW:2016-2017,campus,LH-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,27.866,0.339,626641.6,630092.8,-0.5507
+LH-AHU-1-M-CHW:2017-2018,campus,LH-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,24.769,0.351,634818.9,638292.5,-0.5472
+LH-AHU-1-M-CHW:2018-2019,campus,LH-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,26.788,0.281,621884.2,625606.0,-0.5985
+LH-AHU-1-M-CHW:2019-2020,campus,LH-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,27.582,0.425,610910.1,613171.1,-0.3701
+LH-AHU-1-M-CHW:2020-2021,campus,LH-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.455,0.362,636300.9,639960.5,-0.5751
+LH-AHU-1-M-CHW:2021-2022,campus,LH-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,26.747,0.332,635948.6,634732.3,0.1913
+LH-AHU-1-M-CHW:2022-2023,campus,LH-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,24.628,0.311,634348.6,634803.9,-0.0718
+LH-AHU-1-M-CHW:2023-2024,campus,LH-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.682,0.353,645046.0,643524.4,0.2359
+LH-AHU-1-M-CHW:2024-2025,campus,LH-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.278,0.364,580759.0,585664.3,-0.8446
+LH-AHU-2-M-CHW:2016-2017,campus,LH-AHU-2-M-CHW,air_unit,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,28.900,0.488,550292.9,554290.0,-0.7264
+LH-AHU-2-M-CHW:2017-2018,campus,LH-AHU-2-M-CHW,air_unit,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.197,0.586,556128.0,561413.6,-0.9504
+LH-AHU-2-M-CHW:2018-2019,campus,LH-AHU-2-M-CHW,air_unit,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,27.866,0.380,545270.1,549048.5,-0.6929
+LH-AHU-2-M-CHW:2019-2020,campus,LH-AHU-2-M-CHW,air_unit,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,28.971,0.569,537147.4,538575.6,-0.2659
+LH-AHU-2-M-CHW:2020-2021,campus,LH-AHU-2-M-CHW,air_unit,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.862,0.522,558036.6,562287.6,-0.7618
+LH-AHU-2-M-CHW:2021-2022,campus,LH-AHU-2-M-CHW,air_unit,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,27.229,0.909,556944.5,558196.8,-0.2248
+LH-AHU-2-M-CHW:2022-2023,campus,LH-AHU-2-M-CHW,air_unit,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.745,0.539,554554.3,557760.7,-0.5782
+LH-AHU-2-M-CHW:2023-2024,campus,LH-AHU-2-M-CHW,air_unit,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,26.829,0.753,565893.2,564535.2,0.2400
+LH-AHU-2-M-CHW:2024-2025,campus,LH-AHU-2-M-CHW,air_unit,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,26.406,0.862,509303.5,516940.6,-1.4995
+LIB-AHU-1-M-CHW:2016-2017,campus,LIB-AHU-1-M-CHW,air_unit,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,76.546,0.455,810465.1,812734.0,-0.2799
+LIB-AHU-1-M-CHW:2017-2018,campus,LIB-AHU-1-M-CHW,air_unit,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,76.942,0.879,813109.8,824919.7,-1.4524
+LIB-AHU-1-M-CHW:2018-2019,campus,LIB-AHU-1-M-CHW,air_unit,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,75.374,0.333,807562.4,809067.9,-0.1864
+LIB-AHU-1-M-CHW:2019-2020,campus,LIB-AHU-1-M-CHW,air_unit,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,75.580,0.455,793058.0,796168.7,-0.3922
+LIB-AHU-1-M-CHW:2020-2021,campus,LIB-AHU-1-M-CHW,air_unit,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,75.558,0.567,829539.0,834558.0,-0.6050
+LIB-AHU-1-M-CHW:2021-2022,campus,LIB-AHU-1-M-CHW,air_unit,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,74.476,0.436,828486.5,823049.3,0.6563
+LIB-AHU-1-M-CHW:2022-2023,campus,LIB-AHU-1-M-CHW,air_unit,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,73.967,0.399,827543.8,823499.8,0.4887
+LIB-AHU-1-M-CHW:2023-2024,campus,LIB-AHU-1-M-CHW,air_unit,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,74.696,0.315,826990.7,828595.4,-0.1940
+LIB-AHU-1-M-CHW:2024-2025,campus,LIB-AHU-1-M-CHW,air_unit,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,74.362,0.623,777900.0,776770.3,0.1452
+LIB-AHU-2-M-CHW:2016-2017,campus,LIB-AHU-2-M-CHW,air_unit,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,73.477,0.490,310719.7,311886.2,-0.3754
+LIB-AHU-2-M-CHW:2017-2018,campus,LIB-AHU-2-M-CHW,air_unit,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,73.819,0.804,312234.9,316410.9,-1.3375
+LIB-AHU-2-M-CHW:2018-2019,campus,LIB-AHU-2-M-CHW,air_unit,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,71.962,0.317,309358.1,310018.5,-0.2135
+LIB-AHU-2-M-CHW:2019-2020,campus,LIB-AHU-2-M-CHW,air_unit,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,72.557,0.459,304361.9,304973.4,-0.2009
+LIB-AHU-2-M-CHW:2020-2021,campus,LIB-AHU-2-M-CHW,air_unit,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,72.245,0.640,317341.2,319970.6,-0.8286
+LIB-AHU-2-M-CHW:2021-2022,campus,LIB-AHU-2-M-CHW,air_unit,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,71.283,0.645,317056.1,315786.5,0.4004
+LIB-AHU-2-M-CHW:2022-2023,campus,LIB-AHU-2-M-CHW,air_unit,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,70.595,0.486,316035.6,315864.0,0.0543
+LIB-AHU-2-M-CHW:2023-2024,campus,LIB-AHU-2-M-CHW,air_unit,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,71.748,0.548,317348.4,318222.9,-0.2756
+LIB-AHU-2-M-CHW:2024-2025,campus,LIB-AHU-2-M-CHW,air_unit,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,71.366,0.611,297679.4,297219.9,0.1544
+ADM-M-CHW:2016-2017,campus,ADM-M-CHW,building,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,38.449,0.652,368858.4,369876.1,-0.2759
+ADM-M-CHW:2017-2018,campus,ADM-M-CHW,building,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,35.194,0.587,375571.3,375325.2,0.0655
+ADM-M-CHW:2018-2019,campus,ADM-M-CHW,building,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,36.823,0.625,362445.2,367433.0,-1.3761
+ADM-M-CHW:2019-2020,campus,ADM-M-CHW,building,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,38.607,0.770,359213.5,363071.5,-1.0740
+ADM-M-CHW:2020-2021,campus,ADM-M-CHW,building,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,35.541,0.795,373625.9,378717.2,-1.3627
+ADM-M-CHW:2021-2022,campus,ADM-M-CHW,building,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,36.838,0.443,376222.1,375677.5,0.1448
+ADM-M-CHW:2022-2023,campus,ADM-M-CHW,building,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,34.847,0.555,375255.7,375911.0,-0.1746
+ADM-M-CHW:2023-2024,campus,ADM-M-CHW,building,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,36.030,0.794,376977.5,375002.3,0.5240
+ADM-M-CHW:2024-2025,campus,ADM-M-CHW,building,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,36.414,0.508,353677.8,361026.2,-2.0777
+ENG-M-CHW:2016-2017,campus,ENG-M-CHW,building,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,20.365,1.928,1588614.2,1605869.4,-1.0862
+ENG-M-CHW:2017-2018,campus,ENG-M-CHW,building,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,17.769,1.905,1608687.2,1627724.4,-1.1834
+ENG-M-CHW:2018-2019,campus,ENG-M-CHW,building,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,19.198,1.548,1580494.4,1596146.5,-0.9903
+ENG-M-CHW:2019-2020,campus,ENG-M-CHW,building,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,19.982,2.043,1543686.3,1556988.6,-0.8617
+ENG-M-CHW:2020-2021,campus,ENG-M-CHW,building,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,18.403,1.732,1610275.1,1620931.6,-0.6618
+ENG-M-CHW:2021-2022,campus,ENG-M-CHW,building,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,19.369,1.706,1604765.6,1613700.0,-0.5567
+ENG-M-CHW:2022-2023,campus,ENG-M-CHW,building,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,17.913,1.743,1606724.7,1615363.3,-0.5377
+ENG-M-CHW:2023-2024,campus,ENG-M-CHW,building,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,19.012,1.595,1632050.2,1639439.6,-0.4528
+ENG-M-CHW:2024-2025,campus,ENG-M-CHW,building,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,18.343,1.975,1451183.7,1472547.5,-1.4722
+LH-M-CHW:2016-2017,campus,LH-M-CHW,building,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,27.170,2.021,1223405.4,1235534.0,-0.9914
+LH-M-CHW:2017-2018,campus,LH-M-CHW,building,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,24.163,1.815,1240028.7,1251268.6,-0.9064
+LH-M-CHW:2018-2019,campus,LH-M-CHW,building,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,26.434,1.653,1214192.2,1225647.6,-0.9435
+LH-M-CHW:2019-2020,campus,LH-M-CHW,building,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,27.078,2.001,1193609.5,1202447.3,-0.7404
+LH-M-CHW:2020-2021,campus,LH-M-CHW,building,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,24.929,1.850,1242625.3,1254043.9,-0.9189
+LH-M-CHW:2021-2022,campus,LH-M-CHW,building,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,26.203,1.861,1242022.8,1244495.6,-0.1991
+LH-M-CHW:2022-2023,campus,LH-M-CHW,building,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,24.131,1.659,1239053.2,1244165.8,-0.4126
+LH-M-CHW:2023-2024,campus,LH-M-CHW,building,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.359,1.758,1260011.5,1259575.6,0.0346
+LH-M-CHW:2024-2025,campus,LH-M-CHW,building,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,25.023,1.760,1137503.4,1153209.6,-1.3808
+LIB-M-CHW:2016-2017,campus,LIB-M-CHW,building,2016,2017,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,62.424,6.402,1229283.0,1240219.1,-0.8896
+LIB-M-CHW:2017-2018,campus,LIB-M-CHW,building,2017,2018,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,63.721,6.008,1235074.5,1256974.9,-1.7732
+LIB-M-CHW:2018-2019,campus,LIB-M-CHW,building,2018,2019,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,62.041,6.423,1224178.9,1234670.2,-0.8570
+LIB-M-CHW:2019-2020,campus,LIB-M-CHW,building,2019,2020,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,62.176,5.286,1200771.9,1216711.0,-1.3274
+LIB-M-CHW:2020-2021,campus,LIB-M-CHW,building,2020,2021,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,61.934,5.943,1259402.3,1270275.2,-0.8633
+LIB-M-CHW:2021-2022,campus,LIB-M-CHW,building,2021,2022,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,61.407,5.892,1254664.8,1254515.4,0.0119
+LIB-M-CHW:2022-2023,campus,LIB-M-CHW,building,2022,2023,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,61.374,6.279,1251385.6,1255002.9,-0.2891
+LIB-M-CHW:2023-2024,campus,LIB-M-CHW,building,2023,2024,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,61.557,5.569,1251613.7,1262476.1,-0.8679
+LIB-M-CHW:2024-2025,campus,LIB-M-CHW,building,2024,2025,"break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",Calendar-aware TOWT + humidity,61.347,5.299,1188358.8,1189612.0,-0.1055
+ADM-AHU-1-M-CHW:2016-2017,campus,ADM-AHU-1-M-CHW,air_unit,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,44.816,1.297,167518.6,170971.8,-2.0614
+ADM-AHU-1-M-CHW:2017-2018,campus,ADM-AHU-1-M-CHW,air_unit,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,41.094,0.686,172819.5,172828.8,-0.0054
+ADM-AHU-1-M-CHW:2018-2019,campus,ADM-AHU-1-M-CHW,air_unit,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,42.934,0.846,167129.7,169733.9,-1.5582
+ADM-AHU-1-M-CHW:2019-2020,campus,ADM-AHU-1-M-CHW,air_unit,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,44.497,1.328,166181.6,167667.7,-0.8943
+ADM-AHU-1-M-CHW:2020-2021,campus,ADM-AHU-1-M-CHW,air_unit,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,41.519,1.040,172110.6,175293.2,-1.8492
+ADM-AHU-1-M-CHW:2021-2022,campus,ADM-AHU-1-M-CHW,air_unit,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,43.001,0.813,173522.1,173117.6,0.2331
+ADM-AHU-1-M-CHW:2022-2023,campus,ADM-AHU-1-M-CHW,air_unit,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,40.298,1.087,171911.3,173570.8,-0.9653
+ADM-AHU-1-M-CHW:2023-2024,campus,ADM-AHU-1-M-CHW,air_unit,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,41.683,1.217,173102.9,173472.9,-0.2137
+ADM-AHU-1-M-CHW:2024-2025,campus,ADM-AHU-1-M-CHW,air_unit,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,42.477,0.742,162306.4,166085.7,-2.3285
+ENG-AHU-1-M-CHW:2016-2017,campus,ENG-AHU-1-M-CHW,air_unit,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,15.147,0.077,1208166.1,1200111.2,0.6667
+ENG-AHU-1-M-CHW:2017-2018,campus,ENG-AHU-1-M-CHW,air_unit,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,13.193,0.173,1209895.1,1210984.6,-0.0901
+ENG-AHU-1-M-CHW:2018-2019,campus,ENG-AHU-1-M-CHW,air_unit,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,14.308,0.064,1198068.8,1193190.7,0.4072
+ENG-AHU-1-M-CHW:2019-2020,campus,ENG-AHU-1-M-CHW,air_unit,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,14.699,0.107,1170352.1,1160166.0,0.8703
+ENG-AHU-1-M-CHW:2020-2021,campus,ENG-AHU-1-M-CHW,air_unit,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,13.829,0.115,1210941.9,1206096.9,0.4001
+ENG-AHU-1-M-CHW:2021-2022,campus,ENG-AHU-1-M-CHW,air_unit,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,14.534,0.140,1207337.0,1202514.5,0.3994
+ENG-AHU-1-M-CHW:2022-2023,campus,ENG-AHU-1-M-CHW,air_unit,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,13.313,0.068,1214889.7,1206474.9,0.6926
+ENG-AHU-1-M-CHW:2023-2024,campus,ENG-AHU-1-M-CHW,air_unit,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,13.947,0.125,1235309.0,1226182.8,0.7388
+ENG-AHU-1-M-CHW:2024-2025,campus,ENG-AHU-1-M-CHW,air_unit,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,13.484,0.168,1082972.8,1086032.2,-0.2825
+ENG-AHU-2-M-CHW:2016-2017,campus,ENG-AHU-2-M-CHW,air_unit,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,32.788,0.782,363531.5,366832.2,-0.9079
+ENG-AHU-2-M-CHW:2017-2018,campus,ENG-AHU-2-M-CHW,air_unit,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,29.242,0.562,369628.3,371630.9,-0.5418
+ENG-AHU-2-M-CHW:2018-2019,campus,ENG-AHU-2-M-CHW,air_unit,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,31.409,0.510,361795.9,364958.0,-0.8740
+ENG-AHU-2-M-CHW:2019-2020,campus,ENG-AHU-2-M-CHW,air_unit,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,32.852,0.864,358737.2,358215.6,0.1454
+ENG-AHU-2-M-CHW:2020-2021,campus,ENG-AHU-2-M-CHW,air_unit,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,29.875,0.738,370778.1,373905.9,-0.8436
+ENG-AHU-2-M-CHW:2021-2022,campus,ENG-AHU-2-M-CHW,air_unit,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,31.268,0.804,370944.1,370359.3,0.1576
+ENG-AHU-2-M-CHW:2022-2023,campus,ENG-AHU-2-M-CHW,air_unit,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,28.945,0.460,370175.7,370484.0,-0.0833
+ENG-AHU-2-M-CHW:2023-2024,campus,ENG-AHU-2-M-CHW,air_unit,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,30.260,0.542,376598.0,374607.9,0.5284
+ENG-AHU-2-M-CHW:2024-2025,campus,ENG-AHU-2-M-CHW,air_unit,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,30.244,0.535,341387.1,345335.7,-1.1566
+LH-AHU-1-M-CHW:2016-2017,campus,LH-AHU-1-M-CHW,air_unit,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,27.866,0.339,629608.4,630339.4,-0.1161
+LH-AHU-1-M-CHW:2017-2018,campus,LH-AHU-1-M-CHW,air_unit,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,24.769,0.351,635611.4,638343.8,-0.4299
+LH-AHU-1-M-CHW:2018-2019,campus,LH-AHU-1-M-CHW,air_unit,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,26.788,0.281,625491.0,627400.2,-0.3052
+LH-AHU-1-M-CHW:2019-2020,campus,LH-AHU-1-M-CHW,air_unit,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,27.582,0.425,616199.5,614055.3,0.3480
+LH-AHU-1-M-CHW:2020-2021,campus,LH-AHU-1-M-CHW,air_unit,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,25.455,0.362,640599.5,640699.1,-0.0155
+LH-AHU-1-M-CHW:2021-2022,campus,LH-AHU-1-M-CHW,air_unit,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,26.747,0.332,637305.7,635169.3,0.3352
+LH-AHU-1-M-CHW:2022-2023,campus,LH-AHU-1-M-CHW,air_unit,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,24.628,0.311,636123.0,635332.6,0.1243
+LH-AHU-1-M-CHW:2023-2024,campus,LH-AHU-1-M-CHW,air_unit,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,25.682,0.353,647785.4,644677.8,0.4797
+LH-AHU-1-M-CHW:2024-2025,campus,LH-AHU-1-M-CHW,air_unit,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,25.278,0.364,581620.9,585666.5,-0.6956
+LH-AHU-2-M-CHW:2016-2017,campus,LH-AHU-2-M-CHW,air_unit,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,28.900,0.488,552812.5,554468.9,-0.2996
+LH-AHU-2-M-CHW:2017-2018,campus,LH-AHU-2-M-CHW,air_unit,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,25.197,0.586,556865.2,561429.1,-0.8196
+LH-AHU-2-M-CHW:2018-2019,campus,LH-AHU-2-M-CHW,air_unit,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,27.866,0.380,548970.0,550342.1,-0.2499
+LH-AHU-2-M-CHW:2019-2020,campus,LH-AHU-2-M-CHW,air_unit,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,28.971,0.569,542663.2,539213.3,0.6357
+LH-AHU-2-M-CHW:2020-2021,campus,LH-AHU-2-M-CHW,air_unit,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,25.862,0.522,560396.7,562716.7,-0.4140
+LH-AHU-2-M-CHW:2021-2022,campus,LH-AHU-2-M-CHW,air_unit,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,27.229,0.909,558322.6,558530.7,-0.0373
+LH-AHU-2-M-CHW:2022-2023,campus,LH-AHU-2-M-CHW,air_unit,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,25.745,0.539,556192.7,558115.1,-0.3456
+LH-AHU-2-M-CHW:2023-2024,campus,LH-AHU-2-M-CHW,air_unit,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,26.829,0.753,568308.9,565226.8,0.5423
+LH-AHU-2-M-CHW:2024-2025,campus,LH-AHU-2-M-CHW,air_unit,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,26.406,0.862,509667.9,516940.6,-1.4270
+LIB-AHU-1-M-CHW:2016-2017,campus,LIB-AHU-1-M-CHW,air_unit,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,76.546,0.455,1011810.0,1013661.9,-0.1830
+LIB-AHU-1-M-CHW:2017-2018,campus,LIB-AHU-1-M-CHW,air_unit,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,76.942,0.879,1011695.8,1029336.1,-1.7436
+LIB-AHU-1-M-CHW:2018-2019,campus,LIB-AHU-1-M-CHW,air_unit,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,75.374,0.333,1013609.8,1011878.6,0.1708
+LIB-AHU-1-M-CHW:2019-2020,campus,LIB-AHU-1-M-CHW,air_unit,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,75.580,0.455,997409.8,997165.8,0.0245
+LIB-AHU-1-M-CHW:2020-2021,campus,LIB-AHU-1-M-CHW,air_unit,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,75.558,0.567,1032520.2,1039544.4,-0.6803
+LIB-AHU-1-M-CHW:2021-2022,campus,LIB-AHU-1-M-CHW,air_unit,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,74.476,0.436,1029705.7,1026241.5,0.3364
+LIB-AHU-1-M-CHW:2022-2023,campus,LIB-AHU-1-M-CHW,air_unit,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,73.967,0.399,1033979.1,1030242.2,0.3614
+LIB-AHU-1-M-CHW:2023-2024,campus,LIB-AHU-1-M-CHW,air_unit,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,74.696,0.315,1036112.3,1037413.5,-0.1256
+LIB-AHU-1-M-CHW:2024-2025,campus,LIB-AHU-1-M-CHW,air_unit,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,74.362,0.623,972306.1,969172.8,0.3223
+LIB-AHU-2-M-CHW:2016-2017,campus,LIB-AHU-2-M-CHW,air_unit,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,73.477,0.490,386170.1,387070.9,-0.2333
+LIB-AHU-2-M-CHW:2017-2018,campus,LIB-AHU-2-M-CHW,air_unit,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,73.819,0.804,386794.9,392996.5,-1.6033
+LIB-AHU-2-M-CHW:2018-2019,campus,LIB-AHU-2-M-CHW,air_unit,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,71.962,0.317,386529.6,385757.9,0.1996
+LIB-AHU-2-M-CHW:2019-2020,campus,LIB-AHU-2-M-CHW,air_unit,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,72.557,0.459,380066.0,380130.2,-0.0169
+LIB-AHU-2-M-CHW:2020-2021,campus,LIB-AHU-2-M-CHW,air_unit,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,72.245,0.640,393166.4,396309.6,-0.7994
+LIB-AHU-2-M-CHW:2021-2022,campus,LIB-AHU-2-M-CHW,air_unit,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,71.283,0.645,392035.8,391919.1,0.0298
+LIB-AHU-2-M-CHW:2022-2023,campus,LIB-AHU-2-M-CHW,air_unit,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,70.595,0.486,393376.3,393416.0,-0.0101
+LIB-AHU-2-M-CHW:2023-2024,campus,LIB-AHU-2-M-CHW,air_unit,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,71.748,0.548,395477.2,396303.1,-0.2088
+LIB-AHU-2-M-CHW:2024-2025,campus,LIB-AHU-2-M-CHW,air_unit,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,71.366,0.611,370219.0,369074.7,0.3091
+ADM-M-CHW:2016-2017,campus,ADM-M-CHW,building,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,38.449,0.652,403902.3,406241.3,-0.5791
+ADM-M-CHW:2017-2018,campus,ADM-M-CHW,building,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,35.194,0.587,410879.2,410435.5,0.1080
+ADM-M-CHW:2018-2019,campus,ADM-M-CHW,building,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,36.823,0.625,399338.4,403947.2,-1.1541
+ADM-M-CHW:2019-2020,campus,ADM-M-CHW,building,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,38.607,0.770,394195.0,399427.0,-1.3273
+ADM-M-CHW:2020-2021,campus,ADM-M-CHW,building,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,35.541,0.795,410402.5,415625.7,-1.2727
+ADM-M-CHW:2021-2022,campus,ADM-M-CHW,building,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,36.838,0.443,411532.4,410915.7,0.1499
+ADM-M-CHW:2022-2023,campus,ADM-M-CHW,building,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,34.847,0.555,410048.2,411922.6,-0.4571
+ADM-M-CHW:2023-2024,campus,ADM-M-CHW,building,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,36.030,0.794,412343.3,411723.0,0.1504
+ADM-M-CHW:2024-2025,campus,ADM-M-CHW,building,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,36.414,0.508,388406.8,396354.3,-2.0462
+ENG-M-CHW:2016-2017,campus,ENG-M-CHW,building,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,20.365,1.928,1664319.9,1682723.5,-1.1058
+ENG-M-CHW:2017-2018,campus,ENG-M-CHW,building,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,17.769,1.905,1665807.2,1699064.8,-1.9965
+ENG-M-CHW:2018-2019,campus,ENG-M-CHW,building,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,19.198,1.548,1651249.8,1673641.9,-1.3561
+ENG-M-CHW:2019-2020,campus,ENG-M-CHW,building,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,19.982,2.043,1616766.5,1633228.2,-1.0182
+ENG-M-CHW:2020-2021,campus,ENG-M-CHW,building,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,18.403,1.732,1679542.1,1697189.1,-1.0507
+ENG-M-CHW:2021-2022,campus,ENG-M-CHW,building,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,19.369,1.706,1670477.8,1689345.4,-1.1295
+ENG-M-CHW:2022-2023,campus,ENG-M-CHW,building,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,17.913,1.743,1671864.4,1693631.4,-1.3020
+ENG-M-CHW:2023-2024,campus,ENG-M-CHW,building,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,19.012,1.595,1705218.3,1717398.5,-0.7143
+ENG-M-CHW:2024-2025,campus,ENG-M-CHW,building,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,18.343,1.975,1507075.6,1545818.7,-2.5707
+LH-M-CHW:2016-2017,campus,LH-M-CHW,building,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,27.170,2.021,1261664.4,1281919.4,-1.6054
+LH-M-CHW:2017-2018,campus,LH-M-CHW,building,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,24.163,1.815,1273911.3,1297213.4,-1.8292
+LH-M-CHW:2018-2019,campus,LH-M-CHW,building,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,26.434,1.653,1252348.1,1274708.6,-1.7855
+LH-M-CHW:2019-2020,campus,LH-M-CHW,building,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,27.078,2.001,1235084.1,1249933.6,-1.2023
+LH-M-CHW:2020-2021,campus,LH-M-CHW,building,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,24.929,1.850,1280541.5,1301215.8,-1.6145
+LH-M-CHW:2021-2022,campus,LH-M-CHW,building,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,26.203,1.861,1277277.6,1291145.9,-1.0858
+LH-M-CHW:2022-2023,campus,LH-M-CHW,building,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,24.131,1.659,1274804.1,1290982.4,-1.2691
+LH-M-CHW:2023-2024,campus,LH-M-CHW,building,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,25.359,1.758,1297939.9,1307408.0,-0.7295
+LH-M-CHW:2024-2025,campus,LH-M-CHW,building,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,25.023,1.760,1171455.1,1199097.5,-2.3597
+LIB-M-CHW:2016-2017,campus,LIB-M-CHW,building,2016,2017,"every hour, every day",Calendar-aware TOWT + humidity,62.424,6.402,1622606.5,1713088.0,-5.5763
+LIB-M-CHW:2017-2018,campus,LIB-M-CHW,building,2017,2018,"every hour, every day",Calendar-aware TOWT + humidity,63.721,6.008,1628756.7,1734872.7,-6.5152
+LIB-M-CHW:2018-2019,campus,LIB-M-CHW,building,2018,2019,"every hour, every day",Calendar-aware TOWT + humidity,62.041,6.423,1608405.9,1709958.1,-6.3138
+LIB-M-CHW:2019-2020,campus,LIB-M-CHW,building,2019,2020,"every hour, every day",Calendar-aware TOWT + humidity,62.176,5.286,1592765.8,1689591.6,-6.0791
+LIB-M-CHW:2020-2021,campus,LIB-M-CHW,building,2020,2021,"every hour, every day",Calendar-aware TOWT + humidity,61.934,5.943,1657387.4,1748522.2,-5.4987
+LIB-M-CHW:2021-2022,campus,LIB-M-CHW,building,2021,2022,"every hour, every day",Calendar-aware TOWT + humidity,61.407,5.892,1636086.7,1730640.4,-5.7793
+LIB-M-CHW:2022-2023,campus,LIB-M-CHW,building,2022,2023,"every hour, every day",Calendar-aware TOWT + humidity,61.374,6.279,1639058.0,1736167.9,-5.9247
+LIB-M-CHW:2023-2024,campus,LIB-M-CHW,building,2023,2024,"every hour, every day",Calendar-aware TOWT + humidity,61.557,5.569,1657727.6,1746195.6,-5.3367
+LIB-M-CHW:2024-2025,campus,LIB-M-CHW,building,2024,2025,"every hour, every day",Calendar-aware TOWT + humidity,61.347,5.299,1561405.2,1650517.2,-5.7072
+HTL-AHU-BALL-M-CHW:2016-2017,hotel,HTL-AHU-BALL-M-CHW,air_unit,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,373.382,7.187,177384.4,187488.4,-5.6961
+HTL-AHU-BALL-M-CHW:2017-2018,hotel,HTL-AHU-BALL-M-CHW,air_unit,2017,2018,"every hour, every day",Time-of-week TOWT,376.159,9.725,172774.1,194855.5,-12.7805
+HTL-AHU-BALL-M-CHW:2018-2019,hotel,HTL-AHU-BALL-M-CHW,air_unit,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,364.093,1.231,191265.5,187756.1,1.8348
+HTL-AHU-BALL-M-CHW:2019-2020,hotel,HTL-AHU-BALL-M-CHW,air_unit,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,370.310,13.240,160762.5,185784.6,-15.5647
+HTL-AHU-BALL-M-CHW:2020-2021,hotel,HTL-AHU-BALL-M-CHW,air_unit,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,372.098,5.021,181165.0,200025.4,-10.4106
+HTL-AHU-BALL-M-CHW:2021-2022,hotel,HTL-AHU-BALL-M-CHW,air_unit,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,361.251,9.873,178308.0,192738.8,-8.0932
+HTL-AHU-BALL-M-CHW:2022-2023,hotel,HTL-AHU-BALL-M-CHW,air_unit,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,363.735,6.096,180934.3,193767.3,-7.0926
+HTL-AHU-BALL-M-CHW:2023-2024,hotel,HTL-AHU-BALL-M-CHW,air_unit,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,364.391,1.466,190996.2,191402.4,-0.2127
+HTL-AHU-BALL-M-CHW:2024-2025,hotel,HTL-AHU-BALL-M-CHW,air_unit,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,365.666,6.253,183016.7,183657.2,-0.3500
+HTL-AHU-LOBBY-M-CHW:2016-2017,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,3.940,0.006,392068.9,391288.1,0.1991
+HTL-AHU-LOBBY-M-CHW:2017-2018,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,3.718,0.006,392563.9,391831.3,0.1866
+HTL-AHU-LOBBY-M-CHW:2018-2019,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,3.772,0.008,386107.7,386042.5,0.0169
+HTL-AHU-LOBBY-M-CHW:2019-2020,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,4.116,0.005,384241.0,384820.6,-0.1508
+HTL-AHU-LOBBY-M-CHW:2020-2021,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,4.046,0.006,394836.1,395686.9,-0.2155
+HTL-AHU-LOBBY-M-CHW:2021-2022,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,3.449,0.003,390480.9,390452.8,0.0072
+HTL-AHU-LOBBY-M-CHW:2022-2023,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,3.978,0.004,396544.8,395058.3,0.3749
+HTL-AHU-LOBBY-M-CHW:2023-2024,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,4.056,0.004,394167.6,394786.8,-0.1571
+HTL-AHU-LOBBY-M-CHW:2024-2025,hotel,HTL-AHU-LOBBY-M-CHW,air_unit,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,3.857,0.003,369263.5,369768.6,-0.1368
+HTL-AHU-MEET-M-CHW:2016-2017,hotel,HTL-AHU-MEET-M-CHW,air_unit,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,25.172,0.618,116162.7,116733.9,-0.4918
+HTL-AHU-MEET-M-CHW:2017-2018,hotel,HTL-AHU-MEET-M-CHW,air_unit,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,24.560,0.777,117133.1,117507.5,-0.3197
+HTL-AHU-MEET-M-CHW:2018-2019,hotel,HTL-AHU-MEET-M-CHW,air_unit,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,22.836,0.326,115398.7,115685.1,-0.2481
+HTL-AHU-MEET-M-CHW:2019-2020,hotel,HTL-AHU-MEET-M-CHW,air_unit,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,25.829,0.488,113570.4,114232.0,-0.5826
+HTL-AHU-MEET-M-CHW:2020-2021,hotel,HTL-AHU-MEET-M-CHW,air_unit,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,25.565,0.803,118715.5,118744.5,-0.0244
+HTL-AHU-MEET-M-CHW:2021-2022,hotel,HTL-AHU-MEET-M-CHW,air_unit,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,24.337,0.273,116336.7,117264.9,-0.7979
+HTL-AHU-MEET-M-CHW:2022-2023,hotel,HTL-AHU-MEET-M-CHW,air_unit,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,21.764,0.536,117253.2,117658.6,-0.3458
+HTL-AHU-MEET-M-CHW:2023-2024,hotel,HTL-AHU-MEET-M-CHW,air_unit,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,23.895,0.458,118080.0,118346.8,-0.2259
+HTL-AHU-MEET-M-CHW:2024-2025,hotel,HTL-AHU-MEET-M-CHW,air_unit,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,25.066,0.378,110590.4,111728.6,-1.0292
+HTL-AHU-POOL-M-CHW:2016-2017,hotel,HTL-AHU-POOL-M-CHW,air_unit,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,3.343,0.017,407626.0,406652.6,0.2388
+HTL-AHU-POOL-M-CHW:2017-2018,hotel,HTL-AHU-POOL-M-CHW,air_unit,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,3.001,0.018,401003.2,400870.3,0.0331
+HTL-AHU-POOL-M-CHW:2018-2019,hotel,HTL-AHU-POOL-M-CHW,air_unit,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,3.251,0.012,395123.8,394584.8,0.1364
+HTL-AHU-POOL-M-CHW:2019-2020,hotel,HTL-AHU-POOL-M-CHW,air_unit,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,3.349,0.020,391393.8,392172.9,-0.1991
+HTL-AHU-POOL-M-CHW:2020-2021,hotel,HTL-AHU-POOL-M-CHW,air_unit,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,3.275,0.019,402612.0,403386.2,-0.1923
+HTL-AHU-POOL-M-CHW:2021-2022,hotel,HTL-AHU-POOL-M-CHW,air_unit,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,2.974,0.016,399896.1,399673.4,0.0557
+HTL-AHU-POOL-M-CHW:2022-2023,hotel,HTL-AHU-POOL-M-CHW,air_unit,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,3.289,0.021,403899.4,402829.8,0.2648
+HTL-AHU-POOL-M-CHW:2023-2024,hotel,HTL-AHU-POOL-M-CHW,air_unit,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,3.455,0.020,406366.7,407111.8,-0.1834
+HTL-AHU-POOL-M-CHW:2024-2025,hotel,HTL-AHU-POOL-M-CHW,air_unit,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,3.164,0.018,358785.2,359253.5,-0.1305
+HTL-AHU-REST-M-CHW:2016-2017,hotel,HTL-AHU-REST-M-CHW,air_unit,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,5.146,0.080,653400.6,653097.7,0.0464
+HTL-AHU-REST-M-CHW:2017-2018,hotel,HTL-AHU-REST-M-CHW,air_unit,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,4.939,0.068,653890.0,653671.3,0.0334
+HTL-AHU-REST-M-CHW:2018-2019,hotel,HTL-AHU-REST-M-CHW,air_unit,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,4.781,0.061,643874.3,643466.9,0.0633
+HTL-AHU-REST-M-CHW:2019-2020,hotel,HTL-AHU-REST-M-CHW,air_unit,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,5.070,0.064,638588.9,639227.2,-0.0999
+HTL-AHU-REST-M-CHW:2020-2021,hotel,HTL-AHU-REST-M-CHW,air_unit,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,5.072,0.084,659944.2,660381.9,-0.0663
+HTL-AHU-REST-M-CHW:2021-2022,hotel,HTL-AHU-REST-M-CHW,air_unit,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,4.845,0.048,649255.1,649790.1,-0.0824
+HTL-AHU-REST-M-CHW:2022-2023,hotel,HTL-AHU-REST-M-CHW,air_unit,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,4.929,0.065,663411.3,661534.1,0.2830
+HTL-AHU-REST-M-CHW:2023-2024,hotel,HTL-AHU-REST-M-CHW,air_unit,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,5.035,0.053,661300.1,662483.6,-0.1790
+HTL-AHU-REST-M-CHW:2024-2025,hotel,HTL-AHU-REST-M-CHW,air_unit,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,4.916,0.063,607389.3,608518.9,-0.1860
+HTL-MAU-CORR-M-CHW:2016-2017,hotel,HTL-MAU-CORR-M-CHW,air_unit,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,13.343,0.275,1262718.5,1273668.5,-0.8672
+HTL-MAU-CORR-M-CHW:2017-2018,hotel,HTL-MAU-CORR-M-CHW,air_unit,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,12.817,0.305,1263107.4,1281297.0,-1.4401
+HTL-MAU-CORR-M-CHW:2018-2019,hotel,HTL-MAU-CORR-M-CHW,air_unit,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,13.226,0.284,1266539.3,1269527.2,-0.2359
+HTL-MAU-CORR-M-CHW:2019-2020,hotel,HTL-MAU-CORR-M-CHW,air_unit,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,13.439,0.321,1258628.2,1250828.2,0.6197
+HTL-MAU-CORR-M-CHW:2020-2021,hotel,HTL-MAU-CORR-M-CHW,air_unit,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,12.989,0.268,1271829.9,1282198.5,-0.8153
+HTL-MAU-CORR-M-CHW:2021-2022,hotel,HTL-MAU-CORR-M-CHW,air_unit,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,12.660,0.249,1267176.1,1272369.8,-0.4099
+HTL-MAU-CORR-M-CHW:2022-2023,hotel,HTL-MAU-CORR-M-CHW,air_unit,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,13.656,0.292,1291782.6,1295364.5,-0.2773
+HTL-MAU-CORR-M-CHW:2023-2024,hotel,HTL-MAU-CORR-M-CHW,air_unit,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,13.472,0.206,1289297.3,1298489.0,-0.7129
+HTL-MAU-CORR-M-CHW:2024-2025,hotel,HTL-MAU-CORR-M-CHW,air_unit,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,13.402,0.304,1174113.7,1171693.4,0.2061
+HTL-MAU-KITCHEN-M-CHW:2016-2017,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,27.488,2.209,348341.0,357874.3,-2.7368
+HTL-MAU-KITCHEN-M-CHW:2017-2018,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,22.721,2.108,343473.5,349302.8,-1.6972
+HTL-MAU-KITCHEN-M-CHW:2018-2019,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,25.878,1.752,338253.6,345071.4,-2.0156
+HTL-MAU-KITCHEN-M-CHW:2019-2020,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,25.350,2.200,333324.1,334688.8,-0.4094
+HTL-MAU-KITCHEN-M-CHW:2020-2021,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,25.937,2.118,339194.2,358279.0,-5.6265
+HTL-MAU-KITCHEN-M-CHW:2021-2022,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,24.738,1.696,347657.9,362616.1,-4.3026
+HTL-MAU-KITCHEN-M-CHW:2022-2023,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,25.218,1.597,360020.5,350263.6,2.7101
+HTL-MAU-KITCHEN-M-CHW:2023-2024,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,24.585,1.948,349336.0,350591.1,-0.3593
+HTL-MAU-KITCHEN-M-CHW:2024-2025,hotel,HTL-MAU-KITCHEN-M-CHW,air_unit,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,23.744,2.397,296594.1,320782.1,-8.1553
+HTL-M-CHW:2016-2017,hotel,HTL-M-CHW,building,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,11.687,0.172,10488267.7,10532190.6,-0.4188
+HTL-M-CHW:2017-2018,hotel,HTL-M-CHW,building,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,11.254,0.248,10580977.9,10556085.5,0.2353
+HTL-M-CHW:2018-2019,hotel,HTL-M-CHW,building,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,11.186,0.226,10396049.8,10428639.4,-0.3135
+HTL-M-CHW:2019-2020,hotel,HTL-M-CHW,building,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,11.305,0.125,10378614.3,10368843.2,0.0941
+HTL-M-CHW:2020-2021,hotel,HTL-M-CHW,building,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,11.159,0.180,10594876.7,10646518.9,-0.4874
+HTL-M-CHW:2021-2022,hotel,HTL-M-CHW,building,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,10.895,0.055,10525822.1,10541852.9,-0.1523
+HTL-M-CHW:2022-2023,hotel,HTL-M-CHW,building,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,10.928,0.109,10642384.8,10582591.6,0.5618
+HTL-M-CHW:2023-2024,hotel,HTL-M-CHW,building,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,10.712,0.000,10557052.8,10582189.0,-0.2381
+HTL-M-CHW:2024-2025,hotel,HTL-M-CHW,building,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,10.926,0.062,10106934.4,10129187.7,-0.2202
+HTL-RISER-E-M-CHW:2016-2017,hotel,HTL-RISER-E-M-CHW,riser,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,16.745,0.863,1751466.9,1757220.3,-0.3285
+HTL-RISER-E-M-CHW:2017-2018,hotel,HTL-RISER-E-M-CHW,riser,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,15.331,0.876,1757970.1,1765003.9,-0.4001
+HTL-RISER-E-M-CHW:2018-2019,hotel,HTL-RISER-E-M-CHW,riser,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,15.983,0.611,1715214.7,1729825.9,-0.8519
+HTL-RISER-E-M-CHW:2019-2020,hotel,HTL-RISER-E-M-CHW,riser,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,16.414,0.636,1713487.6,1719150.4,-0.3305
+HTL-RISER-E-M-CHW:2020-2021,hotel,HTL-RISER-E-M-CHW,riser,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,16.105,0.796,1765547.9,1791909.0,-1.4931
+HTL-RISER-E-M-CHW:2021-2022,hotel,HTL-RISER-E-M-CHW,riser,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,15.565,0.798,1748096.0,1760482.6,-0.7086
+HTL-RISER-E-M-CHW:2022-2023,hotel,HTL-RISER-E-M-CHW,riser,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,15.533,0.670,1759567.3,1765723.1,-0.3498
+HTL-RISER-E-M-CHW:2023-2024,hotel,HTL-RISER-E-M-CHW,riser,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,16.146,0.651,1754074.2,1762913.5,-0.5039
+HTL-RISER-E-M-CHW:2024-2025,hotel,HTL-RISER-E-M-CHW,riser,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,15.921,0.763,1664864.4,1688497.1,-1.4195
+HTL-RISER-W-M-CHW:2016-2017,hotel,HTL-RISER-W-M-CHW,riser,2016,2017,"every hour, every day",Time-of-week TOWT + humidity,16.709,0.805,1852158.9,1856299.0,-0.2235
+HTL-RISER-W-M-CHW:2017-2018,hotel,HTL-RISER-W-M-CHW,riser,2017,2018,"every hour, every day",Time-of-week TOWT + humidity,15.463,0.857,1858534.0,1864084.1,-0.2986
+HTL-RISER-W-M-CHW:2018-2019,hotel,HTL-RISER-W-M-CHW,riser,2018,2019,"every hour, every day",Time-of-week TOWT + humidity,16.322,0.644,1811340.4,1826049.3,-0.8120
+HTL-RISER-W-M-CHW:2019-2020,hotel,HTL-RISER-W-M-CHW,riser,2019,2020,"every hour, every day",Time-of-week TOWT + humidity,16.315,0.586,1810239.9,1818142.8,-0.4366
+HTL-RISER-W-M-CHW:2020-2021,hotel,HTL-RISER-W-M-CHW,riser,2020,2021,"every hour, every day",Time-of-week TOWT + humidity,16.216,0.726,1867480.1,1893609.8,-1.3992
+HTL-RISER-W-M-CHW:2021-2022,hotel,HTL-RISER-W-M-CHW,riser,2021,2022,"every hour, every day",Time-of-week TOWT + humidity,15.389,0.744,1848576.7,1860787.0,-0.6605
+HTL-RISER-W-M-CHW:2022-2023,hotel,HTL-RISER-W-M-CHW,riser,2022,2023,"every hour, every day",Time-of-week TOWT + humidity,15.616,0.617,1860321.6,1863121.3,-0.1505
+HTL-RISER-W-M-CHW:2023-2024,hotel,HTL-RISER-W-M-CHW,riser,2023,2024,"every hour, every day",Time-of-week TOWT + humidity,16.150,0.575,1852186.7,1860494.3,-0.4485
+HTL-RISER-W-M-CHW:2024-2025,hotel,HTL-RISER-W-M-CHW,riser,2024,2025,"every hour, every day",Time-of-week TOWT + humidity,15.928,0.689,1763541.5,1786579.9,-1.3064

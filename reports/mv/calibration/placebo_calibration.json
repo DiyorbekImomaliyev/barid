@@ -1,0 +1,567 @@
+{
+ "title": "Savings interval calibrated on the twins' no-fix placebo units (simulated)",
+ "reproduce": "uv run barid twin placebo && uv run barid mv placebo",
+ "data": {
+  "simulated": true,
+  "source": "the twins' weather-swap placebo runs: their 2025 calendar under ERA5 weather years 2016-2025, no fix, true saving zero",
+  "placebo_report": "reports/twin/placebo.json",
+  "placebo_digest": "7fa7e41f592233776c9d6d5ffebe794ec55f3f7b747a6504c37e1bb0d594a7c0"
+ },
+ "estimator": "each unit fitted on its first weather year by the subject's own candidates (lowest baseline CV(RMSE)) and scored on the next; the saving is summed over the window only",
+ "method": "split conformal on the signed cumulative error of no-fix units of the subject's twin and meter role, scored over the subject's window; the interval of a saving s over a predicted baseline P is [s - q_hi P, s - q_lo P]",
+ "validation": "leave one weather pair out: calibrate on the other pairs' units of the same twin and role, count the held-out pair's units whose interval holds their zero saving",
+ "level_pct": 90.0,
+ "target": {
+  "coverage_pct": 90,
+  "tolerance_pct": 5
+ },
+ "units": 189,
+ "windows": [
+  {
+   "key": "every hour, every day",
+   "by_group": {
+    "campus air_unit": {
+     "units": 63,
+     "covered": 59,
+     "coverage_pct": 93.65,
+     "binomial_95_pct": [
+      84.53,
+      98.24
+     ],
+     "within_target": true,
+     "validated": true,
+     "by_pair": {
+      "2016-2017": {
+       "units": 7,
+       "covered": 6
+      },
+      "2017-2018": {
+       "units": 7,
+       "covered": 7
+      },
+      "2018-2019": {
+       "units": 7,
+       "covered": 7
+      },
+      "2019-2020": {
+       "units": 7,
+       "covered": 6
+      },
+      "2020-2021": {
+       "units": 7,
+       "covered": 7
+      },
+      "2021-2022": {
+       "units": 7,
+       "covered": 7
+      },
+      "2022-2023": {
+       "units": 7,
+       "covered": 7
+      },
+      "2023-2024": {
+       "units": 7,
+       "covered": 6
+      },
+      "2024-2025": {
+       "units": 7,
+       "covered": 6
+      }
+     },
+     "subject_interval": {
+      "q_lo_pct": -1.849,
+      "q_hi_pct": 0.693,
+      "calibration_units": 63
+     },
+     "meets_g14_baseline": 30
+    },
+    "campus building": {
+     "units": 36,
+     "covered": 34,
+     "coverage_pct": 94.44,
+     "binomial_95_pct": [
+      81.34,
+      99.32
+     ],
+     "within_target": true,
+     "validated": true,
+     "by_pair": {
+      "2016-2017": {
+       "units": 4,
+       "covered": 4
+      },
+      "2017-2018": {
+       "units": 4,
+       "covered": 3
+      },
+      "2018-2019": {
+       "units": 4,
+       "covered": 4
+      },
+      "2019-2020": {
+       "units": 4,
+       "covered": 4
+      },
+      "2020-2021": {
+       "units": 4,
+       "covered": 4
+      },
+      "2021-2022": {
+       "units": 4,
+       "covered": 4
+      },
+      "2022-2023": {
+       "units": 4,
+       "covered": 4
+      },
+      "2023-2024": {
+       "units": 4,
+       "covered": 3
+      },
+      "2024-2025": {
+       "units": 4,
+       "covered": 4
+      }
+     },
+     "subject_interval": {
+      "q_lo_pct": -6.515,
+      "q_hi_pct": 0.15,
+      "calibration_units": 36
+     },
+     "meets_g14_baseline": 18
+    },
+    "hotel air_unit": {
+     "units": 63,
+     "covered": 59,
+     "coverage_pct": 93.65,
+     "binomial_95_pct": [
+      84.53,
+      98.24
+     ],
+     "within_target": true,
+     "validated": true,
+     "by_pair": {
+      "2016-2017": {
+       "units": 7,
+       "covered": 7
+      },
+      "2017-2018": {
+       "units": 7,
+       "covered": 6
+      },
+      "2018-2019": {
+       "units": 7,
+       "covered": 6
+      },
+      "2019-2020": {
+       "units": 7,
+       "covered": 6
+      },
+      "2020-2021": {
+       "units": 7,
+       "covered": 7
+      },
+      "2021-2022": {
+       "units": 7,
+       "covered": 7
+      },
+      "2022-2023": {
+       "units": 7,
+       "covered": 6
+      },
+      "2023-2024": {
+       "units": 7,
+       "covered": 7
+      },
+      "2024-2025": {
+       "units": 7,
+       "covered": 7
+      }
+     },
+     "subject_interval": {
+      "q_lo_pct": -10.411,
+      "q_hi_pct": 0.62,
+      "calibration_units": 63
+     },
+     "meets_g14_baseline": 54
+    },
+    "hotel building": {
+     "units": 9,
+     "validated": false,
+     "note": "too few units to calibrate alone"
+    },
+    "hotel riser": {
+     "units": 18,
+     "validated": false,
+     "note": "too few units to calibrate alone"
+    }
+   },
+   "by_role": {
+    "air_unit": {
+     "units": 126,
+     "covered": 118,
+     "coverage_pct": 93.65,
+     "binomial_95_pct": [
+      87.87,
+      97.22
+     ],
+     "within_target": true
+    },
+    "building": {
+     "units": 36,
+     "covered": 34,
+     "coverage_pct": 94.44,
+     "binomial_95_pct": [
+      81.34,
+      99.32
+     ],
+     "within_target": true
+    }
+   },
+   "pooled": {
+    "units": 162,
+    "covered": 152,
+    "coverage_pct": 93.83,
+    "binomial_95_pct": [
+     88.94,
+     97.0
+    ],
+    "within_target": true
+   },
+   "plans": []
+  },
+  {
+   "key": "break 07:00-15:00, days 01-04..10-31",
+   "by_group": {
+    "campus air_unit": {
+     "units": 63,
+     "covered": 57,
+     "coverage_pct": 90.48,
+     "binomial_95_pct": [
+      80.41,
+      96.42
+     ],
+     "within_target": true,
+     "validated": true,
+     "by_pair": {
+      "2016-2017": {
+       "units": 7,
+       "covered": 7
+      },
+      "2017-2018": {
+       "units": 7,
+       "covered": 7
+      },
+      "2018-2019": {
+       "units": 7,
+       "covered": 7
+      },
+      "2019-2020": {
+       "units": 7,
+       "covered": 5
+      },
+      "2020-2021": {
+       "units": 7,
+       "covered": 7
+      },
+      "2021-2022": {
+       "units": 7,
+       "covered": 5
+      },
+      "2022-2023": {
+       "units": 7,
+       "covered": 6
+      },
+      "2023-2024": {
+       "units": 7,
+       "covered": 7
+      },
+      "2024-2025": {
+       "units": 7,
+       "covered": 6
+      }
+     },
+     "subject_interval": {
+      "q_lo_pct": -2.627,
+      "q_hi_pct": 3.223,
+      "calibration_units": 63
+     },
+     "meets_g14_baseline": 30
+    },
+    "campus building": {
+     "units": 36,
+     "covered": 33,
+     "coverage_pct": 91.67,
+     "binomial_95_pct": [
+      77.53,
+      98.25
+     ],
+     "within_target": true,
+     "validated": true,
+     "by_pair": {
+      "2016-2017": {
+       "units": 4,
+       "covered": 4
+      },
+      "2017-2018": {
+       "units": 4,
+       "covered": 4
+      },
+      "2018-2019": {
+       "units": 4,
+       "covered": 4
+      },
+      "2019-2020": {
+       "units": 4,
+       "covered": 4
+      },
+      "2020-2021": {
+       "units": 4,
+       "covered": 4
+      },
+      "2021-2022": {
+       "units": 4,
+       "covered": 2
+      },
+      "2022-2023": {
+       "units": 4,
+       "covered": 3
+      },
+      "2023-2024": {
+       "units": 4,
+       "covered": 4
+      },
+      "2024-2025": {
+       "units": 4,
+       "covered": 4
+      }
+     },
+     "subject_interval": {
+      "q_lo_pct": -3.372,
+      "q_hi_pct": 3.102,
+      "calibration_units": 36
+     },
+     "meets_g14_baseline": 18
+    }
+   },
+   "by_role": {
+    "air_unit": {
+     "units": 63,
+     "covered": 57,
+     "coverage_pct": 90.48,
+     "binomial_95_pct": [
+      80.41,
+      96.42
+     ],
+     "within_target": true
+    },
+    "building": {
+     "units": 36,
+     "covered": 33,
+     "coverage_pct": 91.67,
+     "binomial_95_pct": [
+      77.53,
+      98.25
+     ],
+     "within_target": true
+    }
+   },
+   "pooled": {
+    "units": 99,
+    "covered": 90,
+    "coverage_pct": 90.91,
+    "binomial_95_pct": [
+     83.44,
+     95.76
+    ],
+    "within_target": true
+   },
+   "plans": [
+    "I2"
+   ]
+  },
+  {
+   "key": "break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",
+   "by_group": {
+    "campus air_unit": {
+     "units": 63,
+     "covered": 58,
+     "coverage_pct": 92.06,
+     "binomial_95_pct": [
+      82.44,
+      97.37
+     ],
+     "within_target": true,
+     "validated": true,
+     "by_pair": {
+      "2016-2017": {
+       "units": 7,
+       "covered": 6
+      },
+      "2017-2018": {
+       "units": 7,
+       "covered": 7
+      },
+      "2018-2019": {
+       "units": 7,
+       "covered": 7
+      },
+      "2019-2020": {
+       "units": 7,
+       "covered": 7
+      },
+      "2020-2021": {
+       "units": 7,
+       "covered": 7
+      },
+      "2021-2022": {
+       "units": 7,
+       "covered": 5
+      },
+      "2022-2023": {
+       "units": 7,
+       "covered": 6
+      },
+      "2023-2024": {
+       "units": 7,
+       "covered": 7
+      },
+      "2024-2025": {
+       "units": 7,
+       "covered": 6
+      }
+     },
+     "subject_interval": {
+      "q_lo_pct": -1.916,
+      "q_hi_pct": 0.4,
+      "calibration_units": 63
+     },
+     "meets_g14_baseline": 30
+    },
+    "campus building": {
+     "units": 36,
+     "covered": 34,
+     "coverage_pct": 94.44,
+     "binomial_95_pct": [
+      81.34,
+      99.32
+     ],
+     "within_target": true,
+     "validated": true,
+     "by_pair": {
+      "2016-2017": {
+       "units": 4,
+       "covered": 4
+      },
+      "2017-2018": {
+       "units": 4,
+       "covered": 4
+      },
+      "2018-2019": {
+       "units": 4,
+       "covered": 4
+      },
+      "2019-2020": {
+       "units": 4,
+       "covered": 4
+      },
+      "2020-2021": {
+       "units": 4,
+       "covered": 4
+      },
+      "2021-2022": {
+       "units": 4,
+       "covered": 4
+      },
+      "2022-2023": {
+       "units": 4,
+       "covered": 4
+      },
+      "2023-2024": {
+       "units": 4,
+       "covered": 3
+      },
+      "2024-2025": {
+       "units": 4,
+       "covered": 3
+      }
+     },
+     "subject_interval": {
+      "q_lo_pct": -2.078,
+      "q_hi_pct": 0.524,
+      "calibration_units": 36
+     },
+     "meets_g14_baseline": 18
+    }
+   },
+   "by_role": {
+    "air_unit": {
+     "units": 63,
+     "covered": 58,
+     "coverage_pct": 92.06,
+     "binomial_95_pct": [
+      82.44,
+      97.37
+     ],
+     "within_target": true
+    },
+    "building": {
+     "units": 36,
+     "covered": 34,
+     "coverage_pct": 94.44,
+     "binomial_95_pct": [
+      81.34,
+      99.32
+     ],
+     "within_target": true
+    }
+   },
+   "pooled": {
+    "units": 99,
+    "covered": 92,
+    "coverage_pct": 92.93,
+    "binomial_95_pct": [
+     85.97,
+     97.11
+    ],
+    "within_target": true
+   },
+   "plans": [
+    "I1"
+   ]
+  }
+ ],
+ "real_meters": {
+  "source": "reports/mv/calibration/bdg2_calibration.json",
+  "method": "leave one site out",
+  "units": 213,
+  "covered": 175,
+  "coverage_pct": 82.16,
+  "binomial_95_pct": [
+   76.35,
+   87.05
+  ],
+  "within_target": false,
+  "g14_baseline_only": {
+   "units": 93,
+   "covered": 85,
+   "coverage_pct": 91.4,
+   "binomial_95_pct": [
+    83.75,
+    96.21
+   ],
+   "within_target": true
+  }
+ },
+ "hotel": {
+  "dated_fix": null,
+  "finding": "The hotel twin has no dated fix to measure. Its scenarios are planted faults, each with a start and an end (H1 (2026-09-06 to 2026-09-24); H2 (2026-08-09 to 2026-10-31); H3 (2026-05-03 to 2026-06-30); H4 (2026-01-18 to 2026-04-16); H5 (2025-10-12 to 2026-02-26); H6 (2026-06-14 to 2026-09-15); H7 (2026-09-01 to 2026-10-31); H8 (2026-08-15 to 2026-10-31)), and none is a work order. No fix is invented here.",
+  "needs": [
+   "a work order: an Intervention with its start date, the entities it is APPLIED_TO and its baseline and reporting periods, so a plan can be derived and frozen at approval;",
+   "a baseline before that date long enough to cover the year's occupancy range (twelve months), and a reporting period after it with the same, unfaulted operation;",
+   "room-nights per day as a model feature: the graph holds them as RoomStay arrive and depart dates, but the placebo runs keep one year's bookings under every weather year, so an interval calibrated on them would not cover a change in occupancy; placebo runs with resampled bookings would;",
+   "the same run with the fix withheld, kept per meter, as the simulated truth;",
+   "at least 19 placebo units per meter role that can be validated alone (it has 63 air unit, 9 building, 18 riser units over the weather pairs; the riser and building roles fall short), or more weather pairs."
+  ]
+ }
+}

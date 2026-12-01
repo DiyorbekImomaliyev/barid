@@ -4,43 +4,84 @@
 
 > Simulated data. The campus, its loads and this saving come from the Barid twin driven by real Doha ERA5 weather; they demonstrate the verification method and are not a measured Doha saving.
 
-The baseline is fitted to 2025-01-12 to 2026-01-03 (8568 hours) with `WS-ERA5-DOHA.OAT` and projected over the reporting window 2026-01-04 to 2026-10-31 (7224 hours).
+## Result
 
-**True saving: 22,500 kWh** (the twin's counterfactual run with the intervention withheld, without sensor noise). Only a simulation can say this; it is what the verification is checked against.
+| | `LH-M-CHW` (Option C) |
+|---|---:|
+| Electricity saved, plant | **5,520 kWh** (4,522 to 6,606) |
+| Cooling saved, kWh_th | 21,572 |
+| Share of that meter's cooling in the window | 17.1 % |
+| Calibrated 90 % interval, kWh_th | 17,669 to 25,813 |
+| Verdict | `verified` |
+| True saving (simulated), kWh_th | 22,500: inside the interval |
+| Baseline CV(RMSE), NMBE (G14: <= 30 %, within 10 %) | 27.3 %, 2.05 % |
+| Guideline 14 FSU interval (in-year scatter only) | 10,531 to 32,613 |
+| Same saving, interval calibrated on real meters | -5,359 to 56,495 (includes zero) |
+
+`LH-M-CHW`: The 90 % calibrated interval excludes zero and the baseline meets Guideline 14.
+
+The verdict rests on the calibrated interval: the twin's no-fix placebo units of the same meter role, scored over the same window. The last row applies the interval calibrated on 93 real chilled-water meters whose baselines meet Guideline 14 (BDG2, a whole year, US buildings) to the same saving: what a real building's change between years would allow. It is for scale only.
+
+## The plan, fixed before the reporting period
+
+Derived from the graph by `barid-mv-plan/1` and frozen on the work order at approval (version 1; digest `bf4c11b730d32337`). A different plan is refused unless it is recorded as a new version.
+
+- **Meter**: `LH-M-CHW`, the smallest meter that holds everything the fix touches (IPMVP Option C).
+- **Periods**: baseline 2025-01-12 to 2026-01-03, fitted on every hour; reporting 2026-01-04 to 2026-10-31.
+- **Window**: break 07:00-15:00, the day types and hours the fix acts in, from the operating schedules in the graph: 27 days, 216 hours.
+- **Model**: lowest baseline CV(RMSE) (n - p) of: Time-of-week TOWT; Calendar-aware TOWT; Calendar-aware TOWT + humidity. Features: outdoor dry-bulb temperature, operating calendar: terms, breaks, Ramadan, holidays, outdoor humidity ratio.
+- **Interval**: `placebo_conformal`, calibrated on campus building placebo units, break 07:00-15:00, days 01-04..10-31: 36 units; with one weather pair held out it covered 91.7 % of their zero savings (`reports/mv/calibration/placebo_calibration.json`).
+- **Minimum detectable saving**: 3,281 kWh_th, from the baseline period alone.
+
+## Self-checks against the twin's truth (simulated)
+
+Only a simulation knows the true saving: the same campus run with the fix withheld, without sensor noise. The twin publishes it for the building. The fix acts only inside its window, so all of it falls there.
+
+| Check | `LH-M-CHW` |
+|---|---|
+| The true saving lies in the interval | pass |
+| The estimate has the truth's sign | pass |
+| Every hour summed lies in the reporting period and the window | pass |
+| Thermal saving in kWh_th, electricity at the plant factor | pass |
+
+## Details of the measurement
+
+The baseline is fitted to 2025-01-12 to 2026-01-03 (8568 hours) with `WS-ERA5-DOHA.OAT` and projected over the reporting window 2026-01-04 to 2026-10-31 (216 hours).
+
+**True saving: 22,500 kWh_th** (the twin's counterfactual run with the intervention withheld, without sensor noise). Only a simulation can say this; it is what the verification is checked against.
 
 Each candidate baseline is fitted to the baseline year and the one with the lowest baseline CV(RMSE) is recorded, so the choice never sees the reporting period or the truth. *Time-of-week TOWT* is the LBNL model as published (168 hour-of-week bins, piecewise dry-bulb temperature). A lecture hall follows the academic calendar more than the week, so *calendar-aware TOWT* fits one TOWT per operating mode (`break`, `closed`, `ramadan_term`, `regular_term`, `summer_term`), each hour's mode taken from the published academic terms, the Eid closures and the Qatar public calendar (weekend, public holidays, Ramadan); no timetable, occupancy count or simulator internals are used. Doha's humid months add a latent cooling load that dry-bulb temperature does not see, so the third candidate adds outdoor humidity ratio as a covariate. **Recorded: Calendar-aware TOWT + humidity.**
 
-**Revision: baseline predictions are floored at zero.** The first published version fitted each TOWT by ordinary least squares. An additive model then predicts negative cooling in the hours when the hall's cooling is effectively off (cool term evenings, where the hour-of-week intercept plus a steep temperature segment falls below zero), and its daily baseline went below zero on cool days in January and February 2025, which no chilled-water meter can read. Every baseline now predicts max(model, 0), with the coefficients fitted by least squares on those floored predictions, so the Guideline 14 statistics, the projection and the interval all describe the model as used. Flooring an ordinary fit after the fact was tried first and rejected because it left the baseline year biased high. The choice was made on the baseline year alone: the floored fit lowers every candidate's baseline CV(RMSE). Without the floor the recorded model would estimate 20,412 kWh_th (baseline CV(RMSE) 42.9 %) instead of 10,111 (27.3 %). Its negative hours offset over-prediction elsewhere, so an earlier result inside the interval owed part of its accuracy to that cancellation.
+**Revision: baseline predictions are floored at zero.** The first published version fitted each TOWT by ordinary least squares. An additive model then predicts negative cooling in the hours when the hall's cooling is effectively off (cool term evenings, where the hour-of-week intercept plus a steep temperature segment falls below zero), and its daily baseline went below zero on cool days in January and February 2025, which no chilled-water meter can read. Every baseline now predicts max(model, 0), with the coefficients fitted by least squares on those floored predictions, so the Guideline 14 statistics, the projection and the interval all describe the model as used. Flooring an ordinary fit after the fact was tried first and rejected because it left the baseline year biased high. The choice was made on the baseline year alone: the floored fit lowers every candidate's baseline CV(RMSE). Without the floor the recorded model would estimate 20,832 kWh_th (baseline CV(RMSE) 42.9 %) instead of 21,572 (27.3 %). Its negative hours offset over-prediction elsewhere, so an earlier result inside the interval owed part of its accuracy to that cancellation.
 
 | Quantity | Time-of-week TOWT | Calendar-aware TOWT | Calendar-aware TOWT + humidity (recorded) |
 |---|---:|---:|---:|
 | Parameters p | 174 | 430 | 440 |
 | Baseline CV(RMSE), n - p | 74.1 % (fails G14 hourly) | 41.5 % (fails G14 hourly) | 27.3 % (meets G14 hourly) |
 | Baseline NMBE, n - p | 6.74 % | 2.01 % | 2.05 % |
-| Adjusted baseline, reporting period | 943,262 kWh | 990,105 kWh | 1,030,649 kWh |
-| Actual, reporting period | 1,020,539 kWh | 1,020,539 kWh | 1,020,539 kWh |
-| Avoided energy | **-77,276 kWh (-8.2 %)** | **-30,434 kWh (-3.1 %)** | **10,111 kWh (1.0 %)** |
-| 90 % interval | -113,313 to -41,240 kWh | -59,863 to -1,005 kWh | -5,530 to 25,752 kWh |
-| FSU at 68 % (G14 asks < 50 %) | 28.2 % | 58.5 % | 93.5 % |
+| Adjusted baseline, reporting period | 94,935 kWh_th | 118,882 kWh_th | 125,801 kWh_th |
+| Actual, reporting period | 104,230 kWh_th | 104,230 kWh_th | 104,230 kWh_th |
+| Avoided energy | **-9,295 kWh_th (-9.8 %)** | **14,652 kWh_th (12.3 %)** | **21,572 kWh_th (17.1 %)** |
+| 90 % interval | -30,269 to 11,680 kWh_th | -5,783 to 35,087 kWh_th | 10,531 to 32,613 kWh_th |
+| FSU at 68 % (G14 asks < 50 %) | 136.4 % | 84.3 % | 30.9 % |
 | Residual lag-1 autocorrelation | 0.63 | 0.79 | 0.68 |
-| Error vs true saving | -443.5 %, truth outside the interval | -235.3 %, truth outside the interval | -55.1 %, truth inside the interval |
+| Error vs true saving | -141.3 %, truth outside the interval | -34.9 %, truth inside the interval | -4.1 %, truth inside the interval |
 
-### Verdict and what the saving is worth
+### Verdict and the conversion chain
 
-**Verdict: `inconclusive`.** The 90 % interval includes zero.
+**Verdict: `verified`.** The 90 % calibrated interval excludes zero and the baseline meets Guideline 14.
 
 | Step | Factor | Saving | 90 % interval |
 |---|---|---:|---:|
-| Metered saving on `LH-M-CHW` | | 10,111 kWh_th | -5,530 to 25,752 kWh_th |
-| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | 2,588 kWh | -1,415 to 6,590 kWh |
-| CO2 avoided | 0.4606 kgCO2/kWh | 1.2 t | -0.7 to 3.0 t |
-| Illustrative value | 0.130 QAR/kWh | QAR 336 | QAR -184 to 857 |
+| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | **5,520 kWh** | 4,522 to 6,606 kWh |
+| Metered saving on `LH-M-CHW` | | 21,572 kWh_th | 17,669 to 25,813 kWh_th |
+| CO2 avoided | 0.4606 kgCO2/kWh | 2.5 t | 2.1 to 3.0 t |
 
-Thermal saving (kWh_th) to plant electricity at 0.90 kW/TR, COP 3.9 (KAHRAMAA district cooling planning figure (DC workshop, 2014)); electricity to CO2 at 0.4606 kg/kWh (IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors; generation, CO2 only); electricity to money at an illustrative 0.130 QAR/kWh (GlobalPetrolPrices.com, Qatar business electricity price, March 2026; KAHRAMAA's tariff depends on premises category and slab). The money values the plant electricity avoided, not a district-cooling bill, which is charged per TR-hour and contracted capacity. The factors and their sources are in `barid.mv.impact`; they are written onto the Outcome, so the agent and the explorer display these figures and never compute them. The interval column scales the saving's interval by the same factors; the factors' own uncertainty is not included.
+Plant electricity: KAHRAMAA district cooling planning figure (DC workshop, 2014). Grid CO2: IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors. The factors are in `barid.mv.impact`; they are written onto the Outcome, so the agent and the explorer display these figures and never compute them. The interval column scales the headline interval by the same factors; the factors' own uncertainty is not included.
 
 `LH-M-CHW` meters chilled water, so the saving is thermal energy. Pricing it or turning it into CO2 with electricity factors directly would overstate both 3.9-fold.
 
-These are simulated savings, so the CO2 and QAR figures are simulated too: they show the conversion, not a Doha result.
+These are simulated savings, so the electricity and CO2 figures are simulated too: they show the conversion, not a Doha result.
 
 ### How far to trust this
 
@@ -48,11 +89,11 @@ The candidate list was not fixed blind. The humidity candidate was added after t
 
 | Baseline | Baseline CV(RMSE) | Avoided energy | 90 % interval | Error vs true saving |
 |---|---:|---:|---:|---:|
-| Calendar-aware TOWT + humidity (recorded) | 27.3 % | 10,111 kWh | -5,530 to 25,752 kWh | -55.1 %, truth inside |
-| Time-of-week TOWT + humidity | 69.9 % | -46,812 kWh | -79,000 to -14,625 kWh | -308.1 %, truth outside |
-| Calendar-aware TOWT on wet-bulb | 35.2 % | -7,474 kWh | -31,067 to 16,118 kWh | -133.2 %, truth outside |
-| Calendar-aware TOWT + humidity, no zero floor | 42.9 % | 20,412 kWh | -933 to 41,756 kWh | -9.3 %, truth inside |
+| Calendar-aware TOWT + humidity (recorded) | 27.3 % | 21,572 kWh_th | 10,531 to 32,613 kWh_th | -4.1 %, truth inside |
+| Time-of-week TOWT + humidity | 69.9 % | 1,965 kWh_th | -18,336 to 22,266 kWh_th | -91.3 %, truth outside |
+| Calendar-aware TOWT on wet-bulb | 35.2 % | 22,120 kWh_th | 5,103 to 39,137 kWh_th | -1.7 %, truth inside |
+| Calendar-aware TOWT + humidity, no zero floor | 42.9 % | 20,832 kWh_th | 6,002 to 35,662 kWh_th | -7.4 %, truth inside |
 
 ![Weekly baseline and actual for LH-M-CHW](campus_I2.svg)
 
-The interval uses the Guideline 14 fractional-savings-uncertainty formula with the autocorrelation correction (effective sample size n(1 - rho)/(1 + rho)). It covers the scatter of the baseline model, not a baseline that is systematically wrong in the reporting period, and not meter error: an interval that misses the truth is evidence of bias, which is why the fit is checked against the Guideline 14 limits first.
+The Guideline 14 interval uses the fractional-savings-uncertainty formula with the autocorrelation correction (effective sample size n(1 - rho)/(1 + rho)). It covers the scatter of the baseline model in the year it was fitted, not a shift between years, and not meter error: an interval that misses the truth is evidence of bias. The calibrated interval is built to cover the shift too, and its coverage was tested on placebo units with the same window.
