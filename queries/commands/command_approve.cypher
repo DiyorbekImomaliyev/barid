@@ -5,7 +5,8 @@
 //   A person approves the card: a Decision D-<command id> DECIDES the card and AUTHORISES the
 //   work order, which is the card's proposal unless the command names another. An existing work
 //   order moves from proposed to approved; a new one carries the command's action (or the card's)
-//   and is applied to what the finding is on. The work order's M&V plan is frozen at the first
+//   and is applied to what the card's findings are on (every room of a card that groups them,
+//   through its RAISED_FOR and COVERS edges). The work order's M&V plan is frozen at the first
 //   approval. Only a new or suppressed card can be approved. Applying the same command again
 //   changes nothing and returns the same row; a different command reusing its id returns no row.
 //   No row means refused.
@@ -40,7 +41,9 @@ MERGE (w:Intervention {id: d.work_order})
   ON MATCH SET w.status = CASE WHEN w.status = 'proposed' THEN 'approved' ELSE w.status END
 SET w.plan_frozen_at = coalesce(w.plan_frozen_at, d.at)
 MERGE (d)-[:AUTHORISES]->(w)
-WITH c, d, w, CASE WHEN w.proposed_by = c.id THEN [(f)-[:ON]->(x) | x] ELSE [] END AS applied_to
+WITH c, d, w,
+     CASE WHEN w.proposed_by = c.id THEN [(c)-[:RAISED_FOR|COVERS]->(:Finding)-[:ON]->(x) | x] ELSE [] END
+       AS applied_to
 FOREACH (x IN applied_to | MERGE (w)-[:APPLIED_TO]->(x))
 WITH c, d, w, c.state IN ['new', 'suppressed'] AS applies
 SET c.state = CASE WHEN applies THEN 'approved' ELSE c.state END,

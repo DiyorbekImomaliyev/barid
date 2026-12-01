@@ -69,6 +69,8 @@ export const PARAMS = {
   fdd_fault_context: { fault: "string" },
   fdd_fault_search: { building: "string?", limit: "int", status: "string?", text: "string" },
   fdd_open_faults: { building: "string?", limit: "int", min_severity: "number?" },
+  fdd_room_findings: { card: "string?", limit: "int" },
+  fdd_shared_cause: { findings: "strings", limit: "int", scope: "strings?" },
   fl_client_signature: { use_groups: "strings" },
   fl_contamination: { client: "string", round: "int" },
   fl_model_lineage: { model: "string" },

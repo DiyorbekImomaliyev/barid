@@ -25,9 +25,10 @@ from barid.catalog import Catalog, CatalogError, normalise
 
 REPO = Path(__file__).resolve().parents[1]
 STORES = REPO / "stores"
-CAMPUS, LBNL, FEDERATION = "qa-doh-campus", "lbnl-ahu", "federation"
+CAMPUS, LBNL, FEDERATION, HOTEL = "qa-doh-campus", "lbnl-ahu", "federation", "qa-doh-hotel"
 """The 2026 campus (the longest data and the ledger), the LBNL AHU (the most faults and points on
-one unit) and the federation: between them the largest lists every catalogue entry can return."""
+one unit), the federation and the hotel (the guest rooms): between them the largest lists every
+catalogue entry can return."""
 
 _STRING = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
 _COLLECT = re.compile(r"\bCOLLECT\s*\{", re.IGNORECASE)
@@ -192,13 +193,11 @@ def test_engine_is_the_pinned_release() -> None:
 @pytest.fixture(scope="module")
 def stores() -> Iterator[dict[str, relate.Connection]]:
     """The committed bundles the catalogue reads, opened read-only (a writable open rewrites one)."""
-    missing = [name for name in (CAMPUS, LBNL, FEDERATION) if not (STORES / f"{name}.rl").exists()]
+    names = (CAMPUS, LBNL, FEDERATION, HOTEL)
+    missing = [name for name in names if not (STORES / f"{name}.rl").exists()]
     if missing:
         pytest.skip(f"committed stores not built: {missing}")
-    connections = {
-        name: relate.connect(str(STORES / f"{name}.rl"), read_only=True)
-        for name in (CAMPUS, LBNL, FEDERATION)
-    }
+    connections = {name: relate.connect(str(STORES / f"{name}.rl"), read_only=True) for name in names}
     yield connections
     for connection in connections.values():
         connection.close()
@@ -261,6 +260,16 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
         "limit: 500} AS p",
     ),
     "fdd_open_faults": ((CAMPUS, LBNL), "RETURN {building: null, min_severity: null, limit: 500} AS p"),
+    "fdd_room_findings": (
+        (HOTEL,),
+        "RETURN {card: null, limit: 5000} AS p UNION ALL "
+        "MATCH (c:InboxItem) RETURN {card: c.id, limit: 5000} AS p",
+    ),
+    "fdd_shared_cause": (
+        (HOTEL,),
+        "MATCH (r:Rule)<-[:DETECTED_BY]-(f:Finding)-[:ON]->(:Zone)-[:HAS_ROOM]->(:GuestRoom) "
+        "WITH r, collect(f.id) AS ids RETURN {findings: ids, scope: null, limit: 1000} AS p",
+    ),
     "fl_contamination": ((FEDERATION,), "MATCH (c:Client) RETURN {client: c.id, round: 1} AS p"),
     "fl_model_lineage": (
         (FEDERATION,),

@@ -1,11 +1,12 @@
 // ---
 // id: agent_inbox
-// title: The inbox in rank order, one card per finding, with its value, decision and evidence
+// title: The inbox in rank order, one card per finding or per cause, with its value, decision and evidence
 // description: >
 //   One row per inbox card, in rank order (open findings first, by kWh a year with a safety floor
-//   never below a lower-severity finding, then the ended ones, newest first), for the site or
-//   one building. A row is the card as the inbox card contract shapes it: the text,
-//   value and effect lines code rendered when the card was built, the decision in force (the
+//   never below a lower-severity finding and, in a hotel, before every waste card; then the
+//   ended ones, newest first), for the site or one building. A row is the card as the inbox
+//   card contract shapes it: the text, value and effect lines code rendered when the card was
+//   built, the decision in force (the
 //   head of its SUPERSEDES chain) and the query chips behind each fact. The value is electricity
 //   in kWh. It reads measured only when the approved work order has an M&V outcome with verdict
 //   verified; otherwise it is the card's estimate, or none with a note. Filter states in the
@@ -16,7 +17,7 @@
 //   building: Building id, or null for the whole site.
 //   limit: Maximum number of cards to return.
 // returns:
-//   id: Card id (C-<finding id>).
+//   id: Card id (C-<finding id>; for a card that groups findings, its first finding's id).
 //   state: new, suppressed, approved, dismissed, withdrawn or verified.
 //   rank: Order in the inbox, 1 first; a lowered card's rank is moved past every other card.
 //   title: One line in the building's words (the place's name and a short phrase, no ids).
@@ -30,7 +31,10 @@
 //   updated_at: When a decision or a note last changed its state, or null.
 //   finding: The finding (id, kind, status, rule, rule_title, severity, safety_floor, first_seen,
 //     last_seen).
-//   where: the place's name, site, building, zone, unit, meter and symptom zones.
+//   where: the place's name, site, building, zone, unit, meter and symptom zones; a card that
+//     groups guest rooms (a hotel's, one per cause) adds its rooms, how many are still open, their
+//     floors, a few of them by name and what they share that the card is about. The card's
+//     findings, all of them, are its RAISED_FOR and COVERS edges (fdd_room_findings).
 //   value: what, basis, kwh, low, high, qar, tco2, period, simulated, source, verdict, note.
 //   decision: The decision in force, or null.
 //   flags: suppressed_by, rank_lowered_by, conflict, review_due.
@@ -75,8 +79,14 @@ RETURN c.id AS id,
         safety_floor: coalesce(r.safety_floor, false),
         first_seen: toString(f.first_seen),
         last_seen: toString(f.last_seen)} AS finding,
-       {place: c.place, site: c.site, building: c.building, zone: c.zone, unit: c.unit, meter: c.meter,
-        zones: coalesce(c.zones, [])} AS where,
+       CASE WHEN c.rooms IS NULL
+         THEN {place: c.place, site: c.site, building: c.building, zone: c.zone, unit: c.unit, meter: c.meter,
+               zones: coalesce(c.zones, [])}
+         ELSE {place: c.place, site: c.site, building: c.building, zone: c.zone, unit: c.unit, meter: c.meter,
+               zones: coalesce(c.zones, []), rooms: c.rooms, rooms_open: c.rooms_open,
+               floors: coalesce(c.floors, []), room_names: coalesce(c.room_names, []),
+               shared: coalesce(c.shared, [])}
+       END AS where,
        CASE WHEN measured
          THEN {what: 'saving', basis: 'measured', kwh: o.saved_kwh_elec,
                low: round(coalesce(o.ci_low_cal, o.ci_low) * to_elec, 1),

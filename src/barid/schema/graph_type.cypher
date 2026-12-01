@@ -121,7 +121,8 @@ ALTER CURRENT GRAPH TYPE SET {
   // Inbox, decisions and memory (bi-temporal: valid time and record time; SUPERSEDES corrects)
   // A card's text, place and value are what queries/commands/card_upsert writes. Its text,
   // zones, simulated and value_what/value_basis are always set there and become NOT NULL once
-  // every writer of a card sets them.
+  // every writer of a card sets them. A card that groups guest-room findings (a hotel's, one per
+  // cause) also states its rooms; it is RAISED_FOR its finding seen last and COVERS the others.
   (inbox:InboxItem => {id :: STRING IS KEY, state :: STRING NOT NULL, opened_at :: ZONED DATETIME NOT NULL,
     text_source :: STRING NOT NULL, rank :: INTEGER NOT NULL, updated_at :: ZONED DATETIME,
     suppressed_by :: STRING, rank_lowered_by :: STRING, conflict :: BOOLEAN, review_due :: BOOLEAN,
@@ -132,7 +133,9 @@ ALTER CURRENT GRAPH TYPE SET {
     zones :: LIST<STRING NOT NULL>, simulated :: BOOLEAN,
     value_what :: STRING, value_basis :: STRING, value_kwh :: FLOAT, value_low :: FLOAT, value_high :: FLOAT,
     value_qar :: FLOAT, value_tco2 :: FLOAT, value_period :: STRING, value_source :: STRING,
-    value_note :: STRING, value_query :: STRING, value_day_types :: LIST<STRING NOT NULL>}),
+    value_note :: STRING, value_query :: STRING, value_day_types :: LIST<STRING NOT NULL>,
+    rooms :: INTEGER, rooms_open :: INTEGER, floors :: LIST<STRING NOT NULL>,
+    room_names :: LIST<STRING NOT NULL>, shared :: LIST<STRING NOT NULL>}),
   (decision:Decision => {id :: STRING IS KEY, kind :: STRING NOT NULL, role :: STRING NOT NULL,
     at :: ZONED DATETIME NOT NULL, command_id :: STRING NOT NULL, reason :: STRING, reason_code :: STRING,
     work_order :: STRING, param_name :: STRING, param_value :: FLOAT}),
@@ -189,6 +192,7 @@ ALTER CURRENT GRAPH TYPE SET {
   (intervention)-[:BOUNDED_BY]->(meter),
   (outcome)-[:MEASURED_ON]->(meter),
   (inbox)-[:RAISED_FOR]->(finding),
+  (inbox)-[:COVERS]->(finding),
   (inbox)-[:EXPLAINED_BY]->(judgment),
   (decision)-[:DECIDES]->(inbox),
   (decision)-[:AUTHORISES]->(intervention),

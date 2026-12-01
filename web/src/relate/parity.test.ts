@@ -81,6 +81,8 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
   const fault = first("Fault");
   const taught = graph.rels.filter((r) => r.type === "SCHEDULED_IN").map((r) => r.t).sort()[0] ?? first("Room");
   const card = first("InboxItem");
+  const guestZones = new Set(graph.rels.filter((r) => r.type === "HAS_ROOM" && labelOf.get(r.t)?.includes("GuestRoom")).map((r) => r.s));
+  const roomFindings = graph.rels.filter((r) => r.type === "ON" && guestZones.has(r.t)).map((r) => r.s).sort();
   const window = { since, until };
   const cases: Record<QueryId, Params> = {
     agent_calendar: window,
@@ -113,6 +115,8 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     fdd_fault_context: { fault },
     fdd_fault_search: { building: null, limit: 20, status: null, text: "cooling" },
     fdd_open_faults: { building: null, limit: 100, min_severity: null },
+    fdd_room_findings: { card: null, limit: 1000 },
+    fdd_shared_cause: { findings: roomFindings.slice(0, 200), limit: 100, scope: null },
     fl_client_signature: { use_groups: ["Education", "Office", "Other"] },
     fl_contamination: { client: "panther", round: 1 },
     fl_model_lineage: { model: "fedavg/global" },

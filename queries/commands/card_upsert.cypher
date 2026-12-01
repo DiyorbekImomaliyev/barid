@@ -3,13 +3,22 @@
 // title: Post a finding's card to the inbox, or refresh it
 // description: >
 //   The agent's one write to the inbox: card C-<finding id> RAISED_FOR the finding, EXPLAINED_BY
-//   the judgment behind its text (none for a fallback card). A new card opens in state new; a
-//   refresh rewrites what code rendered (text, value, rank, place) and never the state, the
-//   decisions or the flags that memory sets, so a recurring finding updates its card instead of
-//   opening another. Every value is computed by barid.agent.inbox; the same inputs write the
-//   same card.
+//   the judgment behind its text (none for a fallback card). A card that groups findings (a
+//   hotel's guest rooms, one card per cause) is named after its first finding, RAISED_FOR the one
+//   seen last and COVERS the others; a refresh moves both edges as the group grows. A new card
+//   opens in state new; a refresh rewrites what code rendered (text, value, rank, place, rooms)
+//   and never the state, the decisions or the flags that memory sets, so a recurring finding
+//   updates its card instead of opening another. Every value is computed by barid.agent.inbox;
+//   the same inputs write the same card.
 // params:
-//   finding: STRING. The finding id.
+//   card: STRING. The card id, C-<finding id> (C-<first finding id> for a group).
+//   covers: LIST<STRING>. The group's other findings; empty for a card about one finding.
+//   rooms: INTEGER or null. Guest rooms on a grouped card.
+//   rooms_open: INTEGER or null. Of them, the rooms whose finding is still open.
+//   floors: LIST<STRING> or null. Floor ids of its rooms, lowest first.
+//   room_names: LIST<STRING> or null. A few of its rooms by name, open ones first.
+//   shared: LIST<STRING> or null. What its rooms share that the card is about; empty when nothing.
+//   finding: STRING. The finding id (a group's finding seen last).
 //   opened_at: STRING. When the finding was detected, as a zoned date-time.
 //   rank: INTEGER. Order in the inbox, 1 first.
 //   judgment: STRING or null. The judgment that explains the card.
@@ -44,7 +53,7 @@
 //   state: The card's state.
 // ---
 MATCH (f:Finding {id: $finding})
-MERGE (c:InboxItem {id: 'C-' + $finding})
+MERGE (c:InboxItem {id: $card})
   ON CREATE SET c:Addressable, c.primary_label = 'InboxItem', c.state = 'new',
                 c.opened_at = datetime($opened_at)
 SET c.rank = $rank,
@@ -56,8 +65,16 @@ SET c.rank = $rank,
     c.value_what = $value_what, c.value_basis = $value_basis, c.value_kwh = $value_kwh,
     c.value_low = $value_low, c.value_high = $value_high, c.value_qar = $value_qar,
     c.value_tco2 = $value_tco2, c.value_period = $value_period, c.value_source = $value_source,
-    c.value_note = $value_note, c.value_query = $value_query, c.value_day_types = $value_day_types
+    c.value_note = $value_note, c.value_query = $value_query, c.value_day_types = $value_day_types,
+    c.rooms = $rooms, c.rooms_open = $rooms_open, c.floors = $floors, c.room_names = $room_names,
+    c.shared = $shared
 MERGE (c)-[:RAISED_FOR]->(f)
+WITH c, f
+OPTIONAL MATCH (c)-[moved:RAISED_FOR|COVERS]->(x:Finding)
+WHERE (type(moved) = 'RAISED_FOR' AND x <> f) OR (type(moved) = 'COVERS' AND (x = f OR NOT x.id IN $covers))
+DELETE moved
+WITH DISTINCT c
+FOREACH (x IN COLLECT { MATCH (x:Finding) WHERE x.id IN $covers RETURN x LIMIT 5000 } | MERGE (c)-[:COVERS]->(x))
 WITH c
 OPTIONAL MATCH (c)-[stale:EXPLAINED_BY]->(old:Judgment)
 WHERE $judgment IS NULL OR old.id <> $judgment

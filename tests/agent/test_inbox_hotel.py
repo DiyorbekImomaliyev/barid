@@ -1,0 +1,229 @@
+"""The hotel's inbox: one card per cause, written by the hotel build's last hook.
+
+The committed hotel bundle is read only; a test that writes works on a copy. Every finding is on
+exactly one card, the open cards come first with the safety floors on top, a card that groups
+guest rooms reaches every one of them through its edges, and the commands the campus uses work
+on such a card: preview, approve, then undo, each written to the ledger.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+import relate
+from jsonschema import Draft202012Validator
+
+from barid.agent.audit import events, verify
+from barid.agent.build import write_hotel_inbox_cards
+from barid.agent.commands import apply, parse, preview, undo
+from barid.agent.inbox import InboxCard, read_cards
+from barid.agent.settings import QUERIES
+from barid.catalog import Catalog
+from barid.paths import BuildContext
+
+REPO = Path(__file__).resolve().parents[2]
+HOTEL = REPO / "stores" / "qa-doh-hotel.rl"
+FIXTURE = Path(__file__).parent / "fixtures" / "inbox_hotel.json"
+UPDATE = os.environ.get("BARID_UPDATE_FIXTURES") == "1"
+CARD_SCHEMA = Draft202012Validator(
+    json.loads((REPO / "queries" / "contract" / "inbox_card.schema.json").read_text(encoding="utf-8"))
+)
+AT = "2026-12-03T09:00:00+03:00"
+MOST_OPEN = 15
+"""The open cards a hotel's inbox may show: single digits or the low teens, never one per room."""
+
+_COVERED = """
+MATCH (f:Finding)
+RETURN f.id AS finding, COLLECT { MATCH (c:InboxItem)-[:RAISED_FOR|COVERS]->(f) RETURN c.id LIMIT 5 } AS cards
+ORDER BY finding
+"""
+_CARDS = """
+MATCH (c:InboxItem)
+RETURN c.id AS id, properties(c) AS card,
+       COLLECT { MATCH (c)-[r]->(x) RETURN type(r) + ' ' + x.id AS hop ORDER BY hop } AS out
+ORDER BY id
+"""
+
+
+@pytest.fixture(scope="module")
+def catalog() -> Catalog:
+    return Catalog.load(QUERIES)
+
+
+def _bundle() -> Path:
+    if not HOTEL.exists():
+        pytest.skip("qa-doh-hotel not built")
+    return HOTEL
+
+
+@pytest.fixture(scope="module")
+def shipped() -> Iterator[relate.Connection]:
+    """The committed hotel bundle, read only."""
+    db = relate.connect(str(_bundle()), read_only=True)
+    yield db
+    db.close()
+
+
+@pytest.fixture
+def hotel(tmp_path: Path) -> Iterator[relate.Connection]:
+    """A writable copy of the hotel bundle."""
+    copy = tmp_path / "hotel.rl"
+    shutil.copyfile(_bundle(), copy)
+    db = relate.connect(str(copy))
+    yield db
+    db.close()
+
+
+def _json(value: object) -> Any:
+    return json.loads(json.dumps(value))
+
+
+def _grouped(cards: list[InboxCard]) -> InboxCard:
+    """The first open card about something its rooms share."""
+    return next(c for c in cards if c["finding"]["status"] == "open" and c["where"].get("shared"))
+
+
+def _rooms(db: relate.Connection, catalog: Catalog, card: str) -> list[dict[str, Any]]:
+    query = catalog.get("fdd_room_findings")
+    return [dict(r) for r in db.execute(query.statement, {"card": card, "limit": 5000}).fetchall()]
+
+
+def _state(db: relate.Connection, card: str) -> str:
+    return str(db.execute("MATCH (c:InboxItem {id: $c}) RETURN c.state AS s", {"c": card}).fetchall()[0]["s"])
+
+
+def _session(db: relate.Connection, catalog: Catalog, cards: list[InboxCard]) -> dict[str, Any]:
+    """Approve the first grouped card on a copy, then undo it: what the fixture records."""
+    card = _grouped(cards)
+    approval = parse(
+        {"id": "cmd-h001", "kind": "approve", "target": card["id"], "role": "facility-manager", "at": AT}
+    )
+    back = undo(
+        approval, role="engineer", at="2026-12-03T10:00:00+03:00", reason="The floor's controller was reset."
+    )
+    after = []
+    for command in (approval, back):
+        apply(db, catalog, command)
+        after.append(next(c for c in _json(read_cards(db, catalog)) if c["id"] == card["id"]))
+    return {"cards": _json(cards), "commands": [approval.payload(), back.payload()], "cards_after": after}
+
+
+def test_the_hotel_ships_the_fixture_cards(
+    shipped: relate.Connection, hotel: relate.Connection, catalog: Catalog
+) -> None:
+    cards = read_cards(shipped, catalog)
+    for card in _json(cards):
+        errors = [f"{list(e.absolute_path)}: {e.message}" for e in CARD_SCHEMA.iter_errors(card)]
+        assert not errors, f"{card['id']}: {errors[:5]}"
+    session = _session(hotel, catalog, cards)
+    if UPDATE:
+        FIXTURE.write_text(json.dumps(session, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    assert session == json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+def test_every_finding_is_on_exactly_one_card(shipped: relate.Connection, catalog: Catalog) -> None:
+    rows = shipped.execute(_COVERED).fetchall()
+    assert rows and all(len(r["cards"]) == 1 for r in rows), [
+        r["finding"] for r in rows if len(r["cards"]) != 1
+    ]
+    assert not shipped.execute(catalog.get("check_one_card_per_finding").statement).fetchall()
+    cards = read_cards(shipped, catalog)
+    assert len(cards) < len(rows) / 10, "a cause, not a room, is what a card is about"
+
+
+def test_open_cards_come_first_with_the_safety_floors_on_top(
+    shipped: relate.Connection, catalog: Catalog
+) -> None:
+    cards = read_cards(shipped, catalog)
+    still = [c for c in cards if c["finding"]["status"] == "open"]
+    assert 0 < len(still) <= MOST_OPEN
+    assert cards[: len(still)] == still, "an open card is never ranked below an ended one"
+    floors = [c["finding"]["safety_floor"] for c in still]
+    assert floors == sorted(floors, reverse=True), "a safety floor is never below a waste card"
+    for card in cards:
+        value = card["value"]
+        assert value["basis"] in {"estimate", "none"} and value["simulated"] is True
+        assert value["kwh"] is None or value["kwh"] >= 1, "no estimate of zero"
+        assert (value["basis"] == "none") == bool(value["note"] and value["kwh"] is None)
+        if card["finding"]["safety_floor"]:
+            assert value["basis"] == "none", "a safety floor is never argued by its saving"
+
+
+def test_a_grouped_card_reaches_every_room_through_its_edges(
+    shipped: relate.Connection, catalog: Catalog
+) -> None:
+    card = _grouped(read_cards(shipped, catalog))
+    where = card["where"]
+    rows = _rooms(shipped, catalog, card["id"])
+    assert {r["card"] for r in rows} == {card["id"]}
+    assert card["finding"]["id"] in {r["id"] for r in rows}
+    zones = {r["zone"] for r in rows}
+    assert where.get("rooms") == len(zones)
+    assert where.get("rooms_open") == len({r["zone"] for r in rows if r["status"] == "open"})
+    levels = {r["floor"]: r["level"] for r in rows}
+    assert where.get("floors") == sorted(levels, key=lambda f: (levels[f], f))
+    assert set(where["zones"]) <= zones and len(where["zones"]) == min(len(zones), 50)
+    assert set(where.get("room_names", [])) <= {r["room"] for r in rows}
+    assert card["title"].startswith(f"{where['place']}: {len(zones)} rooms ")
+
+
+def test_a_grouped_card_is_approved_on_every_room_then_undone(
+    hotel: relate.Connection, catalog: Catalog
+) -> None:
+    card = _grouped(read_cards(hotel, catalog))
+    zones = {r["zone"] for r in _rooms(hotel, catalog, card["id"])}
+    chain = events(hotel)
+    approval = parse(
+        {"id": "cmd-h001", "kind": "approve", "target": card["id"], "role": "facility-manager", "at": AT}
+    )
+    shown = preview(hotel, catalog, approval)
+    assert shown.refused is None
+    assert shown.lines[0].startswith(f"{card['id']} ({card['title']}) moves from new to approved")
+    assert events(hotel) == chain, "the preview is rolled back"
+
+    applied = apply(hotel, catalog, approval)
+    assert applied.event.kind == "decided" and _state(hotel, card["id"]) == "approved"
+    applied_to = hotel.execute(
+        "MATCH (:Decision {id: 'D-cmd-h001'})-[:AUTHORISES]->(w:Intervention)-[:APPLIED_TO]->(z) "
+        "RETURN collect(z.id) AS zones",
+    ).fetchall()[0]["zones"]
+    assert set(applied_to) == zones, "the work order is applied to every room of the card"
+
+    back = undo(approval, role="engineer", at="2026-12-03T10:00:00+03:00", reason="Wrong floor.")
+    assert "approval D-cmd-h001 is superseded and kept" in preview(hotel, catalog, back).text()
+    apply(hotel, catalog, back)
+    assert _state(hotel, card["id"]) == "withdrawn"
+    assert [e.kind for e in events(hotel)[len(chain) :]] == ["decided", "decided"]
+    assert verify(hotel).ok
+    for check in catalog.of_kind("checks"):
+        assert not hotel.execute(check.statement).fetchall(), check.id
+
+
+@pytest.mark.parametrize("strip", [False, True])
+def test_running_the_hook_again_writes_the_same_cards(tmp_path: Path, *, strip: bool) -> None:
+    db = relate.connect(str(_bundle()), read_only=True)
+    try:
+        before = [dict(r) for r in db.execute(_CARDS).fetchall()]
+    finally:
+        db.close()
+    work = tmp_path / "qa-doh-hotel.rl"
+    shutil.copyfile(_bundle(), work)
+    if strip:
+        db = relate.connect(str(work))
+        db.execute("MATCH (c:InboxItem) DETACH DELETE c").consume()
+        db.close()
+    write_hotel_inbox_cards(
+        BuildContext(store_id="qa-doh-hotel", root=REPO, work_dir=work, data_dir=tmp_path)
+    )
+    db = relate.connect(str(work), read_only=True)
+    try:
+        assert [dict(r) for r in db.execute(_CARDS).fetchall()] == before
+        assert verify(db).ok
+    finally:
+        db.close()

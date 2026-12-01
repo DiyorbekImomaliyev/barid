@@ -17,6 +17,13 @@ so the CLI and the browser show the same words and numbers:
 * the work order approval would open, and one sentence on what approving does;
 * the rank (:func:`rank_cards`): open findings first, then the ended ones, newest first.
 
+A hotel's inbox is one card per cause (``build_cards(..., by_cause=True)``): every finding gets
+a card, and the findings on guest rooms are grouped by rule, episode and what the rooms share
+(:mod:`barid.fdd.groups`). Such a card is RAISED_FOR the group's latest finding and COVERS the
+rest, so every finding is on exactly one card and every query that follows RAISED_FOR still sees
+one finding per card. Its ``where`` adds the rooms: how many, how many still failing, their floors,
+a few by name and what they share.
+
 After the cards are posted, memory (:mod:`barid.agent.memory`) records on each open card what
 the notes in force say: suppressed, ranked lower, in conflict or due for review, with the notes
 the card then shows.
@@ -33,7 +40,7 @@ import hashlib
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict
 from zoneinfo import ZoneInfo
 
 import relate
@@ -48,6 +55,7 @@ from barid.agent.savings import (
     estimate,
 )
 from barid.catalog import Catalog
+from barid.fdd.groups import FindingGroup, group_room_findings
 from barid.mv.impact import MeterKind, impact
 from barid.schema import Label, Rel
 from barid.store import run, transaction
@@ -87,7 +95,7 @@ _VALUE_QUERY: dict[str, tuple[str, list[str] | None]] = {
 
 _CANDIDATES = f"""
 MATCH (f:{Label.FINDING})
-WHERE f.status = 'open'
+WHERE $all OR f.status = 'open'
    OR EXISTS {{ MATCH (:{Label.JUDGMENT})-[:{Rel.ABOUT}]->(f) }}
    OR EXISTS {{ MATCH (:{Label.INBOX_ITEM})-[:{Rel.RAISED_FOR}]->(f) }}
 OPTIONAL MATCH (f)-[:{Rel.DETECTED_BY}]->(r:{Label.RULE})
@@ -114,6 +122,11 @@ RETURN f.id AS id,
        f.unscheduled_cooling_hours AS cooling_hours,
        f.unscheduled_cooling_meter AS cooling_meter,
        f.unscheduled_cooling_share AS cooling_share,
+       f.estimate_kwh AS screening_kwh,
+       f.estimate_low_kwh AS screening_low,
+       f.estimate_high_kwh AS screening_high,
+       f.estimate_meter AS screening_meter,
+       f.estimate_method AS screening_method,
        u.id AS on_id,
        u:{Label.ZONE} AS on_zone,
        coalesce(u.primary_label, head(labels(u))) AS on_kind,
@@ -159,7 +172,9 @@ RETURN f.id AS id,
 ORDER BY id
 LIMIT $limit
 """
-"""Findings that get a card, with what code needs to render it. A finding is on one entity."""
+"""Findings that get a card (with ``$all``, every finding), with what code needs to render it.
+
+A finding is on one entity."""
 
 _METER_YEAR = f"""
 MATCH (:{Label.METER} {{id: $meter}})-[:{Rel.HAS_DAY}]->(d:{Label.DAY_PROFILE})
@@ -201,6 +216,12 @@ class CardWhere(TypedDict):
     unit: str | None
     meter: str | None
     zones: list[str]
+    rooms: NotRequired[int]
+    """The keys from here on come only on a card that groups guest rooms (a hotel's, one per cause)."""
+    rooms_open: NotRequired[int]
+    floors: NotRequired[list[str]]
+    room_names: NotRequired[list[str]]
+    shared: NotRequired[list[str]]
 
 
 class CardValue(TypedDict):
@@ -338,10 +359,21 @@ class CardDraft:
     zones: list[str]
     simulated: bool
     value: _Value
+    card: str | None = None
+    """The card's id when it is not ``C-<finding>``: a grouped card is named after its first finding."""
+    covers: tuple[str, ...] = ()
+    """The other findings a grouped card stands for; ``finding`` is the one it is raised for."""
+    rooms: int | None = None
+    """Guest rooms on a grouped card; None on a card about one finding that is not a room's."""
+    rooms_open: int | None = None
+    floors: list[str] | None = None
+    room_names: list[str] | None = None
+    shared: list[str] | None = None
+    """What the rooms share that the card is about (floors, building, riser, fresh-air unit)."""
 
     @property
     def card_id(self) -> str:
-        return f"C-{self.finding}"
+        return self.card or f"C-{self.finding}"
 
     @property
     def level(self) -> int:
@@ -355,6 +387,13 @@ class CardDraft:
         """The parameters of ``card_upsert``."""
         v = self.value
         return {
+            "card": self.card_id,
+            "covers": list(self.covers),
+            "rooms": self.rooms,
+            "rooms_open": self.rooms_open,
+            "floors": self.floors,
+            "room_names": self.room_names,
+            "shared": self.shared,
             "finding": self.finding,
             "opened_at": self.opened_at,
             "rank": rank,
@@ -405,20 +444,25 @@ def effect_text(work_order: str, action: str | None = None, *, sized: bool, open
     )
 
 
-def rank_cards(drafts: Sequence[CardDraft]) -> list[CardDraft]:
+def rank_cards(drafts: Sequence[CardDraft], *, safety_first: bool = False) -> list[CardDraft]:
     """The inbox order: open findings first, then the ended ones, newest first.
 
-    Open findings go by kWh a year (unsized last), then severity, then the newest. A safety-floor
+    Open findings go by kWh a year (unsized last), then severity, then (on a card that groups
+    rooms) how many of its rooms are still failing, then the newest. A safety-floor
     finding is then lifted just above the first open finding of a non-safety rule with a lower
-    severity, if one would rank above it; the others keep their order. Ended findings follow by
-    when they were last seen, newest first.
+    severity, if one would rank above it; the others keep their order. With ``safety_first`` (a
+    hotel, whose guest-room safety floors carry no kWh to rank by) every open safety-floor card
+    comes before every open waste card. Ended findings follow by when they were last seen,
+    newest first.
     """
     by_value = sorted(
         (d for d in drafts if d.status == "open"),
         key=lambda d: (
+            safety_first and not d.safety_floor,
             d.kwh_a_year is None,
             -(d.kwh_a_year or 0.0),
             -d.level,
+            -(d.rooms_open or 0),
             -_instant(d.last_seen).timestamp(),
             d.finding,
         ),
@@ -438,22 +482,36 @@ def rank_cards(drafts: Sequence[CardDraft]) -> list[CardDraft]:
     return [*ranked, *ended]
 
 
-def draft_cards(db: relate.Connection, catalog: Catalog) -> list[CardDraft]:
-    """Render the card of every finding that gets one, in rank order."""
-    rows = db.execute(_CANDIDATES, {"limit": MAX_CARDS + 1}).fetchall()
+def draft_cards(db: relate.Connection, catalog: Catalog, *, by_cause: bool = False) -> list[CardDraft]:
+    """Render the card of every finding that gets one, in rank order.
+
+    ``by_cause`` is a hotel's inbox: every finding gets a card, and the findings on guest rooms
+    share one card per rule, episode and shared cause (:func:`barid.fdd.groups.group_room_findings`).
+    """
+    rows = db.execute(_CANDIDATES, {"limit": MAX_CARDS + 1, "all": by_cause}).fetchall()
     if len(rows) > MAX_CARDS:
         msg = f"more than {MAX_CARDS} findings to card; check the detectors before building the inbox"
         raise RuntimeError(msg)
     places = _places(db)
-    return rank_cards([_draft(db, catalog, dict(row), places) for row in rows])
+    if not by_cause:
+        return rank_cards([_draft(db, catalog, dict(row), places) for row in rows])
+    by_id = {str(row["id"]): dict(row) for row in rows}
+    groups = group_room_findings(db, catalog)
+    grouped = {f.id for group in groups for f in group.findings}
+    drafts = [_draft(db, catalog, row, places) for finding, row in by_id.items() if finding not in grouped]
+    drafts += [_room_draft(group, [by_id[f.id] for f in group.findings], places) for group in groups]
+    return rank_cards(drafts, safety_first=True)
 
 
-def build_cards(db: relate.Connection, catalog: Catalog, *, at: dt.datetime | None = None) -> list[str]:
+def build_cards(
+    db: relate.Connection, catalog: Catalog, *, at: dt.datetime | None = None, by_cause: bool = False
+) -> list[str]:
     """Post or refresh every card, then record memory's verdict on them as of ``at`` (default now).
 
-    Both happen in one transaction; returns the card ids in rank order.
+    Both happen in one transaction; returns the card ids in rank order. ``by_cause`` is as in
+    :func:`draft_cards`.
     """
-    drafts = draft_cards(db, catalog)
+    drafts = draft_cards(db, catalog, by_cause=by_cause)
     statement = catalog.get("card_upsert").statement
     with transaction(db):
         for rank, draft in enumerate(drafts, start=1):
@@ -577,6 +635,105 @@ def _draft(
     )
 
 
+GUEST_ROOM_VALUE = (
+    "No meter sees a guest room: a riser meter carries a whole stack of rooms, and a room fault can "
+    "move cooling between the risers and the fresh-air unit, so a share of either would mislead."
+)
+"""Why a guest-room card has no kWh (:mod:`barid.fdd.estimate` says the same of its findings)."""
+
+ROOM_NAMES = 5
+"""Rooms a grouped card names as examples; the rest are a count and its edges."""
+
+
+def _room_draft(
+    group: FindingGroup, rows: Sequence[dict[str, Any]], places: dict[str | None, _Place]
+) -> CardDraft:
+    """The card of a group of guest-room findings: about what the rooms share, or about the rooms.
+
+    It is raised for the finding seen last, so it is open while any of them is, and named after
+    the first, which stays first while the episode grows. Its value is none: no meter sees a room.
+    """
+    by_id = {str(r["id"]): r for r in rows}
+    lead = by_id[group.lead.id]
+    buildings = sorted({str(b) for r in rows for b in r["buildings"]})
+    place = places.get(buildings[0] if buildings else None) or places.get(None)
+    rooms, still = group.rooms(), group.rooms(open_only=True)
+    names = list(dict.fromkeys([f.room for f in still] + [f.room for f in rooms]))
+    phrase = lead["phrase"] or lead["rule_title"] or "fault"
+    shared = group.shared
+    where = shared.name if shared else _rooms_name([f.room for f in rooms]) or "Guest rooms"
+    count = f"{len(rooms)} room{'s' if len(rooms) != 1 else ''}"
+    title = f"{where}: {count} {phrase}" if shared else f"{where} {phrase}"
+    opened = _detected(min(rows, key=lambda r: (_instant(_detected(r)), str(r["id"]))))
+    span = f"from {_date(group.first.first_seen)} to {_date(group.lead.last_seen)}"
+    running = f", {len(still)} of them within the last week of data" if still else ""
+    causes = "; ".join(str(c) for c in (lead["causes"] or [])[:3])
+    likely = f"; the likely causes are {causes}" if causes else ""
+    if shared:
+        among = _among(shared.kind, shared.name)
+        summary = (
+            f"{len(rooms)} of the {shared.judged} guest rooms the rule judges {among} showed it {span}"
+            f"{running}. So many rooms failing together points to what they share, not to each room."
+        )
+        action = f"Check what the rooms {among} share before checking them one by one{likely}."
+    else:
+        shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+        summary = (
+            f"{shown} showed it {span}{running}."
+            if len(rooms) > 1
+            else f"{names[0]} showed it {span}{running}."
+        )
+        if len(rooms) > 1:
+            summary += " Nothing the rooms share explains them, so each is checked on its own."
+        action = f"Check {shown}{likely}."
+    work_order = "WO-" + hashlib.sha256(group.first.id.encode()).hexdigest()[:12]
+    severities = [str(r["severity"]) for r in rows if r["severity"] is not None]
+    return CardDraft(
+        finding=group.lead.id,
+        status=str(lead["status"]),
+        safety_floor=bool(lead["safety_floor"]),
+        opened_at=opened,
+        last_seen=str(lead["last_seen"]),
+        judgment=None,
+        title=title,
+        place=where,
+        summary=summary,
+        recommended_action=action,
+        work_order=work_order,
+        effect_text=effect_text(work_order, sized=False),
+        severity=max(severities, key=lambda s: SEVERITY_ORDER.get(s, 0)) if severities else None,
+        site=place.site if place else None,
+        building=buildings[0] if buildings else None,
+        zone=rooms[0].zone if len(rooms) == 1 else None,
+        unit=None,
+        meter=None,
+        zones=list(dict.fromkeys([f.zone for f in still] + [f.zone for f in rooms]))[:50],
+        simulated=bool(place and place.simulated),
+        value=_none(GUEST_ROOM_VALUE),
+        card=f"C-{group.first.id}",
+        covers=tuple(sorted(f.id for f in group.findings if f.id != group.lead.id)),
+        rooms=len(rooms),
+        rooms_open=len(still),
+        floors=group.floors,
+        room_names=names[:ROOM_NAMES],
+        shared=list(shared.ids) if shared else [],
+    )
+
+
+def _among(kind: str, name: str) -> str:
+    """Where a shared cause's rooms are, as a phrase after "rooms": "on levels 18-23"."""
+    if kind == Label.FLOOR:
+        return f"on {name[0].lower()}{name[1:]}"
+    if kind == Label.BUILDING:
+        return f"in {name}"
+    lowered = f"the {name[0].lower()}{name[1:]}"
+    return f"on {lowered}" if kind == Label.COLLECTION else f"served by {lowered}"
+
+
+def _date(at: dt.datetime) -> str:
+    return f"{at.day} {at:%b %Y}"
+
+
 # --- Place names: what a facility manager calls the thing, from the graph ----------------------
 
 _NUMBERED = re.compile(r"^(?P<kind>.*?)\s*(?P<number>\d+)$")
@@ -608,8 +765,9 @@ def place_name(
 
     A zone is named by the rooms it serves: one room by its name ("Computer laboratory"), numbered
     rooms of one kind by the kind and the number range ("Classrooms 110-112", with an en dash). A
-    unit is named by its kind and number within its building ("Library air unit 1"), a station or
-    a meter by its building. Anything else falls back to its own name, then its building's.
+    unit is named by its kind and number within its building ("Library air unit 1"), or by its own
+    name when its id has no number ("Ballroom AHU"); a station or a meter by its building. Anything
+    else falls back to its own name, then its building's.
     """
     where = building or "Site"
     if kind == Label.ZONE:
@@ -622,9 +780,9 @@ def place_name(
         known = meter_kind in set(MeterKind)
         return f"{where} {_METER_NAMES[MeterKind(meter_kind)] if known else 'meter'}"
     unit = _UNIT_NAMES.get(kind or "")
-    if unit is None:
-        return name or where
     number = _NUMBERED.match(entity or "") if kind != Label.ETS else None
+    if unit is None or (number is None and name and kind != Label.ETS):
+        return name or where
     unit += f" {int(number['number'])}" if number else ""
     return f"{building} {unit}" if building else unit[0].upper() + unit[1:]
 
@@ -689,14 +847,15 @@ def _fault_value(db: relate.Connection, catalog: Catalog, row: dict[str, Any]) -
     """What fixing the fault saves, as electricity.
 
     A zone cooled while its rooms had no class is sized from the cooling its unit delivered in the
-    finding's own unscheduled hours, which the fault detector recorded. Any other finding takes the
-    saving estimator's number when it has one; otherwise the value is none, with the reason. An
-    open finding's value is a year's worth.
+    finding's own unscheduled hours, which the fault detector recorded; a unit with its own
+    chilled-water meter, from the screening estimate the fault detector made on that meter
+    (:mod:`barid.fdd.estimate`). Any other finding takes the saving estimator's number when it has
+    one; otherwise the value is none, with the reason. An open finding's value is a year's worth.
     """
     finding, rule = str(row["id"]), row["rule"]
     still_open = row["status"] == "open"
-    if row["cooling_kwh"] is not None:
-        return _unscheduled_value(db, row, still_open=still_open)
+    if (metered := _metered_value(db, row, still_open=still_open)) is not None:
+        return metered
     try:
         est = estimate(db, catalog, [finding])
     except EstimateError as exc:
@@ -776,6 +935,45 @@ def _unscheduled_value(db: relate.Connection, row: dict[str, Any], *, still_open
         ),
     )
     return _per_year(db, value, meter.split(", ", maxsplit=1)[0], row) if still_open else value
+
+
+def _metered_value(db: relate.Connection, row: dict[str, Any], *, still_open: bool) -> _Value | None:
+    """The value the fault detector read from the finding's own meter, if it recorded one."""
+    if row["cooling_kwh"] is not None:
+        return _unscheduled_value(db, row, still_open=still_open)
+    if row["screening_kwh"] is not None:
+        return _screening_value(db, row, still_open=still_open)
+    return None
+
+
+def _screening_value(db: relate.Connection, row: dict[str, Any], *, still_open: bool) -> _Value:
+    """The fault detector's screening estimate on the unit's own chilled-water meter, as electricity.
+
+    It is the meter's use in the finding's flagged hours less the same local hours of the 28 days
+    before; a total that nets to nothing is no saving, and the card says so instead of a zero.
+    """
+    meter, kwh = str(row["screening_meter"]), float(row["screening_kwh"])
+    central = impact(kwh, MeterKind.CHILLED_WATER)
+    if central.saved_kwh_elec < MIN_KWH:
+        return _none(
+            f"{meter} used no more cooling in the flagged hours than in the same hours of the 28 days "
+            "before, so the screening estimate has no saving to state; that baseline does not follow "
+            "the weather."
+        )
+    first, last = _day(row["first_seen"]), _day(row["last_seen"])
+    value = _Value(
+        what="saving",
+        basis="estimate",
+        kwh=round(central.saved_kwh_elec, 1),
+        low=_elec(row["screening_low"], MeterKind.CHILLED_WATER),
+        high=_elec(row["screening_high"], MeterKind.CHILLED_WATER),
+        qar=round(central.saved_qar, 0),
+        tco2=round(central.saved_tco2, 2),
+        period=f"the finding's flagged hours, {first.day} {first:%b %Y} to {last.day} {last:%b %Y}",
+        source=str(row["id"]),
+        note=_sentence(str(row["screening_method"] or f"A screening estimate on {meter}")),
+    )
+    return _per_year(db, value, meter, row) if still_open else value
 
 
 def _per_year(db: relate.Connection, value: _Value, meter: object, row: dict[str, Any]) -> _Value:

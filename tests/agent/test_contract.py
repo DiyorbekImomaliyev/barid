@@ -81,6 +81,8 @@ def _fixture(name: str, value: object) -> Any:
 
 ADDED_KEYS = frozenset({"place", "rule_title"})
 """Keys added after version 1 of the card: every card carries them, a version-1 reader need not."""
+GROUP_KEYS = frozenset({"rooms", "rooms_open", "floors", "room_names", "shared"})
+"""Keys only a card that groups guest rooms carries (a hotel's card is one per cause)."""
 
 
 @pytest.mark.parametrize("name", sorted(SCHEMAS))
@@ -116,7 +118,7 @@ def test_the_python_card_types_name_the_schema_keys(hints: type, schema: tuple[s
     for key in schema:
         node = node["properties"][key] if key != "items" else node["items"]
     assert list(get_type_hints(hints)) == list(node["properties"])
-    assert sorted(node["required"]) == sorted(set(node["properties"]) - ADDED_KEYS)
+    assert sorted(node["required"]) == sorted(set(node["properties"]) - ADDED_KEYS - GROUP_KEYS)
 
 
 def test_the_card_states_are_the_schema_states() -> None:

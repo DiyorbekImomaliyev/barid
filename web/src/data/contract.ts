@@ -67,6 +67,16 @@ export interface CardWhere {
   unit: string | null;
   meter: string | null;
   zones: string[];
+  /** Guest rooms on a card that groups them (a hotel's card is one per cause); only such a card has the keys below. */
+  rooms?: number;
+  /** Of those rooms, how many have a finding still open. */
+  rooms_open?: number;
+  /** Floor ids of its rooms, lowest first. */
+  floors?: string[];
+  /** A few of its rooms by name, open ones first. */
+  room_names?: string[];
+  /** Ids of what its rooms share that the card is about; empty when nothing explains them. */
+  shared?: string[];
 }
 
 /** The value, headline first: `kwh` is plant electricity; money and CO₂ are secondary. */
@@ -303,7 +313,12 @@ const CARD = obj<InboxCard>({
     unit: nul(text),
     meter: nul(text),
     zones: arr(text, { maxItems: 50 }),
-  }, { optional: ["place"] }),
+    rooms: int(1),
+    rooms_open: int(0),
+    floors: arr(text, { maxItems: 200 }),
+    room_names: arr(text, { maxItems: 5 }),
+    shared: arr(text, { maxItems: 200 }),
+  }, { optional: ["place", "rooms", "rooms_open", "floors", "room_names", "shared"] }),
   value: obj<CardValue>({
     what: str({ enum: VALUE_WHATS }),
     basis: str({ enum: VALUE_BASES }),

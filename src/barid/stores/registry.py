@@ -126,7 +126,7 @@ STORES: dict[str, StoreSpec] = {
             builder="barid.twin.hotel.build:build_hotel_store",
             licence=_CAMPUS_LICENCE,
             sources=("src/barid/twin/scenarios/doha_hotel.yaml", "D005"),
-            post_build=("barid.fdd.hooks:detect_hotel_faults",),
+            post_build=("barid.fdd.hooks:detect_hotel_faults", "barid.agent.build:write_hotel_inbox_cards"),
             # The hotel copies the campus's weather drivers (same ERA5 cell, same period).
             after=("qa-doh-campus",),
         ),

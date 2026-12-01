@@ -87,6 +87,29 @@ describe("the campus fixture holds to the contract", () => {
   });
 });
 
+describe("the hotel fixture holds to the contract", () => {
+  const hotel = read("tests/agent/fixtures/inbox_hotel.json") as Pick<Session, "cards" | "commands" | "cards_after">;
+
+  it("every card, and a card that groups rooms says how many and where", () => {
+    const cards = [...hotel.cards, ...hotel.cards_after].map(parseCard);
+    const grouped = cards.filter((c) => c.where.rooms !== undefined);
+    expect(grouped.length).toBeGreaterThan(0);
+    for (const card of grouped) {
+      expect(card.where.rooms_open).toBeLessThanOrEqual(card.where.rooms ?? 0);
+      expect(card.where.room_names?.length).toBeLessThanOrEqual(5);
+      expect(card.where.floors?.length).toBeGreaterThan(0);
+    }
+    expect(cards.filter((c) => c.where.rooms === undefined).every((c) => c.where.shared === undefined)).toBe(true);
+    expect(hotel.cards_after.map(parseCard).map((c) => c.state)).toEqual(["approved", "withdrawn"]);
+  });
+
+  it("refuses a grouped card with a sixth room name", () => {
+    const card = hotel.cards.find((c) => (c as { where: { rooms?: number } }).where.rooms !== undefined) as { where: object };
+    const where = { ...card.where, room_names: ["Room 1", "Room 2", "Room 3", "Room 4", "Room 5", "Room 6"] };
+    expect(() => parseCard({ ...card, where })).toThrow(ContractError);
+  });
+});
+
 describe("validation refuses what the schemas refuse", () => {
   const card = session.cards[0] as Record<string, unknown>;
   const note = { id: "cmd-1", kind: "note", target: "C-x", role: "engineer", at: "2026-12-03T09:00:00+03:00", reason: "x", scope: "zone" };

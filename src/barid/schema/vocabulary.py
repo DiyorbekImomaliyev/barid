@@ -139,6 +139,7 @@ class Rel(StrEnum):
 
     # Inbox, decisions, memory and the ledger
     RAISED_FOR = "RAISED_FOR"  # InboxItem -> Finding
+    COVERS = "COVERS"  # InboxItem -> Finding (the other findings of a card that groups them)
     EXPLAINED_BY = "EXPLAINED_BY"  # InboxItem -> Judgment
     DECIDES = "DECIDES"  # Decision -> InboxItem
     AUTHORISES = "AUTHORISES"  # Decision -> Intervention

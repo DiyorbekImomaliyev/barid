@@ -44,7 +44,13 @@ from barid.paths import BuildContext, bundle_path
 from barid.schema import Label, Rel
 from barid.store import open_store, transaction
 
-__all__ = ["ledger_from_sessions", "record_chain", "write_agent_ledger", "write_inbox_cards"]
+__all__ = [
+    "ledger_from_sessions",
+    "record_chain",
+    "write_agent_ledger",
+    "write_hotel_inbox_cards",
+    "write_inbox_cards",
+]
 
 
 CARD_CALLS = "cards"
@@ -138,10 +144,24 @@ def write_inbox_cards(ctx: BuildContext) -> dict[str, int]:
     build starts from an empty working store and both are rendered from the graph alone, so
     building a store twice writes the same cards and the same chain.
     """
+    return _write_cards(ctx, by_cause=False)
+
+
+def write_hotel_inbox_cards(ctx: BuildContext) -> dict[str, int]:
+    """Post-build hook, run last on a hotel: every finding on a card, guest rooms one card per cause.
+
+    A guest-room rule judges each room alone, so one fault upstream shows as dozens of room
+    findings; their card is about the rule, the episode and what the rooms share
+    (:mod:`barid.fdd.groups`). Then :func:`record_chain`, as for the campus.
+    """
+    return _write_cards(ctx, by_cause=True)
+
+
+def _write_cards(ctx: BuildContext, *, by_cause: bool) -> dict[str, int]:
     db = open_store(ctx.work_dir)
     try:
         catalog = Catalog.load(QUERIES)
-        cards = build_cards(db, catalog)
+        cards = build_cards(db, catalog, by_cause=by_cause)
         counts = record_chain(db, catalog)
     finally:
         db.close()

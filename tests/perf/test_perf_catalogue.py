@@ -103,6 +103,12 @@ PARAMS: dict[str, tuple[str, str]] = {
         "limit: 20} AS p",
     ),
     "fdd_open_faults": (CAMPUS, "RETURN {building: null, min_severity: null, limit: 500} AS p"),
+    "fdd_room_findings": (HOTEL, "RETURN {card: null, limit: 5000} AS p"),
+    "fdd_shared_cause": (
+        HOTEL,
+        "MATCH (:Rule {id: 'guest_room_unrented_setback'})<-[:DETECTED_BY]-(f:Finding) "
+        "WITH collect(f.id) AS ids RETURN {findings: ids, scope: null, limit: 1000} AS p",
+    ),
     "fl_client_signature": (
         CLIENT,
         "RETURN {use_groups: ['Education', 'Office', 'Lodging/residential', "
