@@ -35,7 +35,10 @@ dependencies = [
 domain = ["pvlib>=0.16", "adhanpy>=1.0.5"]
 ml = ["lightgbm>=4.7", "scipy>=1.18", "scikit-learn>=1.7"]
 agent = ["claude-agent-sdk>=0.2"]
-all = ["barid[domain,ml,agent]"]
+# The live twin's MQTT client (Eclipse Paho): manual acknowledgement lets the consumer
+# acknowledge a reading only once it is durable. The replay path never imports it.
+live = ["paho-mqtt==2.2.0"]
+all = ["barid[domain,ml,agent,live]"]
 
 [project.scripts]
 barid = "barid.cli:app"
