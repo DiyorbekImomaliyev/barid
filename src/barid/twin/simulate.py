@@ -107,6 +107,7 @@ __all__ = [
     "Sizing",
     "StreamInfo",
     "ahu_meter_id",
+    "ets_states",
     "plant_cop",
     "run",
     "simulate",
@@ -559,6 +560,18 @@ def _ets(
 ) -> tuple[FloatArray, FloatArray, FloatArray]:
     """Secondary-side supply and return temperature (degC) and flow (L/s) at each ETS."""
     contracted_w = np.array([b.ets.contracted_tr * TR_KW * 1000.0 for b in campus.buildings])
+    return ets_states(load_w, design_w, contracted_w, dt_factor)
+
+
+def ets_states(
+    load_w: FloatArray, design_w: FloatArray, contracted_w: FloatArray, dt_factor: FloatArray
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """Supply and return temperature (degC) and flow (L/s) of ETSs carrying ``load_w``.
+
+    The supply rises 0.8 K as the load nears the contracted capacity, the delta-T falls from
+    its design value towards 80 % at no load (times ``dt_factor``, below 1 while a low delta-T
+    fault is active), and the flow never drops below 5 % of design.
+    """
     plr = load_w / contracted_w
     supply = ETS_SUPPLY_C + 0.8 * np.clip((plr - 0.85) / 0.15, 0.0, 1.0)
     delta_t = ETS_DESIGN_DT_K * (0.8 + 0.2 * np.clip(plr, 0.0, 1.0)) * dt_factor

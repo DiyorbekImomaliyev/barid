@@ -66,8 +66,8 @@ building:
   check_in: "15:00"
   check_out: "12:00"
   envelopes:
-    guest: {ua_w_per_m2k: 1.3, solar_aperture: 0.032, capacitance_kj_per_m2k: 200}
-    podium: {ua_w_per_m2k: 1.1, solar_aperture: 0.022, capacitance_kj_per_m2k: 260}
+    guest: {ua_w_per_m2k: 1.3, solar_aperture: 0.042, capacitance_kj_per_m2k: 200}
+    podium: {ua_w_per_m2k: 1.1, solar_aperture: 0.03, capacitance_kj_per_m2k: 260}
     core: {ua_w_per_m2k: 0.3, solar_aperture: 0.0, capacitance_kj_per_m2k: 260}
   ets:
     id: HTL-ETS
@@ -78,7 +78,7 @@ building:
     base_electricity_w_m2: 11.0
     # Conditioned back-of-house the twin does not zone (staff areas, stores, plant rooms,
     # shafts), on 24/7 fan coils: over the gross area the zones do not cover.
-    back_of_house_cooling_w_m2: 22.0
+    back_of_house_cooling_w_m2: 28.0
     # Domestic hot water from air-to-water heat pumps, per occupied room-night.
     dhw_kwh_th_per_room_night: 9.0
     heat_pump_cop: 3.0
@@ -287,7 +287,7 @@ function_space:
       attendance: [200, 600]
       per_week: {winter: 0.0, shoulder: 0.0, summer: 0.0, ramadan: 5.0}
 
-# Planted faults H1-H8 (track 2, D2.7). Room faults fall inside the GRMS trend window, so
+# Planted faults H1-H8. Room faults fall inside the GRMS trend window, so
 # their evidence is in the published room points. `floors` entities expand to the guest rooms
 # of those levels (H8: the balcony rooms only).
 scenarios:
@@ -299,9 +299,11 @@ scenarios:
       check-ins and check-outs, and the GRMS falls back to treating every room as rented. An
       unsold room is set back only 2.5 K above the last set point, 20 minutes after the last
       person leaves, and never reaches the unrented set point, however long it stays empty.
+      Unsold rooms keep their fresh air too, so load moves from the risers to the corridor MAU
+      and the building as a whole uses more.
     building: QA-DOH-HTL
     entities:
-      meters: [HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW, HTL-M-CHW]
+      meters: [HTL-MAU-CORR-M-CHW, HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW, HTL-M-CHW]
     start: 2026-09-06
     end: 2026-09-24
     params: {}
@@ -365,7 +367,7 @@ scenarios:
     entities:
       equipment: [HTL-MAU-CORR]
       points: [HTL-MAU-CORR.FAN_SPD]
-      meters: [HTL-M-CHW]
+      meters: [HTL-MAU-CORR-M-CHW, HTL-M-CHW]
     start: 2025-10-12
     end: 2026-02-26
     params: {night_fraction: 1.0}

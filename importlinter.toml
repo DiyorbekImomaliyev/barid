@@ -37,6 +37,7 @@ forbidden_modules = [
   "barid.twin.build",
   "barid.twin.campus",
   "barid.twin.era5",
+  "barid.twin.hotel",
   "barid.twin.layout",
   "barid.twin.occupancy",
   "barid.twin.outputs",

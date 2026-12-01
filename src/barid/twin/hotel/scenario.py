@@ -282,8 +282,9 @@ class HotelBuilding(_Model):
     def corridor_zone_id(self, level: int) -> str:
         return f"{self.floor_id(level)}-CORR"
 
-    def riser_meter_id(self, riser: str) -> str:
-        return f"{riser}-M-CHW"
+    def unit_meter_id(self, unit: str) -> str:
+        """The chilled-water meter on a riser, AHU or MAU branch (named as the campus's AHU meters)."""
+        return ahu_meter_id(unit)
 
     @property
     def chw_meter_id(self) -> str:
@@ -541,14 +542,15 @@ class HotelScenario(_Model):
             if ahu.heating_kw:
                 ids.add(f"{ahu.id}.HW_VLV")
         for mau in b.maus:
-            ids |= {mau.id} | {f"{mau.id}.{p}" for p in ("SAT", "CHW_VLV", "FAN_STATUS", "FAN_SPD")}
+            ids |= {mau.id, b.unit_meter_id(mau.id)}
+            ids |= {f"{mau.id}.{p}" for p in ("SAT", "CHW_VLV", "FAN_STATUS", "FAN_SPD")}
         for floor, zone in b.podium_zones():
             ids |= {floor.id, zone.id, zone.terminal_id} | {room.id for room in zone.rooms}
         for level in b.guest_levels:
             corridor = b.corridor_zone_id(level)
             ids |= {b.floor_id(level), corridor, f"{corridor}-FCU", f"{b.floor_id(level)}-CORRIDOR"}
         for riser in b.guest_tower.risers:
-            ids |= {riser.id, b.riser_meter_id(riser.id)}
+            ids |= {riser.id, b.unit_meter_id(riser.id)}
         for room in self.guest_rooms:
             ids |= {room.room_id, room.zone_id, room.fcu_id}
         return frozenset(ids)
