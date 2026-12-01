@@ -170,7 +170,7 @@ function CountedItem({ home, active, count }: { home: NavItem; active: boolean; 
       item={home}
       active={active}
       label={count ? `${home.label}, ${String(count)} need you` : home.label}
-      badge={count ? <CountBadge count={count} className="absolute -top-1.5 -right-2.5" /> : undefined}
+      badge={count ? <CountBadge decorative count={count} className="absolute -top-1.5 -right-2.5" /> : undefined}
     />
   );
 }
@@ -208,7 +208,7 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
         >
           <DropdownMenu.Trigger
             className="inline-flex h-(--control) items-center gap-2 rounded-(--radius-md) px-2.5 type-label-14 whitespace-nowrap text-text hover:bg-hover data-[state=open]:bg-overlay"
-            aria-label={`Site: ${site}. Change site`}
+            aria-label={`${site}. Change site`}
           >
             {site}
             <ChevronDown aria-hidden className="size-(--icon) text-text-3" />
@@ -292,11 +292,14 @@ function RoleMenu() {
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         className="inline-flex h-(--control) items-center gap-2 rounded-(--radius-md) pr-2 pl-1 hover:bg-hover data-[state=open]:bg-overlay"
-        aria-label={`Viewing as ${role.name.toLowerCase()}. Change view`}
+        aria-label={`${role.name}, current view. Change view`}
       >
-        <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-(--radius-full) bg-accent-subtle type-label-12 text-accent">
-          {role.short}
-        </span>
+        {/* The initials are drawn from CSS so the button's visible text is the role's name alone, as its accessible name starts. */}
+        <span
+          aria-hidden
+          data-short={role.short}
+          className="inline-flex size-6 items-center justify-center rounded-(--radius-full) bg-accent-subtle type-label-12 text-accent after:content-[attr(data-short)]"
+        />
         <span className="type-label-14 whitespace-nowrap text-text max-desktop:hidden">{role.name}</span>
         <ChevronDown aria-hidden className="size-(--icon) text-text-3" />
       </DropdownMenu.Trigger>

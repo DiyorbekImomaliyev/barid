@@ -28,7 +28,7 @@ test.describe("route smoke", () => {
     }
     // Choosing a place closes the phone's drawer.
     if (isMobile) await rail.getByRole("link", { name: /^Today/ }).click();
-    await page.getByRole("button", { name: /^Site: /i }).click();
+    await page.getByRole("button", { name: /Change site$/ }).click();
     await page.getByRole("menuitem", { name: /Hotel tower/ }).click();
     await expect(page).toHaveURL(/#\/tonight/);
     await expect(page.locator("#root")).toHaveAttribute("data-ready", "true");

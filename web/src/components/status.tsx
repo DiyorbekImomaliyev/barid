@@ -42,16 +42,29 @@ export function StatusPill({ status, label, className }: { status: Status; label
   );
 }
 
-export function CountBadge({ count, tone = "accent", className }: { count: number; tone?: "accent" | "neutral"; className?: string }) {
+/** `decorative`: the number is drawn from CSS, so the parent's own name carries it and its visible text stays the label alone. */
+export function CountBadge({
+  count,
+  tone = "accent",
+  className,
+  decorative = false,
+}: {
+  count: number;
+  tone?: "accent" | "neutral";
+  className?: string;
+  decorative?: boolean;
+}) {
   return (
     <span
+      {...(decorative ? { "aria-hidden": true, "data-count": count } : {})}
       className={cn(
+        decorative && "after:content-[attr(data-count)]",
         "inline-flex h-(--badge) min-w-(--badge) items-center justify-center rounded-(--radius-full) px-1 type-label-12 tabular",
         tone === "accent" ? "bg-accent-solid text-on-solid" : "bg-overlay text-text-2",
         className,
       )}
     >
-      {count}
+      {decorative ? null : count}
     </span>
   );
 }

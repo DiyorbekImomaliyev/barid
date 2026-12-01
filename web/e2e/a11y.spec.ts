@@ -23,8 +23,7 @@ test.describe("axe: no serious or critical violations", () => {
           await open(page, route, { theme, ready: !NEVER_READY.has(route) });
         }
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
-        // label-content-name-mismatch is a known defect with its own fixme test below.
-        const results = await new AxeBuilder({ page }).withTags(TAGS).disableRules(["label-content-name-mismatch"]).analyze();
+        const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
         const bad = results.violations
           .filter((v) => v.impact === "serious" || v.impact === "critical")
           .map((v) => `${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
@@ -34,7 +33,6 @@ test.describe("axe: no serious or critical violations", () => {
   }
 
   test("accessible names contain their visible text (site menu, rail links)", async ({ page }) => {
-    test.fixme(true, "the site menu and the rail's Today/Tonight links have aria-labels that do not start with their visible text");
     await open(page, "/today");
     const results = await new AxeBuilder({ page }).withRules(["label-content-name-mismatch"]).analyze();
     expect(results.violations).toEqual([]);
