@@ -212,6 +212,14 @@ def stamp_bundle(store: Path, spec: StoreSpec) -> None:
         db.close()
 
 
+def _stamp_labels(store: Path) -> None:
+    db = open_store(store)
+    try:
+        stamp_labels(db)
+    finally:
+        db.close()
+
+
 def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = None) -> BuildResult:
     """Build one store from scratch and package it as ``stores/<id>.rl``."""
     spec = STORES.get(store_id)
@@ -231,6 +239,7 @@ def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = No
     )
     counts = dict(spec.load_builder()(ctx))
     for hook in spec.load_hooks():
+        _stamp_labels(work)  # each hook (the agent's replay among them) reads a labelled store
         counts |= hook(ctx)
     stamp_bundle(work, spec)
     bundle = clone(work, bundle_path(root, store_id), overwrite=True)
