@@ -239,7 +239,7 @@ function Lifecycle({ cs, finding, decision, appliesOn: on }: { cs: CampusState; 
         ? [found, { label: "Dismissed", date: time(decision.at), state: "done" }]
         : [found, { label: "Review", date: "now", state: "current" }, { label: "Applies", state: "next" }, { label: "Being measured", state: "next" }];
   return (
-    <ol aria-label="Progress" className="flex items-center gap-1.5">
+    <ol aria-label="Progress" className="flex items-center gap-1.5 max-tablet:flex-wrap max-tablet:gap-y-1">
       {items.map((s, i) => (
         <li key={s.label} className="flex items-center gap-1.5">
           {i > 0 ? <span aria-hidden className="h-px w-4 bg-border" /> : null}
@@ -432,7 +432,7 @@ function ReviewSheet({
   };
   const when = fix.appliesOn ? `Applies ${onDay(fix.appliesOn)}` : "Applies when the site team confirms";
   return (
-    <aside aria-label="Review the fix" className="flex w-(--sheet-w) shrink-0 flex-col border-l border-border bg-surface">
+    <aside aria-label="Review the fix" className="flex w-(--sheet-w) shrink-0 flex-col border-l border-border bg-surface max-tablet:w-full max-tablet:border-t max-tablet:border-l-0">
       <header className="flex flex-col gap-4 px-5 pt-5 pb-4">
         <div className="flex flex-col gap-1">
           <span className="type-copy-12 text-text-2">{decision?.kind === "approved" ? "Approved fix" : "Proposed fix"}</span>
@@ -451,7 +451,7 @@ function ReviewSheet({
           </InfoMark>
         </p>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} aria-label="Sheet content">
+      <div className="min-h-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible" tabIndex={0} aria-label="Sheet content">
         <SheetSection title="What changes">
           <Diff lines={fix.diff} after={decision?.kind === "approved" ? "After it applies" : "After"} />
         </SheetSection>
@@ -689,10 +689,10 @@ function ReviewReady() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <StaleBanner asOf={cs.asOf} />
-      <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 overflow-y-auto">
-          <div className="flex flex-col gap-5 px-6 pt-4 pb-10">
-            <div className="flex min-h-8 items-center gap-x-2">
+      <div className="flex min-h-0 flex-1 max-tablet:flex-col max-tablet:overflow-y-auto">
+        <div className="min-w-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
+          <div className="flex flex-col gap-5 px-6 pt-4 pb-10 max-tablet:px-4">
+            <div className="flex min-h-8 items-center gap-x-2 max-tablet:flex-wrap max-tablet:gap-y-2">
               <BackLink back={back} />
               {pos >= 0 ? (
                 <>
@@ -723,7 +723,7 @@ function ReviewReady() {
                   </IconButton>
                 </>
               ) : null}
-              <span className="ml-auto">
+              <span className="ml-auto max-tablet:ml-0 max-tablet:w-full">
                 <Lifecycle cs={cs} finding={finding} decision={decision} appliesOn={fix.appliesOn} />
               </span>
             </div>
@@ -776,7 +776,7 @@ function ReviewReady() {
                   {play.active === null ? "Show why" : "Stop"}
                 </Button>
               </div>
-              <div className="grid grid-cols-[1fr_var(--hop-list-w)] overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+              <div className="grid grid-cols-[1fr_var(--hop-list-w)] overflow-hidden rounded-(--radius-md) border border-border bg-surface max-tablet:grid-cols-1">
                 <div data-tour="why-model" className="min-w-0">
                   <TwinView
                     className="h-full min-h-(--why-model-h)"
@@ -933,9 +933,9 @@ function RecordView({ cs, finding, back, openChip }: { cs: CampusState; finding:
           : []),
   ];
   return (
-    <div className="flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="flex max-w-(--content-max) flex-col gap-6 px-6 pt-4 pb-10">
+    <div className="flex min-h-0 flex-1 max-tablet:flex-col max-tablet:overflow-y-auto">
+      <div className="min-w-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
+        <div className="flex max-w-(--content-max) flex-col gap-6 px-6 pt-4 pb-10 max-tablet:px-4">
           <div className="flex min-h-8 items-center">
             <BackLink back={back} />
           </div>
@@ -988,7 +988,7 @@ function RecordView({ cs, finding, back, openChip }: { cs: CampusState; finding:
           </section>
         </div>
       </div>
-      <aside aria-label="Outcome" className="flex w-(--sheet-w) shrink-0 flex-col gap-4 border-l border-border bg-surface px-5 py-5">
+      <aside aria-label="Outcome" className="flex w-(--sheet-w) shrink-0 flex-col gap-4 border-l border-border bg-surface px-5 py-5 max-tablet:w-full max-tablet:border-t max-tablet:border-l-0">
         <div className="flex flex-col gap-1">
           <span className="type-copy-12 text-text-2">Outcome</span>
           <h2 className="type-heading-20 text-text">
@@ -1040,7 +1040,7 @@ function RecordView({ cs, finding, back, openChip }: { cs: CampusState; finding:
 
 function ReviewLoading() {
   return (
-    <div className="flex min-h-0 flex-1" role="status" aria-busy="true" aria-label="Loading the finding">
+    <div className="flex min-h-0 flex-1 max-tablet:flex-col" role="status" aria-busy="true" aria-label="Loading the finding">
       <h1 className="sr-only">Loading the finding</h1>
       <div className="flex flex-1 flex-col gap-4 px-6 pt-4">
         <Skeleton className="h-8 w-48" />
@@ -1049,7 +1049,7 @@ function ReviewLoading() {
         <Skeleton className="h-(--why-model-h) w-full" />
         <Skeleton className="h-52 w-full" />
       </div>
-      <div className="flex w-(--sheet-w) flex-col gap-4 border-l border-border bg-surface p-5">
+      <div className="flex w-(--sheet-w) flex-col gap-4 border-l border-border bg-surface p-5 max-tablet:w-full">
         <Skeleton className="w-2/3" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-24 w-full" />

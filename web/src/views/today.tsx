@@ -287,11 +287,11 @@ function TodayReady() {
     <div className="flex min-h-0 flex-1 flex-col">
       <StaleBanner asOf={cs.asOf} />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-(--content-max) flex-col gap-5 px-6 pt-5 pb-10">
+        <div className="mx-auto flex max-w-(--content-max) flex-col gap-5 px-6 pt-5 pb-10 max-tablet:px-4">
           <Header cs={cs} />
 
-          <div className="grid grid-cols-12 gap-4">
-            <div className="col-span-7 flex flex-col gap-3">
+          <div className="grid grid-cols-12 gap-4 max-tablet:grid-cols-1">
+            <div className="col-span-7 flex flex-col gap-3 max-tablet:col-span-full">
               <div className="flex h-(--control-sm) items-center justify-between">
                 <h2 className="sr-only">{all ? "All findings" : "Needs you"}</h2>
                 <Segmented
@@ -469,7 +469,7 @@ function TodayReady() {
               </Card>
             </div>
 
-            <div className="sticky top-0 col-span-5 flex flex-col gap-4 self-start">
+            <div className="sticky top-0 col-span-5 flex flex-col gap-4 self-start max-tablet:static max-tablet:col-span-full">
               <Card
                 title="Campus"
                 action={
@@ -525,11 +525,11 @@ function TodayReady() {
 function TodayLoading() {
   return (
     <div className="min-h-0 flex-1 overflow-hidden" role="status" aria-busy="true" aria-label="Loading today">
-      <div className="mx-auto flex max-w-(--content-max) flex-col gap-4 px-6 pt-5">
+      <div className="mx-auto flex max-w-(--content-max) flex-col gap-4 px-6 pt-5 max-tablet:px-4">
         <h1 className="type-heading-20 text-text">Today</h1>
         <Skeleton className="h-11 w-full" />
-        <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-7 flex flex-col gap-3">
+        <div className="grid grid-cols-12 gap-4 max-tablet:grid-cols-1">
+          <div className="col-span-7 flex flex-col gap-3 max-tablet:col-span-full">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex flex-col gap-3 rounded-(--radius-md) border border-border bg-surface p-4">
                 <Skeleton className="w-3/5" />
@@ -540,7 +540,7 @@ function TodayLoading() {
             ))}
             <p className="type-copy-13 text-text-3">Running 3 of 5 queries</p>
           </div>
-          <div className="col-span-5 flex flex-col gap-4">
+          <div className="col-span-5 flex flex-col gap-4 max-tablet:col-span-full">
             <Skeleton className="h-(--home-twin-h-tall) w-full" />
             <Skeleton className="h-40 w-full" />
           </div>

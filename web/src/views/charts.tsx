@@ -92,7 +92,7 @@ function ChartsReady() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-bg">
-      <div className="flex h-(--view-toolbar-h) shrink-0 items-center gap-3 border-b border-border-subtle px-4">
+      <div className="flex h-(--view-toolbar-h) shrink-0 items-center gap-3 border-b border-border-subtle px-4 max-tablet:h-auto max-tablet:flex-wrap max-tablet:py-2">
         <h1 className="type-heading-16 text-text">Charts</h1>
         <MenuSelect
           label="Building"

@@ -154,7 +154,7 @@ export function TwinView(props: Props) {
   return props.webgl === false ? <FloorStrip {...props} /> : <TwinCanvas {...props} />;
 }
 
-/** Prototype URL flag: `?twin=edges` holds the loading state for a screenshot. */
+/** URL flag: `?twin=edges` holds the loading state for a screenshot. */
 function urlParam(name: string): string | null {
   const q = window.location.hash.split("?")[1] ?? window.location.search.slice(1);
   return new URLSearchParams(q).get(name);

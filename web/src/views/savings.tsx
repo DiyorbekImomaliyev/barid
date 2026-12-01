@@ -124,7 +124,7 @@ function SavingsReady() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-(--content-max) flex-col gap-6 px-6 pt-5 pb-12">
+      <div className="mx-auto flex max-w-(--content-max) flex-col gap-6 px-6 pt-5 pb-12 max-tablet:px-4">
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="type-heading-24 text-text">Savings</h1>
@@ -138,8 +138,8 @@ function SavingsReady() {
         {/* One band, two cells; a fix that slipped has one state, and "being measured" is a line, not a tile. */}
         {saved && i1 ? (
           <div className="flex flex-col gap-2">
-            <section aria-label="This year" className="grid grid-cols-3 rounded-(--radius-md) border border-border bg-surface">
-              <div className="col-span-2 flex flex-col gap-2 border-r border-border-subtle p-5">
+            <section aria-label="This year" className="grid grid-cols-3 rounded-(--radius-md) border border-border bg-surface max-tablet:grid-cols-1">
+              <div className="col-span-2 flex flex-col gap-2 border-r border-border-subtle p-5 max-tablet:col-span-full max-tablet:border-r-0 max-tablet:border-b">
                 {/* "verified" is the fix's state; the stop is said once, on the fix's row below. */}
                 <span className="flex items-center gap-1.5 type-label-12 text-ok-fg">
                   <Check aria-hidden className="size-(--icon-sm)" />
@@ -253,7 +253,7 @@ function SavingsReady() {
         >
           <dl
             id="assumptions"
-            className="grid grid-cols-[minmax(0,14rem)_1fr] gap-x-6 gap-y-3 rounded-(--radius-md) border border-border bg-surface p-5 type-copy-13"
+            className="grid grid-cols-[minmax(0,14rem)_1fr] gap-x-6 gap-y-3 rounded-(--radius-md) border border-border bg-surface p-5 type-copy-13 max-tablet:grid-cols-1 max-tablet:gap-y-1"
           >
             <dt className="text-text-2">Energy</dt>
             <dd className="text-text">

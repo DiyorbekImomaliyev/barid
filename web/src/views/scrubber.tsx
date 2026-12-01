@@ -156,6 +156,7 @@ export function Scrubber({ data }: { data: CampusData }) {
         {weekday(now)} {day(now)}, {time(now)}
       </span>
       <MenuSelect
+        className="max-tablet:hidden"
         label="Range"
         value={range}
         onChange={setRange}

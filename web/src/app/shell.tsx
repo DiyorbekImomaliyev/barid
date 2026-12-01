@@ -1,6 +1,6 @@
-import { Check, ChevronDown, CloudOff, FlaskConical, History, Search, Sparkles } from "lucide-react";
+import { Check, ChevronDown, CloudOff, FlaskConical, History, Menu, Search, Sparkles } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { Suspense, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
@@ -175,18 +175,29 @@ function CountedItem({ home, active, count }: { home: NavItem; active: boolean; 
   );
 }
 
-function TopBar() {
+/** Below the tablet width the bar wraps to two rows and the rail opens from the menu button. */
+function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
   const { pathname } = useLocation();
   const hotel = useSite() === "hotel";
   const site = hotel ? "Hotel tower" : "QA-DOH Campus";
   const navigate = useNavigate();
   return (
-    <header className="flex h-(--topbar-h) shrink-0 items-center gap-3 border-b border-border-subtle bg-bg pr-3 pl-4">
-      <div className="flex items-center gap-2.5">
+    <header className="flex h-(--topbar-h) shrink-0 items-center gap-3 border-b border-border-subtle bg-bg pr-3 pl-4 max-tablet:h-auto max-tablet:flex-wrap max-tablet:gap-y-1 max-tablet:py-1.5 max-tablet:pl-2">
+      <button
+        type="button"
+        aria-label="Menu"
+        aria-expanded={menuOpen}
+        aria-controls="rail"
+        onClick={onMenu}
+        className="inline-flex size-(--control) items-center justify-center rounded-(--radius-md) text-text-2 hover:bg-hover hover:text-text tablet:hidden"
+      >
+        <Menu aria-hidden className="size-(--icon-lg)" />
+      </button>
+      <div className="flex items-center gap-2.5 max-tablet:hidden">
         <Mark />
         <span className="type-heading-16 text-text">Barid</span>
       </div>
-      <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+      <span className="mx-1 h-5 w-px bg-border max-tablet:hidden" aria-hidden />
       {/* The site menu is how you move between the campus and the hotel; each has its own home. */}
       <span className="relative inline-flex">
         <DropdownMenu.Root
@@ -236,8 +247,8 @@ function TopBar() {
           </Hint>
         ) : null}
       </span>
-      <div className="flex flex-1 items-center justify-center gap-2">
-        <label className="flex h-(--control) w-80 items-center max-desktop:w-56 gap-2 rounded-(--radius-md) border border-border bg-surface px-2.5 text-text-3 focus-within:border-border-strong">
+      <div className="flex flex-1 items-center justify-center gap-2 max-tablet:justify-end">
+        <label className="flex h-(--control) w-80 items-center max-desktop:w-56 max-tablet:hidden gap-2 rounded-(--radius-md) border border-border bg-surface px-2.5 text-text-3 focus-within:border-border-strong">
           <Search aria-hidden className="size-(--icon)" />
           <input
             id="global-search"
@@ -250,6 +261,7 @@ function TopBar() {
         </label>
         <AskButton />
       </div>
+      <div className="flex items-center gap-3 max-tablet:order-last max-tablet:w-full max-tablet:flex-wrap">
       <SamplePill />
       <ErrorBoundary
         fallback={() => (
@@ -263,6 +275,7 @@ function TopBar() {
           <Freshness />
         </Suspense>
       </ErrorBoundary>
+      </div>
       <RoleMenu />
     </header>
   );
@@ -332,7 +345,7 @@ function AskButton() {
       )}
     >
       <Sparkles aria-hidden className="size-(--icon-sm) text-accent" />
-      Ask Barid
+      <span className="max-tablet:sr-only">Ask Barid</span>
     </button>
   );
 }
@@ -378,12 +391,27 @@ function activeItem(pathname: string): string {
  * Seven items, one rhythm. The five destinations sit together at the top; one hairline divider sets
  * Settings and Help apart at the foot, with no headings.
  */
-function Rail() {
+function Rail({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { pathname } = useLocation();
   const home = useSite() === "hotel" ? HOME_HOTEL : HOME_CAMPUS;
   const on = activeItem(pathname);
   return (
-    <nav aria-label="Main" className="flex w-(--rail-w) shrink-0 flex-col items-stretch justify-between border-r border-border-subtle bg-bg py-1">
+    <nav
+      id="rail"
+      aria-label="Main"
+      // Below the tablet width the rail is a drawer: choosing a place or pressing Escape closes it.
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a")) onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onClose();
+      }}
+      className={cn(
+        "flex w-(--rail-w) shrink-0 flex-col items-stretch justify-between border-r border-border-subtle bg-bg py-1",
+        "max-tablet:absolute max-tablet:inset-y-0 max-tablet:left-0 max-tablet:z-(--z-popover) max-tablet:shadow-e2",
+        !open && "max-tablet:hidden",
+      )}
+    >
       <div className="isolate flex flex-col">
         <HomeItem home={home} active={on === home.to} />
         {NAV.map((item) => (
@@ -495,6 +523,10 @@ function ScreenError({ error, retry }: { error: Error; retry: () => void }) {
 }
 
 export function Shell() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+  };
   return (
     <div className="flex h-full flex-col">
       <Shortcuts />
@@ -507,9 +539,17 @@ export function Shell() {
       >
         Skip to content
       </a>
-      <TopBar />
-      <div className="flex min-h-0 flex-1">
-        <Rail />
+      <TopBar
+        menuOpen={menuOpen}
+        onMenu={() => {
+          setMenuOpen(!menuOpen);
+        }}
+      />
+      <div className="relative flex min-h-0 flex-1">
+        {menuOpen ? (
+          <button type="button" tabIndex={-1} aria-label="Close the menu" onClick={closeMenu} className="absolute inset-0 z-(--z-popover) bg-(--scrim) tablet:hidden" />
+        ) : null}
+        <Rail open={menuOpen} onClose={closeMenu} />
         <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ScreenContext value>
             <ErrorBoundary fallback={(error, retry) => <ScreenError error={error} retry={retry} />}>
