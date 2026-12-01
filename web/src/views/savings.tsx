@@ -1,424 +1,364 @@
-import { ArrowDown, ArrowRight, ChevronDown, CircleAlert, CircleCheck, FlaskConical, TrendingDown } from "lucide-react";
-import { Collapsible } from "radix-ui";
-import { lazy, Suspense, useMemo, type ReactNode } from "react";
-import { Link } from "react-router";
+import { BedDouble, Check, CircleAlert, Clock, Download, FlaskConical, TriangleAlert } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router";
 
-import { EntityLink } from "@/components/entity";
-import { QueryInfo } from "@/components/query-info";
-import { SampleHint } from "@/components/sample-hint";
-import { Stat } from "@/components/stat";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardBody, CardFooter, CardHeader } from "@/components/ui/card";
-import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
-import { VerdictIcon } from "@/components/verdict";
-import { ViewHeader } from "@/components/view-header";
-import { useCypher, useDataset } from "@/data/hooks";
-import { Q } from "@/data/queries";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { RegisterRowItem } from "@/components/register-row";
+import { StoppedLine } from "@/components/slip";
+import { Term } from "@/components/term";
+import { Button } from "@/components/ui/button";
+import { Disclosure, InfoMark } from "@/components/ui/popover";
+import { EmptyState, Skeleton } from "@/components/ui/states";
+import { Fact } from "@/components/fact";
+import { Money, RateWords, ValueFigure } from "@/components/value";
+import { firstResultOn, onDay } from "@/data/applies";
+import { moneyOf, useCampus, type CampusState } from "@/data/campus";
+import { useDecisions } from "@/data/decisions";
+import { PEG, setSite, usePrices, useSite } from "@/data/prefs";
+import { registerOf } from "@/data/register";
+import { STOPPED, stoppedOf } from "@/data/slip";
 import { cn } from "@/lib/cn";
-import { formatDay, formatNumber, parseDay, pluralise } from "@/lib/format";
-import { energyUnit, formatFactor, G14_HOURLY, VERDICT_SURFACE, VERDICT_TEXT, verdictLook } from "@/lib/outcome";
-import { num, str, strings, type WireMap } from "@/lib/rows";
+import { day, dayYear } from "@/lib/format";
 
-import type { MvDay } from "./charts/mv-chart";
+const BREAK_FIX = "J-3b8f8a29288e";
 
-const MvChart = lazy(() => import("./charts/mv-chart"));
-
-export default function Savings() {
-  const { series } = useDataset();
-  const outcomes = useCypher(Q.outcomes.statement, Q.outcomes.defaults);
-  const outcome = outcomes.result?.rows[0];
-  const days = useMemo<MvDay[]>(() => (series?.mv ?? []).map((p) => ({ ...p, date: parseDay(p.day) })), [series]);
-
-  const unit = energyUnit(str(outcome?.unit));
-  const reportingStart = str(outcome?.reporting_start) ?? str(outcome?.applied_on);
-  const reportingEnd = str(outcome?.reporting_end);
-  const split = reportingStart ? parseDay(reportingStart) : null;
-  const lo = num(outcome?.ci_low);
-  const hi = num(outcome?.ci_high);
-  const confidence = num(outcome?.confidence);
-  const level = confidence == null ? "the stated" : `${formatNumber(confidence * 100)} %`;
-  const thermal = num(outcome?.plant_kw_per_tr) != null;
-  const info = <QueryInfo query={Q.outcomes} state={outcomes} />;
-
+function Section({ title, info, right, children }: { title: string; info?: ReactNode; right?: ReactNode; children: ReactNode }) {
   return (
-    <>
-      <ViewHeader
-        title="Savings"
-        description="Measurement and verification: what the meter recorded after an intervention, against a baseline model of what it would have recorded without one."
-      />
-      {outcomes.error ? (
-        <Card>
-          <ErrorState title="Outcomes did not load" error={outcomes.error} />
-        </Card>
-      ) : !outcomes.loading && !outcome ? (
-        <Card>
-          <EmptyState icon={<TrendingDown />} title="No verified outcomes in this store" action={<SampleHint what="a verified outcome" />}>
-            An outcome appears once an approved intervention has been measured against its baseline.
-          </EmptyState>
-        </Card>
-      ) : (
-        <>
-          {outcome ? <VerdictPanel outcome={outcome} info={info} /> : <Skeleton className="mb-4 h-28 w-full rounded-lg" />}
+    <section className="flex flex-col gap-2">
+      <h2 className="flex h-8 items-center gap-2 type-label-14 text-text">
+        {title}
+        {info}
+        {right ? <span className="ml-auto">{right}</span> : null}
+      </h2>
+      {children}
+    </section>
+  );
+}
 
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <Stat
-              label="Energy avoided"
-              value={formatNumber(num(outcome?.saved_kwh))}
-              unit={unit}
-              tone="good"
-              loading={outcomes.loading}
-              detail={lo != null && hi != null ? `${formatNumber(lo)} to ${formatNumber(hi)} ${unit} at ${level}` : " "}
-              info={info}
-            />
-            <Stat
-              label={thermal ? "Plant electricity avoided" : "Electricity avoided"}
-              value={formatNumber(num(outcome?.saved_kwh_elec))}
-              unit="kWh"
-              loading={outcomes.loading}
-              detail={thermal ? `At ${formatFactor(num(outcome?.plant_kw_per_tr))} kW/TR of cooling` : "Metered electricity, no thermal step"}
-              info={info}
-            />
-            <Stat
-              label="Emissions avoided"
-              value={formatNumber(num(outcome?.saved_tco2), 2)}
-              unit="tCO₂"
-              loading={outcomes.loading}
-              detail={`At ${formatFactor(num(outcome?.grid_kgco2_per_kwh))} kgCO₂ per kWh of grid electricity`}
-              info={info}
-            />
-            <Stat
-              label="Value, illustrative"
-              value={formatNumber(num(outcome?.saved_qar))}
-              unit="QAR"
-              loading={outcomes.loading}
-              detail={`At an illustrative ${formatFactor(num(outcome?.tariff_qar_per_kwh))} QAR/kWh`}
-              info={info}
-            />
-          </div>
-
-          {outcome ? <ImpactChain outcome={outcome} /> : null}
-
-          <Card className="mt-4">
-            <CardHeader
-              title="Metered energy against the adjusted baseline"
-              description={
-                str(outcome?.meter)
-                  ? `Daily ${thermal ? "chilled-water (thermal) energy" : "electricity"} on meter ${str(outcome?.meter) ?? ""}, in ${unit}, ${formatDay(days[0]?.day)} to ${formatDay(days.at(-1)?.day)}. Where the metered line runs below the baseline, energy was avoided.`
-                  : "Daily metered energy against the baseline model."
-              }
-            />
-            <CardBody>
-              {days.length ? (
-                <>
-                  <Legend
-                    band={days.some((d) => d.lower != null && d.upper != null)}
-                    split={split != null && days[0] != null && split > days[0].date}
-                  />
-                  <Suspense fallback={<Skeleton className="h-[340px] w-full rounded-md" />}>
-                    <MvChart
-                      days={days}
-                      intervention={split}
-                      unit={unit}
-                      label={`Metered and baseline ${unit} per day, ${formatDay(days[0]?.day)} to ${formatDay(days.at(-1)?.day)}; the reporting period starts ${formatDay(reportingStart)}. The data table below lists every day.`}
-                    />
-                  </Suspense>
-                </>
-              ) : (
-                <EmptyState icon={<TrendingDown />} title="No M&V series in this bundle">
-                  The outcome is in the store, but the bundle has no daily baseline series to chart. Export it with{" "}
-                  <code className="font-mono text-xs">barid export --mv-series</code>.
-                </EmptyState>
-              )}
-            </CardBody>
-            {days.length ? <DataTable days={days} split={split} unit={unit} /> : null}
-          </Card>
-
-          {outcome ? (
-            <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-              <Method outcome={outcome} days={days} reporting={[reportingStart, reportingEnd]} unit={unit} />
-              <Card>
-                <CardHeader title="What was done" description="The intervention this outcome verifies." />
-                <CardBody>
-                  {str(outcome.title) ? <p className="text-sm font-medium text-fg">{str(outcome.title)}</p> : null}
-                  <p className={cn("text-sm", str(outcome.title) ? "mt-1 text-fg-2" : "text-fg")}>{str(outcome.action)}</p>
-                  <dl className="mt-4 grid gap-y-3 text-sm">
-                    <Field term="Applied">{formatDay(str(outcome.applied_on))}</Field>
-                    <Field term="To">{strings(outcome.applied_to).join(", ") || "–"}</Field>
-                    <Field term="Metered on">{str(outcome.meter) ? <EntityLink id={str(outcome.meter) ?? ""} /> : "–"}</Field>
-                  </dl>
-                </CardBody>
-                <CardFooter>
-                  <Link to="/faults" className="ml-auto inline-flex items-center gap-1 font-medium text-accent-text hover:underline">
-                    The judgment and evidence behind it <ArrowRight className="size-3.5" />
-                  </Link>
-                </CardFooter>
-              </Card>
-            </div>
-          ) : null}
-        </>
+function Chip({ tone, children }: { tone: "ok" | "neutral" | "accent" | "waste"; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-5 items-center gap-1 rounded-(--radius-full) px-2 type-label-12 whitespace-nowrap",
+        tone === "ok"
+          ? "bg-ok-subtle text-ok-fg"
+          : tone === "accent"
+            ? "bg-accent-subtle text-accent"
+            : tone === "waste"
+              ? "bg-waste-subtle text-waste-fg"
+              : "bg-overlay text-text-2",
       )}
-    </>
-  );
-}
-
-/** The machine verdict and its reason, first, because every number below is read in its light. */
-function VerdictPanel({ outcome, info }: { outcome: WireMap; info: ReactNode }) {
-  const look = verdictLook(str(outcome.verdict));
-  if (!look) return null;
-  return (
-    <Card className="mb-4" aria-labelledby="verdict-title">
-      <div className="flex items-start gap-3 p-4">
-        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg [&_svg]:size-5", VERDICT_SURFACE[look.tone])}>
-          <VerdictIcon verdict={str(outcome.verdict)} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-xs text-fg-3">Verdict</p>
-            {outcome.simulated === true ? (
-              <Badge tone="info">
-                <FlaskConical aria-hidden />
-                Simulated data
-              </Badge>
-            ) : null}
-          </div>
-          <h2 id="verdict-title" className={cn("mt-0.5 text-lg font-semibold", VERDICT_TEXT[look.tone])}>
-            {look.label}
-          </h2>
-          {str(outcome.verdict_reason) ? <p className="mt-1 text-sm text-fg">{str(outcome.verdict_reason)}</p> : null}
-          {look.meaning ? <p className="mt-1 text-xs text-fg-3">{look.meaning}</p> : null}
-        </div>
-        <div className="shrink-0">{info}</div>
-      </div>
-    </Card>
-  );
-}
-
-/** Metered saving to plant electricity to CO2 and money: every factor as the Outcome records it. */
-function ImpactChain({ outcome }: { outcome: WireMap }) {
-  const unit = energyUnit(str(outcome.unit));
-  const plant = num(outcome.plant_kw_per_tr);
-  return (
-    <Card className="mt-4">
-      <CardHeader
-        title="From the metered saving to CO₂ and money"
-        description={
-          plant != null
-            ? "A chilled-water meter measures thermal energy. It becomes the electricity the cooling plant no longer draws before any CO₂ or money is attached to it."
-            : "An electricity saving needs no thermal step: CO₂ and money follow from the metered kWh."
-        }
-      />
-      <CardBody>
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-          <ChainNode label="Metered saving" value={formatNumber(num(outcome.saved_kwh))} unit={unit} />
-          <ChainEdge>{plant != null ? `at ${formatFactor(plant)} kW/TR` : "no thermal step"}</ChainEdge>
-          <ChainNode label={plant != null ? "Plant electricity" : "Electricity"} value={formatNumber(num(outcome.saved_kwh_elec))} unit="kWh" />
-          <div className="flex flex-col gap-2 lg:flex-[2]">
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <ChainEdge>× {formatFactor(num(outcome.grid_kgco2_per_kwh))} kgCO₂/kWh</ChainEdge>
-              <ChainNode label="CO₂ avoided" value={formatNumber(num(outcome.saved_tco2), 2)} unit="tCO₂" />
-            </div>
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-              <ChainEdge>× {formatFactor(num(outcome.tariff_qar_per_kwh))} QAR/kWh</ChainEdge>
-              <ChainNode label="Value, illustrative" value={formatNumber(num(outcome.saved_qar))} unit="QAR" />
-            </div>
-          </div>
-        </div>
-        {str(outcome.impact_assumptions) ? (
-          <div className="mt-4 border-t border-border pt-3">
-            <p className="text-xs font-medium text-fg-2">Assumptions and sources</p>
-            <p className="mt-1 text-xs leading-relaxed text-fg-3">{str(outcome.impact_assumptions)}</p>
-          </div>
-        ) : null}
-      </CardBody>
-    </Card>
-  );
-}
-
-function ChainNode({ label, value, unit }: { label: string; value: string; unit: string }) {
-  return (
-    <div className="min-w-0 rounded-md border border-border bg-surface-2/60 px-3 py-2 lg:flex-1">
-      <p className="text-xs text-fg-3">{label}</p>
-      <p className="mt-0.5 truncate text-lg font-semibold text-fg tabular">
-        {value} <span className="text-xs font-normal text-fg-2">{unit}</span>
-      </p>
-    </div>
-  );
-}
-
-function ChainEdge({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex shrink-0 items-center gap-1.5 pl-3 text-xs text-fg-2 tabular lg:flex-col lg:gap-0.5 lg:pl-0">
-      <ArrowDown className="size-3.5 text-fg-3 lg:hidden" aria-hidden />
-      <span className="whitespace-nowrap">{children}</span>
-      <ArrowRight className="hidden size-3.5 text-fg-3 lg:block" aria-hidden />
-    </div>
-  );
-}
-
-function Method({
-  outcome,
-  days,
-  reporting: [from, to],
-  unit,
-}: {
-  outcome: WireMap;
-  days: MvDay[];
-  reporting: [string | null, string | null];
-  unit: string;
-}) {
-  const inPeriod = days.filter((d) => (!from || d.day >= from) && (!to || d.day <= to));
-  const crossCheck = inPeriod.reduce((sum, d) => sum + d.baseline - d.actual, 0);
-  const cv = num(outcome.cv_rmse);
-  const nmbe = num(outcome.nmbe);
-  const fsu68 = num(outcome.fsu_68);
-  const truth = num(outcome.true_saved_kwh);
-  return (
-    <Card>
-      <CardHeader title="Method" description="How the avoided energy was measured, and how far to trust it." />
-      <CardBody>
-        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
-          <Field term="Method" wide>
-            {str(outcome.method) ?? "–"}
-          </Field>
-          <Field term="Baseline model">{str(outcome.selected_baseline) ?? "–"}</Field>
-          <Field term="Saving">
-            <span className="tabular">
-              {formatNumber(num(outcome.saved_pct), 1)} % of the adjusted baseline ({formatNumber(num(outcome.actual_kwh))} metered against{" "}
-              {formatNumber(num(outcome.baseline_kwh))} {unit})
-            </span>
-          </Field>
-          <Field term="Baseline period">
-            {formatDay(str(outcome.baseline_start))} to {formatDay(str(outcome.baseline_end))}
-          </Field>
-          <Field term="Reporting period">
-            {formatDay(from)} to {formatDay(to)}
-          </Field>
-          <Field term="Baseline fit">
-            <span className="tabular">
-              CV(RMSE) {formatNumber(cv, 1)} % · NMBE {formatNumber(nmbe, 2)} % · R² {formatNumber(num(outcome.r2), 2)}
-            </span>
-            <Check ok={outcome.baseline_meets_g14 === true}>
-              {outcome.baseline_meets_g14 === true ? "Within" : "Outside"} the Guideline 14 hourly limits (CV(RMSE) ≤ {G14_HOURLY.cvRmsePct} %, |NMBE| ≤{" "}
-              {G14_HOURLY.nmbePct} %)
-            </Check>
-          </Field>
-          <Field term="Savings uncertainty">
-            <span className="tabular">FSU {fsu68 == null ? "–" : `${formatNumber(fsu68 * 100)} %`} at 68 % confidence</span>
-            <Check ok={outcome.meets_g14_fsu === true}>
-              {outcome.meets_g14_fsu === true ? "Below" : "Not below"} the {G14_HOURLY.fsu68Pct} % Guideline 14 asks for
-            </Check>
-          </Field>
-          <Field term="Cross-check against the series">
-            <span className="tabular">
-              {inPeriod.length
-                ? `${formatNumber(crossCheck)} ${unit}: baseline minus metered, summed over ${pluralise(inPeriod.length, "reporting day")} in the bundle`
-                : "No reporting days in the bundle"}
-            </span>
-          </Field>
-          {truth != null ? (
-            <Field term="Against the truth (simulation only)">
-              <span className="tabular">
-                The twin&apos;s counterfactual run saved {formatNumber(truth)} {unit}
-              </span>
-              <Check ok={outcome.true_in_interval === true}>{outcome.true_in_interval === true ? "Inside" : "Outside"} the measured interval</Check>
-            </Field>
-          ) : null}
-        </dl>
-      </CardBody>
-    </Card>
-  );
-}
-
-function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
-  return (
-    <span className="mt-1 flex items-start gap-1 text-xs text-fg-2">
-      {ok ? <CircleCheck className="mt-px size-3.5 shrink-0 text-good-text" aria-hidden /> : <CircleAlert className="mt-px size-3.5 shrink-0 text-warning-text" aria-hidden />}
-      <span>{children}</span>
+    >
+      {children}
     </span>
   );
 }
 
-function Field({ term, children, wide = false }: { term: string; children: ReactNode; wide?: boolean }) {
+/** The report: one row per fix and per stopped fault, the same figures as the page, in the viewer's currency. */
+function download(cs: CampusState, rows: string[][]) {
+  const csv = rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `barid-savings-${cs.data.meta.as_of.slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Savings holds what the fixes saved and how sure Barid is: each fix with its state and range, the
+ * faults that stopped (not counted as savings), the assumptions where the numbers are, and the report. Audit holds who
+ * decided what; the two do not overlap.
+ */
+function SavingsReady() {
+  const cs = useCampus();
+  const { facts } = cs;
+  const decisions = useDecisions();
+  const { currency, tariff } = usePrices();
+  const i1 = facts.i1;
+  const saved = cs.findings.find((f) => f.group === "saved");
+  const breakFix = cs.findings.find((f) => f.id === BREAK_FIX);
+  const stoppedFix = stoppedOf(cs);
+  const holdZones = new Set(cs.findings.find((f) => f.id === STOPPED)?.zones ?? []);
+  const holdRooms = cs.data.campus.rooms.filter((r) => holdZones.has(r.zone)).length;
+  const approved = decisions.get(BREAK_FIX)?.kind === "approved";
+  const first = breakFix ? firstResultOn(cs, breakFix) : null;
+  const stopped = registerOf(cs, decisions).filter((r) => r.standing === "fixed" && r.finding.group !== "saved");
+  const a = facts.assumptions;
+  const cur = (q: number) => (currency === "USD" ? `USD ${String(Math.round(q / PEG))}` : `QAR ${String(q)}`);
+
+  const report = () => {
+    const rows = [["item", "building", "state", "from", "to", "electricity_kwh", "low_kwh", "high_kwh", `money_${currency}`, "share_of_cooling_pct", "basis"]];
+    if (i1)
+      rows.push([
+        "Empty classrooms held at 26 °C",
+        "Lecture Hall",
+        stoppedFix ? `verified; stopped working ${stoppedFix.since}` : "verified",
+        i1.start.text,
+        i1.end.text,
+        String(i1.elec.value),
+        String(i1.elecLow.value),
+        String(i1.elecHigh.value),
+        cur(i1.qar.value).split(" ")[1] ?? "",
+        i1.share.text,
+        "measured",
+      ]);
+    for (const r of stopped) {
+      const w = facts.windows.get(r.finding.id);
+      rows.push([
+        r.finding.title,
+        cs.names.building(r.finding.building),
+        "fault stopped",
+        w?.from ?? "",
+        w?.to ?? "",
+        w ? String(w.elec.value) : "",
+        "",
+        "",
+        w ? (cur(w.qar.value).split(" ")[1] ?? "") : "",
+        w?.share?.text ?? "",
+        w ? "estimate of waste while it ran, not a saving" : "no figure",
+      ]);
+    }
+    download(cs, rows);
+  };
+
   return (
-    <div className={wide ? "sm:col-span-2" : undefined}>
-      <dt className="text-xs text-fg-3">{term}</dt>
-      <dd className="mt-1 text-fg">{children}</dd>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex max-w-(--content-max) flex-col gap-6 px-6 pt-5 pb-12">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <h1 className="type-heading-24 text-text">Savings</h1>
+            <p className="type-copy-14 text-text-2">What the fixes saved. Who decided each is in Audit.</p>
+          </div>
+          <Button variant="secondary" icon={<Download aria-hidden className="size-(--icon-sm)" />} onClick={report}>
+            Download report
+          </Button>
+        </header>
+
+        {/* One band, two cells; a fix that slipped has one state, and "being measured" is a line, not a tile. */}
+        {saved && i1 ? (
+          <div className="flex flex-col gap-2">
+            <section aria-label="This year" className="grid grid-cols-3 rounded-(--radius-md) border border-border bg-surface">
+              <div className="col-span-2 flex flex-col gap-2 border-r border-border-subtle p-5">
+                {/* "verified" is the fix's state; the stop is said once, on the fix's row below. */}
+                <span className="flex items-center gap-1.5 type-label-12 text-ok-fg">
+                  <Check aria-hidden className="size-(--icon-sm)" />
+                  Verified
+                </span>
+                <ValueFigure m={moneyOf(saved, facts)} id={saved.id} size="lg" money />
+                <span className="type-copy-13 text-text-2 tabular">
+                  likely <Fact f={i1.elecLow} /> to <Fact f={i1.elecHigh} />
+                  &nbsp;kWh of electricity · <Fact f={i1.shareLow} /> to <Fact f={i1.shareHigh} />
+                  &nbsp;% of the Lecture Hall&rsquo;s cooling
+                </span>
+              </div>
+              <div className="flex flex-col gap-2 p-5">
+                <span className="flex items-center gap-1.5 type-label-12 text-text-2">
+                  <Check aria-hidden className="size-(--icon-sm)" />
+                  Faults stopped
+                </span>
+                <span className="type-heading-20 text-text tabular">{stopped.length}</span>
+                <span className="type-copy-13 text-text-2">Waste that ended; no saving claimed.</span>
+              </div>
+            </section>
+            <p className="flex items-center gap-1.5 type-copy-13 text-text-2">
+              <Clock aria-hidden className="size-(--icon-sm) text-text-3" />
+              {approved ? (
+                <span data-planned="">
+                  Being measured: empty rooms at 28&nbsp;°C on break days, first result {first ? onDay(first) : "after the next break"}.
+                </span>
+              ) : (
+                "Being measured: nothing yet."
+              )}
+            </p>
+          </div>
+        ) : null}
+
+        <Section
+          title="Fixes"
+          info={
+            <InfoMark label="How a fix is measured">
+              Barid compares each day after a fix with what the building would have used on the same kind of day, in the same weather. A saving counts once its{" "}
+              <Term k="likely range">likely range</Term> stays above zero.
+            </InfoMark>
+          }
+        >
+          <ul className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+            {saved && i1 ? (
+              <li className="flex flex-col gap-2 px-4 py-3.5">
+                <div className="flex items-start gap-3">
+                  {stoppedFix ? (
+                    <TriangleAlert aria-hidden className="mt-0.5 size-(--icon) shrink-0 text-waste-fg" />
+                  ) : (
+                    <Check aria-hidden className="mt-0.5 size-(--icon) shrink-0 text-ok-fg" />
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <Link to={`/findings/${saved.id}/review?from=savings`} className="type-label-14 text-text hover:underline">
+                      {saved.title}
+                    </Link>
+                    <span className="type-copy-12 text-text-2">
+                      Lecture Hall · {holdRooms} first-floor rooms · measured {day(new Date(i1.start.text))} to {dayYear(new Date(i1.end.text))}
+                    </span>
+                  </div>
+                  <Chip tone="ok">Verified</Chip>
+                </div>
+                <div className="pl-7">
+                  <ValueFigure m={moneyOf(saved, facts)} id={saved.id} size="sm" />
+                </div>
+                {stoppedFix ? <StoppedLine cs={cs} from="savings" className="pl-7 type-copy-13 text-text-2" /> : null}
+              </li>
+            ) : null}
+            {breakFix ? (
+              <li className="flex flex-col gap-2 border-t border-border-subtle px-4 py-3.5">
+                <div className="flex items-start gap-3">
+                  <Clock aria-hidden className="mt-0.5 size-(--icon) shrink-0 text-text-2" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <Link to={`/findings/${breakFix.id}/review`} className="type-label-14 text-text hover:underline">
+                      Empty rooms at 28&nbsp;°C on break days
+                    </Link>
+                    <span className="type-copy-12 text-text-2">Lecture Hall · {approved ? "approved" : "waiting for your decision"}</span>
+                  </div>
+                  {approved ? <Chip tone="accent">Measuring</Chip> : <Chip tone="neutral">Proposed</Chip>}
+                </div>
+                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 pl-7">
+                  <ValueFigure m={moneyOf(breakFix, facts)} id={breakFix.id} size="sm" />
+                </div>
+              </li>
+            ) : null}
+          </ul>
+        </Section>
+
+        <Section
+          title="Faults that stopped"
+          info={
+            <InfoMark label="Why these are not savings">
+              Each figure is the agent&rsquo;s estimate of what the fault wasted while it ran, not measured against days without it.
+            </InfoMark>
+          }
+        >
+          <ul className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+            {stopped.map((r, i) => (
+              <RegisterRowItem key={r.finding.id} row={r} first={i === 0} from="savings" />
+            ))}
+          </ul>
+        </Section>
+
+        <Section
+          title="How the figures are worked out"
+          right={
+            <Link to="/settings#prices" className="type-label-13 text-text-2 hover:text-text">
+              Change the rate or currency
+            </Link>
+          }
+        >
+          <dl
+            id="assumptions"
+            className="grid grid-cols-[minmax(0,14rem)_1fr] gap-x-6 gap-y-3 rounded-(--radius-md) border border-border bg-surface p-5 type-copy-13"
+          >
+            <dt className="text-text-2">Energy</dt>
+            <dd className="text-text">
+              The meters measure cooling. Barid shows it as the electricity the cooling plant used to make it, at {a.plantKwPerTr} kW per ton of cooling.
+            </dd>
+            <dt className="text-text-2">Carbon</dt>
+            <dd className="text-text">{a.grid} kg CO₂ per kWh of electricity.</dd>
+            <dt className="text-text-2">Money</dt>
+            <dd className="flex flex-col gap-1 text-text">
+              <span>
+                At <RateWords tariff={a.tariff} custom={tariff !== null} />.{" "}
+                <Link to="/settings#prices" className="text-text-2 underline decoration-dotted underline-offset-2 hover:text-text">
+                  Use your own rate
+                </Link>
+              </span>
+              {i1 ? (
+                <span className="type-copy-12 text-text-2">
+                  Sensitivity, not a quote: at half the rate the saving is <Money f={i1.qarHalf} />; at double, <Money f={i1.qarDouble} />.
+                </span>
+              ) : null}
+            </dd>
+            <dt className="text-text-2">Data</dt>
+            <dd className="flex items-center gap-1.5 text-text">
+              <FlaskConical aria-hidden className="size-(--icon-sm) text-text-3" />
+              Demo data: a simulated campus.{" "}
+              <Link to="/help#data" className="text-text-2 underline decoration-dotted underline-offset-2 hover:text-text">
+                About the data
+              </Link>
+            </dd>
+          </dl>
+          <Disclosure summary="Sources, as Barid's data records them">
+            <p className="mt-2 max-w-(--measure) type-copy-12 text-text-2">{a.text}</p>
+          </Disclosure>
+        </Section>
+      </div>
     </div>
   );
 }
 
-function Legend({ band, split }: { band: boolean; split: boolean }) {
+/** The hotel has no meter history: nothing is measured there, and the page says so. */
+function HotelSavings() {
+  const navigate = useNavigate();
   return (
-    <ul className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-fg-2" aria-label="Legend">
-      <li className="flex items-center gap-2">
-        <svg width="22" height="8" aria-hidden>
-          <line x1="0" y1="4" x2="22" y2="4" stroke="var(--series-metered)" strokeWidth="2.5" />
-        </svg>
-        Metered
-      </li>
-      <li className="flex items-center gap-2">
-        <svg width="22" height="8" aria-hidden>
-          <line x1="0" y1="4" x2="22" y2="4" stroke="var(--series-baseline)" strokeWidth="2" strokeDasharray="5 4" />
-        </svg>
-        Adjusted baseline
-      </li>
-      {band ? (
-        <li className="flex items-center gap-2">
-          <span className="h-2.5 w-5 rounded-[2px]" style={{ background: "color-mix(in oklab, var(--series-baseline) 22%, transparent)" }} />
-          Baseline uncertainty band
-        </li>
-      ) : null}
-      {split ? (
-        <li className="flex items-center gap-2">
-          <svg width="10" height="14" aria-hidden>
-            <line x1="5" y1="0" x2="5" y2="14" stroke="var(--fg-2)" strokeWidth="1.25" strokeDasharray="2 3" />
-          </svg>
-          Reporting period starts
-        </li>
-      ) : null}
-    </ul>
+    <EmptyState
+      className="flex-1"
+      level={1}
+      alert={false}
+      icon={BedDouble}
+      title="Nothing measured at the hotel yet"
+      body="The hotel is a hand-made sample with no meter history. Barid needs readings from before and after a change to measure a saving, so this page stays empty until it has them. Tonight's actions say what each one targets."
+      action={
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void navigate("/tonight");
+            }}
+          >
+            Open Tonight
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setSite("campus");
+            }}
+          >
+            See the campus
+          </Button>
+        </div>
+      }
+    />
   );
 }
 
-function DataTable({ days, split, unit }: { days: MvDay[]; split: Date | null; unit: string }) {
+export function Savings() {
+  const site = useSite();
+  if (site === "hotel") return <HotelSavings />;
   return (
-    <Collapsible.Root className="border-t border-border">
-      <Collapsible.Trigger className="group flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-fg-2 hover:text-fg">
-        Daily values as a table ({pluralise(days.length, "day")}, {unit})
-        <ChevronDown className="size-3.5 transition-transform group-data-[state=open]:rotate-180" aria-hidden />
-      </Collapsible.Trigger>
-      <Collapsible.Content>
-        <div className="scrollbar-thin max-h-96 overflow-auto border-t border-border">
-          <table className="w-full min-w-[560px] text-sm">
-            <caption className="sr-only">Metered and baseline energy per day, in {unit}</caption>
-            <thead className="sticky top-0 bg-surface text-xs text-fg-3 shadow-[0_1px_0_var(--border)]">
-              <tr className="[&>th]:px-4 [&>th]:py-2 [&>th]:text-right [&>th]:font-medium [&>th]:whitespace-nowrap">
-                <th scope="col" className="!text-left">
-                  Day
-                </th>
-                <th scope="col">Metered, {unit}</th>
-                <th scope="col">Baseline, {unit}</th>
-                <th scope="col">Avoided, {unit}</th>
-                <th scope="col">Band, {unit}</th>
-              </tr>
-            </thead>
-            <tbody className="tabular">
-              {days.map((d) => (
-                <tr
-                  key={d.day}
-                  className={`border-t border-border [&>td]:px-4 [&>td]:py-1.5 [&>td]:text-right [&>td]:whitespace-nowrap ${split && d.date >= split ? "" : "text-fg-3"}`}
-                >
-                  <td className="!text-left">{formatDay(d.day)}</td>
-                  <td>{formatNumber(d.actual)}</td>
-                  <td>{formatNumber(d.baseline)}</td>
-                  <td>{formatNumber(d.baseline - d.actual)}</td>
-                  <td>{d.lower != null && d.upper != null ? `${formatNumber(d.lower)} to ${formatNumber(d.upper)}` : "–"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Collapsible.Content>
-    </Collapsible.Root>
+    <ErrorBoundary
+      fallback={(e, retry) => (
+        <EmptyState
+          className="flex-1"
+          level={1}
+          icon={CircleAlert}
+          title="Barid could not load the savings"
+          body={`${e.message} Nothing was changed.`}
+          action={
+            <Button variant="secondary" onClick={retry}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+    >
+      <Suspense
+        fallback={
+          <div className="flex flex-col gap-3 p-6" role="status" aria-busy="true" aria-label="Loading savings">
+            <h1 className="sr-only">Savings</h1>
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-32 w-full" />
+          </div>
+        }
+      >
+        <SavingsReady />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

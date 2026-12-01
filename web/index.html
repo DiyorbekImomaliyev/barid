@@ -6,27 +6,28 @@
     <title>Barid · Building cooling twin</title>
     <meta
       name="description"
-      content="Explore a Barid building cooling twin in your browser: Relate runs locally on an exported store, so every number is a live Cypher query."
+      content="Barid finds the cooling a building wastes, proposes the fix and measures the electricity it saves, on a graph twin of the building."
     />
-    <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#11100f" media="(prefers-color-scheme: dark)" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0b0e12" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <script>
-      // Resolve the theme before first paint so there is no flash. "system" follows the OS.
+      // Theme before first paint, so there is no flash. A ?theme= flag in the hash wins, then the stored choice, then dark.
       (function () {
-        var choice = "system";
-        try {
-          choice = localStorage.getItem("barid-theme") || "system";
-        } catch (e) {}
-        var dark = choice === "dark" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        var m = /[?&]theme=(light|dark)/.exec(location.hash);
+        var choice = m ? m[1] : null;
+        if (!choice) {
+          try {
+            choice = localStorage.getItem("barid-theme");
+          } catch (e) {}
+        }
+        document.documentElement.dataset.theme = choice === "light" ? "light" : "dark";
       })();
     </script>
   </head>
   <body>
     <div id="root"></div>
-    <noscript>The Barid explorer runs the Relate graph database in your browser and needs JavaScript.</noscript>
+    <noscript>Barid needs JavaScript to draw the building and its figures.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

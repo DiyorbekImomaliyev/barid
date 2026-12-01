@@ -1,38 +1,38 @@
-import { Slot } from "radix-ui";
-import type { ComponentProps } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
-const VARIANTS = {
-  primary: "bg-accent text-accent-fg shadow-sm hover:bg-accent/90 active:bg-accent/85",
-  secondary: "border border-border bg-surface text-fg shadow-sm hover:border-border-strong hover:bg-surface-2",
-  ghost: "text-fg-2 hover:bg-surface-2 hover:text-fg",
-  subtle: "bg-surface-2 text-fg hover:bg-surface-3",
-} as const;
+type Variant = "primary" | "secondary" | "ghost" | "danger";
 
-const SIZES = {
-  sm: "h-7 gap-1.5 rounded-sm px-2.5 text-xs",
-  md: "h-8 gap-2 rounded-md px-3 text-sm",
-  lg: "h-10 gap-2 rounded-md px-4 text-base",
-  icon: "size-8 rounded-md",
-  "icon-sm": "size-7 rounded-sm",
-} as const;
+const VARIANT: Record<Variant, string> = {
+  primary: "bg-accent-solid text-on-solid hover:bg-accent-solid-hover",
+  secondary: "bg-surface text-text border border-border-strong hover:bg-hover",
+  ghost: "text-text-2 hover:bg-hover hover:text-text",
+  danger: "bg-danger-solid text-on-solid hover:bg-danger-solid-hover",
+};
 
-export interface ButtonProps extends ComponentProps<"button"> {
-  variant?: keyof typeof VARIANTS;
-  size?: keyof typeof SIZES;
-  /** Render the child element (a link, say) with the button's styling. */
-  asChild?: boolean;
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: Variant;
+  size?: "sm" | "md";
+  icon?: ReactNode;
 }
 
-export function Button({ variant = "secondary", size = "md", asChild = false, className, type, ...props }: ButtonProps) {
-  const classes = cn(
-    "inline-flex shrink-0 cursor-pointer items-center justify-center font-medium whitespace-nowrap transition-colors select-none",
-    "disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
-    VARIANTS[variant],
-    SIZES[size],
-    className,
+/** 32 px (28 px in toolbars), radius 8, label-14, verb + object labels. */
+export function Button({ variant = "secondary", size = "md", icon, className, children, type = "button", ...rest }: ButtonProps) {
+  return (
+    <button
+      type={type}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center gap-2 rounded-(--radius-md) px-3 type-label-14 whitespace-nowrap",
+        "transition-colors duration-(--dur-1) ease-(--ease-standard) disabled:pointer-events-none disabled:text-text-disabled",
+        size === "md" ? "h-(--control)" : "h-(--control-sm) px-2.5 type-label-13",
+        VARIANT[variant],
+        className,
+      )}
+      {...rest}
+    >
+      {icon}
+      {children}
+    </button>
   );
-  if (asChild) return <Slot.Root className={classes} {...props} />;
-  return <button type={type ?? "button"} className={classes} {...props} />;
 }

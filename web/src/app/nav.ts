@@ -1,10 +1,32 @@
-import { LayoutDashboard, Network, SquareTerminal, TrendingDown, TriangleAlert } from "lucide-react";
+import { ChartLine, CircleHelp, Coins, Compass, House, BedDouble, Settings, ShieldCheck } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
-/** The five views, in nav order; the number keys 1–5 jump to them. */
-export const NAV = [
-  { to: "/", label: "Overview", short: "Overview", icon: LayoutDashboard },
-  { to: "/topology", label: "Topology", short: "Topology", icon: Network },
-  { to: "/faults", label: "Faults & judgments", short: "Faults", icon: TriangleAlert },
-  { to: "/savings", label: "Savings", short: "Savings", icon: TrendingDown },
-  { to: "/console", label: "Query console", short: "Console", icon: SquareTerminal },
-] as const;
+export interface NavItem {
+  to: string;
+  /** Where the item opens, when that differs from the place it marks (Charts opens on a long view). */
+  href?: string;
+  label: string;
+  icon: LucideIcon;
+  shortcut: string;
+}
+
+/**
+ * Seven flat, labelled items and one divider, no headings. A place earns an item only if it holds
+ * something no other place holds: Today lists every finding ("All"), so there is no Findings item. The home reads
+ * "Today" on the campus and "Tonight" on the hotel and carries the count; the site menu switches sites.
+ */
+export const HOME_CAMPUS: NavItem = { to: "/today", label: "Today", icon: House, shortcut: "G H" };
+export const HOME_HOTEL: NavItem = { to: "/tonight", label: "Tonight", icon: BedDouble, shortcut: "G H" };
+
+export const NAV: NavItem[] = [
+  { to: "/explore", label: "Explore", icon: Compass, shortcut: "G E" },
+  // From the rail, Charts opens on 16–31 Dec, the readable default; the year is one click away.
+  { to: "/charts", href: "/charts", label: "Charts", icon: ChartLine, shortcut: "G C" },
+  { to: "/savings", label: "Savings", icon: Coins, shortcut: "G S" },
+  { to: "/audit", label: "Audit", icon: ShieldCheck, shortcut: "G A" },
+];
+
+export const NAV_BOTTOM: NavItem[] = [
+  { to: "/settings", label: "Settings", icon: Settings, shortcut: "G ," },
+  { to: "/help", label: "Help", icon: CircleHelp, shortcut: "?" },
+];

@@ -2,7 +2,7 @@ import cytoscape from "cytoscape";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useColors } from "@/lib/colors";
 import type { Layout } from "@/lib/layout";
 import { severityLevel, type SeverityLevel } from "@/lib/severity";
@@ -271,15 +271,15 @@ export default function TopologyGraph({ layout, faults, selected, highlight, sou
     <div className="relative h-full w-full">
       <div ref={host} role="img" aria-label={label} className="h-full w-full" />
       <div className="absolute top-3 right-3 flex flex-col gap-1 rounded-md border border-border bg-surface p-0.5 shadow-sm">
-        <Button variant="ghost" size="icon-sm" onClick={() => zoom(1.25)} aria-label="Zoom in">
+        <IconButton size="sm" label="Zoom in" onClick={() => zoom(1.25)}>
           <Plus />
-        </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => zoom(0.8)} aria-label="Zoom out">
+        </IconButton>
+        <IconButton size="sm" label="Zoom out" onClick={() => zoom(0.8)}>
           <Minus />
-        </Button>
-        <Button variant="ghost" size="icon-sm" onClick={() => cy.current?.animate({ fit: { eles: cy.current.elements(), padding: PADDING } }, { duration: 250 })} aria-label="Fit to view">
+        </IconButton>
+        <IconButton size="sm" label="Fit to view" onClick={() => cy.current?.animate({ fit: { eles: cy.current.elements(), padding: PADDING } }, { duration: 250 })}>
           <Maximize />
-        </Button>
+        </IconButton>
       </div>
     </div>
   );

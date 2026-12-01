@@ -2,34 +2,45 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "@/styles/index.css";
 
-import { lazy, StrictMode } from "react";
+import { lazy, StrictMode, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
-import { createHashRouter } from "react-router";
+import { createHashRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
-import { NotFound, RouteError } from "@/app/route-error";
+import { Placeholder } from "@/app/placeholder";
 import { Shell } from "@/app/shell";
-import { DatasetProvider } from "@/data/dataset";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { DataProvider } from "@/data/provider";
+import { Today } from "@/views/today";
 
-// Each view is its own chunk; Topology and Savings also pull Cytoscape and Plot on demand.
-const Overview = lazy(() => import("@/views/overview"));
-const Topology = lazy(() => import("@/views/topology"));
-const Faults = lazy(() => import("@/views/faults"));
-const Savings = lazy(() => import("@/views/savings"));
-const Console = lazy(() => import("@/views/console"));
+/** A view loaded with its route, so three.js and the charts stay out of the first screen's code. */
+function view(load: () => Promise<ComponentType>) {
+  const View = lazy(async () => ({ default: await load() }));
+  return <View />;
+}
 
 const router = createHashRouter([
   {
     path: "/",
-    element: <Shell />,
-    errorElement: <RouteError />,
+    element: (
+      <DataProvider>
+        <Shell />
+      </DataProvider>
+    ),
     children: [
-      { index: true, element: <Overview /> },
-      { path: "topology", element: <Topology /> },
-      { path: "faults", element: <Faults /> },
-      { path: "savings", element: <Savings /> },
-      { path: "console", element: <Console /> },
-      { path: "*", element: <NotFound /> },
+      { index: true, element: <Navigate to="/today" replace /> },
+      { path: "today", element: <Today /> },
+      { path: "explore", element: view(async () => (await import("@/views/explore")).Explore) },
+      { path: "tonight", element: view(async () => (await import("@/views/tonight")).Tonight) },
+      { path: "inbox", element: <Navigate to="/today" replace /> },
+      { path: "help", element: view(async () => (await import("@/views/help")).Help) },
+      { path: "savings", element: view(async () => (await import("@/views/savings")).Savings) },
+      { path: "audit", element: view(async () => (await import("@/views/audit")).Audit) },
+      { path: "settings", element: view(async () => (await import("@/views/settings")).Settings) },
+      { path: "findings", element: <Navigate to="/today?list=all" replace /> },
+      { path: "charts", element: view(async () => (await import("@/views/charts")).Charts) },
+      { path: "findings/:id/review", element: view(async () => (await import("@/views/review")).Review) },
+      { path: "*", element: <Placeholder /> },
     ],
   },
 ]);
@@ -37,10 +48,11 @@ const router = createHashRouter([
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element.");
 
-createRoot(root).render(
+// Errors caught by a boundary are shown on screen as an error state; keep them out of the console.
+createRoot(root, { onCaughtError: () => undefined }).render(
   <StrictMode>
-    <DatasetProvider>
+    <TooltipProvider>
       <RouterProvider router={router} />
-    </DatasetProvider>
+    </TooltipProvider>
   </StrictMode>,
 );

@@ -1,332 +1,528 @@
-import { LoaderCircle, Monitor, Moon, Sun } from "lucide-react";
-import { Suspense, useEffect, useRef } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { Check, ChevronDown, CloudOff, FlaskConical, History, Search, Sparkles } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
+import { Suspense, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 
-import { Badge } from "@/components/ui/badge";
+import { useFlags } from "@/app/flags";
+import { HOME_CAMPUS, HOME_HOTEL, NAV, NAV_BOTTOM, type NavItem } from "@/app/nav";
+import { setAsk, useAsk } from "@/components/ask-store";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { SamplePill } from "@/components/sample-pill";
+import { CountBadge } from "@/components/status";
+import { Tour } from "@/components/tour";
+import { Hint } from "@/components/hint";
+import { hintDone, initTour } from "@/components/tour-store";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
-import { Segmented } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
-import { ErrorState, Skeleton } from "@/components/ui/states";
-import { Tip, TooltipProvider } from "@/components/ui/tooltip";
-import { Wordmark } from "@/components/wordmark";
-import { useDataset } from "@/data/hooks";
+import { Pop } from "@/components/ui/popover";
+import { EmptyState } from "@/components/ui/states";
+import { Toaster } from "@/components/ui/toast";
+import { useCampus } from "@/data/campus";
+import { useDecisions } from "@/data/decisions";
+import { DEMO_STATEMENT } from "@/data/demo";
+import { HOTEL_KEY } from "@/data/hotel";
+import { roleOf, ROLES, setRole, setSite, useRole, useSite } from "@/data/prefs";
+import { toast } from "@/components/ui/toast-store";
+import { HOTEL_FIELDS } from "@/data/source";
+import { setViewTime, useNow } from "@/data/time";
+import { ScreenContext, setReady, useData, useDataHealth } from "@/data/use-data";
 import { cn } from "@/lib/cn";
-import { formatCompact, formatMs } from "@/lib/format";
-import { setTheme, useTheme, type ThemeChoice } from "@/lib/theme";
-import type { LoadProgress } from "@/relate/types";
+import { AskDock } from "@/views/ask-dock";
+import { day, dayYear, time } from "@/lib/format";
+import { tokenNumber } from "@/lib/tokens";
 
-import { NAV } from "./nav";
-
-const PHASES: Record<LoadProgress["phase"], string> = {
-  engine: "Starting Relate (WebAssembly)",
-  download: "Downloading the store bundle",
-  schema: "Applying the Barid graph type",
-  load: "Loading entities and relationships",
-  seal: "Reopening the store read-only",
-  ready: "Ready",
-};
-
-function typing(target: EventTarget | null) {
-  return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-}
-
-export function Shell() {
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const main = useRef<HTMLElement>(null);
-  const { status } = useDataset();
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return;
-      const item = NAV[Number(event.key) - 1];
-      if (item) void navigate(item.to);
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [navigate]);
-
-  useEffect(() => {
-    const view = NAV.find((n) => (n.to === "/" ? pathname === "/" : pathname.startsWith(n.to)));
-    document.title = view && view.to !== "/" ? `${view.label} · Barid` : "Barid · Building cooling twin";
-  }, [pathname]);
-
+function Mark() {
+  // Three stacked floors, the middle one marked: the tower as a chart.
   return (
-    <TooltipProvider delayDuration={250}>
-      <button
-        type="button"
-        onClick={() => main.current?.focus()}
-        className="sr-only z-50 rounded-md bg-accent px-3 py-2 text-accent-fg focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-      >
-        Skip to content
-      </button>
-      <div className="md:grid md:grid-cols-[232px_minmax(0,1fr)]" data-engine={status}>
-        <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border bg-surface md:flex">
-          <Link to="/" className="mx-3 mt-3.5 mb-3 rounded-md px-1 py-1" aria-label="Barid overview">
-            <Wordmark />
-          </Link>
-          <div className="px-3">
-            <DatasetSwitcher />
-          </div>
-          <nav aria-label="Views" className="mt-4 flex flex-col gap-0.5 px-3">
-            {NAV.map((item, i) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === "/"}
-                className={({ isActive }) =>
-                  cn(
-                    "group flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg",
-                    isActive && "bg-surface-2 font-medium text-fg",
-                  )
-                }
-              >
-                <item.icon className="size-4 shrink-0" aria-hidden />
-                <span className="truncate">{item.label}</span>
-                <Kbd className="ml-auto opacity-0 transition-opacity group-hover:opacity-100">{i + 1}</Kbd>
-              </NavLink>
-            ))}
-          </nav>
-          <div className="mt-auto flex flex-col gap-3 p-3">
-            <EngineStatus />
-            <div className="flex items-center justify-between gap-2 px-1">
-              <span className="text-xs text-fg-3">Theme</span>
-              <ThemeSwitch />
-            </div>
-          </div>
-        </aside>
-
-        <div className="min-w-0">
-          <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur-md md:hidden">
-            <Link to="/" aria-label="Barid overview">
-              <Wordmark />
-            </Link>
-            <div className="flex items-center gap-1.5">
-              <EngineDot />
-              <ThemeCycle />
-            </div>
-          </header>
-          <main
-            id="main"
-            ref={main}
-            tabIndex={-1}
-            className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-28 outline-none md:px-8 md:pt-7 md:pb-12"
-          >
-            <LoadPanel />
-            <Suspense fallback={<ViewSkeleton />}>
-              <Outlet />
-            </Suspense>
-          </main>
-        </div>
-      </div>
-
-      <nav
-        aria-label="Views"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
-      >
-        {NAV.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === "/"}
-            className={({ isActive }) =>
-              cn(
-                "flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium text-fg-3",
-                isActive && "text-accent-text",
-              )
-            }
-          >
-            <item.icon className="size-[18px]" aria-hidden />
-            {item.short}
-          </NavLink>
-        ))}
-      </nav>
-    </TooltipProvider>
+    <svg viewBox="0 0 20 20" aria-hidden className="size-(--icon-lg)">
+      <rect x="3" y="3" width="14" height="3.5" rx="1" className="fill-text-3" />
+      <rect x="3" y="8.25" width="14" height="3.5" rx="1" className="fill-accent" />
+      <rect x="3" y="13.5" width="14" height="3.5" rx="1" className="fill-text-3" />
+    </svg>
   );
 }
 
-function DatasetSwitcher() {
-  const { datasets, selected, select, manifest } = useDataset();
-  if (datasets.length > 1 && selected) {
+/** Tonight's one "now": the hotel's own evening. */
+function HotelFreshness() {
+  const now = new Date(useData(HOTEL_FIELDS).hotel.now);
+  return (
+    <span className="inline-flex h-(--control-sm) items-center gap-2 rounded-(--radius-md) px-2 type-copy-12 text-text-2">
+      <DemoNote hotel />
+      <span className="whitespace-nowrap tabular">
+        {dayYear(now)}, {time(now)}
+      </span>
+    </span>
+  );
+}
+
+/** One "now": the as-of time, "Replay" when a page shows a later, recorded moment, or the age of a late copy. */
+function Freshness() {
+  const { pathname } = useLocation();
+  return pathname.startsWith("/tonight") ? <HotelFreshness /> : <CampusFreshness />;
+}
+
+function CampusFreshness() {
+  const { data } = useCampus();
+  const health = useDataHealth();
+  const asOf = new Date(data.meta.as_of);
+  const now = useNow(data);
+  if (health !== "fresh") {
     return (
-      <Select
-        label="Store"
-        value={selected}
-        onChange={select}
-        className="w-full"
-        options={datasets.map((d) => ({
-          value: d.id,
-          label: d.title,
-          hint: d.simulated ? "simulated" : undefined,
-        }))}
-      />
+      <span className="inline-flex h-(--control-sm) items-center gap-1.5 rounded-(--radius-md) px-2 type-copy-12 text-text-2">
+        <CloudOff aria-hidden className="size-(--icon-sm)" />
+        {health === "offline" ? "Offline" : "Out of date"}: showing {time(asOf)} data
+      </span>
     );
   }
-  const title = manifest?.title ?? datasets[0]?.title;
+  if (!now.latest) {
+    // The scrubber moved the one app time; say so where the time is always read, and offer the way back.
+    return (
+      <span className="inline-flex h-(--control-sm) items-center gap-2 rounded-(--radius-md) pl-2 type-copy-12 text-text-2">
+        <DemoNote />
+        <span className="inline-flex h-5 items-center gap-1 rounded-(--radius-full) bg-accent-subtle px-2 type-label-12 text-accent">
+          <History aria-hidden className="size-(--icon-sm)" />
+          Replay
+        </span>
+        <span className="whitespace-nowrap tabular max-desktop:hidden">
+          {dayYear(now.t)}, {time(now.t)}
+        </span>
+        <span className="whitespace-nowrap tabular desktop:hidden">
+          {day(now.t)}, {time(now.t)}
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setViewTime(null);
+          }}
+          className="inline-flex h-(--control-sm) items-center rounded-(--radius-md) px-2 type-label-12 text-accent hover:bg-hover"
+        >
+          Back to latest
+        </button>
+      </span>
+    );
+  }
   return (
-    <div className="flex h-8 items-center gap-2 rounded-md border border-border bg-surface-2/60 px-2.5 text-sm">
-      {title ? <span className="truncate text-fg">{title}</span> : <Skeleton className="h-3.5 w-28" />}
-    </div>
+    <span className="inline-flex h-(--control-sm) items-center gap-2 rounded-(--radius-md) px-2 type-copy-12 text-text-2">
+      <DemoNote />
+      <span data-clock className="whitespace-nowrap tabular">
+        {dayYear(asOf)}, {time(asOf)}
+      </span>
+    </span>
   );
 }
 
-function ThemeSwitch() {
-  const { choice } = useTheme();
+/**
+ * What is real, said once, in the one place every screen shows: the top bar. Visible words, not
+ * a riddle pill; the popover holds the plain statement and Help holds the full version ("About the data"). No other
+ * screen repeats it: the words "Simulated", "Sample" and "Replay" no longer mark figures.
+ */
+function DemoNote({ hotel = false }: { hotel?: boolean }) {
   return (
-    <Segmented<ThemeChoice>
-      label="Theme"
-      size="sm"
-      value={choice}
-      onChange={setTheme}
-      options={[
-        { value: "system", label: <Monitor />, title: "Follow the system theme" },
-        { value: "light", label: <Sun />, title: "Light theme" },
-        { value: "dark", label: <Moon />, title: "Dark theme" },
-      ]}
+    <Pop
+      label="What is real here"
+      align="end"
+      trigger={
+        <button
+          type="button"
+          className="inline-flex h-(--control-sm) items-center gap-1.5 rounded-(--radius-md) px-2 type-label-12 whitespace-nowrap text-text-2 hover:bg-hover hover:text-text data-[state=open]:bg-overlay data-[state=open]:text-text"
+        >
+          <FlaskConical aria-hidden className="size-(--icon-sm)" />
+          <span>
+            Demo data<span className="max-desktop:hidden">, not a real {hotel ? "hotel" : "campus"}</span>
+          </span>
+        </button>
+      }
+    >
+      <p className="type-copy-13 text-text">{DEMO_STATEMENT}</p>
+      <p>
+        <Link to="/help#data" className="type-label-13 text-accent hover:underline">
+          About the data
+        </Link>
+      </p>
+    </Pop>
+  );
+}
+
+/** The home item with its count: what needs the person on this site, less what they decided this session. */
+function HomeItem({ home, active }: { home: NavItem; active: boolean }) {
+  const plain = <RailItem item={home} active={active} />;
+  return (
+    <ErrorBoundary fallback={() => plain}>
+      <Suspense fallback={plain}>{useSite() === "hotel" ? <HotelHome home={home} active={active} /> : <CampusHome home={home} active={active} />}</Suspense>
+    </ErrorBoundary>
+  );
+}
+
+function CampusHome({ home, active }: { home: NavItem; active: boolean }) {
+  const decided = useDecisions();
+  const open = useCampus().needs.filter((f) => !decided.has(f.id)).length;
+  return <CountedItem home={home} active={active} count={open} />;
+}
+
+function HotelHome({ home, active }: { home: NavItem; active: boolean }) {
+  const decided = useDecisions();
+  const open = useData(HOTEL_FIELDS).hotel.findings.filter((f) => !decided.has(HOTEL_KEY + f.id)).length;
+  return <CountedItem home={home} active={active} count={open} />;
+}
+
+function CountedItem({ home, active, count }: { home: NavItem; active: boolean; count: number }) {
+  return (
+    <RailItem
+      item={home}
+      active={active}
+      label={count ? `${home.label}, ${String(count)} need you` : home.label}
+      badge={count ? <CountBadge count={count} className="absolute -top-1.5 -right-2.5" /> : undefined}
     />
   );
 }
 
-const NEXT_THEME: Record<ThemeChoice, ThemeChoice> = { system: "light", light: "dark", dark: "system" };
-const THEME_LABEL: Record<ThemeChoice, string> = { system: "System theme", light: "Light theme", dark: "Dark theme" };
-
-function ThemeCycle() {
-  const { choice } = useTheme();
-  const Icon = { system: Monitor, light: Sun, dark: Moon }[choice];
+function TopBar() {
+  const { pathname } = useLocation();
+  const hotel = useSite() === "hotel";
+  const site = hotel ? "Hotel tower" : "QA-DOH Campus";
+  const navigate = useNavigate();
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => setTheme(NEXT_THEME[choice])}
-      aria-label={`${THEME_LABEL[choice]}; switch to ${THEME_LABEL[NEXT_THEME[choice]].toLowerCase()}`}
-    >
-      <Icon />
-    </Button>
-  );
-}
-
-function statusColour(status: string) {
-  return status === "ready" ? "bg-good" : status === "error" ? "bg-critical" : "bg-accent animate-pulse";
-}
-
-function EngineDot() {
-  const { status, info } = useDataset();
-  const label =
-    status === "ready" && info
-      ? `Relate ready: ${formatCompact(info.nodes)} nodes, ${info.mode === "opfs" ? "read-only store" : "guarded in-memory store"}`
-      : status === "error"
-        ? "Relate failed to load"
-        : "Loading Relate";
-  return (
-    <Tip content={label}>
-      <span tabIndex={0} role="img" aria-label={label} className="flex size-8 items-center justify-center rounded-md">
-        <span className={cn("size-2 rounded-full", statusColour(status))} />
+    <header className="flex h-(--topbar-h) shrink-0 items-center gap-3 border-b border-border-subtle bg-bg pr-3 pl-4">
+      <div className="flex items-center gap-2.5">
+        <Mark />
+        <span className="type-heading-16 text-text">Barid</span>
+      </div>
+      <span className="mx-1 h-5 w-px bg-border" aria-hidden />
+      {/* The site menu is how you move between the campus and the hotel; each has its own home. */}
+      <span className="relative inline-flex">
+        <DropdownMenu.Root
+          modal={false}
+          onOpenChange={(o) => {
+            if (o) hintDone("sites");
+          }}
+        >
+          <DropdownMenu.Trigger
+            className="inline-flex h-(--control) items-center gap-2 rounded-(--radius-md) px-2.5 type-label-14 whitespace-nowrap text-text hover:bg-hover data-[state=open]:bg-overlay"
+            aria-label={`Site: ${site}. Change site`}
+          >
+            {site}
+            <ChevronDown aria-hidden className="size-(--icon) text-text-3" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content
+            align="start"
+            sideOffset={tokenNumber("space-unit")}
+            className="z-(--z-popover) min-w-56 rounded-(--radius-md) border border-border bg-raised p-1 shadow-e2"
+          >
+            {[
+              { name: "QA-DOH Campus", sub: "Home: Today", to: "/today", on: !hotel, site: "campus" as const },
+              { name: "Hotel tower", sub: "Home: Tonight", to: "/tonight", on: hotel, site: "hotel" as const },
+            ].map((x) => (
+              <DropdownMenu.Item
+                key={x.name}
+                onSelect={() => {
+                  // The home changes name with the site, so the switch says so once.
+                  if (x.on) return;
+                  setSite(x.site);
+                  void navigate(x.to);
+                  toast(x.site === "hotel" ? "Hotel tower. Its home is Tonight: the night ahead, room by room." : "QA-DOH Campus. Its home is Today.");
+                }}
+                className="flex h-(--control) cursor-default items-center gap-2 rounded-(--radius-sm) px-2 type-copy-13 text-text outline-none select-none data-[highlighted]:bg-hover"
+              >
+                <span className="flex w-4 justify-center">{x.on ? <Check aria-hidden className="size-(--icon-sm) text-accent" /> : null}</span>
+                {x.name}
+                <span className="ml-auto pl-4 type-copy-12 text-text-2">{x.sub}</span>
+              </DropdownMenu.Item>
+            ))}
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+        {/* The hotel is a hero screen; one hint on Today says where it is. */}
+        {pathname === "/today" ? (
+          <Hint id="sites" className="top-full left-0 mt-2">
+            Switch to the hotel tower here
+          </Hint>
+        ) : null}
       </span>
-    </Tip>
+      <div className="flex flex-1 items-center justify-center gap-2">
+        <label className="flex h-(--control) w-80 items-center max-desktop:w-56 gap-2 rounded-(--radius-md) border border-border bg-surface px-2.5 text-text-3 focus-within:border-border-strong">
+          <Search aria-hidden className="size-(--icon)" />
+          <input
+            id="global-search"
+            type="search"
+            placeholder="Search rooms, equipment, findings"
+            aria-label="Search rooms, equipment, findings"
+            className="min-w-0 flex-1 bg-transparent type-copy-13 text-text outline-none placeholder:text-text-3"
+          />
+          <kbd className="rounded-(--radius-sm) border border-border px-1.5 type-mono-12 text-text-3">/</kbd>
+        </label>
+        <AskButton />
+      </div>
+      <SamplePill />
+      <ErrorBoundary
+        fallback={() => (
+          <span className="inline-flex h-(--control-sm) items-center gap-1.5 rounded-(--radius-md) px-2 type-copy-12 text-text-2">
+            <CloudOff aria-hidden className="size-(--icon-sm)" />
+            Offline: building data not reachable
+          </span>
+        )}
+      >
+        <Suspense fallback={null}>
+          <Freshness />
+        </Suspense>
+      </ErrorBoundary>
+      <RoleMenu />
+    </header>
   );
 }
 
-function EngineStatus() {
-  const { status, info, progress } = useDataset();
+/**
+ * The role menu is a view, not a sign-in. Choosing a role opens that role's home; the role is written
+ * beside any decision made while viewing as it (Audit). Nothing else changes, and it says so.
+ */
+function RoleMenu() {
+  const role = roleOf(useRole());
+  const navigate = useNavigate();
   return (
-    <div className="rounded-md border border-border bg-surface-2/50 p-3 text-xs" aria-live="polite">
-      <div className="flex items-center gap-2 font-medium text-fg">
-        <span className={cn("size-2 shrink-0 rounded-full", statusColour(status))} aria-hidden />
-        {status === "ready" ? "Relate, in your browser" : status === "error" ? "Relate failed to load" : "Loading Relate…"}
-      </div>
-      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-fg-3">
-        <dt>Engine</dt>
-        <dd className="truncate text-fg-2">{info?.engine ?? `Relate ${__RELATE_WASM_VERSION__}`} · WASM</dd>
-        <dt>Store</dt>
-        <dd className="truncate text-fg-2">
-          {info ? (
-            <Tip
-              content={
-                info.mode === "opfs"
-                  ? "Loaded into browser storage (OPFS), then reopened read-only: the engine itself refuses writes."
-                  : `Browser storage (OPFS) was not usable, so the store is in memory behind a read-only guard; any write reloads it.${info.fallbackReason ? ` (${info.fallbackReason})` : ""}`
-              }
-            >
-              <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2">
-                {info.mode === "opfs" ? "OPFS, read-only" : "In memory, guarded"}
-              </span>
-            </Tip>
-          ) : status === "loading" && progress ? (
-            PHASES[progress.phase]
-          ) : (
-            "–"
-          )}
-        </dd>
-        <dt>Graph</dt>
-        <dd className="tabular truncate text-fg-2">
-          {info ? `${formatCompact(info.nodes)} nodes · ${formatCompact(info.relationships)} rels` : "–"}
-        </dd>
-        <dt>Ready in</dt>
-        <dd className="tabular truncate text-fg-2">
-          {info ? `${formatMs(info.totalMs)}${info.restored ? " (cached)" : ""}` : "–"}
-        </dd>
-      </dl>
-    </div>
-  );
-}
-
-function LoadPanel() {
-  const { status, progress, error, retry, manifest } = useDataset();
-  if (status === "error") {
-    return (
-      <div className="mb-6 rounded-lg border border-border bg-surface shadow-sm">
-        <ErrorState title="The store could not be loaded" error={error} onRetry={retry}>
-          Relate runs entirely in this tab. A very old browser, or one that blocks WebAssembly or workers, cannot run it.
-        </ErrorState>
-      </div>
-    );
-  }
-  if (status !== "loading") return null;
-  const phase = progress?.phase ?? "engine";
-  const fraction =
-    phase === "load" && progress?.total ? progress.done / progress.total : ({ engine: 0.04, download: 0.1, schema: 0.14, seal: 0.97, ready: 1, load: 0.15 }[phase]);
-  return (
-    <div role="status" className="mb-6 overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2.5 text-sm">
-          <LoaderCircle className="size-4 shrink-0 animate-spin text-accent-text" aria-hidden />
-          <span className="font-medium text-fg">{PHASES[phase]}</span>
-          {phase === "load" && progress ? (
-            <span className="tabular text-fg-3">
-              {formatCompact(progress.done)} / {formatCompact(progress.total)}
-            </span>
-          ) : null}
-        </div>
-        <span className="text-xs text-fg-3">
-          {manifest ? (
-            <>
-              {manifest.title} · {formatCompact(manifest.counts.nodes)} nodes{" "}
-              {manifest.simulated ? <Badge tone="info">simulated</Badge> : null}
-            </>
-          ) : (
-            "Relate runs locally; nothing is sent anywhere."
-          )}
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        className="inline-flex h-(--control) items-center gap-2 rounded-(--radius-md) pr-2 pl-1 hover:bg-hover data-[state=open]:bg-overlay"
+        aria-label={`Viewing as ${role.name.toLowerCase()}. Change view`}
+      >
+        <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-(--radius-full) bg-accent-subtle type-label-12 text-accent">
+          {role.short}
         </span>
-      </div>
-      <div className="h-0.5 bg-surface-3">
-        <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${String(Math.round(fraction * 100))}%` }} />
-      </div>
-    </div>
+        <span className="type-label-14 whitespace-nowrap text-text max-desktop:hidden">{role.name}</span>
+        <ChevronDown aria-hidden className="size-(--icon) text-text-3" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content
+        align="end"
+        sideOffset={tokenNumber("space-unit")}
+        className="z-(--z-popover) w-72 rounded-(--radius-md) border border-border bg-raised p-1 shadow-e2"
+      >
+        <DropdownMenu.Label className="px-2 pt-1.5 pb-1 type-label-12 text-text-2">View as</DropdownMenu.Label>
+        {ROLES.map((r) => (
+          <DropdownMenu.Item
+            key={r.id}
+            onSelect={() => {
+              setRole(r.id);
+              void navigate(r.home);
+            }}
+            className="flex cursor-default items-center gap-2 rounded-(--radius-sm) px-2 py-1.5 outline-none select-none data-[highlighted]:bg-hover"
+          >
+            <span className="flex w-4 justify-center">{r.id === role.id ? <Check aria-hidden className="size-(--icon-sm) text-accent" /> : null}</span>
+            <span className="flex flex-col">
+              <span className="type-copy-13 text-text">{r.name}</span>
+              <span className="type-copy-12 text-text-2">Opens {r.homeName}</span>
+            </span>
+          </DropdownMenu.Item>
+        ))}
+        <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+        <p className="px-2 pt-1 pb-1.5 type-copy-12 text-text-2">A view, not a sign-in. Audit writes the role beside each decision you make.</p>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   );
 }
 
-function ViewSkeleton() {
+/** One control opens the agent on any page; it reads as pressed while the agent shows. */
+function AskButton() {
+  const open = useAsk();
   return (
-    <div className="flex flex-col gap-4" aria-hidden>
-      <Skeleton className="h-7 w-56" />
-      <Skeleton className="h-4 w-96 max-w-full" />
-      <div className="mt-2 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-24 rounded-lg" />
+    <button
+      type="button"
+      aria-pressed={open}
+      onClick={() => {
+        setAsk(!open);
+      }}
+      className={cn(
+        "inline-flex h-(--control) items-center gap-1.5 rounded-(--radius-md) border px-2.5 type-label-13 whitespace-nowrap",
+        open ? "border-border-strong bg-overlay text-text" : "border-border text-text-2 hover:bg-hover hover:text-text",
+      )}
+    >
+      <Sparkles aria-hidden className="size-(--icon-sm) text-accent" />
+      Ask Barid
+    </button>
+  );
+}
+
+function RailItem({ item, badge, label, active }: { item: NavItem; badge?: ReactNode; label?: string; active: boolean }) {
+  return (
+    <NavLink
+      to={item.href ?? item.to}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group relative flex h-(--rail-item-h) w-full flex-col items-center justify-center gap-1 focus-visible:-outline-offset-2",
+        active ? "text-text" : "text-text-2 hover:text-text",
+      )}
+    >
+      {() => (
+        <>
+          <span
+            className={cn(
+              "absolute inset-x-2 inset-y-1 -z-10 rounded-(--radius-md) transition-colors duration-(--dur-1)",
+              active ? "bg-overlay" : "group-hover:bg-hover",
+            )}
+          />
+          <span className="relative">
+            <item.icon aria-hidden className="size-(--icon-lg)" />
+            {badge}
+          </span>
+          <span className="type-label-12">{item.label}</span>
+        </>
+      )}
+    </NavLink>
+  );
+}
+
+/** Which item a path lights: a finding's Review lights Today, the one list of findings. */
+function activeItem(pathname: string): string {
+  if (pathname.startsWith("/findings")) return "/today";
+  if (pathname === "/inbox") return "/today";
+  return "/" + (pathname.split("/")[1] ?? "");
+}
+
+/**
+ * Seven items, one rhythm. The five destinations sit together at the top; one hairline divider sets
+ * Settings and Help apart at the foot, with no headings.
+ */
+function Rail() {
+  const { pathname } = useLocation();
+  const home = useSite() === "hotel" ? HOME_HOTEL : HOME_CAMPUS;
+  const on = activeItem(pathname);
+  return (
+    <nav aria-label="Main" className="flex w-(--rail-w) shrink-0 flex-col items-stretch justify-between border-r border-border-subtle bg-bg py-1">
+      <div className="isolate flex flex-col">
+        <HomeItem home={home} active={on === home.to} />
+        {NAV.map((item) => (
+          // Records (Savings, Audit) sit 16 px apart from the daily work: grouped by space, not by a heading.
+          <div key={item.to} className={item.to === "/savings" ? "mt-4" : undefined}>
+            <RailItem item={item} active={on === item.to} />
+          </div>
         ))}
       </div>
-      <Skeleton className="h-80 rounded-lg" />
+      <div className="isolate flex flex-col">
+        <span aria-hidden className="mx-4 mb-1 h-px bg-border-subtle" />
+        {NAV_BOTTOM.map((item) => (
+          <RailItem key={item.to} item={item} active={on === item.to} />
+        ))}
+      </div>
+    </nav>
+  );
+}
+
+/** The first-run tour reads `?tour=` once, on the first load. */
+let tourRead = false;
+function TourFromUrl() {
+  const [p] = useSearchParams();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (tourRead) return;
+    tourRead = true;
+    initTour(p.get("tour"), pathname === "/today" || pathname === "/");
+  }, [p, pathname]);
+  return null;
+}
+
+/** `?at=` (for photographs) sets the one app time once, on load. */
+function TimeFromUrl() {
+  const { at } = useFlags();
+  useEffect(() => {
+    if (!at) return;
+    const t = new Date(`${at}:00+03:00`).getTime();
+    if (!Number.isNaN(t)) setViewTime(t);
+  }, [at]);
+  return null;
+}
+
+/** The site follows the page that belongs to one site; `?site=hotel` sets it for photographs of Savings and Audit. */
+function SiteFromPath() {
+  const { pathname } = useLocation();
+  const [p] = useSearchParams();
+  const param = p.get("site");
+  useEffect(() => {
+    if (param === "hotel" || param === "campus") setSite(param);
+    else if (pathname.startsWith("/tonight")) setSite("hotel");
+    else if (/^\/(today|explore|charts|findings)/.test(pathname)) setSite("campus");
+  }, [pathname, param]);
+  return null;
+}
+
+/** Help, "Shortcuts": "/" search, "?" Help, "G" then a letter for a place. Typing in a field is left alone. */
+function Shortcuts() {
+  const navigate = useNavigate();
+  const hotel = useSite() === "hotel";
+  useEffect(() => {
+    let g = 0;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
+      const go: Record<string, string> = { h: hotel ? "/tonight" : "/today", e: "/explore", c: "/charts", s: "/savings", a: "/audit" };
+      if (g && Date.now() - g < 1200 && go[e.key]) {
+        e.preventDefault();
+        g = 0;
+        void navigate(go[e.key] ?? "/today");
+      } else if (e.key === "g") g = Date.now();
+      else if (e.key === "/") {
+        e.preventDefault();
+        document.getElementById("global-search")?.focus();
+      } else if (e.key === "?") void navigate("/help#keys");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [navigate, hotel]);
+  return null;
+}
+
+/** While a screen's code or data is on its way, the screen is not ready. */
+function ScreenLoading() {
+  useLayoutEffect(() => {
+    setReady(false);
+  }, []);
+  return null;
+}
+
+/** A screen that failed outside its own error state: say what failed, offer one action. */
+function ScreenError({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <EmptyState
+      className="flex-1"
+      level={1}
+      icon={CloudOff}
+      title="This screen could not load"
+      body={error.message}
+      action={
+        <Button variant="secondary" onClick={retry}>
+          Try again
+        </Button>
+      }
+    />
+  );
+}
+
+export function Shell() {
+  return (
+    <div className="flex h-full flex-col">
+      <Shortcuts />
+      <SiteFromPath />
+      <TimeFromUrl />
+      <TourFromUrl />
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-(--z-tooltip) focus:rounded-(--radius-md) focus:bg-raised focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <TopBar />
+      <div className="flex min-h-0 flex-1">
+        <Rail />
+        <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <ScreenContext value>
+            <ErrorBoundary fallback={(error, retry) => <ScreenError error={error} retry={retry} />}>
+              <Suspense fallback={<ScreenLoading />}>
+                <Outlet />
+              </Suspense>
+            </ErrorBoundary>
+          </ScreenContext>
+        </main>
+        <AskDock />
+      </div>
+      <Toaster />
+      <Tour />
     </div>
   );
 }

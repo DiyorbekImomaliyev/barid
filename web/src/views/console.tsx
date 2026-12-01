@@ -1,4 +1,4 @@
-import { BookOpen, Check, Clock, Copy, Highlighter, History, Lock, Play, SquareTerminal, TriangleAlert } from "lucide-react";
+import { BookOpen, Check, Clock, Copy, Highlighter, History, LoaderCircle, Lock, Play, Rows3, SquareTerminal, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Kbd } from "@/components/ui/kbd";
 import { Select } from "@/components/ui/select";
-import { EmptyState, LoadingState } from "@/components/ui/states";
+import { EmptyState } from "@/components/ui/states";
 import { ViewHeader } from "@/components/view-header";
 import { useCypher, useDataset, useQueryLog } from "@/data/hooks";
 import { EXPLORER_QUERIES, Q, type AppQuery } from "@/data/queries";
@@ -343,7 +343,14 @@ function Results({ outcome, running }: { outcome: Outcome | null; running: boole
   const result = outcome?.result;
   const ids = useMemo(() => (result ? [...entityIds(result.rows, known)] : []), [result, known]);
 
-  if (running && !outcome) return <LoadingState label="Running in Relate" className="border-t border-border" />;
+  if (running && !outcome) {
+    return (
+      <p role="status" className="flex items-center justify-center gap-2 border-t border-border px-4 py-8 type-copy-13 text-text-2">
+        <LoaderCircle aria-hidden className="size-(--icon) animate-spin" />
+        Running in Relate
+      </p>
+    );
+  }
   if (!outcome) return null;
   if (outcome.error) {
     const readOnly = outcome.error.name === "ReadOnlyError" || /read[- ]?only|not allowed in a read/i.test(outcome.error.message);
@@ -359,7 +366,7 @@ function Results({ outcome, running }: { outcome: Outcome | null; running: boole
   }
   if (!result) return null;
   if (!result.rows.length) {
-    return <EmptyState title="No rows" className="border-t border-border py-8">The statement ran and matched nothing.</EmptyState>;
+    return <EmptyState icon={Rows3} alert={false} title="No rows" body="The statement ran and matched nothing." className="border-t border-border py-8" />;
   }
   const shown = result.rows.slice(0, MAX_ROWS);
   return (

@@ -1,0 +1,36 @@
+import type { DatasetField } from "@/data/source";
+
+/**
+ * Where each Dataset field comes from. "fixture" is a file under `public/fixtures/` (or a generated sample) read by
+ * the fixture source; "relate" is a catalogue query run in the browser. Moving a field is one edit here plus its
+ * reader in the Relate source: no view changes. A screen that reads any fixture field shows the "Sample" pill.
+ */
+export type FieldEntry = { label: string } & ({ origin: "fixture" } | { origin: "relate"; query: string });
+
+export type FieldOrigin = FieldEntry["origin"];
+
+export type FieldRegistry = Readonly<Record<DatasetField, FieldEntry>>;
+
+export const FIELDS: FieldRegistry = {
+  meta: { origin: "fixture", label: "the as-of time" },
+  campus: { origin: "fixture", label: "the buildings and their equipment" },
+  faults: { origin: "fixture", label: "faults" },
+  rules: { origin: "fixture", label: "detection rules" },
+  judgments: { origin: "fixture", label: "findings" },
+  interventions: { origin: "fixture", label: "fixes and their outcomes" },
+  evidence: { origin: "fixture", label: "query evidence" },
+  series: { origin: "fixture", label: "hourly readings" },
+  daily: { origin: "fixture", label: "daily energy" },
+  mv: { origin: "fixture", label: "measured savings" },
+  hotel: { origin: "fixture", label: "the hotel tower" },
+  annotations: { origin: "fixture", label: "notes and a dismissal" },
+};
+
+/** Every field, in registry order. */
+export const DATASET_FIELDS = Object.keys(FIELDS) as DatasetField[];
+
+/** The fields among `fields` that a fixture serves, in registry order. */
+export function fixtureFields(fields: Iterable<DatasetField>, registry: FieldRegistry = FIELDS): DatasetField[] {
+  const wanted = new Set(fields);
+  return DATASET_FIELDS.filter((f) => wanted.has(f) && registry[f].origin === "fixture");
+}

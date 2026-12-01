@@ -64,7 +64,7 @@ export function verdictLook(verdict: string | null | undefined): VerdictLook | n
   return VERDICTS[verdict] ?? { label: verdict, short: verdict, tone: "neutral", meaning: "" };
 }
 
-/** ASHRAE Guideline 14 hourly limits the verdict applies (`barid.mv.metrics.HOURLY`). */
+/** ASHRAE Guideline 14 hourly limits the verdict applies (`barid.stats.metrics.HOURLY`). */
 export const G14_HOURLY = { cvRmsePct: 30, nmbePct: 10, fsu68Pct: 50 } as const;
 
 /** The Outcome's energy unit as the contract writes it: "kWh_th" (chilled water) or "kWh". */

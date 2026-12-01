@@ -1,0 +1,47 @@
+import { useEffect, useMemo, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
+
+import { once } from "@/data/fields/compose";
+import type { DataSource } from "@/data/source";
+import { fixtureSource } from "@/data/source-fixture";
+import { forcedStateOf, forceState, healthOf } from "@/data/states";
+import { DataContext, retryData, useLoadGeneration, useOnline } from "@/data/use-data";
+
+/** The app's data source: every field from its fixture today, loaded once and shared by every screen. */
+const appSource = once(fixtureSource());
+
+/**
+ * Provides the one dataset load to every screen, shaped by `?state=` when a state is forced. "Try again" and the
+ * network coming back after a failed load start a fresh load.
+ */
+export function DataProvider({ source = appSource, children }: { source?: DataSource; children: ReactNode }) {
+  return (
+    <Load key={useLoadGeneration()} source={source}>
+      {children}
+    </Load>
+  );
+}
+
+function Load({ source, children }: { source: DataSource; children: ReactNode }) {
+  const [params] = useSearchParams();
+  const forced = forcedStateOf(params);
+  const online = useOnline();
+  const dataset = useMemo(() => forceState(source, forced).load(), [source, forced]);
+  const value = useMemo(() => ({ dataset, health: healthOf(forced, online) }), [dataset, forced, online]);
+
+  useEffect(() => {
+    let failed = false;
+    dataset.catch(() => {
+      failed = true;
+    });
+    const onOnline = () => {
+      if (failed) retryData();
+    };
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+    };
+  }, [dataset]);
+
+  return <DataContext value={value}>{children}</DataContext>;
+}

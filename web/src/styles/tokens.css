@@ -1,0 +1,118 @@
+/* Barid design tokens.
+   No colour, size or duration appears as a literal anywhere else in the app. */
+:root {
+  color-scheme: dark;
+  /* neutrals */
+  --bg: #0b0e12; --bg-canvas: #0e1217; --surface: #12161c; --raised: #191e26; --overlay: #20262f; --hover: #191e26;
+  --border-subtle: #1f252d; --border: #2a313b; --border-strong: #5f6977;
+  --text: #e7ebf0; --text-2: #a1aab6; --text-3: #808a98; --text-disabled: #4e5763;
+  /* accent: selection, focus, links, primary action; never a status */
+  --accent: #6aa6ff; --accent-solid: #2f6fe4; --accent-solid-hover: #2a63cf; --accent-subtle: #152238;
+  --on-solid: #ffffff; --focus-ring: #6aa6ff;
+  /* status: fg = text and icons, fill = 3D, bands, cells, subtle = pill backgrounds, on = text on fill */
+  --fault-fg: #ff7a70; --fault-fill: #e5484d; --fault-subtle: #2a1517; --on-fault: #0b0e12;
+  --waste-fg: #f7c04a; --waste-fill: #f2b53a; --waste-subtle: #2a2214; --on-waste: #0b0e12;
+  --verify-fg: #6aa6ff; --verify-fill: #3b82f6; --verify-subtle: #14213a; --on-verify: #0b0e12;
+  --ok-fg: #3dd6a3; --ok-fill: #1fb68a; --ok-subtle: #11261f; --on-ok: #0b0e12;
+  --dismissed-fill: #5f6977;
+  --danger-solid: #c93a3f; --danger-solid-hover: #b8343a;
+  /* charts */
+  --series-actual: #e7ebf0; --series-expected: #a1aab6; --series-3: #b39dff; --grid: #1f252d;
+  --band-mix: 10%; --envelope-mix: 10%; --calendar-mix: 4%; --calendar-mix-strong: 10%;
+  --hatch-mix: 30%; --hatch-line: 1px; --hatch-period: 6px; --dash: 4 3; --line-actual: 1.5px; --line-expected: 1px;
+  --area-extra-opacity: 0.35; --cold-fg: #38bdf8;
+  --ramp-waste-1: #3a3428; --ramp-waste-2: #5c4a22; --ramp-waste-3: #8a6a1e; --ramp-waste-4: #c08f22; --ramp-waste-5: #f2b53a;
+  --diverge-cold: #3b82f6; --diverge-warm: #f2994a;
+  /* 3D scene */
+  --scene-ground: #151a1f; --scene-site: #20262e; --scene-paving: #282f37; --scene-road: #242b32; --scene-boundary: #3e4853;
+  --scene-grid: #191e24; --scene-grid-major: #1c2229;
+  --scene-slab-top: #68707d; --scene-slab-side-a: #414a55; --scene-slab-side-b: #2d333c;
+  --scene-glass-a: #3c4a60; --scene-glass-b: #293344; --scene-fin: #555f6d; --scene-floor: #3f4851; --scene-tree: #3e4955;
+  --scene-wall-top: #9da7b5; --scene-wall-side: #697380;
+  --scene-pipe: #808a98; --scene-pipe-opacity: 0.6;
+  --scene-edge: #8d97a5; --scene-edge-top: #97a1af; --scene-edge-strong: #b8c2cf; --scene-shadow: #000000; --scene-ao-min: 0.3; --scene-contact-opacity: 0.9; --scene-roof-gradient: 0.25;
+  --scene-casing: #0a0f13; --scene-casing-opacity: 1;
+  --scene-edge-fade: 48px; --scene-pulse-dur: 1200ms;
+  --scene-edge-mask: linear-gradient(to right, transparent, #000 var(--scene-edge-fade), #000 calc(100% - var(--scene-edge-fade)), transparent),
+    linear-gradient(to bottom, transparent, #000 var(--scene-edge-fade), #000 calc(100% - var(--scene-edge-fade)), transparent);
+  /* elevation */
+  --shadow-e2: 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-e3: 0 16px 48px rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.55);
+  /* type */
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --type-display-32: 600 32px/40px var(--font-sans);
+  --type-heading-24: 600 24px/32px var(--font-sans);
+  --type-heading-20: 600 20px/28px var(--font-sans);
+  --type-heading-16: 600 16px/24px var(--font-sans);
+  --type-label-14: 500 14px/20px var(--font-sans);
+  --type-label-13: 500 13px/18px var(--font-sans);
+  --type-label-12: 500 12px/16px var(--font-sans);
+  --type-copy-14: 400 14px/22px var(--font-sans);
+  --type-copy-13: 400 13px/20px var(--font-sans);
+  --type-copy-12: 400 12px/16px var(--font-sans);
+  --type-mono-13: 400 13px/20px var(--font-mono);
+  --type-mono-12: 450 12px/16px var(--font-mono);
+  --tracking-tight: -0.02em; --tracking-snug: -0.01em; --tracking-wide: 0.01em;
+  /* space, size, radius */
+  --space-unit: 4px;
+  --control-sm: 28px; --control: 32px; --control-touch: 44px;
+  --row: 32px; --row-table: 36px; --row-inbox: 40px;
+  --icon-sm: 12px; --icon: 16px; --icon-lg: 20px; --pin: 20px; --hop: 20px; --badge: 16px; --stroke-focus: 2px; --stroke-select: 2px;
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 999px;
+  /* layout */
+  --topbar-h: 48px; --rail-w: 72px; --rail-item-h: 56px; --dock-w: 384px; --dock-header-h: 40px;
+  --view-toolbar-h: 44px; --lanes-h: 264px; --lanes-header-h: 40px; --lane-gutter: 216px; --toast-w: 360px; --caption-w: 360px;
+  --lane-value-h: 64px; --lane-value-h-tall: 136px; --lane-state-h: 24px; --lane-band-h: 20px; --lane-axis-h: 24px;
+  --scrubber-h: 56px; --sheet-w: 560px; --measure: 68ch; --measure-narrow: 44ch; --callout-w: 280px; --popover-w: 560px; --popover-max-h: 560px; --content-max: 1320px;
+  --dialog-w: 448px; --why-model-h: 560px; --hop-list-w: 320px; --home-twin-h: 320px; --home-twin-h-tall: 520px; --home-twin-aspect: 1.15; --tower-h: 520px; --tower-h-side: 360px; --range-label-w: 144px; --bubble-max: 85%; --record-chart-h: 160px;
+  --spark-w: 120px; --spark-h: 28px; --range-bar-w: 96px; --pop-w: 320px; --setpoint-w: 240px;
+  /* motion (Material 3 durations and easings) */
+  --dur-1: 100ms; --dur-2: 150ms; --dur-3: 200ms; --dur-4: 250ms; --dur-5: 300ms; --dur-6: 450ms; --dur-7: 600ms;
+  --dur-hover-3d: 120ms; --dur-tooltip-delay: 400ms; --dur-reduced: 80ms; --dur-play-hop: 1800ms; --dur-replay-hour: 420ms; --dur-toast: 6000ms; --dur-toast-undo: 10000ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  /* layers */
+  --z-labels: 10; --z-dock: 20; --z-popover: 40; --z-toast: 50; --z-dialog: 60; --z-tooltip: 70;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f7f9; --bg-canvas: #f3f5f8; --surface: #ffffff; --raised: #ffffff; --overlay: #e9ecf0; --hover: #f0f2f5;
+  --border-subtle: #eceef2; --border: #dde1e6; --border-strong: #7d8794;
+  --text: #12161c; --text-2: #4b5563; --text-3: #5f6977; --text-disabled: #9aa3ae;
+  --accent: #1f5fcc; --accent-subtle: #e6eefc; --focus-ring: #1f5fcc;
+  --fault-fg: #c42a20; --fault-fill: #d93a3f; --fault-subtle: #fdeceb; --on-fault: #ffffff;
+  --waste-fg: #8a5a00; --waste-fill: #f5b82e; --waste-subtle: #fdf3dc; --on-waste: #12161c;
+  --verify-fg: #1f5fcc; --verify-fill: #2f6fe4; --verify-subtle: #e6eefc; --on-verify: #ffffff;
+  --ok-fg: #0f7a5c; --ok-fill: #1fa37e; --ok-subtle: #e3f5ee; --on-ok: #12161c;
+  --dismissed-fill: #9aa3ae;
+  --danger-solid: #c42a20;
+  --series-actual: #12161c; --series-expected: #4b5563; --series-3: #6b4fd8; --grid: #eceef2;
+  --band-mix: 12%; --envelope-mix: 8%; --calendar-mix: 5%; --calendar-mix-strong: 12%;
+  --area-extra-opacity: 0.45; --cold-fg: #0369a1;
+  --ramp-waste-1: #fbf1da; --ramp-waste-2: #f7dfa6; --ramp-waste-3: #f2c866; --ramp-waste-4: #e0a526; --ramp-waste-5: #b87f0b;
+  --diverge-cold: #2f6fe4; --diverge-warm: #d26e1a;
+  --scene-ground: #e4e8ed; --scene-site: #edf0f3; --scene-paving: #f8f9fb; --scene-road: #f3f5f7; --scene-boundary: #b9c1cb;
+  --scene-grid: #dde2e8; --scene-grid-major: #d3d9e0;
+  --scene-slab-top: #fbfcfd; --scene-slab-side-a: #d6dae1; --scene-slab-side-b: #b8bfc8;
+  --scene-glass-a: #c5d0de; --scene-glass-b: #a5b2c2; --scene-fin: #9ea9b7; --scene-floor: #eef1f4; --scene-tree: #bcc5cf;
+  --scene-wall-top: #fbfcfd; --scene-wall-side: #c3cad3;
+  --scene-pipe: #5f6977; --scene-pipe-opacity: 0.6;
+  --scene-edge: #7d8794; --scene-edge-top: #7d8794; --scene-edge-strong: #5f6977; --scene-shadow: #101828; --scene-ao-min: 0.88; --scene-contact-opacity: 0.17; --scene-roof-gradient: 0.07;
+  --scene-casing: #fbfcfd; --scene-casing-opacity: 0;
+  --shadow-e2: 0 4px 16px rgb(16 24 40 / 0.1), 0 1px 2px rgb(16 24 40 / 0.06);
+  --shadow-e3: 0 16px 40px rgb(16 24 40 / 0.16);
+  --scrim: rgb(16 24 40 / 0.32);
+}
+
+/* Breakpoints. Tailwind reads these for its responsive variants; media queries need literal values. */
+@theme static {
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 640px;
+  --breakpoint-laptop: 1024px;
+  --breakpoint-desktop: 1280px;
+  --breakpoint-wide: 1600px;
+}

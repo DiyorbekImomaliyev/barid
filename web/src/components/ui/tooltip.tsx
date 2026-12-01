@@ -1,29 +1,26 @@
-import { Tooltip } from "radix-ui";
+import { Tooltip as T } from "radix-ui";
 import type { ReactNode } from "react";
 
-export const TooltipProvider = Tooltip.Provider;
+import { tokenNumber } from "@/lib/tokens";
 
-interface TipProps {
-  content: ReactNode;
-  children: ReactNode;
-  side?: "top" | "right" | "bottom" | "left";
+export function TooltipProvider({ children }: { children: ReactNode }) {
+  return <T.Provider delayDuration={tokenNumber("dur-tooltip-delay") || undefined}>{children}</T.Provider>;
 }
 
-/** A short label on hover and keyboard focus. The trigger must be focusable. */
-export function Tip({ content, children, side = "top" }: TipProps) {
+/** Raised, e2, copy-12; never the only way to see information. */
+export function Tooltip({ label, side = "top", children }: { label: ReactNode; side?: "top" | "bottom" | "left" | "right"; children: ReactNode }) {
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-      <Tooltip.Portal>
-        <Tooltip.Content
+    <T.Root>
+      <T.Trigger asChild>{children}</T.Trigger>
+      <T.Portal>
+        <T.Content
           side={side}
           sideOffset={6}
-          collisionPadding={8}
-          className="z-50 max-w-72 rounded-sm bg-fg px-2 py-1 text-xs text-bg shadow-md animate-fade-in"
+          className="z-(--z-tooltip) rounded-(--radius-sm) border border-border bg-raised px-2 py-1.5 type-copy-12 text-text shadow-e2"
         >
-          {content}
-        </Tooltip.Content>
-      </Tooltip.Portal>
-    </Tooltip.Root>
+          {label}
+        </T.Content>
+      </T.Portal>
+    </T.Root>
   );
 }

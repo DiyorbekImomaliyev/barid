@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useDataset } from "@/data/hooks";
 
 import { Badge } from "./ui/badge";
-import { Tip } from "./ui/tooltip";
+import { Tooltip } from "./ui/tooltip";
 
 interface ViewHeaderProps {
   title: ReactNode;
@@ -21,12 +21,12 @@ export function ViewHeader({ title, description, actions }: ViewHeaderProps) {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight-display text-fg md:text-2xl">{title}</h1>
           {manifest?.simulated ? (
-            <Tip content={`${manifest.provenance.source} · ${manifest.provenance.licence}. Not measured data.`}>
+            <Tooltip label={`${manifest.provenance.source} · ${manifest.provenance.licence}. Not measured data.`}>
               <Badge tone="info" tabIndex={0} className="cursor-help">
                 <FlaskConical aria-hidden />
                 Simulated
               </Badge>
-            </Tip>
+            </Tooltip>
           ) : null}
         </div>
         {description ? <p className="mt-1 max-w-3xl text-sm text-fg-2">{description}</p> : null}

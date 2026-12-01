@@ -4,7 +4,7 @@
  */
 import { useMemo } from "react";
 
-import { useTheme } from "./theme";
+import { useThemeName } from "./use-theme";
 
 let context: CanvasRenderingContext2D | null = null;
 
@@ -22,7 +22,7 @@ export function tokenColor(token: string): string {
 
 /** Resolve a set of tokens, again whenever the theme changes. */
 export function useColors<K extends string>(tokens: Record<K, string>): Record<K, string> {
-  const { resolved } = useTheme();
+  const theme = useThemeName();
   const key = JSON.stringify(tokens);
   return useMemo(() => {
     const out = {} as Record<K, string>;
@@ -30,6 +30,6 @@ export function useColors<K extends string>(tokens: Record<K, string>): Record<K
       out[name] = tokenColor(token);
     }
     return out;
-    // `resolved` re-reads the tokens after a theme switch.
-  }, [key, resolved]); // eslint-disable-line react-hooks/exhaustive-deps
+    // `theme` re-reads the tokens after a theme switch.
+  }, [key, theme]); // eslint-disable-line react-hooks/exhaustive-deps
 }
