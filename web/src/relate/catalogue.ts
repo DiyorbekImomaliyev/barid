@@ -63,6 +63,7 @@ export const PARAMS = {
   agent_saving_zone_inputs: { fault: "string" },
   agent_similar_days: { day: "string", k: "int" },
   agent_store_horizon: {},
+  agent_stream_health: { id: "string", limit: "int" },
   agent_zone_occupancy: { building: "string", limit: "int" },
   fdd_blast_radius: { building: "string?", limit: "int", rules: "strings?" },
   fdd_fault_context: { fault: "string" },

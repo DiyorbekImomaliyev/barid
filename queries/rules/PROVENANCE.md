@@ -15,7 +15,7 @@ The thresholds are fixed in `src/barid/fdd/config.py` and were set before any sc
 
 ## Safety floors
 
-A rule that guards humidity, a comfort limit or safety is a safety floor (`safety_floor: true` in its binding's front matter, `Rule.safety_floor` in the graph): its findings are never suppressed and a saving never relaxes it. Two are: `zone_too_cold` (a comfort breach) and `guest_room_humidity_high` (the humidity guard). Every other rule here finds wasted energy, and its front matter says `safety_floor: false`.
+A rule that guards humidity, a comfort limit or safety is a safety floor (`safety_floor: true` in its binding's front matter, `Rule.safety_floor` in the graph): its findings are never suppressed and a saving never relaxes it. Three are: `zone_too_cold` and `zone_too_warm` (comfort breaches) and `guest_room_humidity_high` (the humidity guard). Every other rule here finds wasted energy, and its front matter says `safety_floor: false`.
 
 ## Which points a rule accepts
 
@@ -48,6 +48,8 @@ A binding query accepts, per role, the Brick classes the rule was written for, a
 | `mau_reduction_lost` | LEARN-REDUCE | Barid (development period) | MAU |
 | `guest_room_humidity_high` | RH-ALARM | Barid (editable proposal) | Zone (guest room) |
 | `guest_room_door_open_cooling` | DOOR-ILK | Barid (balcony-door interlock) | Zone (guest room) |
+| `zone_too_warm` | ZONE-WARM | Barid, APAR temperature tolerance, ASHRAE 0.4 % design condition | Zone |
+| `ets_energy_balance` | DC-BALANCE | Barid (energy balance across the ETS) | ETS |
 
 ### APAR rules
 
@@ -88,3 +90,9 @@ The guest-room and function-room rules read what a room was expected to be used 
 - **`guest_room_door_open_cooling`**. A fan coil still cooling (its valve averaging open) through an hour in which the balcony door stood open throughout. Whole hours are judged because a GRMS trends the valve as hourly means: a door closed late in an hour leaves that hour's mean open although the interlock worked.
 
 Two rules learn from a development period: the first eight weeks of each unit's data (2024), before every planted fault, and nothing they learn is scored. Every other hotel threshold is the standard's or a fixed proposal set before any hotel score was computed (`reports/fdd/hotel_scenarios.md`).
+
+### Rules v2 (weather, energy balance and silent streams)
+
+- **`zone_too_warm`**. After the serving unit's start-up delay, a zone stays more than APAR's temperature tolerance above its cooling setpoint (`cooling_setpoint_c`, else `setpoint_c`). A hot, humid hour is not a fault by itself: a weather-aware run (`barid fdd run --weather-aware`, as the hotel build runs) does not judge hours whose outdoor dry-bulb or wet-bulb, from the site's nearest weather station, is above its design value, the 99.6th percentile of the first year of weather (the 0.4 % cooling design condition of ASHRAE's climatic data). It is off in a default campus run: on the simulated campus it would add some 200 comfort findings that the recorded agent sessions did not see. It runs when named (`--rule zone_too_warm`).
+- **`ets_energy_balance`**. Each local day, the heat the ETS's own flow and temperatures show (flow in litres per second times 4.19 kJ per litre and kelvin times the temperature rise) against the served building's whole-building chilled-water meter. A day with under 20 hours of either, or under a tenth of the ETS's 99th-percentile daily load, is not judged; a disagreement above 20 % of the larger is a metering fault, because a saving read from that meter cannot be trusted until it is checked. It binds only where the ETS serves one building with one such meter.
+- **Silent streams** (`stream_data_gap`). A point or meter that sends nothing for six hours or more becomes a `DataGap` finding (reason `silent`) on its equipment, zone or meter, resolved when it reports again and open while it is still silent at the end of the data. It is judged on each stream's own record, so a stream that starts later than another is not silent before its first reading, and change-of-value points, held between changes, are never silent. `queries/catalog/agent_stream_health.cypher` shows each stream's health and its gaps.

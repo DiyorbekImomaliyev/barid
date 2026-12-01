@@ -11,17 +11,19 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
+from typing import cast
 
 import pandas as pd
 import relate
 
 from barid.fdd.config import FddConfig
 from barid.fdd.engine import FaultRecord, RunResult
+from barid.fdd.gaps import GAP_RULE, Gap
 from barid.fdd.rules import RuleSpec
 from barid.schema import Label, Rel
 from barid.store import transaction
 
-__all__ = ["downstream_zones", "fault_note", "iso_datetime", "write_run"]
+__all__ = ["downstream_zones", "fault_note", "iso_datetime", "write_gaps", "write_run"]
 
 EQUIPMENT: tuple[Label, ...] = (
     Label.COOLING_PLANT,
@@ -85,6 +87,67 @@ UNWIND f.zones AS zone_id
 MATCH (z:`{Label.ZONE}` {{id: zone_id}})
 MERGE (x)-[:`{Rel.SYMPTOM_IN}`]->(z)
 """
+
+
+_DELETE_GAPS = f"""
+MATCH (x:`{Label.DATA_GAP}`) WHERE x.rule_id = $rule AND x.stream_id IN $streams
+DETACH DELETE x
+"""
+
+_MERGE_GAPS = f"""
+UNWIND $gaps AS g
+MERGE (x:`{Label.DATA_GAP}` {{id: g.id}})
+SET x:`{Label.FINDING}`,
+    x += g.props,
+    x.first_seen = datetime(g.first_seen),
+    x.last_seen = datetime(g.last_seen),
+    x.detected_at = datetime(g.detected_at),
+    x.resolved_at = CASE WHEN g.resolved_at IS NULL THEN null ELSE datetime(g.resolved_at) END
+WITH x, g WHERE g.on IS NOT NULL
+MATCH (t:$(g.on_label) {{id: g.on}})
+MERGE (x)-[:`{Rel.ON}`]->(t)
+"""
+
+
+def _gap_row(gap: Gap, threshold_h: float) -> dict[str, object]:
+    detected = cast(pd.Timestamp, gap.start + pd.Timedelta(hours=threshold_h))
+    what = "meter" if gap.ref.kind == "meter" else "point"
+    return {
+        "id": gap.id,
+        "on": gap.ref.on,
+        "on_label": gap.ref.on_label,
+        "first_seen": iso_datetime(gap.start),
+        "last_seen": iso_datetime(gap.end),
+        "detected_at": iso_datetime(detected),
+        "resolved_at": None if gap.open else iso_datetime(gap.end),
+        "props": {
+            "rule_id": GAP_RULE,
+            "code": "GAP-SILENT",
+            "title": f"Stream silent for {threshold_h:g} hours or more",
+            "status": "open" if gap.open else "resolved",
+            "reason": "silent",
+            "stream_id": gap.ref.stream,
+            "silent_hours": gap.hours,
+            "note": (
+                f"The {what} {gap.ref.node} sent nothing for {gap.hours:g} h from {gap.start:%Y-%m-%d %H:%M}"
+                + (", and is still silent." if gap.open else f" to {gap.end:%Y-%m-%d %H:%M}.")
+                + " No rule can judge what it does not report."
+            ),
+        },
+    }
+
+
+def write_gaps(
+    db: relate.Connection, gaps: Sequence[Gap], judged: Sequence[str], config: FddConfig
+) -> Mapping[str, int]:
+    """Replace the data gaps of the ``judged`` streams with ``gaps``; nothing is written (not even
+    a rule node) for a store with no gap to report and none to clear."""
+    rows = [_gap_row(g, config.stream.gap_hours) for g in gaps]
+    with transaction(db):
+        db.execute(_DELETE_GAPS, {"rule": GAP_RULE, "streams": sorted(set(judged))}).consume()
+        if rows:
+            db.execute(_MERGE_GAPS, {"gaps": rows}).consume()
+    return {"gaps": len(rows)}
 
 
 def iso_datetime(stamp: pd.Timestamp) -> str:

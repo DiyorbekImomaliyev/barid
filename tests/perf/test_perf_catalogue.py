@@ -90,6 +90,10 @@ PARAMS: dict[str, tuple[str, str]] = {
     ),
     "agent_similar_days": (CAMPUS, "MATCH (d:DayProfile) WITH d LIMIT 1 RETURN {day: d.id, k: 5} AS p"),
     "agent_store_horizon": (CAMPUS, "RETURN {} AS p"),
+    "agent_stream_health": (
+        CAMPUS,
+        "MATCH (e:AHU) WITH e ORDER BY e.id LIMIT 1 RETURN {id: e.id, limit: 500} AS p",
+    ),
     "agent_zone_occupancy": (CAMPUS, f"{_BUILDING} RETURN {{building: b.id, limit: 500}} AS p"),
     "fdd_blast_radius": (CAMPUS, "RETURN {building: null, rules: null, limit: 500} AS p"),
     "fdd_fault_context": (CAMPUS, f"{_FAULT} RETURN {{fault: f.id}} AS p"),

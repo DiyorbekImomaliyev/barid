@@ -180,6 +180,17 @@ class StreamSource:
             {sid: _on_grid(s, grid, step) for sid, s in zip(ids, chosen, strict=True)}, index=grid
         )
 
+    def readings(self, stream_id: str) -> pd.DatetimeIndex | None:
+        """When a sampled stream reported (no grid); None for a change-of-value stream, which is
+        held between changes and so is never silent."""
+        streams = self._read()
+        if stream_id not in streams:
+            raise MissingStreamError(stream_id)
+        stream = streams[stream_id]
+        if stream.held_until is not None:
+            return None
+        return pd.DatetimeIndex(stream.values.dropna().index)
+
 
 def source_for(root: Path, *, tz: str = "Asia/Qatar") -> ParquetSource | StreamSource:
     """The source a store's series folder needs: per stream when any stream is change of value

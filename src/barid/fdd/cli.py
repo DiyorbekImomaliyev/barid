@@ -17,6 +17,7 @@ from barid.fdd.coverage import coverage, coverage_markdown
 from barid.fdd.engine import fault_records, run_rules
 from barid.fdd.estimate import with_estimates
 from barid.fdd.evaluate import evaluate_lbnl, summarise
+from barid.fdd.gaps import Gap, find_gaps, stream_refs
 from barid.fdd.hotel import evaluate_hotel, hotel_config, load_truth, run_hotel, summarise_hotel
 from barid.fdd.hotel_report import write_hotel_reports
 from barid.fdd.lbnl import SDAHU_DIR
@@ -25,7 +26,7 @@ from barid.fdd.report import write_reports
 from barid.fdd.roles import unbound_reasons
 from barid.fdd.rules import rules_for
 from barid.fdd.series import ParquetSource, source_for
-from barid.fdd.writer import write_run
+from barid.fdd.writer import write_gaps, write_run
 from barid.paths import repo_root, write_report
 from barid.store import open_store
 from barid.twin.scenario import load_scenario
@@ -61,8 +62,12 @@ def run(
     write: Annotated[bool, typer.Option(help="Write Rule and Fault nodes (--no-write only reports).")] = True,
     output: Annotated[Path | None, typer.Option(help="Also write the fault cases to this JSON file.")] = None,
     weather_aware: Annotated[
-        bool, typer.Option(help="Gate the overcooling zone rules on the weather (rules v2).")
+        bool,
+        typer.Option(help="Leave hours beyond the site's design weather out of the zone comfort rule."),
     ] = False,
+    gaps: Annotated[
+        bool, typer.Option(help="Also report silent streams as data gaps (a full run only).")
+    ] = True,
 ) -> None:
     """Bind every rule through the graph, judge the bound series, and write the faults found."""
     config = FddConfig(weather=WeatherThresholds(aware=weather_aware))
@@ -70,6 +75,12 @@ def run(
     db = open_store(store, read_only=not write)
     result = run_rules(db, source, config, rules=rules_for(rule), equipment=equipment)
     records = with_estimates(fault_records(result, config, scenario=scenario), source, tz)
+    silent: list[Gap] = []
+    if gaps and rule is None and equipment is None and scenario is None:
+        refs = stream_refs(db)
+        silent, _ = find_gaps(db, source, config, refs=refs)
+        if write:
+            write_gaps(db, silent, [r.stream for r in refs], config)
     if write:
         write_run(db, result, records, config, scenario=scenario)
     reasons = unbound_reasons(db, result.unbound)
@@ -91,6 +102,8 @@ def run(
         + (" written" if write else " (not written)")
         + f"; unbound: {', '.join(result.unbound) or 'none'}"
     )
+    if silent:
+        console.print(f"{len(silent)} data gap(s): {', '.join(sorted({g.ref.node for g in silent})[:10])}")
     for rule_id, reason in reasons.items():
         console.print(f"[dim]{rule_id}[/]: {reason}")
     for binding, reason in result.no_data:

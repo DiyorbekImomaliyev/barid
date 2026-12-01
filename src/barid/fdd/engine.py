@@ -130,6 +130,51 @@ def _with_expected_use(
     return replace(binding, params={**params, EXPECTED_USE: rows})
 
 
+WEATHER_STREAMS: Mapping[str, str] = {"oat_stream": "oat", "wbt_stream": "oa_wbt"}
+"""Binding params that name an outdoor-air stream, and the column a weather-aware run gives it."""
+
+
+class _Weather:
+    """Outdoor-air streams, each loaded once per run with its design value."""
+
+    def __init__(self, db: relate.Connection, source: SeriesSource, config: FddConfig) -> None:
+        self._db, self._source, self._config = db, source, config
+        self._cache: dict[str, tuple[pd.Series, float] | None] = {}
+
+    def stream(self, stream_id: str) -> tuple[pd.Series, float] | None:
+        if stream_id not in self._cache:
+            self._cache[stream_id] = self._load(stream_id)
+        return self._cache[stream_id]
+
+    def _load(self, stream_id: str) -> tuple[pd.Series, float] | None:
+        try:
+            raw = to_si(self._source.load([stream_id]), stream_units(self._db, [stream_id]))
+        except MissingStreamError:
+            return None
+        series = raw.iloc[:, 0].dropna()
+        if series.empty:
+            return None
+        weather = self._config.weather
+        first_year = series[series.index < series.index[0] + pd.Timedelta(days=weather.development_days)]
+        return series, float(first_year.quantile(weather.design_quantile))
+
+
+def _with_weather(binding: Binding, frame: pd.DataFrame, weather: _Weather) -> tuple[Binding, pd.DataFrame]:
+    params = dict(binding.params)
+    columns: dict[str, pd.Series] = {}
+    for key, column in WEATHER_STREAMS.items():
+        stream = params.get(key)
+        found = weather.stream(str(stream)) if stream else None
+        if found is None:
+            continue
+        series, design = found
+        columns[column] = series.reindex(frame.index, method="ffill", tolerance=pd.Timedelta(hours=1))
+        params[f"design_{column}_c"] = design
+    if not columns:
+        return binding, frame
+    return replace(binding, params=params), frame.assign(**columns)
+
+
 def run_rules(
     db: relate.Connection,
     source: SeriesSource,
@@ -157,8 +202,10 @@ def evaluate_bindings(
     """Judge already-bound rules over ``source``; ``selected`` rules that bound nothing are reported.
 
     A rule bound to expected-use states gets the intervals of the rooms its binding names
-    (``spaces``, read once per ``scope``) over the local dates its streams cover.
+    (``spaces``, read once per ``scope``) over the local dates its streams cover. A
+    weather-aware run gives a binding that names outdoor-air streams those streams as columns.
     """
+    weather = _Weather(db, source, config) if config.weather.aware else None
     units = stream_units(db, [stream for b in bindings for stream in b.roles.values()])
     expected = (
         ExpectedUse(db, Catalog.load(QUERIES).get(EXPECTED_USE))
@@ -181,6 +228,8 @@ def evaluate_bindings(
             if expected is not None and binding.rule.expected_use and len(frame.index)
             else binding
         )
+        if weather is not None and len(frame.index):
+            judged, frame = _with_weather(judged, frame, weather)
         detections.append(detect(judged, frame, config))
         if len(frame.index):
             start = frame.index[0] if start is None else min(start, frame.index[0])

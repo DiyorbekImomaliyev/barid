@@ -22,6 +22,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from barid.fdd.campus_rules import CAMPUS_V2_RULES
 from barid.fdd.config import FddConfig
 from barid.fdd.context import local_index, minute_of_day, scheduled_mask, to_timestamp, window_mask
 from barid.fdd.episodes import Episode, FaultCase
@@ -753,7 +754,7 @@ REGISTRY: tuple[RuleSpec, ...] = (
     ),
 )
 
-ALL_RULES: tuple[RuleSpec, ...] = REGISTRY + HOTEL_RULES
+ALL_RULES: tuple[RuleSpec, ...] = REGISTRY + HOTEL_RULES + CAMPUS_V2_RULES
 """Every rule Barid has. ``REGISTRY`` keeps the portable AHU, zone and plant rules that the LBNL
 evaluation and the Brick coverage measure; the hotel rules bind only where a graph has guest
 rooms, bookings or fresh-air units, so running them on a campus binds nothing."""

@@ -23,7 +23,7 @@ def test_every_rule_has_a_documented_binding_query_and_vice_versa() -> None:
 
 def test_each_binding_states_whether_its_rule_is_a_safety_floor() -> None:
     floors = {rule.id for rule in ALL_RULES if rule.safety_floor}
-    assert floors == {"zone_too_cold", "guest_room_humidity_high"}
+    assert floors == {"zone_too_cold", "zone_too_warm", "guest_room_humidity_high"}
     for rule in ALL_RULES:
         assert QUERIES[rule.id].meta.get("safety_floor") is rule.safety_floor, rule.id
 
