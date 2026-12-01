@@ -18,7 +18,11 @@ OPTIONAL MATCH (s)-[:IN_ROOM]->(r:Room)
 RETURN r.id AS room, [s.id] AS stays, 'departs ' + toString(s.depart) + ', not after it arrives' AS problem
 LIMIT 100
 UNION ALL
-MATCH (a:RoomStay {status: 'rented'})-[:IN_ROOM]->(r:Room)<-[:IN_ROOM]-(b:RoomStay {status: 'rented'})
-WHERE elementId(a) < elementId(b) AND a.arrive < b.depart AND b.arrive < a.depart
+MATCH (s:RoomStay {status: 'rented'})-[:IN_ROOM]->(r:Room)
+WITH r, s ORDER BY r.id, s.arrive, s.id
+WITH r, collect(s) AS stays
+UNWIND range(0, size(stays) - 2) AS i
+WITH r, stays[i] AS a, stays[i + 1] AS b
+WHERE b.arrive < a.depart
 RETURN r.id AS room, [a.id, b.id] AS stays, 'two rented stays share a night' AS problem
 LIMIT 100

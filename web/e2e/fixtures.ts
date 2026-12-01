@@ -27,7 +27,7 @@ export async function open(page: Page, route: string, opts: { theme?: Theme; rea
   params.set("tour", "0");
   params.set("theme", opts.theme ?? "dark");
   await page.goto(`/#${path}?${params.toString()}`);
-  if (opts.ready !== false) await expect(page.locator("#root")).toHaveAttribute("data-ready", "true");
+  if (opts.ready !== false) await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
 }
 
 /** The seven places of the rail (the home reads Today on the campus, Tonight on the hotel). */

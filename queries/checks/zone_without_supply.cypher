@@ -8,9 +8,12 @@
 // ---
 MATCH (z:Zone)
 WHERE NOT EXISTS {
-  MATCH (src)-[:CHW_SUPPLIES]->(unit)
-  WHERE (src:Chiller OR src:ETS)
-    AND ((unit:FCU AND (unit)-[:SERVES]->(z)) OR (unit:AHU AND (unit)-[:FEEDS]->(:VAV)-[:SERVES]->(z)))
-}
+    MATCH (z)<-[:SERVES]-(:FCU)<-[:CHW_SUPPLIES]-(src)
+    WHERE src:Chiller OR src:ETS
+  }
+  AND NOT EXISTS {
+    MATCH (z)<-[:SERVES]-(:VAV)<-[:FEEDS]-(:AHU)<-[:CHW_SUPPLIES]-(src)
+    WHERE src:Chiller OR src:ETS
+  }
 RETURN z.id AS zone
 LIMIT 100

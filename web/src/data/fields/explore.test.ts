@@ -20,7 +20,7 @@ const SITE = "qa-doh-campus";
 
 /**
  * One spelling for what both sides mean alike: the engine writes a temporal with its seconds ("07:00:00+03:00"), the
- * prototype fixture without ("07:00+03:00"); and the fixture kept a site's or building's spatial location as text,
+ * sample fixture without ("07:00+03:00"); and the fixture kept a site's or building's spatial location as text,
  * which the query leaves out (lat and lon carry it).
  */
 function same(value: unknown): unknown {
@@ -33,7 +33,7 @@ function same(value: unknown): unknown {
   return value;
 }
 
-/** Lists compared as sets: the store's order is its own (by id), the prototype fixture's was not. */
+/** Lists compared as sets: the store's order is its own (by id), the sample fixture's was not. */
 const asSet = (items: readonly unknown[]) => new Set(items.map((x) => JSON.stringify(same(x))));
 
 describe("Explore's fields from the campus bundle", () => {
