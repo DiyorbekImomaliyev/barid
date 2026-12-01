@@ -1,10 +1,11 @@
 import { ArrowDownRight, Check, ShieldCheck, Undo2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
 import { decide, undo as undoDecision, useDecisions } from "@/data/decisions";
 import { HOTEL_KEY } from "@/data/hotel";
 import { HOTEL_FIELDS } from "@/data/source";
+import { forcedStateOf } from "@/data/states";
 import { useData } from "@/data/use-data";
 
 import { StatusIcon } from "@/components/status";
@@ -12,7 +13,9 @@ import { Disclosure } from "@/components/ui/popover";
 import { Stat } from "@/components/viz";
 import { NightPreview } from "@/components/night-preview";
 import { Tower3D } from "@/components/tower-3d";
+import { StaleBanner } from "@/components/stale-banner";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/states";
 import { toast } from "@/components/ui/toast-store";
 import { Tooltip } from "@/components/ui/tooltip";
 import { FLOORS, PER_FLOOR, type Hotel, type HotelFinding, type HotelRoom } from "@/data/hotel";
@@ -315,8 +318,14 @@ function RoomPanel({ hotel, floor, room }: { hotel: Hotel; floor: number | null;
 }
 
 /** Tonight: the hotel chief engineer's home. Sample data throughout. */
-export function Tonight() {
-  const base = useData(HOTEL_FIELDS).hotel;
+function TonightReady() {
+  const [params] = useSearchParams();
+  const loaded = useData(HOTEL_FIELDS).hotel;
+  // Forced empty: the hotel with nothing to report, as the campus shows it.
+  const base = useMemo<Hotel>(
+    () => (forcedStateOf(params) === "empty" ? { ...loaded, findings: [], rooms: loaded.rooms.map((r) => ({ ...r, rule: null })) } : loaded),
+    [loaded, params],
+  );
   // Actions go in the shared decision store (keys "hotel:H1"…), so the Inbox badge counts the same "need you" as the strip.
   const decisions = useDecisions();
   const done = useMemo(() => new Set([...decisions.keys()].filter((k) => k.startsWith(HOTEL_KEY)).map((k) => k.slice(HOTEL_KEY.length))), [decisions]);
@@ -335,7 +344,6 @@ export function Tonight() {
   }, [base]);
   // Preview the night on the tower before approving (`?preview=H1` opens one from a link, on its floor).
   // An approved finding leaves `hotel.findings`, so its preview closes.
-  const [params] = useSearchParams();
   const [preview, setPreview] = useState<string | null>(params.get("preview"));
   const [floor, setFloor] = useState<number | null>(() => base.findings.find((f) => f.id === preview)?.floors[0] ?? top);
   const [room, setRoom] = useState<string | null>(null);
@@ -356,6 +364,7 @@ export function Tonight() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
+      <StaleBanner asOf={new Date(base.now)} />
       <div className="mx-auto flex max-w-(--content-max) flex-col gap-4 px-6 pt-5 pb-10">
         <header className="flex flex-col gap-2">
           <div className="flex items-baseline gap-3">
@@ -456,5 +465,31 @@ export function Tonight() {
         </div>
       </div>
     </div>
+  );
+}
+
+function TonightLoading() {
+  return (
+    <div className="min-h-0 flex-1 overflow-hidden" role="status" aria-busy="true" aria-label="Loading tonight">
+      <div className="mx-auto flex max-w-(--content-max) flex-col gap-4 px-6 pt-5">
+        <h1 className="type-heading-24 text-text">Tonight</h1>
+        <Skeleton className="h-6 w-1/2" />
+        <div className="grid grid-cols-12 gap-4">
+          <Skeleton className="col-span-8 h-96 w-full" />
+          <div className="col-span-4 flex flex-col gap-4">
+            <Skeleton className="h-(--tower-h-side) w-full" />
+            <Skeleton className="h-40 w-full" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Tonight() {
+  return (
+    <Suspense fallback={<TonightLoading />}>
+      <TonightReady />
+    </Suspense>
   );
 }
