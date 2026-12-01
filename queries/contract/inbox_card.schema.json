@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:barid:contract:inbox_card:1",
+  "title": "Inbox card",
+  "description": "One card per finding, as the catalogue read agent_inbox returns it: one row is one card, with every key present (null where a value does not apply). Text and numbers are rendered once by code when the card is built, so the CLI and the browser show the same words. The headline number is electricity in kWh; money and CO2 are secondary.",
+  "type": "object",
+  "properties": {
+    "id": { "description": "C-<finding id>.", "type": "string", "pattern": "^C-\\S+$" },
+    "state": {
+      "description": "Where the card is in its life: new, suppressed (a note in force silences it), approved, dismissed, withdrawn (the approval was undone) or verified (M&V verified the saving).",
+      "type": "string",
+      "enum": ["new", "suppressed", "approved", "dismissed", "withdrawn", "verified"]
+    },
+    "rank": { "description": "Order in the inbox, 1 first: severity, then value, then the newest finding.", "type": "integer", "minimum": 1 },
+    "title": { "description": "One line in the building's words.", "type": "string", "minLength": 1 },
+    "summary": { "description": "The reason in plain words: the judgment's claim, or the fallback text code wrote.", "type": "string", "minLength": 1 },
+    "recommended_action": { "description": "The one action approval opens a work order for.", "type": "string", "minLength": 1 },
+    "text_source": { "description": "Who wrote the summary: the model (a judgment explains the card) or the code fallback.", "type": "string", "enum": ["model", "fallback"] },
+    "judgment": { "description": "The judgment that explains the card; null for a fallback card.", "type": ["string", "null"], "pattern": "^J-\\S+$" },
+    "work_order": { "description": "The work order approval opens or approves: the judgment's proposal, or a new id.", "type": "string", "minLength": 1 },
+    "effect_text": { "description": "Two plain lines: what approval does, and that it does not change the building by itself.", "type": "string", "pattern": "^[^\\n]+\\n[^\\n]+$" },
+    "opened_at": { "description": "When the card was opened (event time).", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
+    "updated_at": { "description": "When a decision last changed the card; null until then.", "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
+    "finding": {
+      "description": "The finding the card is raised for.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["fault", "anomaly", "data_gap"] },
+        "status": { "description": "The finding's own status (open while the condition holds).", "type": "string", "minLength": 1 },
+        "rule": { "description": "The rule that detected it, if any.", "type": ["string", "null"], "minLength": 1 },
+        "severity": { "description": "The rule-derived level; null for a finding without one.", "type": ["string", "null"], "enum": ["low", "medium", "high", "critical", null] },
+        "safety_floor": { "description": "A safety-floor finding may be ranked lower by a note, never suppressed.", "type": "boolean" },
+        "first_seen": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
+        "last_seen": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" }
+      },
+      "required": ["id", "kind", "status", "rule", "severity", "safety_floor", "first_seen", "last_seen"],
+      "additionalProperties": false
+    },
+    "where": {
+      "description": "The graph path, and the entity a note of each scope is about.",
+      "type": "object",
+      "properties": {
+        "site": { "type": ["string", "null"], "minLength": 1 },
+        "building": { "type": ["string", "null"], "minLength": 1 },
+        "zone": { "description": "Set when the finding is on a zone.", "type": ["string", "null"], "minLength": 1 },
+        "unit": { "description": "Set when the finding is on a unit (plant, ETS, AHU, VAV, FCU).", "type": ["string", "null"], "minLength": 1 },
+        "meter": { "description": "Set when the finding is on a meter (an anomaly).", "type": ["string", "null"], "minLength": 1 },
+        "zones": { "description": "Zones that show the symptoms, at most 50.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 50 }
+      },
+      "required": ["site", "building", "zone", "unit", "meter", "zones"],
+      "additionalProperties": false
+    },
+    "value": {
+      "description": "The value, headline first. kwh is plant electricity. basis is measured only when an M&V outcome with verdict verified backs it; an estimate is a screening number; none means code cannot size it (note says why).",
+      "type": "object",
+      "properties": {
+        "what": { "description": "saving: what fixing it saves; excess: energy above what was expected.", "type": "string", "enum": ["saving", "excess"] },
+        "basis": { "type": "string", "enum": ["measured", "estimate", "none"] },
+        "kwh": { "description": "Electricity, kWh.", "type": ["number", "null"] },
+        "low": { "description": "Low end of the range, kWh electricity.", "type": ["number", "null"] },
+        "high": { "description": "High end of the range, kWh electricity.", "type": ["number", "null"] },
+        "qar": { "description": "Illustrative money value, QAR; secondary.", "type": ["number", "null"] },
+        "tco2": { "description": "CO2 avoided or emitted, tonnes; secondary.", "type": ["number", "null"] },
+        "period": { "description": "What the kWh covers, in words.", "type": ["string", "null"], "minLength": 1 },
+        "simulated": { "description": "The numbers come from simulated data.", "type": "boolean" },
+        "source": { "description": "Id of what the number comes from: an estimate, an outcome or an anomaly.", "type": ["string", "null"], "minLength": 1 },
+        "verdict": { "description": "The M&V verdict, when an outcome exists for the approved work order.", "type": ["string", "null"], "minLength": 1 },
+        "note": { "description": "Why there is no number, or what limits it.", "type": ["string", "null"], "minLength": 1 }
+      },
+      "required": ["what", "basis", "kwh", "low", "high", "qar", "tco2", "period", "simulated", "source", "verdict", "note"],
+      "additionalProperties": false
+    },
+    "decision": {
+      "description": "The decision in force on the card (the head of its SUPERSEDES chain), or null.",
+      "type": ["object", "null"],
+      "properties": {
+        "id": { "description": "D-<command id>.", "type": "string", "pattern": "^D-[A-Za-z0-9][A-Za-z0-9._-]{2,63}$" },
+        "kind": { "type": "string", "enum": ["approve", "dismiss", "withdraw"] },
+        "role": { "description": "A role, never a person's name.", "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" },
+        "at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
+        "command_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$" },
+        "card": { "type": "string", "pattern": "^C-\\S+$" },
+        "reason": { "type": ["string", "null"], "minLength": 1 },
+        "reason_code": { "type": ["string", "null"], "enum": ["expected_use", "already_fixed", "wrong", "not_now", null] },
+        "work_order": { "type": ["string", "null"], "minLength": 1 },
+        "supersedes": { "description": "The decision this one supersedes (a withdrawal supersedes its approval).", "type": ["string", "null"], "pattern": "^D-[A-Za-z0-9][A-Za-z0-9._-]{2,63}$" }
+      },
+      "required": ["id", "kind", "role", "at", "command_id", "card", "reason", "reason_code", "work_order", "supersedes"],
+      "additionalProperties": false
+    },
+    "flags": {
+      "description": "What memory did to the card.",
+      "type": "object",
+      "properties": {
+        "suppressed_by": { "description": "The note that suppresses the card.", "type": ["string", "null"], "minLength": 1 },
+        "rank_lowered_by": { "description": "The note that lowered a safety-floor card's rank.", "type": ["string", "null"], "minLength": 1 },
+        "conflict": { "description": "Two roles' notes disagree; both show.", "type": "boolean" },
+        "review_due": { "description": "A note's review date has passed: still true?", "type": "boolean" }
+      },
+      "required": ["suppressed_by", "rank_lowered_by", "conflict", "review_due"],
+      "additionalProperties": false
+    },
+    "cost_usd": { "description": "What the model call behind the text cost; null for a fallback card.", "type": ["number", "null"], "minimum": 0 },
+    "evidence": {
+      "description": "Query chips: each opens a catalogue read with its parameters, so every fact on the card has its rows.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "fact": { "description": "The part of the card the rows back.", "type": "string", "enum": ["finding", "reason", "value"] },
+          "query": { "description": "A catalogue read id.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "params": { "description": "Its parameters, exactly the ones it declares.", "type": "object" }
+        },
+        "required": ["fact", "query", "params"],
+        "additionalProperties": false
+      },
+      "maxItems": 3
+    }
+  },
+  "required": [
+    "id", "state", "rank", "title", "summary", "recommended_action", "text_source", "judgment", "work_order",
+    "effect_text", "opened_at", "updated_at", "finding", "where", "value", "decision", "flags", "cost_usd", "evidence"
+  ],
+  "additionalProperties": false
+}

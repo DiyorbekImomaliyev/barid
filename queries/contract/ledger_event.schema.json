@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:barid:contract:ledger_event:1",
+  "title": "Ledger event",
+  "description": "One link of a site's hash chain. hash = 'sha256:' + hex SHA-256 of the UTF-8 canonical JSON of the event without its hash: keys sorted, no whitespace, non-ASCII written as itself, the usual JSON escapes (control characters as lower-case \\u00XX). Keys are ASCII and numbers are integers, so Python's json and the browser's JSON.stringify write the same text; a quantity goes in a payload as a string. payload_json is the canonical JSON of the payload. Event 0 is the genesis, with prev_hash 'sha256:' + 64 zeros.",
+  "type": "object",
+  "properties": {
+    "id": { "description": "E-<site>-<seq>.", "type": "string", "pattern": "^E-\\S+-(0|[1-9][0-9]*)$" },
+    "seq": { "type": "integer", "minimum": 0 },
+    "kind": {
+      "type": "string",
+      "enum": ["genesis", "judgment_written", "card_created", "decided", "feedback_added", "feedback_retracted", "outcome_recorded", "graded"]
+    },
+    "subject": { "description": "Id of the entity the event RECORDS (the site, for the genesis).", "type": "string", "minLength": 1 },
+    "at": { "description": "The event time as the command or the build stated it.", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(Z|[+-]\\d{2}:\\d{2})$" },
+    "payload_json": { "description": "Canonical JSON of the payload (for decided: the command).", "type": "string", "minLength": 2 },
+    "prev_hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  },
+  "required": ["id", "seq", "kind", "subject", "at", "payload_json", "prev_hash", "hash"],
+  "additionalProperties": false
+}
