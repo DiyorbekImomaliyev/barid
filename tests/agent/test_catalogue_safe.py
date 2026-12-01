@@ -101,8 +101,8 @@ def test_the_guard_sends_its_budget_whatever_the_model_asks(catalog: Catalog, *,
     guard = Guard(catalog, explore=explore)
     calendar = catalog.get("agent_calendar")
     asks = [
-        {"statement": "agent_calendar", "parameters": {"since": None, "until": None}},
-        {"statement": calendar.statement, "parameters": {"since": None, "until": None}},
+        {"statement": "agent_calendar", "parameters": {"since": "2025-01-01", "until": "2025-01-31"}},
+        {"statement": calendar.statement, "parameters": {"since": "2025-01-01", "until": "2025-01-31"}},
     ]
     if explore:
         asks.append({"statement": "MATCH (z:Zone) RETURN z.id LIMIT 5", "parameters": {}})
