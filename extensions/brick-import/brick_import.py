@@ -215,12 +215,19 @@ def _plan(doc: dict[str, Any]) -> tuple[dict[str, list[Row]], dict[tuple[str, st
 def statements(
     building: str, nodes: dict[str, list[Row]], rels: dict[tuple[str, str, str], list[Row]], rows_per: int
 ) -> list[Statement]:
-    """Per-label MERGEs, then per-hop MATCH/MERGEs, each at most ``rows_per`` rows long."""
+    """Per-label MERGEs, then per-hop MATCH/MERGEs, each at most ``rows_per`` rows long.
+
+    Each node is labelled as Barid schema 2.0.0 asks: ``Addressable`` (an id unique across
+    labels) and its ``primary_label``, unless the store already gave it one.
+    """
     out: list[Statement] = []
     for label in sorted(nodes):
-        text = f"UNWIND $rows AS r MERGE (n:`{label}` {{id: r.id}}) SET n += r.props, n.building = $building"
+        text = (
+            f"UNWIND $rows AS r MERGE (n:`{label}` {{id: r.id}}) SET n += r.props, n.building = $building, "
+            "n:Addressable, n.primary_label = coalesce(n.primary_label, $label)"
+        )
         out += [
-            {"statement": text, "parameters": {"rows": chunk, "building": building}}
+            {"statement": text, "parameters": {"rows": chunk, "building": building, "label": label}}
             for chunk in _chunks(nodes[label], rows_per)
         ]
     for kind, src, dst in sorted(rels):

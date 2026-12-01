@@ -28,7 +28,7 @@ import relate
 
 from barid import __version__
 from barid.paths import BuildContext, bundle_path, repo_root
-from barid.schema import SCHEMA_VERSION, Label
+from barid.schema import SCHEMA_VERSION, Label, stamp_labels
 from barid.store import clone, open_store
 
 __all__ = [
@@ -191,7 +191,11 @@ _STAMP = f"MERGE (b:{Label.BUNDLE} {{id: $id}}) SET b += $props"
 
 
 def stamp_bundle(store: Path, spec: StoreSpec) -> None:
-    """Write the store's provenance into it, so a bundle passed on alone still states its licence."""
+    """Write the store's provenance into it, so a bundle passed on alone still states its licence.
+
+    Then every node gets its ``primary_label`` and ``Addressable`` label (schema 2.0.0), whatever
+    builder or hook wrote it.
+    """
     props = {
         "title": spec.title,
         "licence": spec.licence,
@@ -203,6 +207,7 @@ def stamp_bundle(store: Path, spec: StoreSpec) -> None:
     db = open_store(store)
     try:
         db.execute(_STAMP, {"id": spec.id, "props": props}).consume()
+        stamp_labels(db)
     finally:
         db.close()
 

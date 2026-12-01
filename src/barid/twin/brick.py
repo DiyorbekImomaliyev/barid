@@ -42,7 +42,7 @@ import relate
 from rdflib import RDF, RDFS, Literal, URIRef
 from rdflib.term import Node
 
-from barid.schema import Label, Rel
+from barid.schema import Label, Rel, stamp_labels
 from barid.store import merge_nodes, merge_relationships
 from barid.twin.brick_classes import BRICK_NS, REF_NS, Hierarchy, compact, load_hierarchy
 
@@ -415,7 +415,10 @@ def _hosts(edges: Iterable[tuple[str, Node, Node]], labels: dict[Node, Label]) -
 
 
 def build_graph(db: relate.Connection, model: BrickModel) -> dict[str, int]:
-    """Write a mapped model into a Barid store; returns nodes and relationships per type."""
+    """Write a mapped model into a Barid store, labelled for schema 2.0.0 (``stamp_labels``).
+
+    Returns nodes and relationships written per type.
+    """
     by_label: dict[Label, list[dict[str, Any]]] = defaultdict(list)
     for entity in model.entities:
         row = {k: v for k, v in entity.props.items() if v is not None}
@@ -428,6 +431,7 @@ def build_graph(db: relate.Connection, model: BrickModel) -> dict[str, int]:
         groups[link.rel, link.src_label, link.dst_label].append({"src": link.src, "dst": link.dst})
     for (rel, src, dst), rows in sorted(groups.items()):
         written[str(rel)] += merge_relationships(db, rel, src, dst, rows)
+    stamp_labels(db)
     return dict(written)
 
 

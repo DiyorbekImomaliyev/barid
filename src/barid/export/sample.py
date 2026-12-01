@@ -48,6 +48,8 @@ _WEEKEND = {5, 6}  # Friday and Saturday (ISO weekday numbers)
 _Z90 = 1.645
 _CONFIDENCE = 0.9
 _TRACKED_METER = "SMP-B2-EM"
+# Second labels schema 2.0.0 asks for: a fault is a kind of finding.
+_SECOND_LABEL: dict[Label, tuple[str, ...]] = {Label.FAULT: (Label.FINDING,)}
 _BASELINE_PARAMS = 2  # the sample's daily baseline: an intercept and a temperature slope
 _SELECTED_BASELINE = "Daily temperature regression (sample)"
 _METHOD = (
@@ -168,7 +170,7 @@ class _Writer:
     def flush(self, db: relate.Connection, profiles: list[dict[str, Any]]) -> None:
         with transaction(db):
             for label, rows in self.nodes.items():
-                merge_nodes(db, label, rows)
+                merge_nodes(db, label, rows, extra_labels=_SECOND_LABEL.get(label, ()))
             db.execute(_DAY_PROFILES, {"rows": profiles}).consume()
             for (rel, src, dst), rows in self.rels.items():
                 merge_relationships(db, rel, src, dst, rows)
@@ -601,6 +603,7 @@ def _ledger(w: _Writer, equipment: dict[str, tuple[Label, str]], metered: _Meter
     )
     outcome = (Label.OUTCOME, w.node(Label.OUTCOME, "SMP-I-001-outcome", **props))
     w.rel(Rel.VERIFIED_BY, intervention, outcome)
+    w.rel(Rel.MEASURED_ON, outcome, (Label.METER, _TRACKED_METER))
 
 
 def build_sample(path: Path, *, seed: int = 7) -> Sample:
