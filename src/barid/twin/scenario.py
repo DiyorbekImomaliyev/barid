@@ -18,12 +18,13 @@ from typing import Literal, get_args
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from barid.features.calendar import DayType
+
 __all__ = [
     "DEFAULT_SCENARIO",
     "AhuSpec",
     "BuildingSpec",
     "CampusScenario",
-    "DayType",
     "EidName",
     "FloorSpec",
     "Intervention",
@@ -53,7 +54,6 @@ RoomUse = Literal[
     "archive",
     "server_room",
 ]
-DayType = Literal["term", "break", "ramadan", "saturday", "closed"]
 EidName = Literal["eid_al_fitr", "eid_al_adha"]
 Window = tuple[int, int]
 """A daily window in minutes after local midnight, ``[start, end)``; ``end`` may be 1440."""

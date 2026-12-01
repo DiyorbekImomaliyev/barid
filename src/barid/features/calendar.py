@@ -16,7 +16,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 from functools import cache
 from importlib import resources
-from typing import Any
+from typing import Any, Literal
 
 import holidays
 import numpy as np
@@ -28,9 +28,11 @@ __all__ = [
     "EID_DAYS",
     "QATAR",
     "WORK_BAN",
+    "DayType",
     "IslamicYear",
     "Region",
     "calendar_frame",
+    "classify_day",
     "hijri_date",
     "islamic_year",
     "outdoor_work_ban",
@@ -238,3 +240,23 @@ def _add_islamic(frame: pd.DataFrame, days: pd.DatetimeIndex) -> None:
     frame["is_eid_al_fitr"] = days.isin(fitr)
     frame["is_eid_al_adha"] = days.isin(adha)
     frame["islamic_dates_confirmed"] = frame["hijri_year"].isin(sorted(confirmed)).to_numpy()
+
+
+DayType = Literal["term", "break", "ramadan", "saturday", "closed"]
+"""What kind of day a date is for a campus; operating schedules give their hours per day type."""
+
+
+def classify_day(dow: int, *, closed: bool, in_term: bool, in_ramadan: bool) -> DayType:
+    """The day type of one date, from its ISO weekday and three calendar facts.
+
+    This is the one statement of the precedence the operating schedules declare (closed,
+    saturday, ramadan, term, break): the campus twin's calendar resolves days through it,
+    and so do the fault rules, which read the same facts back from the graph's events.
+    """
+    if closed or dow == 5 or (dow == 6 and not in_term):
+        return "closed"
+    if dow == 6:
+        return "saturday"
+    if in_ramadan:
+        return "ramadan"
+    return "term" if in_term else "break"

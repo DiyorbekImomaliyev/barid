@@ -18,8 +18,9 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from barid.features.calendar import DayType
 from barid.twin.layout import USES, Layout
-from barid.twin.scenario import CampusScenario, DayType, Window, ZoneSpec
+from barid.twin.scenario import CampusScenario, Window, ZoneSpec
 from barid.twin.timetable import Course, DayInfo, iso_dow
 
 __all__ = ["HOURS", "DrawBlock", "Occupancy", "build_occupancy", "draw_blocks", "hour_coverage", "hours_on"]

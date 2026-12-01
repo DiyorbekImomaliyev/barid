@@ -22,8 +22,8 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from barid.features.calendar import QATAR, hijri_date, islamic_year, public_holidays
-from barid.twin.scenario import BuildingSpec, CampusScenario, DayType, EidName, RoomSpec
+from barid.features.calendar import QATAR, DayType, classify_day, hijri_date, islamic_year, public_holidays
+from barid.twin.scenario import BuildingSpec, CampusScenario, EidName, RoomSpec
 
 __all__ = [
     "Course",
@@ -31,7 +31,6 @@ __all__ = [
     "Meeting",
     "Regime",
     "campus_closures",
-    "classify_day",
     "day_calendar",
     "generate_courses",
     "iso_dow",
@@ -146,22 +145,6 @@ def _ramadan_days(campus: CampusScenario) -> set[dt.date]:
     for hijri_year in range(hijri_date(campus.start)[0], hijri_date(campus.end)[0] + 1):
         days |= {d.date() for d in islamic_year(hijri_year).ramadan_days()}
     return days
-
-
-def classify_day(dow: int, *, closed: bool, in_term: bool, in_ramadan: bool) -> DayType:
-    """The day type of one date, from its ISO weekday and three calendar facts.
-
-    This is the one statement of the precedence the operating schedules declare (closed,
-    saturday, ramadan, term, break): the scenario calendar below resolves days through it,
-    and so do the fault rules, which read the same facts back from the graph's events.
-    """
-    if closed or dow == 5 or (dow == 6 and not in_term):
-        return "closed"
-    if dow == 6:
-        return "saturday"
-    if in_ramadan:
-        return "ramadan"
-    return "term" if in_term else "break"
 
 
 def day_calendar(campus: CampusScenario) -> list[DayInfo]:

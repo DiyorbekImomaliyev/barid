@@ -6,7 +6,7 @@ day type. The edge is versioned: its ``from`` and ``until`` dates (inclusive, a 
 unbounded) say when the unit follows that schedule, so a work order that changes a unit's
 hours partway through its history is judged date by date. The facts the precedence needs
 come from the site's graph events: closures and public holidays, Ramadan and the academic
-terms. A date is resolved by :func:`barid.twin.timetable.classify_day`, the function the
+terms. A date is resolved by :func:`barid.features.calendar.classify_day`, the function the
 campus twin runs its own schedules through, so a rule and the controller it audits cannot
 disagree about what day it was.
 """
@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from barid.fdd.context import minute_of_day, to_timestamp
-from barid.twin.timetable import classify_day
+from barid.features.calendar import classify_day
 
 __all__ = [
     "DAY_TYPES",
