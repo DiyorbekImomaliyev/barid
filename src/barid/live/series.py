@@ -89,7 +89,7 @@ class LiveSeries:
     def intervals(self) -> dict[str, dt.timedelta]:
         """Each stream's own clock: the commonest step between its last 200 rows."""
         index, columns, present = self._present()
-        stamps = index[-200:].asi8
+        stamps = index[-200:].as_unit("ns").asi8
         out: dict[str, dt.timedelta] = {}
         for j, stream in enumerate(columns):
             steps = np.diff(stamps[present[-200:, j]])

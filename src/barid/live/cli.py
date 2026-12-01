@@ -27,6 +27,7 @@ from barid.ingest.wire import Feed, Sink
 from barid.live.applier import CommandQueue
 from barid.live.service import LiveOptions, LiveRun, Summary
 from barid.live.workspace import Workspace, WorkspaceError
+from barid.obs import TIMED_OUT
 from barid.paths import repo_root
 from barid.store import open_store, run
 from barid.twin.publish import LECTURE_HALL_NIGHT, SCENES, Scene, payloads, publish, window_readings
@@ -250,7 +251,7 @@ def status_command(
             for row in run(db, query, {"id": stream, "limit": 50}, surface="cli", timeout_s=timeout):
                 console.print(json.dumps(dict(row), sort_keys=True, default=str))
     except relate.OperationalError as exc:
-        if "timed out" in str(exc):
+        if TIMED_OUT in str(exc):
             console.print(f"[red]query timed out after {timeout:g} s[/]")
             raise typer.Exit(TIMEOUT_EXIT) from exc
         raise

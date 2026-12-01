@@ -53,6 +53,16 @@ class Reading(BaseModel):
     value: float
     seq: int = Field(ge=0)
 
+    @field_validator("ts")
+    @classmethod
+    def _instant(cls, ts: str) -> str:
+        try:
+            dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        except ValueError as exc:
+            msg = f"ts is not a real instant: {exc}"
+            raise ValueError(msg) from exc
+        return ts
+
     @field_validator("value")
     @classmethod
     def _finite(cls, value: float) -> float:

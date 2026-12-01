@@ -86,6 +86,10 @@ class ReplayFeed:
                     continue
                 message: dict[str, Any] = record  # pyright: ignore[reportUnknownVariableType]
                 payload = message.get("payload")
+                if isinstance(message.get("raw"), str):
+                    # A message recorded as it came off the wire, valid or not.
+                    yield number, str(message.get("topic", "")), str(message["raw"]).encode(), None
+                    continue
                 raw = encode(payload) if isinstance(payload, dict) else json.dumps(payload).encode()
                 yield number, str(message.get("topic", "")), raw, _event_time(payload)
 

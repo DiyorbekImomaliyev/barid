@@ -75,7 +75,8 @@ class LiveOptions:
     flush_seconds: float = 0.25
     poll_seconds: float = 0.2
     idle_exit_s: float | None = None
-    """Stop after this long with no message (a broker feed never ends by itself)."""
+    """Stop after this long with no message, as at the end of a replay: every window up to the
+    clock closes and is derived (a broker feed never ends by itself)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,16 +248,15 @@ class LiveRun:
                 if pending and (full or not batch or now - pending_since >= self.options.flush_seconds):
                     self._flush(pending)
                     pending = []
-                ended = self.feed.exhausted and not pending
+                idle = self.options.idle_exit_s
+                quiet = idle is not None and not pending and now - quiet_since >= idle
+                ended = (self.feed.exhausted or quiet) and not pending
                 if ended:
                     self.gate.close()
                     self._commit()
                 self._derive_if_due()
                 self._apply()
                 if ended:
-                    break
-                idle = self.options.idle_exit_s
-                if idle is not None and not pending and now - quiet_since >= idle:
                     break
             if pending:
                 self._flush(pending)
