@@ -47,12 +47,13 @@ Which datasets each output needs:
 |---|---|---|
 | `stores/qa-doh-campus.rl` and the campus reports | none; the committed weather Parquet is enough | |
 | Campus weather drivers, from scratch | D005 | 13 MB |
+| The twins' no-fix placebo runs (`barid twin placebo`) | D005, D008 | 13 MB, 5 MB |
 | `stores/bdg2-*.rl`, `stores/federation.rl`, FL and baseline-quality reports | D001 (variant `zenodo-v1.0`) | 527 MB |
 | `stores/lbnl-ahu.rl` and the LBNL evaluation | D004 | 886 MB |
 | Brick coverage report | D002, D003, D004 | 427 MB, 13 MB, and D004 |
 
-`make data` fetches D001 to D005, everything the committed stores and reports are built
-from. Nothing committed depends on Overture (D006) or QUD (D007). Overture's files are
+`make data` fetches D001 to D005 and D008, everything the committed stores and reports are
+built from. Nothing committed depends on Overture (D006) or QUD (D007). Overture's files are
 extracted with the `overturemaps` CLI, which Barid does not install (the exact command is in
 each file's manifest note), and Barid only verifies them, so `barid data fetch --all` reports
 them as `external` and exits 1 until they are in place.

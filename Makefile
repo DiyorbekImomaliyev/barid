@@ -37,8 +37,8 @@ types: ## Pyright (strict) on src/
 test: ## Unit tests (data-dependent tests are skipped when data is absent)
 	uv run pytest --cov --cov-report=term-missing:skip-covered
 
-data: ## Download the datasets the stores are built from (D001-D005) and verify checksums
-	for d in D001 D002 D003 D004 D005; do uv run barid data fetch $$d || exit 1; done
+data: ## Download the datasets the stores and reports are built from (D001-D005, D008) and verify checksums
+	for d in D001 D002 D003 D004 D005 D008; do uv run barid data fetch $$d || exit 1; done
 
 stores: ## Build every store from data/raw and package compacted .rl bundles
 	uv run barid stores build --all

@@ -23,6 +23,9 @@ export const DECISION_KINDS = ["approve", "dismiss", "withdraw"] as const;
 export const REASON_CODES = ["expected_use", "already_fixed", "wrong", "not_now"] as const;
 export const NOTE_KINDS = ["note", "expect", "confirm"] as const;
 export const SCOPES = ["site", "building", "zone", "unit"] as const;
+/** What a stored note says about its subject (a command's kind `expect` is stored as `expected`). */
+export const FEEDBACK_KINDS = ["expected", "false_alarm", "confirm", "note"] as const;
+export const CLOSED_REASONS = ["superseded", "retracted"] as const;
 export const FACTS = ["finding", "reason", "value"] as const;
 export const LEDGER_KINDS = [
   "genesis",
@@ -101,6 +104,20 @@ export interface CardFlags {
   review_due: boolean;
 }
 
+/** A note in force on the card when memory last read it: who said what, when, and until when. */
+export interface CardNote {
+  id: string;
+  kind: (typeof FEEDBACK_KINDS)[number];
+  text: string;
+  by_role: string;
+  scope: Scope;
+  about: string;
+  recorded_at: string;
+  valid_to: string | null;
+  review_at: string | null;
+  closed_reason: (typeof CLOSED_REASONS)[number] | null;
+}
+
 /** A query chip: the catalogue read, with its parameters, whose rows back one fact on the card. */
 export interface CardEvidence {
   fact: (typeof FACTS)[number];
@@ -128,6 +145,8 @@ export interface InboxCard {
   value: CardValue;
   decision: DecisionRecord | null;
   flags: CardFlags;
+  /** Oldest first; at most ten. */
+  notes: CardNote[];
   cost_usd: number | null;
   evidence: CardEvidence[];
 }
@@ -297,6 +316,21 @@ const CARD = obj<InboxCard>({
   }),
   decision: nul(DECISION),
   flags: obj<CardFlags>({ suppressed_by: nul(text), rank_lowered_by: nul(text), conflict: bool, review_due: bool }),
+  notes: arr(
+    obj<CardNote>({
+      id: str({ pattern: "^F-\\S+$" }),
+      kind: str({ enum: FEEDBACK_KINDS }),
+      text,
+      by_role: str({ pattern: ROLE }),
+      scope: str({ enum: SCOPES }),
+      about: text,
+      recorded_at: str({}),
+      valid_to: nul(str({})),
+      review_at: nul(str({})),
+      closed_reason: nul(str({ enum: CLOSED_REASONS })),
+    }),
+    { maxItems: 10 },
+  ),
   cost_usd: nul({ t: "number", minimum: 0 }),
   evidence: arr(obj<CardEvidence>({ fact: str({ enum: FACTS }), query: str({ pattern: "^[a-z][a-z0-9_]*$" }), params: { t: "map" } }), {
     maxItems: 3,

@@ -105,6 +105,7 @@ ALTER CURRENT GRAPH TYPE SET {
   (inbox:InboxItem => {id :: STRING IS KEY, state :: STRING NOT NULL, opened_at :: ZONED DATETIME NOT NULL,
     text_source :: STRING NOT NULL, rank :: INTEGER NOT NULL, updated_at :: ZONED DATETIME,
     suppressed_by :: STRING, rank_lowered_by :: STRING, conflict :: BOOLEAN, review_due :: BOOLEAN,
+    note_ids :: LIST<STRING NOT NULL>,
     effect_text :: STRING, cost_usd :: FLOAT,
     title :: STRING, summary :: STRING, recommended_action :: STRING, work_order :: STRING,
     severity_level :: STRING, site :: STRING, building :: STRING, zone :: STRING, unit :: STRING, meter :: STRING,

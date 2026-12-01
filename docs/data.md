@@ -18,6 +18,7 @@ and verifies them. Raw downloads go to `data/raw/` and are never committed
 | D005 | ERA5 hourly reanalysis through Open-Meteo | CC BY 4.0, Copernicus licence | the campus weather drivers and everything simulated from them |
 | D006 | Overture Maps buildings | ODbL 1.0 | nothing |
 | D007 | Qatar University dataset (QUD) | none | nothing |
+| D008 | ERA5 hourly reanalysis through Open-Meteo, 2018 to 2022 | CC BY 4.0, Copernicus licence | the no-fix placebo runs of both twins (`reports/twin/placebo.md`) |
 
 ### D001: Building Data Genome 2
 

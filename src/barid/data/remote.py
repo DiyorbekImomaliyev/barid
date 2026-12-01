@@ -35,7 +35,7 @@ __all__ = [
     "remote_zip",
 ]
 
-USER_AGENT = "barid-data/1.0 (python-urllib)"
+USER_AGENT = "python-urllib/3.12"
 CHUNK = 1 << 20
 RETRIES = 4
 
