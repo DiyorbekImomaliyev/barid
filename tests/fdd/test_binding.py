@@ -8,7 +8,7 @@ import pytest
 import relate
 
 from barid.catalog import Query
-from barid.fdd.binding import BindingError, bind, rule_queries, stream_units
+from barid.fdd.binding import BindingError, bind, rule_phrases, rule_queries, stream_units
 from barid.fdd.rules import ALL_RULES, REGISTRY, rules_for
 
 QUERIES = rule_queries()
@@ -26,6 +26,14 @@ def test_each_binding_states_whether_its_rule_is_a_safety_floor() -> None:
     assert floors == {"zone_too_cold", "zone_too_warm", "guest_room_humidity_high"}
     for rule in ALL_RULES:
         assert QUERIES[rule.id].meta.get("safety_floor") is rule.safety_floor, rule.id
+
+
+def test_each_rule_file_gives_the_short_phrase_a_card_title_ends_with() -> None:
+    phrases = rule_phrases()
+    assert set(phrases) == {rule.id for rule in ALL_RULES}
+    for rule, phrase in phrases.items():
+        assert 1 <= len(phrase.split()) <= 6, rule
+        assert phrase == phrase.strip() and phrase[0].islower(), f"{rule}: it follows a place's name"
 
 
 def test_each_binding_returns_exactly_the_rule_roles(campus: relate.Connection) -> None:

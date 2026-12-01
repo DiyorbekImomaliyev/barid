@@ -5,6 +5,7 @@
 //   One row per guest-room zone with a zone humidity sensor. The guard needs no expected use:
 //   a room above its humidity alarm is a hazard whoever holds the key. Its findings carry the
 //   safety floor, so feedback may lower their rank but never hide them.
+// phrase: too humid
 // safety_floor: true
 // params:
 //   equipment: List of zone ids to bind, or null for every guest-room zone.

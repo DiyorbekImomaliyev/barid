@@ -37,6 +37,7 @@ __all__ = [
     "Estimate",
     "FaultRecord",
     "RunResult",
+    "UnscheduledCooling",
     "detect",
     "evaluate_bindings",
     "fault_records",
@@ -81,6 +82,23 @@ class Estimate:
 
 
 @dataclass(frozen=True, slots=True)
+class UnscheduledCooling:
+    """The chilled water a zone received in the hours of a case that no class of its rooms covered.
+
+    The zone's floor-area share of each serving unit's own chilled-water meter, summed over those
+    hours (kWh_th): what conditioning rooms nobody was timetabled into cost, before any judgment
+    of how much of it a standby setting would avoid.
+    """
+
+    kwh: float
+    hours: int
+    meter: str
+    """The serving unit's meter (several are joined by ", ")."""
+    share: float
+    """The zone's share of the floor area its unit serves (summed over units when several serve it)."""
+
+
+@dataclass(frozen=True, slots=True)
 class FaultRecord:
     """A fault case ready to be written: everything the ``Fault`` node will carry."""
 
@@ -98,6 +116,8 @@ class FaultRecord:
     meter: str | None = None
     """The chilled-water meter on the equipment's own branch, when the binding names one."""
     estimate: Estimate | None = None
+    cooling: UnscheduledCooling | None = None
+    """For a zone case: the cooling its unscheduled hours received, when a metered unit serves it."""
 
     @property
     def id(self) -> str:

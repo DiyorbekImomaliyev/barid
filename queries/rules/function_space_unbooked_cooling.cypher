@@ -8,6 +8,7 @@
 //   only between the first and the last booked day of their calendar: between two stated
 //   bookings the rooms are known to be free, before the first and after the last nothing is
 //   known. The unit's chilled-water meter is named so a finding can carry an estimate.
+// phrase: cooled with no booking
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

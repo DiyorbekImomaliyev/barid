@@ -15,7 +15,7 @@ from barid.fdd.campus_report import write_campus_reports
 from barid.fdd.config import FddConfig, WeatherThresholds
 from barid.fdd.coverage import coverage, coverage_markdown
 from barid.fdd.engine import fault_records, run_rules
-from barid.fdd.estimate import with_estimates
+from barid.fdd.estimate import with_estimates, with_unscheduled_cooling
 from barid.fdd.evaluate import evaluate_lbnl, summarise
 from barid.fdd.gaps import Gap, find_gaps, stream_refs
 from barid.fdd.hotel import evaluate_hotel, hotel_config, load_truth, run_hotel, summarise_hotel
@@ -75,6 +75,7 @@ def run(
     db = open_store(store, read_only=not write)
     result = run_rules(db, source, config, rules=rules_for(rule), equipment=equipment)
     records = with_estimates(fault_records(result, config, scenario=scenario), source, tz)
+    records = with_unscheduled_cooling(db, records, result, source, config=config, tz=tz)
     silent: list[Gap] = []
     if gaps and rule is None and equipment is None and scenario is None:
         refs = stream_refs(db)

@@ -66,9 +66,10 @@ def test_faults_are_written_with_links_zones_and_zoned_times(
     assert isinstance(fault["severity"], float) and 0 < fault["severity"] <= 1
     assert fault["code"] == "APAR-R19" and "Z1, Z2" in fault["note"]
     rule = campus.execute(
-        "MATCH (r:Rule {id: 'zone_too_cold'}) RETURN r.title AS t, r.thresholds AS th"
+        "MATCH (r:Rule {id: 'zone_too_cold'}) RETURN r.title AS t, r.thresholds AS th, r.phrase AS p"
     ).single()
     assert rule["t"] and '"persistence_min": 60' in rule["th"]
+    assert rule["p"] == "too cold", "the phrase comes from the rule file's front matter"
 
     write_run(campus, result, records, CONFIG)
     assert campus.execute("MATCH (f:Fault) RETURN count(f) AS n").single()["n"] == 1

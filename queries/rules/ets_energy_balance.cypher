@@ -6,6 +6,7 @@
 //   return temperatures and a chilled-water flow sensor, where that building has exactly one
 //   whole-building chilled-water meter (a meter with no branch). The heat the flow and
 //   temperatures show is compared with the meter's. Unreliable points are never bound.
+// phrase: meters disagree on cooling delivered
 // safety_floor: false
 // params:
 //   equipment: List of ETS ids to bind, or null for every ETS.

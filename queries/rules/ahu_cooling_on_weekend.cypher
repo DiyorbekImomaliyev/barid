@@ -13,6 +13,7 @@
 //   timetable of every room the AHU serves is gathered too, so a class scheduled on a closed
 //   day legitimately keeps the cooling on. A hotel is open every day and is not judged; its
 //   function rooms are judged by their bookings instead (function_space_unbooked_cooling).
+// phrase: cooling on a closed day
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

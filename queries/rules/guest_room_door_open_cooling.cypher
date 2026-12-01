@@ -5,6 +5,7 @@
 //   One row per guest-room zone whose room has a door contact (Open_Close_Status) and whose
 //   fan coil has a chilled-water valve command. Rooms without a balcony have no contact and do
 //   not bind.
+// phrase: cooling with the balcony door open
 // safety_floor: false
 // params:
 //   equipment: List of zone ids to bind, or null for every guest-room zone.

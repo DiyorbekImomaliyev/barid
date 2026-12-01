@@ -5,6 +5,7 @@
 //   One row per AHU that exposes mixed and outdoor air temperatures, cooling-valve and
 //   outdoor-air damper commands and a supply-fan status (APAR mode 3 needs both commands).
 //   Unreliable points are never bound.
+// phrase: mixed air wrong in free cooling
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

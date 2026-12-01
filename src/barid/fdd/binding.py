@@ -17,7 +17,7 @@ from barid.catalog import Catalog, Query
 from barid.fdd.rules import RuleSpec
 from barid.schema import Label
 
-__all__ = ["QUERIES", "Binding", "BindingError", "bind", "rule_queries", "stream_units"]
+__all__ = ["QUERIES", "Binding", "BindingError", "bind", "rule_phrases", "rule_queries", "stream_units"]
 
 QUERIES = Path(__file__).resolve().parents[3] / "queries"
 """The repository's query catalogue; rule binding queries live in its ``rules/`` folder."""
@@ -41,6 +41,12 @@ class Binding:
 def rule_queries(root: Path = QUERIES) -> dict[str, Query]:
     """Binding queries keyed by rule id (the ``rules`` kind of the catalogue)."""
     return {query.id: query for query in Catalog.load(root).of_kind("rules")}
+
+
+def rule_phrases(root: Path = QUERIES) -> dict[str, str]:
+    """Each rule's short phrase from its file's front matter: what a facility manager would say
+    after the place's name ("cooled while empty"), the words a card's title is made of."""
+    return {rule: str(q.meta["phrase"]) for rule, q in rule_queries(root).items() if q.meta.get("phrase")}
 
 
 def _as_mapping(value: object) -> Mapping[str, object]:

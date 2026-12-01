@@ -16,6 +16,7 @@ from typing import cast
 import pandas as pd
 import relate
 
+from barid.fdd.binding import rule_phrases
 from barid.fdd.config import FddConfig
 from barid.fdd.engine import FaultRecord, RunResult
 from barid.fdd.gaps import GAP_RULE, Gap
@@ -189,11 +190,12 @@ def fault_note(record: FaultRecord, zones: Sequence[str]) -> str:
     )
 
 
-def _rule_row(rule: RuleSpec, thresholds: str) -> dict[str, object]:
+def _rule_row(rule: RuleSpec, thresholds: str, phrase: str | None) -> dict[str, object]:
     return {
         "id": rule.id,
         "code": rule.code,
         "title": rule.title,
+        "phrase": phrase,
         "diagnosis": str(rule.diagnosis),
         "source": rule.source,
         "equipment_class": str(rule.equipment),
@@ -217,6 +219,18 @@ def _estimate_props(record: FaultRecord) -> dict[str, object]:
         "estimate_high_kwh": cost.high_kwh,
         "estimate_meter": cost.meter,
         "estimate_method": cost.method,
+    }
+
+
+def _cooling_props(record: FaultRecord) -> dict[str, object]:
+    cooling = record.cooling
+    if cooling is None:
+        return {}
+    return {
+        "unscheduled_cooling_kwh": cooling.kwh,
+        "unscheduled_cooling_hours": cooling.hours,
+        "unscheduled_cooling_meter": cooling.meter,
+        "unscheduled_cooling_share": cooling.share,
     }
 
 
@@ -249,6 +263,7 @@ def _fault_row(record: FaultRecord, zones: Sequence[str]) -> dict[str, object]:
             "scenario": record.scenario,
             "note": fault_note(record, zones),
             **_estimate_props(record),
+            **_cooling_props(record),
         },
     }
 
@@ -265,10 +280,14 @@ def write_run(
     evaluated = [d.binding for d in result.detections]
     rules = {b.rule.id: b.rule for b in evaluated} | {r.rule.id: r.rule for r in records}
     thresholds = json.dumps(config.model_dump(mode="json"), sort_keys=True)
+    phrases = rule_phrases()
     zones = downstream_zones(db, [r.equipment_id for r in records])
     rows = [_fault_row(r, zones.get(r.equipment_id, [])) for r in records]
     with transaction(db):
-        db.execute(_UPSERT_RULES, {"rules": [_rule_row(r, thresholds) for r in rules.values()]}).consume()
+        db.execute(
+            _UPSERT_RULES,
+            {"rules": [_rule_row(r, thresholds, phrases.get(r.id)) for r in rules.values()]},
+        ).consume()
         db.execute(
             _DELETE_PREVIOUS,
             {

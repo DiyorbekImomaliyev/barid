@@ -5,6 +5,7 @@
 //   One row per AHU whose cooling coil exposes both a valve command and a valve position
 //   sensor, plus a supply-fan status. Many controllers do not wire position feedback, and
 //   such AHUs simply do not bind this rule. Unreliable points are never bound.
+// phrase: cooling valve leaking when closed
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

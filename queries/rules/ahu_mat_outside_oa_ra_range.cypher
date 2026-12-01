@@ -5,6 +5,7 @@
 //   One row per AHU that exposes mixed, return and outdoor air temperatures and a
 //   supply-fan status. Valve, damper and occupancy points are optional; they only refine
 //   when the unit counts as settled. Unreliable points are never bound.
+// phrase: mixed-air reading out of range
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

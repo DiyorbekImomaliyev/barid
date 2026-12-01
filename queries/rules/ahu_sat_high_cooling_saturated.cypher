@@ -6,6 +6,7 @@
 //   command and a supply-fan status. Occupancy, outdoor-air damper and heating-valve points
 //   are optional; when present they sharpen the operating-mode inference. Points flagged
 //   quality = 'unreliable' are never bound.
+// phrase: cannot cool its supply air
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

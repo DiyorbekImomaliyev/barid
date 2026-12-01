@@ -5,6 +5,7 @@
 //   One row per AHU that exposes supply-air and mixed-air temperatures, a cooling-valve
 //   command and a supply-fan status. Occupancy, outdoor-air damper and heating-valve points
 //   are optional and only refine the operating mode. Unreliable points are never bound.
+// phrase: supply air too cold, valve closed
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

@@ -46,7 +46,16 @@ from barid.fdd.schedule import (
 from barid.fdd.spec import Diagnosis, RuleInput, RuleSpec, Verdict, mappings, verdict
 from barid.schema import Label
 
-__all__ = ["ALL_RULES", "REGISTRY", "Diagnosis", "RuleInput", "RuleSpec", "Verdict", "rules_for"]
+__all__ = [
+    "ALL_RULES",
+    "REGISTRY",
+    "Diagnosis",
+    "RuleInput",
+    "RuleSpec",
+    "Verdict",
+    "rules_for",
+    "timetabled",
+]
 
 
 Stamps = tuple[pd.Timestamp, pd.Timestamp]
@@ -196,18 +205,32 @@ def _windows(inp: RuleInput, key: str, tz: str) -> list[tuple[pd.Timestamp, pd.T
     return [(to_timestamp(w["start"], tz), to_timestamp(w["end"], tz)) for w in inp.items(key)]
 
 
-def _timetabled(inp: RuleInput, index: pd.DatetimeIndex, tz: str) -> np.ndarray:
+def timetabled(
+    params: Mapping[str, object], local: pd.DatetimeIndex, tz: str, config: FddConfig
+) -> np.ndarray:
+    """Which local samples a class in the binding's rooms covers, pre-cooling lead included.
+
+    ``params`` are a binding's timetable parameters (``slots``, ``terms``, ``ramadan``), as the
+    unscheduled-overcooling rule binds them; a slot counts only while its term runs.
+    """
     terms = [
         (to_timestamp(t["start"], tz), to_timestamp(t["end"], tz), str(t.get("kind") or "regular"))
-        for t in inp.items("terms")
+        for t in mappings(params, "terms")
+    ]
+    ramadan = [
+        (to_timestamp(w["start"], tz), to_timestamp(w["end"], tz)) for w in mappings(params, "ramadan")
     ]
     return scheduled_mask(
-        index,
-        inp.items("slots"),
-        precool_min=inp.config.context.precool_min,
-        ramadan=_windows(inp, "ramadan", tz),
+        local,
+        mappings(params, "slots"),
+        precool_min=config.context.precool_min,
+        ramadan=ramadan,
         terms=terms,
     )
+
+
+def _timetabled(inp: RuleInput, index: pd.DatetimeIndex, tz: str) -> np.ndarray:
+    return timetabled(inp.params, index, tz, inp.config)
 
 
 def _zone_overcooled_unscheduled(inp: RuleInput) -> Verdict:

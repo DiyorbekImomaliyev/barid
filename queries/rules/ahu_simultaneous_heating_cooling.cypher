@@ -7,6 +7,7 @@
 //   and not judged; one that is not marked but heated and cooled together through its
 //   development period is treated the same way by the rule. The unit's chilled-water meter is
 //   named so a finding can carry an estimate.
+// phrase: heating and cooling at once
 // safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.

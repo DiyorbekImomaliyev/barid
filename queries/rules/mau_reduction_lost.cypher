@@ -7,6 +7,7 @@
 //   only those hours after it. The site's time zone comes from a zone the unit serves; the
 //   chilled-water meter on the unit's branch (metering it, or naming it as its branch) is named
 //   so a finding can carry an estimate.
+// phrase: fresh air no longer reduced
 // safety_floor: false
 // params:
 //   equipment: List of MAU ids to bind, or null for every MAU.

@@ -8,6 +8,7 @@
 //   upper setpoint is cooling_setpoint_c when the zone has one, otherwise setpoint_c. The
 //   site's outdoor-air streams let a weather-aware run leave out hours beyond the design
 //   condition.
+// phrase: too warm
 // safety_floor: true
 // params:
 //   equipment: List of zone ids to bind, or null for every zone.

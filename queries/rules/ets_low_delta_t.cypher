@@ -6,6 +6,7 @@
 //   chilled-water flow sensor is optional and, when present, keeps no-load periods out of
 //   the judgement. The design delta-T is read from the ETS node when it carries one.
 //   Unreliable points are never bound.
+// phrase: chilled-water delta-T too low
 // safety_floor: false
 // params:
 //   equipment: List of ETS ids to bind, or null for every ETS.

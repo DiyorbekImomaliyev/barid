@@ -15,7 +15,7 @@ from barid.fdd import hooks
 from barid.fdd.config import FddConfig
 from barid.fdd.engine import FaultRecord, fault_records, run_rules
 from barid.fdd.episodes import Episode, FaultCase
-from barid.fdd.estimate import estimate_case, with_estimates
+from barid.fdd.estimate import estimate_case, with_estimates, with_unscheduled_cooling
 from barid.fdd.rules import rules_for
 from barid.fdd.series import FrameSource
 from barid.fdd.writer import write_run
@@ -85,6 +85,58 @@ def test_findings_carry_their_estimate_in_the_graph(campus: relate.Connection, f
     assert "Estimated" in row["note"] and "kWh_th" in row["note"]
     floor = campus.execute("MATCH (r:Rule) RETURN r.id AS id, r.safety_floor AS floor").fetchall()
     assert {r["id"]: r["floor"] for r in floor} == {"ahu_sat_high_cooling_saturated": False}
+
+
+def test_a_teaching_zone_case_counts_the_cooling_of_its_hours_with_no_class(
+    campus: relate.Connection, frame_factory: Frame
+) -> None:
+    campus.execute(
+        "MATCH (a:AHU {id: 'A1'}), (z1:Zone {id: 'Z1'}), (z2:Zone {id: 'Z2'}) "
+        "SET z1.area_m2 = 100.0, z2.area_m2 = 300.0 "
+        "CREATE (:Meter {id: 'A1-M-CHW', stream_id: 'M1', kind: 'chilledwater', unit: 'kWh_th'})"
+        "-[:METERS]->(a)"
+    ).consume()
+    frame = frame_factory()
+    frame["z1_temp"] = 20.0
+    rules = rules_for(["zone_overcooled_unscheduled", "zone_too_cold"])
+    result = run_rules(campus, FrameSource(frame), CONFIG, rules=rules)
+    hours = pd.date_range(frame.index[0].floor("h"), frame.index[-1], freq="h")
+    meter = FrameSource(pd.DataFrame({"M1": pd.Series(10.0, index=hours)}), tz=TZ)
+    records = with_unscheduled_cooling(
+        campus, fault_records(result, CONFIG), result, meter, config=CONFIG, tz=TZ
+    )
+    cases = {r.rule.id: r for r in records if r.equipment_id == "Z1"}
+    assert set(cases) == {"zone_overcooled_unscheduled", "zone_too_cold"}
+    for record in cases.values():
+        cooling = record.cooling
+        assert cooling is not None and cooling.meter == "A1-M-CHW" and cooling.share == 0.25
+        assert cooling.hours > 0 and cooling.kwh == cooling.hours * 10.0 * 0.25
+    cold = cases["zone_too_cold"]
+    flagged = {
+        h for e in cold.case.episodes for h in pd.date_range(e.start.floor("h"), e.end.floor("h"), freq="h")
+    }
+    assert cold.cooling is not None and cold.cooling.hours < len(flagged), "C1's class hours are left out"
+    write_run(campus, result, records, CONFIG)
+    rows = campus.execute(
+        "MATCH (f:Fault) RETURN f.rule_id AS rule, f.unscheduled_cooling_kwh AS kwh, "
+        "f.unscheduled_cooling_meter AS meter ORDER BY rule"
+    ).fetchall()
+    assert [(r["rule"], r["meter"]) for r in rows] == [
+        ("zone_overcooled_unscheduled", "A1-M-CHW"),
+        ("zone_too_cold", "A1-M-CHW"),
+    ]
+
+
+def test_a_zone_case_gets_no_cooling_without_a_metered_unit(
+    campus: relate.Connection, frame_factory: Frame
+) -> None:
+    frame = frame_factory()
+    frame["z1_temp"] = 20.0
+    result = run_rules(campus, FrameSource(frame), CONFIG, rules=rules_for(["zone_too_cold"]))
+    records = fault_records(result, CONFIG)
+    assert records
+    found = with_unscheduled_cooling(campus, records, result, FrameSource(frame), config=CONFIG, tz=TZ)
+    assert all(r.cooling is None for r in found), "no timetable binding and no meter: nothing to count"
 
 
 def test_the_hotel_build_hook_runs_the_rules_weather_aware(

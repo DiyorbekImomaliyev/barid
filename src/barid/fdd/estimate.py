@@ -11,23 +11,63 @@ saving into a measured one.
 A guest-room finding gets none. No meter sees one room, and a guest-room fault can move load
 between branches with opposite signs (with the PMS link down, the corridor unit treats more
 air while the risers carry less), so a share of a riser meter would mislead.
+
+A teaching zone's case (cooled below its setpoint, or too cold) gets the cooling it received in
+the hours of its episodes that no class of its rooms covered: the zone's floor-area share of
+each serving unit's own chilled-water meter, summed over those hours. It is the cost of
+conditioning empty rooms, read from the meter rather than modelled; how much of it a standby
+setting would avoid is the saving estimator's assumption, not this module's.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 import numpy as np
 import pandas as pd
+import relate
 
+from barid.fdd.config import FddConfig
 from barid.fdd.context import local_index
-from barid.fdd.engine import Estimate, FaultRecord
+from barid.fdd.engine import Estimate, FaultRecord, RunResult, UnscheduledCooling
+from barid.fdd.rules import timetabled
 from barid.fdd.series import MissingStreamError, SeriesSource
+from barid.schema import Label, Rel
 
-__all__ = ["BASELINE_DAYS", "estimate_case", "with_estimates"]
+__all__ = [
+    "BASELINE_DAYS",
+    "STANDBY_RULES",
+    "estimate_case",
+    "unscheduled_cooling",
+    "with_estimates",
+    "with_unscheduled_cooling",
+]
 
 BASELINE_DAYS = 28
+
+STANDBY_RULES = frozenset({"zone_overcooled_unscheduled", "zone_too_cold"})
+"""Zone rules whose fix is standby while no class is on: their cases get the cooling of those hours."""
+_TIMETABLE_RULE = "zone_overcooled_unscheduled"
+"""The rule whose binding carries a zone's timetable (its rooms' slots, the terms, Ramadan)."""
+
+_UNIT_METERS = f"""
+UNWIND $zones AS zone
+MATCH (z:`{Label.ZONE}` {{id: zone}})
+MATCH (unit) (()-[:`{Rel.FEEDS}`|`{Rel.SERVES}`]->()){{1,2}} (z)
+WHERE unit:`{Label.AHU}` OR unit:`{Label.FCU}`
+MATCH (m:`{Label.METER}`)-[:`{Rel.METERS}`]->(unit)
+WHERE m.stream_id IS NOT NULL AND m.unit = 'kWh_th'
+WITH DISTINCT zone, z, unit, m
+RETURN zone, m.id AS meter, m.stream_id AS stream, z.area_m2 AS area, COLLECT {{
+  MATCH (unit) (()-[:`{Rel.FEEDS}`|`{Rel.SERVES}`]->()){{1,2}} (s:`{Label.ZONE}`)
+  WITH DISTINCT s
+  RETURN coalesce(s.area_m2, 0.0)
+}} AS served
+ORDER BY zone, meter
+LIMIT 1000
+"""
+"""Per zone, the chilled-water meter of each unit serving it and the floor areas that unit serves."""
 
 
 def _flagged_hours(record: FaultRecord) -> pd.DatetimeIndex:
@@ -87,4 +127,80 @@ def with_estimates(records: Sequence[FaultRecord], source: SeriesSource, tz: str
         series = meters[record.meter]
         found = estimate_case(record, series, tz) if series is not None else None
         out.append(replace(record, estimate=found))
+    return out
+
+
+def unscheduled_cooling(
+    record: FaultRecord,
+    meters: Sequence[tuple[pd.Series, str, float]],
+    params: Mapping[str, object],
+    config: FddConfig,
+    tz: str,
+) -> UnscheduledCooling:
+    """The cooling a zone case received in its flagged hours that no class of its rooms covered.
+
+    ``meters`` are the serving units' hourly chilled-water series (kWh_th) with their ids and the
+    zone's share of each; ``params`` carry the zone's timetable.
+    """
+    flagged = _flagged_hours(record)
+    empty = flagged[~timetabled(params, local_index(flagged, tz), tz, config)]
+    kwh = 0.0
+    counted: set[pd.Timestamp] = set()
+    for series, _, share in meters:
+        hours = empty.intersection(pd.DatetimeIndex(series.dropna().index))
+        counted.update(hours)
+        kwh += float(series.reindex(hours).sum()) * share
+    return UnscheduledCooling(
+        kwh=round(kwh, 1),
+        hours=len(counted),
+        meter=", ".join(meter for _, meter, _ in meters),
+        share=round(sum(share for _, _, share in meters), 4),
+    )
+
+
+def with_unscheduled_cooling(
+    db: relate.Connection,
+    records: Sequence[FaultRecord],
+    result: RunResult,
+    source: SeriesSource,
+    *,
+    config: FddConfig,
+    tz: str,
+) -> list[FaultRecord]:
+    """``records`` with the unscheduled cooling on each teaching-zone case whose unit has a meter.
+
+    A zone counts as a teaching zone when the unscheduled-overcooling rule bound it: that binding
+    carries the timetable that says which hours were empty.
+    """
+    timetables = {
+        d.binding.equipment_id: d.binding.params
+        for d in result.detections
+        if d.binding.rule.id == _TIMETABLE_RULE
+    }
+    zones = sorted({r.equipment_id for r in records if r.rule.id in STANDBY_RULES} & set(timetables))
+    if not zones:
+        return list(records)
+    shares: dict[str, list[tuple[str, str, float]]] = {}
+    for row in db.execute(_UNIT_METERS, {"zones": zones}).fetchall():
+        served = sum(float(a) for a in row["served"])
+        if row["area"] and served > 0:
+            share = float(row["area"]) / served
+            shares.setdefault(str(row["zone"]), []).append((str(row["meter"]), str(row["stream"]), share))
+    wanted = sorted({stream for found in shares.values() for _, stream, _ in found})
+    try:
+        frame = source.load(wanted) if wanted else pd.DataFrame()
+    except MissingStreamError:
+        frame = pd.DataFrame()
+    out: list[FaultRecord] = []
+    for record in records:
+        found = [
+            (pd.Series(frame[stream], dtype=float), meter, share)
+            for meter, stream, share in shares.get(record.equipment_id, [])
+            if stream in frame
+        ]
+        if record.rule.id not in STANDBY_RULES or not found:
+            out.append(record)
+            continue
+        cooling = unscheduled_cooling(record, found, timetables[record.equipment_id], config, tz)
+        out.append(replace(record, cooling=cooling))
     return out

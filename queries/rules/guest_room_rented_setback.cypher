@@ -7,6 +7,7 @@
 //   agent_expected_use, split by that occupancy point: an absence counts from the moment the
 //   key card goes out, against the set point the guest kept while in. The dehumidify command
 //   of the fan coil serving the zone is bound when it exists (exception 2 of the standard).
+// phrase: no setback while guest is out
 // safety_floor: false
 // params:
 //   equipment: List of zone ids to bind, or null for every guest-room zone.
