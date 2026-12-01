@@ -186,6 +186,151 @@
       "signature": {
         "fan_on_hours_outside_ramadan_hours": 100.0
       }
+    },
+    {
+      "id": "S6",
+      "kind": "low_delta_t",
+      "title": "Low chilled-water delta-T at ETS-LIB",
+      "building": "QA-DOH-LIB",
+      "start": "2026-06-14",
+      "end": "2026-10-31",
+      "entities": {
+        "equipment": [
+          "ETS-LIB"
+        ],
+        "points": [
+          "ETS-LIB.CHWS_T",
+          "ETS-LIB.CHWR_T",
+          "ETS-LIB.CHW_FLOW"
+        ],
+        "meters": [
+          "LIB-M-ELEC"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 0.0,
+        "chw_pct_of_counterfactual": 0.0,
+        "building_elec_kwh": 10979.0,
+        "plant_elec_kwh": 0.0,
+        "total_elec_kwh": 10979.0
+      },
+      "signature": {
+        "median_loaded_delta_t_k": 4.24,
+        "median_loaded_delta_t_outside_k": 7.0
+      }
+    },
+    {
+      "id": "S7",
+      "kind": "ahu_cooling_capacity_fault",
+      "title": "LIB-AHU-1 cannot meet its supply-air setpoint (clogged strainer)",
+      "building": "QA-DOH-LIB",
+      "start": "2026-07-19",
+      "end": "2026-10-31",
+      "entities": {
+        "equipment": [
+          "LIB-AHU-1"
+        ],
+        "zones": [
+          "LIB-L0-Z1",
+          "LIB-L0-Z2",
+          "LIB-L1-Z1",
+          "LIB-L1-Z2"
+        ],
+        "points": [
+          "LIB-AHU-1.SAT",
+          "LIB-AHU-1.SAT_SP",
+          "LIB-AHU-1.CHW_VLV"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": -26605.6,
+        "chw_pct_of_counterfactual": -3.5,
+        "building_elec_kwh": 22555.0,
+        "plant_elec_kwh": -6537.7,
+        "total_elec_kwh": 16017.2
+      },
+      "signature": {
+        "mean_sat_above_setpoint_k": 3.52,
+        "valve_saturated_share": 0.52,
+        "valve_saturated_share_outside": 0.004
+      }
+    },
+    {
+      "id": "S8",
+      "kind": "overcooling_unscheduled_rooms",
+      "title": "Classrooms 102-107 held at 21.5 degC outside their classes",
+      "building": "QA-DOH-ENG",
+      "start": "2026-09-06",
+      "end": "2026-10-31",
+      "entities": {
+        "zones": [
+          "ENG-L1-Z2"
+        ],
+        "rooms": [
+          "ENG-R102",
+          "ENG-R103",
+          "ENG-R104",
+          "ENG-R105",
+          "ENG-R106",
+          "ENG-R107"
+        ],
+        "equipment": [
+          "ENG-AHU-2"
+        ],
+        "points": [
+          "ENG-L1-Z2.ZN_SP",
+          "ENG-L1-Z2.ZN_T"
+        ],
+        "meters": [
+          "ENG-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 6739.4,
+        "chw_pct_of_counterfactual": 1.39,
+        "building_elec_kwh": 163.5,
+        "plant_elec_kwh": 1624.4,
+        "total_elec_kwh": 1787.9
+      },
+      "signature": {
+        "mean_zone_temp_conditioned_c": 22.0
+      }
+    },
+    {
+      "id": "S9",
+      "kind": "ahu_after_hours_operation",
+      "title": "ADM-AHU-1 runs on Saturdays",
+      "building": "QA-DOH-ADM",
+      "start": "2026-10-03",
+      "end": "2026-10-31",
+      "entities": {
+        "equipment": [
+          "ADM-AHU-1"
+        ],
+        "zones": [
+          "ADM-L0-Z1",
+          "ADM-L0-Z2",
+          "ADM-L1-Z2"
+        ],
+        "points": [
+          "ADM-AHU-1.FAN_STATUS",
+          "ADM-AHU-1.CHW_VLV"
+        ],
+        "meters": [
+          "ADM-M-CHW",
+          "ADM-M-ELEC"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 2692.0,
+        "chw_pct_of_counterfactual": 6.22,
+        "building_elec_kwh": 509.6,
+        "plant_elec_kwh": 815.1,
+        "total_elec_kwh": 1324.7
+      },
+      "signature": {
+        "fan_on_hours_on_fault_days": 40.0
+      }
     }
   ],
   "interventions": [
@@ -239,8 +384,8 @@
         "chw_kwh_th": 22499.7,
         "chw_pct_of_counterfactual": 2.16,
         "building_elec_kwh": 850.5,
-        "plant_elec_kwh": 5427.6,
-        "total_elec_kwh": 6278.2
+        "plant_elec_kwh": 5382.4,
+        "total_elec_kwh": 6233.0
       },
       "monthly_chw_savings_kwh_th": {
         "2026-01": 107.2,

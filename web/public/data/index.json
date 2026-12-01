@@ -5,9 +5,9 @@
       "title": "QA-DOH Campus",
       "simulated": true,
       "sample": false,
-      "nodes": 1788,
-      "relationships": 3343,
-      "digest": "sha256:c4a0a3b2c96a059636195a6fecd2c139b4a852e081b729ced89d98bc0781e62a"
+      "nodes": 1843,
+      "relationships": 3425,
+      "digest": "sha256:4517056399dd66b87dc31317053dc7753b1c9605559081800a41a608fee6f325"
     },
     {
       "id": "sample",

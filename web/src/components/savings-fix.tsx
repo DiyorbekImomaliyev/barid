@@ -132,12 +132,14 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
         <p className="type-copy-12 text-text-2">
           {fix.meter.words} · {span([fix.from, fix.to])}
         </p>
-        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0">
-          <span data-headline={fix.id} data-kwh={fix.kwh} className="type-heading-24 text-text tabular">
+        <p data-headline={fix.id} data-headline-fact="saved" data-headline-kwh={fix.kwh} className="flex flex-wrap items-baseline gap-x-2 gap-y-0">
+          <span data-headline-value className="type-heading-24 text-text tabular">
             {int(fix.kwh)}
             {NBSP}kWh
           </span>
-          <span className="type-copy-14 text-text-2">of electricity saved</span>
+          <span data-headline-frame className="type-copy-14 text-text-2">
+            of electricity saved{series ? ` over ${String(series.days.length)} measured days` : ""}
+          </span>
         </p>
         <p data-range className="type-copy-13 text-text-2">
           likely <span className="tabular text-text">{range(fix.low, fix.high)}</span>

@@ -42,5 +42,5 @@ RETURN i.id AS intervention,
        {version: i.mv_plan_version, digest: i.mv_plan_digest, frozen_at: toString(i.plan_frozen_at), window: i.mv_window,
         model: i.mv_model, features: i.mv_features, interval_method: i.mv_interval_method, calibration: i.mv_calibration,
         json: i.mv_plan} AS plan
-ORDER BY o.reporting_end DESC, intervention
+ORDER BY o.saved_kwh_elec DESC, intervention
 LIMIT $limit

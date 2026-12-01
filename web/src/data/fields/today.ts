@@ -96,7 +96,7 @@ export function itemsOf(inbox: Pick<RunResult, "rows">, context: Pick<RunResult,
 /** "Needs you": a card nobody has decided and no note has put aside. */
 export const needsYou = (card: InboxCard): boolean => card.state === "new";
 
-/** The two plain lines the store wrote on what approving does and does not do. */
+/** The one sentence the store wrote on what approving does. */
 export function effectLines(card: InboxCard): string[] {
   return card.effect_text
     .split("\n")
@@ -128,11 +128,12 @@ export type Figure =
       note: string | null;
     };
 
-/** The store's period in the reader's words, when it is one of the store's two kinds. */
+/** The store's period in the reader's words, when it is one of the store's kinds: a year ahead, or while it ran. */
 export function frameOf(period: string | null): string | null {
   if (!period) return null;
   if (/^per year\b/.test(period)) return "a year";
   if (/^the fault window\b/.test(period)) return "while it ran";
+  if (/^the finding's \d+ unscheduled hours\b/.test(period)) return "while it ran";
   return null;
 }
 

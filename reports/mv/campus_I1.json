@@ -1,6 +1,6 @@
 {
  "intervention": "I1",
- "title": "Put unscheduled classrooms into standby",
+ "title": "Stop cooling classrooms that have no class",
  "building": "QA-DOH-LH",
  "meter": "LH-AHU-2-M-CHW",
  "temperature_stream": "WS-ERA5-DOHA.OAT",
@@ -228,7 +228,7 @@
   "role": "air_unit",
   "rules": "barid-mv-plan/1",
   "temperature": "WS-ERA5-DOHA.OAT",
-  "title": "Put unscheduled classrooms into standby",
+  "title": "Stop cooling classrooms that have no class",
   "twin": "campus",
   "window": [
    [
@@ -247,7 +247,7 @@
     1230
    ]
   ],
-  "digest": "ab0525ac531484c9",
+  "digest": "165841458f6e754b",
   "version": 1,
   "window_key": "break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30",
   "window_days": 243,
@@ -335,7 +335,7 @@
   "window": "break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30",
   "interval_method": "placebo_conformal",
   "plan_version": 1,
-  "plan_digest": "ab0525ac531484c9",
+  "plan_digest": "165841458f6e754b",
   "calibration_set": "campus air_unit placebo units, break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31",
   "ci_low_cal": 162051.9,
   "ci_high_cal": 175113.5,

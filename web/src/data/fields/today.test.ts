@@ -80,21 +80,25 @@ describe("Today's and Review's fields from the campus bundle", () => {
     ]);
   });
 
-  it("gives each card the store's two plain lines, and only those", () => {
+  it("gives each card the store's one sentence on what approving does, and only that", () => {
     for (const { card } of items) {
       const lines = effectLines(card);
-      expect(lines, card.id).toHaveLength(2);
-      expect(lines[0]).toMatch(/^If you approve: work order /);
+      expect(lines, card.id).toHaveLength(1);
+      expect(lines[0]).toMatch(/^If you approve, work order /);
       expect(lines.join("\n")).toBe(card.effect_text.trim());
     }
   });
 
   it("leads with electricity in kWh, or says why there is no figure", () => {
     const figure = figureOf(item(CLASSROOMS).card.value);
-    expect(figure).toMatchObject({ kind: "kwh", basis: "estimate", frame: "a year", simulated: true });
+    expect(figure).toMatchObject({ kind: "kwh", basis: "estimate", frame: "while it ran", simulated: true });
+    const open = items.find((i) => i.card.finding.status === "open" && i.card.value.basis === "estimate");
+    expect(open && figureOf(open.card.value)).toMatchObject({ kind: "kwh", frame: "a year" });
     const none = items.find((i) => i.card.value.basis === "none");
     expect(none && figureOf(none.card.value).kind).toBe("none");
     expect(frameOf("the fault window 2024-09-06 to 2024-11-30 (26 closed days)")).toBe("while it ran");
+    expect(frameOf("the finding's 318 unscheduled hours, 21 Dec 2025 to 08 Feb 2026")).toBe("while it ran");
+    expect(frameOf("per year if it continues, at its rate since 03 Oct 2026")).toBe("a year");
     expect(frameOf("measured from 2025-01-12 to 2025-12-31")).toBeNull();
   });
 

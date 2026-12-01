@@ -82,7 +82,7 @@ describe("the campus fixture holds to the contract", () => {
     for (const card of session.cards.map(parseCard)) {
       expect(card.value.basis === "measured").toBe(card.value.verdict === "verified");
       expect(card.value.kwh === null).toBe(card.value.basis === "none");
-      expect(card.effect_text.split("\n")).toHaveLength(2);
+      expect(card.effect_text.split("\n")).toHaveLength(1);
     }
   });
 });
@@ -96,7 +96,7 @@ describe("validation refuses what the schemas refuse", () => {
     ["an extra key", { ...card, colour: "red" }],
     ["a missing key", Object.fromEntries(Object.entries(card).filter(([key]) => key !== "value"))],
     ["a fractional rank", { ...card, rank: 1.5 }],
-    ["an effect on one line", { ...card, effect_text: "If you approve: nothing." }],
+    ["an effect on two lines", { ...card, effect_text: "If you approve, nothing.\nTwo." }],
   ])("a card with %s", (_, bad) => {
     expect(() => parseCard(bad)).toThrow(ContractError);
   });

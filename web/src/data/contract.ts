@@ -52,6 +52,7 @@ export interface CardFinding {
   kind: (typeof FINDING_KINDS)[number];
   status: string;
   rule: string | null;
+  rule_title?: string | null;
   severity: (typeof SEVERITIES)[number] | null;
   safety_floor: boolean;
   first_seen: string | null;
@@ -59,6 +60,7 @@ export interface CardFinding {
 }
 
 export interface CardWhere {
+  place?: string | null;
   site: string | null;
   building: string | null;
   zone: string | null;
@@ -136,7 +138,7 @@ export interface InboxCard {
   text_source: (typeof TEXT_SOURCES)[number];
   judgment: string | null;
   work_order: string;
-  /** Two lines: what approval does, and that it does not change the building by itself. */
+  /** One sentence on what approving does. */
   effect_text: string;
   opened_at: string;
   updated_at: string | null;
@@ -279,7 +281,7 @@ const CARD = obj<InboxCard>({
   text_source: str({ enum: TEXT_SOURCES }),
   judgment: nul(str({ pattern: String.raw`^J-\S+$` })),
   work_order: text,
-  effect_text: str({ pattern: String.raw`^[^\n]+\n[^\n]+$` }),
+  effect_text: str({ pattern: String.raw`^[^\n]+$` }),
   opened_at: str({ pattern: ZONED }),
   updated_at: nul(str({ pattern: ZONED })),
   finding: obj<CardFinding>({
@@ -287,19 +289,21 @@ const CARD = obj<InboxCard>({
     kind: str({ enum: FINDING_KINDS }),
     status: text,
     rule: nul(text),
+    rule_title: nul(text),
     severity: nul(str({ enum: SEVERITIES })),
     safety_floor: bool,
     first_seen: nul(str({ pattern: ZONED })),
     last_seen: nul(str({ pattern: ZONED })),
-  }),
+  }, { optional: ["rule_title"] }),
   where: obj<CardWhere>({
+    place: nul(text),
     site: nul(text),
     building: nul(text),
     zone: nul(text),
     unit: nul(text),
     meter: nul(text),
     zones: arr(text, { maxItems: 50 }),
-  }),
+  }, { optional: ["place"] }),
   value: obj<CardValue>({
     what: str({ enum: VALUE_WHATS }),
     basis: str({ enum: VALUE_BASES }),

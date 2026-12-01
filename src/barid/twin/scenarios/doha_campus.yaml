@@ -575,7 +575,7 @@ interventions:
   - id: I1
     kind: zone_standby
     fixes: S1
-    title: Put unscheduled classrooms into standby
+    title: Stop cooling classrooms that have no class
     action: >
       Zones LH-L1-Z3 and LH-L1-Z4 switched to unoccupied standby: 26 degC setpoint and outdoor
       air closed while their rooms have no scheduled classes.
@@ -597,7 +597,7 @@ interventions:
   # hours with a break-day setback, from 2026-01-04. The baseline is the year after I1.
   - id: I2
     kind: schedule_change
-    title: Break-day setback for unbooked Lecture Hall zones
+    title: Ease cooling in unbooked Lecture Hall rooms on break days
     action: >
       On break days LH-AHU-1 and LH-AHU-2 keep the teaching schedule's 07:00-15:00 hours, but
       a zone with no class, no booking and nobody in it that day is held at the 28 degC

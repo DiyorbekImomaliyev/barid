@@ -33,7 +33,7 @@ test.describe("Savings on the store", () => {
     expect(Object.keys(store).sort()).toEqual(["I1", "I2"]);
     for (const [id, o] of Object.entries(store)) {
       const card = page.locator(`[data-fix="${id}"]`);
-      await expect(card.locator(`[data-headline="${id}"]`)).toHaveText(`${int(Number(o.saved_kwh_elec))}\u00a0kWh`);
+      await expect(card.locator(`[data-headline="${id}"] [data-headline-value]`)).toHaveText(`${int(Number(o.saved_kwh_elec))}\u00a0kWh`);
       await expect(card.locator("[data-range]")).toContainText(`${int(Number(o.ci_low_cal_elec))} to ${int(Number(o.ci_high_cal_elec))}`);
       await expect(card.locator("[data-range]")).toContainText(`${Number(o.saved_pct).toFixed(1)}\u00a0%`);
       await expect(card.locator("[data-verdict]")).toHaveText(new RegExp(`^${String(o.verdict)}$`, "i"));

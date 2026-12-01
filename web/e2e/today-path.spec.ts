@@ -53,7 +53,7 @@ test.describe("Today and Review on the store", () => {
     await page.getByRole("tab", { name: "Measured" }).click();
     const measured = page.getByRole("tabpanel", { name: "Measured" });
     await expect(measured).toContainText("Not measured yet");
-    await expect(measured).toContainText(/I1-outcome|Put unscheduled classrooms into standby/);
+    await expect(measured).toContainText(/I1-outcome|Stop cooling classrooms that have no class/);
     await expect(measured).toContainText(/real chilled-water meters/);
     expect(await sampleFields(page)).toEqual([]);
 

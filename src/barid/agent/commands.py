@@ -244,10 +244,9 @@ _WORK_ORDER = (
 
 
 def approval_effect(db: relate.Connection, command: Command) -> str:
-    """The two effect lines of an approve command, from the command and the work order it names.
+    """The one sentence on what an approve command does, from the command and the work order it names.
 
-    For the card's own work order and action they are the lines the card carries. A work order
-    that exists keeps its action; a new one carries the command's action, else the card's.
+    For the card's own work order it is the sentence the card carries.
     """
     card = _card(db, command.target)
     if command.kind != "approve" or card is None:
@@ -255,13 +254,8 @@ def approval_effect(db: relate.Connection, command: Command) -> str:
         raise CommandError(msg)
     work_order = command.work_order or str(card["work_order"])
     rows = db.execute(_WORK_ORDER, {"id": work_order}).fetchall()
-    status, action = (rows[0]["status"], rows[0]["action"]) if rows else (None, command.action)
-    return effect_text(
-        work_order,
-        str(action or card["action"]),
-        sized=bool(card["kwh"]),
-        opens=status in (None, "proposed"),
-    )
+    status = rows[0]["status"] if rows else None
+    return effect_text(work_order, sized=bool(card["kwh"]), opens=status in (None, "proposed"))
 
 
 _EXPLAINED = f"""

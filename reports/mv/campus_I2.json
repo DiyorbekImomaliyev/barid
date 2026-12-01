@@ -1,6 +1,6 @@
 {
  "intervention": "I2",
- "title": "Break-day setback for unbooked Lecture Hall zones",
+ "title": "Ease cooling in unbooked Lecture Hall rooms on break days",
  "building": "QA-DOH-LH",
  "meter": "LH-M-CHW",
  "temperature_stream": "WS-ERA5-DOHA.OAT",
@@ -228,7 +228,7 @@
   "role": "building",
   "rules": "barid-mv-plan/1",
   "temperature": "WS-ERA5-DOHA.OAT",
-  "title": "Break-day setback for unbooked Lecture Hall zones",
+  "title": "Ease cooling in unbooked Lecture Hall rooms on break days",
   "twin": "campus",
   "window": [
    [
@@ -237,7 +237,7 @@
     900
    ]
   ],
-  "digest": "bf4c11b730d32337",
+  "digest": "6551ac6f8fa29c80",
   "version": 1,
   "window_key": "break 07:00-15:00",
   "window_days": 27,
@@ -308,7 +308,7 @@
   "window": "break 07:00-15:00",
   "interval_method": "placebo_conformal",
   "plan_version": 1,
-  "plan_digest": "bf4c11b730d32337",
+  "plan_digest": "6551ac6f8fa29c80",
   "calibration_set": "campus building placebo units, break 07:00-15:00, days 01-04..10-31",
   "ci_low_cal": 17669.3,
   "ci_high_cal": 25813.0,

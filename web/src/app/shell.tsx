@@ -63,12 +63,12 @@ function Freshness() {
   if (pathname === "/" || pathname === "/today" || pathname.startsWith("/findings/")) return <StoreFreshness />;
   // Explore's clock is the store's last hour of data; the other campus pages still read the sample fixture.
   if (pathname.startsWith("/explore")) return <ExploreFreshness />;
-  if (pathname === "/audit") return <AuditFreshness />;
+  if (pathname === "/audit" || pathname === "/savings") return <CopyFreshness />;
   return <CampusFreshness />;
 }
 
-/** Audit reads the ledger in the visitor's copy of the campus store; the hotel has no ledger yet and keeps its clock. */
-function AuditFreshness() {
+/** Audit and Savings read the visitor's copy of the campus store; the hotel has neither yet and keeps its clock. */
+function CopyFreshness() {
   return useSite() === "hotel" ? <HotelFreshness /> : <StoreFreshness />;
 }
 

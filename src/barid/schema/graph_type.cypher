@@ -74,9 +74,11 @@ ALTER CURRENT GRAPH TYPE SET {
 
   // Findings: every kind also carries Finding, and every finding is DETECTED_BY a rule.
   // A safety-floor rule's findings may be ranked lower by feedback, never suppressed.
-  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL, safety_floor :: BOOLEAN}),
+  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL, safety_floor :: BOOLEAN, phrase :: STRING}),
   (finding:Finding => {id :: STRING IS KEY, status :: STRING NOT NULL}),
-  (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL}),
+  (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL,
+    unscheduled_cooling_kwh :: FLOAT, unscheduled_cooling_hours :: INTEGER,
+    unscheduled_cooling_meter :: STRING, unscheduled_cooling_share :: FLOAT}),
   (anomaly:Anomaly => {id :: STRING IS KEY, day :: DATE NOT NULL, residual_kwh :: FLOAT NOT NULL,
     status :: STRING NOT NULL, band_lo :: FLOAT, band_hi :: FLOAT, cusum :: FLOAT}),
   (gap:DataGap => {id :: STRING IS KEY, status :: STRING NOT NULL, reason :: STRING NOT NULL}),
@@ -125,7 +127,7 @@ ALTER CURRENT GRAPH TYPE SET {
     suppressed_by :: STRING, rank_lowered_by :: STRING, conflict :: BOOLEAN, review_due :: BOOLEAN,
     note_ids :: LIST<STRING NOT NULL>,
     effect_text :: STRING, cost_usd :: FLOAT,
-    title :: STRING, summary :: STRING, recommended_action :: STRING, work_order :: STRING,
+    title :: STRING, place :: STRING, summary :: STRING, recommended_action :: STRING, work_order :: STRING,
     severity_level :: STRING, site :: STRING, building :: STRING, zone :: STRING, unit :: STRING, meter :: STRING,
     zones :: LIST<STRING NOT NULL>, simulated :: BOOLEAN,
     value_what :: STRING, value_basis :: STRING, value_kwh :: FLOAT, value_low :: FLOAT, value_high :: FLOAT,
