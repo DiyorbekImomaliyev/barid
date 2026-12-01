@@ -125,6 +125,9 @@ class RuleSpec:
     symptom: str
     causes: tuple[str, ...]
     condition: Condition
+    repairs: tuple[str, ...] = ()
+    """The repair of each cause, in the order of ``causes`` (most likely first), as an instruction
+    to a technician; ``{place}`` stands where the card puts the place's name."""
     explain: Explain | None = None
     """Adds case-specific context to the fault note; rules without one need none."""
     safety_floor: bool = False

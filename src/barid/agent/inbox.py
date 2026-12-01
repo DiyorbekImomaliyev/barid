@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import json
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -61,6 +62,7 @@ from barid.agent.savings import (
 )
 from barid.catalog import Catalog
 from barid.fdd.groups import CauseGroup, FindingGroup, Symptom, group_by_cause, group_room_findings
+from barid.fdd.spec import Diagnosis
 from barid.mv.impact import MeterKind, impact
 from barid.schema import Label, Rel
 from barid.store import run, transaction
@@ -123,6 +125,8 @@ RETURN f.id AS id,
        r.title AS rule_title,
        r.phrase AS phrase,
        r.causes AS causes,
+       r.repairs AS repairs,
+       r.thresholds AS thresholds,
        r.diagnosis AS diagnosis,
        coalesce(r.safety_floor, false) AS safety_floor,
        toString(coalesce(f.first_seen, f.`from`)) AS first_seen,
@@ -642,22 +646,18 @@ def _draft(
         value = _none("A data gap has no energy value: no rule could judge what the data did not say.")
         title = f"No data from {named}"
         fallback = str(row["gap_reason"])
-        fallback_action = f"Restore the data feed of {on_id or meter or 'the silent point'}."
+        fallback_action = f"Restore the data feed of {named}."
         opened = _detected(row)
     else:
         value = _fault_value(db, catalog, row)
-        target = on_id or finding
         title = f"{named} {row['phrase']}" if row["phrase"] else f"{named}: {row['rule_title'] or 'fault'}"
         fallback = str(row["note"]) if row["note"] else title
-        causes = [str(c) for c in (row["causes"] or [])][:3]
-        fallback_action = (
-            f"Check {target}; the likely causes are {'; '.join(causes)}." if causes else f"Check {target}."
-        )
+        fallback_action = rule_action(row, named, _NOUNS.get(str(row["on_kind"]), "the unit"))
         opened = _detected(row)
 
     proposal = judgment["work_order"] if judgment else None
     work_order = str(proposal) if proposal else "WO-" + hashlib.sha256(finding.encode()).hexdigest()[:12]
-    action = judgment["action"] if judgment and judgment["action"] else fallback_action
+    action = fallback_action
     opens = judgment is None or judgment["status"] in (None, "proposed")
     return CardDraft(
         finding=finding,
@@ -683,6 +683,55 @@ def _draft(
         value=value,
         opens=opens,
     )
+
+
+_NOUNS: dict[str, str] = {
+    Label.ZONE: "the zone",
+    Label.ETS: "the station",
+    Label.METER: "the meter",
+    Label.COOLING_PLANT: "the plant",
+    Label.BUILDING: "the building",
+}
+"""What a card's other repairs call the place its first repair named; any other kind is "the unit"."""
+
+ALTERNATIVES = 2
+"""Repairs a card offers after the most likely one."""
+
+
+def rule_action(row: Mapping[str, Any], place: str, noun: str) -> str:
+    """A finding's action: its rule's most likely repair on ``place``, then the next ones on ``noun``.
+
+    "Restore the weekend schedule on Administration air unit 1; if that is not it: load the holiday
+    calendar into the controller of the unit, or release the manual override on the unit." A rule
+    that names no repair is checked for its causes instead. A guest-room setback rule adds the
+    limits its thresholds set while a room is set back (:func:`setback_limits`).
+    """
+    repairs = [str(r) for r in (row["repairs"] or [])]
+    if repairs:
+        first = repairs[0].replace("{place}", place)
+        others = [_lowered(r.replace("{place}", noun)) for r in repairs[1 : 1 + ALTERNATIVES]]
+        action = first + (f"; if that is not it: {', or '.join(others)}." if others else ".")
+    else:
+        causes = [str(c) for c in (row["causes"] or [])][:3]
+        action = f"Check {place}" + (f"; the likely causes are {'; '.join(causes)}." if causes else ".")
+    limits = setback_limits(row) if row["diagnosis"] == Diagnosis.SETBACK else None
+    return f"{action} {limits}" if limits else action
+
+
+def setback_limits(row: Mapping[str, Any]) -> str | None:
+    """The humidity limit and recovery time a set-back guest room must keep, from its rule's thresholds."""
+    thresholds = json.loads(str(row["thresholds"])) if row["thresholds"] else {}
+    room = thresholds.get("guest_room") or {}
+    if "humidity_alarm_pct" not in room or "pre_arrival_min" not in room:
+        return None
+    return (
+        f"Set back, a room must stay below {room['humidity_alarm_pct']:g} % humidity and be back at its "
+        f"set point within the {room['pre_arrival_min']} minutes before a guest arrives."
+    )
+
+
+def _lowered(text: str) -> str:
+    return text[:1].lower() + text[1:]
 
 
 GUEST_ROOM_VALUE = (
@@ -717,15 +766,14 @@ def _room_draft(
     opened = _detected(min(rows, key=lambda r: (_instant(_detected(r)), str(r["id"]))))
     span = f"from {_date(group.first.first_seen)} to {_date(group.lead.last_seen)}"
     running = f", {len(still)} of them within the last week of data" if still else ""
-    causes = "; ".join(str(c) for c in (lead["causes"] or [])[:3])
-    likely = f"; the likely causes are {causes}" if causes else ""
+    noun = "the rooms" if len(rooms) > 1 else "the room"
     if shared:
         among = _among(shared.kind, shared.name)
         summary = (
             f"{len(rooms)} of the {shared.judged} guest rooms the rule judges {among} showed it {span}"
             f"{running}. So many rooms failing together points to what they share, not to each room."
         )
-        action = f"Check what the rooms {among} share before checking them one by one{likely}."
+        action = rule_action(lead, f"the rooms {among}", noun)
     else:
         shown = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
         summary = (
@@ -735,7 +783,7 @@ def _room_draft(
         )
         if len(rooms) > 1:
             summary += " Nothing the rooms share explains them, so each is checked on its own."
-        action = f"Check {shown}{likely}."
+        action = rule_action(lead, where if not where[:1].isdigit() else f"the {where}", noun)
     work_order = "WO-" + hashlib.sha256(group.first.id.encode()).hexdigest()[:12]
     severities = [str(r["severity"]) for r in rows if r["severity"] is not None]
     return CardDraft(
@@ -838,8 +886,7 @@ def _cause_draft(
             f"{len(zones)} of the {unit.judged} zones {name} serves were {_and(phrases)} over the same "
             f"weeks: {spans}{running}. So many zones failing together points to the unit, not to each zone."
         )
-        causes = "; ".join(str(c) for c in (rows[main.id]["causes"] or [])[:3])
-        action = f"Check {unit.ids[0]}" + (f"; the likely causes are {causes}." if causes else ".")
+        action = rule_action(rows[main.id], f"the {len(zones)} zones of {name}", "the zones")
     else:
         name = lead.place or lead.title
         zones = list(dict.fromkeys(z for d in own.values() for z in d.zones))
@@ -859,7 +906,7 @@ def _cause_draft(
         title=title,
         place=name,
         summary=voice.summary if voice else summary,
-        recommended_action=voice.recommended_action if voice else action,
+        recommended_action=action,
         work_order=work_order,
         effect_text=effect_text(work_order, sized=bool(value.kwh), opens=opens),
         severity=max(severities, key=lambda s: SEVERITY_ORDER.get(s, 0)) if severities else None,

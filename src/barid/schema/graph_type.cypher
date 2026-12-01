@@ -74,7 +74,9 @@ ALTER CURRENT GRAPH TYPE SET {
 
   // Findings: every kind also carries Finding, and every finding is DETECTED_BY a rule.
   // A safety-floor rule's findings may be ranked lower by feedback, never suppressed.
-  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL, safety_floor :: BOOLEAN, phrase :: STRING}),
+  // A rule's repairs follow its causes, most likely first; {place} stands for the card's place.
+  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL, safety_floor :: BOOLEAN, phrase :: STRING,
+    repairs :: LIST<STRING NOT NULL>}),
   (finding:Finding => {id :: STRING IS KEY, status :: STRING NOT NULL}),
   (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL,
     unscheduled_cooling_kwh :: FLOAT, unscheduled_cooling_hours :: INTEGER,

@@ -32,8 +32,8 @@
         "rule_title": { "description": "The detecting rule's full title (a data gap's own title), if any. Optional: added after version 1.", "type": ["string", "null"], "minLength": 1 },
         "severity": { "description": "The rule-derived level; null for a finding without one.", "type": ["string", "null"], "enum": ["low", "medium", "high", "critical", null] },
         "safety_floor": { "description": "A safety-floor finding may be ranked lower by a note, never suppressed.", "type": "boolean" },
-        "first_seen": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
-        "last_seen": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" }
+        "first_seen": { "description": "When the card's cause began: on a card that groups findings, the earliest start among them.", "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
+        "last_seen": { "description": "When the card's cause was last seen: on a card that groups findings, the latest among them.", "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" }
       },
       "required": ["id", "kind", "status", "rule", "severity", "safety_floor", "first_seen", "last_seen"],
       "additionalProperties": false

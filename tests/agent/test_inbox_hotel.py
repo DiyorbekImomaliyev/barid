@@ -155,6 +155,26 @@ def test_open_cards_come_first_with_the_safety_floors_on_top(
             assert value["basis"] == "none", "a safety floor is never argued by its saving"
 
 
+_EPISODE = """
+MATCH (c:InboxItem {id: $card})-[:RAISED_FOR]->(lead:Finding)
+MATCH (c)-[:RAISED_FOR|COVERS]->(f:Finding)
+WITH lead, min(f.first_seen) AS first, max(f.last_seen) AS last
+RETURN toString(first) AS first, toString(last) AS last, first < lead.first_seen AS earlier
+"""
+
+
+def test_a_grouped_card_runs_from_its_episode_start_not_its_representative_finding(
+    shipped: relate.Connection, catalog: Catalog
+) -> None:
+    earlier = []
+    for card in read_cards(shipped, catalog):
+        row = shipped.execute(_EPISODE, {"card": card["id"]}).fetchall()[0]
+        assert (card["finding"]["first_seen"], card["finding"]["last_seen"]) == (row["first"], row["last"])
+        if row["earlier"]:
+            earlier.append(card["title"])
+    assert earlier, "on a grouped card the episode starts before its representative finding"
+
+
 def test_a_grouped_card_reaches_every_room_through_its_edges(
     shipped: relate.Connection, catalog: Catalog
 ) -> None:

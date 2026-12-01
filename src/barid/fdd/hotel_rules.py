@@ -244,6 +244,11 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "unrented set point mis-set in the GRMS",
             "room controller offline or overridden",
         ),
+        repairs=(
+            "Restore the PMS link to the GRMS for {place}",
+            "Reset the unrented set point in the GRMS for {place}",
+            "Bring the room controllers of {place} back online and clear their overrides",
+        ),
         condition=_unrented_setback,
         explain=_explain_unrented,
         expected_use=UNRENTED,
@@ -266,6 +271,11 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "occupancy sensor or key-card switch faulty",
             "setback offset set below 4 degF",
         ),
+        repairs=(
+            "Set the setback delay in minutes, not hours, for {place}",
+            "Repair the occupancy sensor or key-card switch of {place}",
+            "Raise the setback offset to at least 4 degF for {place}",
+        ),
         condition=_rented_setback,
         explain=_explain_rented,
         expected_use=RENTED,
@@ -286,6 +296,11 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "a fixed daily schedule left in the controller",
             "events calendar not linked to the BMS",
             "manual override after an event",
+        ),
+        repairs=(
+            "Replace the fixed daily schedule of {place} with one that follows the bookings",
+            "Link the events calendar to the BMS for {place}",
+            "Release the manual override on {place} after each event",
         ),
         condition=_unbooked_cooling,
         explain=_explain_booked,
@@ -310,6 +325,11 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "heating and cooling loops fighting",
             "valve actuator failed",
         ),
+        repairs=(
+            "Free or replace the heating valve of {place}",
+            "Separate the heating and cooling set points of {place} so the loops stop fighting",
+            "Replace the valve actuator of {place}",
+        ),
         condition=_heating_and_cooling,
     ),
     RuleSpec(
@@ -330,6 +350,11 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "time schedule lost",
             "speed override left on",
         ),
+        repairs=(
+            "Reload the night reduction into the controller of {place}",
+            "Restore the time schedule of {place}",
+            "Release the speed override on {place}",
+        ),
         condition=_reduction_lost,
     ),
     RuleSpec(
@@ -349,6 +374,11 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "unoccupied dehumidification switched off",
             "fan coil not running in empty rooms",
             "outdoor air leaking in (door or window)",
+        ),
+        repairs=(
+            "Switch unoccupied dehumidification back on for {place}",
+            "Keep the fan coils of {place} running in empty hours",
+            "Close and seal the doors and windows of {place}",
         ),
         condition=_humidity_high,
         explain=_explain_room,
@@ -371,6 +401,11 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "door contact failed or disconnected",
             "interlock disabled in the GRMS",
             "door contact misaligned",
+        ),
+        repairs=(
+            "Repair or reconnect the door contacts of {place}",
+            "Enable the door interlock in the GRMS for {place}",
+            "Realign the door contacts of {place}",
         ),
         condition=_door_open_cooling,
         explain=_explain_room,

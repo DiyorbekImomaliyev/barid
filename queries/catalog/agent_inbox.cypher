@@ -30,7 +30,9 @@
 //   opened_at: When the card opened.
 //   updated_at: When a decision or a note last changed its state, or null.
 //   finding: The finding (id, kind, status, rule, rule_title, severity, safety_floor, first_seen,
-//     last_seen).
+//     last_seen). On a card that groups findings, the id, status and rule are the representative
+//     finding's, while first_seen and last_seen span the whole episode (its earliest start and
+//     latest sighting).
 //   where: the place's name, site, building, zone, unit, meter and symptom zones; a card that
 //     groups guest rooms (a hotel's, one per cause) adds its rooms, how many are still open, their
 //     floors, a few of them by name and what they share that the card is about. The card's
@@ -80,8 +82,12 @@ RETURN c.id AS id,
         rule_title: coalesce(r.title, f.title),
         severity: c.severity_level,
         safety_floor: coalesce(r.safety_floor, false),
-        first_seen: toString(f.first_seen),
-        last_seen: toString(f.last_seen)} AS finding,
+        first_seen: toString(coalesce(head(COLLECT {
+          MATCH (c)-[:RAISED_FOR|COVERS]->(s:Finding) WHERE s.first_seen IS NOT NULL
+          RETURN s.first_seen ORDER BY s.first_seen LIMIT 1 }), f.first_seen)),
+        last_seen: toString(coalesce(head(COLLECT {
+          MATCH (c)-[:RAISED_FOR|COVERS]->(s:Finding) WHERE s.last_seen IS NOT NULL
+          RETURN s.last_seen ORDER BY s.last_seen DESC LIMIT 1 }), f.last_seen))} AS finding,
        CASE WHEN c.rooms IS NULL
          THEN {place: c.place, site: c.site, building: c.building, zone: c.zone, unit: c.unit, meter: c.meter,
                zones: coalesce(c.zones, [])}

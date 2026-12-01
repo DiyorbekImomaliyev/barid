@@ -522,6 +522,12 @@ REGISTRY: tuple[RuleSpec, ...] = (
             "cooling valve stuck part-closed",
             "supply-air sensor reading high",
         ),
+        repairs=(
+            "Restore the chilled-water flow and supply temperature to {place}",
+            "Clean the cooling coil of {place}",
+            "Free the cooling valve of {place} so it opens fully",
+            "Recalibrate the supply-air sensor of {place}",
+        ),
         condition=_sat_high_cooling_saturated,
     ),
     RuleSpec(
@@ -537,6 +543,10 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=4.0,
         symptom="air left the unit colder than it entered although no coil was asked to cool",
         causes=("cooling valve leaking or stuck open", "supply-air or mixed-air sensor bias"),
+        repairs=(
+            "Repair or replace the cooling valve of {place}",
+            "Recalibrate the supply-air and mixed-air sensors of {place}",
+        ),
         condition=_sat_below_mat_valve_closed,
     ),
     RuleSpec(
@@ -552,6 +562,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=4.0,
         symptom="supply air read warmer than mixed air plus fan heat while only the economiser was cooling",
         causes=("supply-air sensor reading high", "mixed-air sensor reading low", "heating valve leaking"),
+        repairs=(
+            "Recalibrate the supply-air sensor of {place}",
+            "Recalibrate the mixed-air sensor of {place}",
+            "Repair the heating valve of {place}",
+        ),
         condition=_sat_above_mat_coil_off,
     ),
     RuleSpec(
@@ -572,6 +587,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
             "damper linkage slipped",
             "mixed, return or outdoor air sensor bias",
         ),
+        repairs=(
+            "Free and reseal the outdoor-air damper of {place}",
+            "Reset the damper linkage of {place}",
+            "Recalibrate the air temperature sensors of {place}",
+        ),
         condition=_oa_fraction_off_minimum,
     ),
     RuleSpec(
@@ -591,6 +611,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
             "return damper leaking",
             "mixed or outdoor air sensor bias",
         ),
+        repairs=(
+            "Free the outdoor-air damper of {place} so it opens fully",
+            "Reseal the return damper of {place}",
+            "Recalibrate the mixed and outdoor air sensors of {place}",
+        ),
         condition=_mat_not_oat_full_economizer,
     ),
     RuleSpec(
@@ -606,6 +631,7 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=4.0,
         symptom="mixed air read colder or warmer than both of the air streams it is mixed from",
         causes=("mixed, return or outdoor air sensor bias or misplacement",),
+        repairs=("Recalibrate or move the mixed, return and outdoor air sensors of {place}",),
         condition=_mat_outside_oa_ra_range,
     ),
     RuleSpec(
@@ -621,6 +647,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=2.0,
         symptom="the supply fan ran while the controller reported the system unoccupied",
         causes=("manual override left on", "schedule error", "night cycling stuck on"),
+        repairs=(
+            "Release the manual override on {place}",
+            "Correct the time schedule of {place}",
+            "Reset the night cycling of {place}",
+        ),
         condition=_fan_on_unoccupied,
     ),
     RuleSpec(
@@ -636,6 +667,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=0.5,
         symptom="the cooling valve reported an open position while commanded fully closed",
         causes=("valve leaking past its seat or not seating", "actuator stuck", "feedback miscalibrated"),
+        repairs=(
+            "Repair or reseat the cooling valve of {place}",
+            "Free the valve actuator of {place}",
+            "Recalibrate the valve feedback of {place}",
+        ),
         condition=_cooling_valve_not_closing,
     ),
     RuleSpec(
@@ -651,6 +687,10 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=0.5,
         symptom="the cooling valve position stayed away from its command while the valve was asked to open",
         causes=("valve or actuator stuck", "actuator undersized for the differential pressure"),
+        repairs=(
+            "Free the cooling valve and its actuator on {place}",
+            "Fit a valve actuator sized for the pressure difference on {place}",
+        ),
         condition=_cooling_valve_not_tracking,
     ),
     RuleSpec(
@@ -666,6 +706,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=0.5,
         symptom="the outdoor-air damper position stayed away from its command",
         causes=("damper stuck or linkage broken", "actuator failed", "feedback miscalibrated"),
+        repairs=(
+            "Free the outdoor-air damper of {place} and repair its linkage",
+            "Replace the damper actuator of {place}",
+            "Recalibrate the damper feedback of {place}",
+        ),
         condition=_oa_damper_feedback_mismatch,
     ),
     RuleSpec(
@@ -687,6 +732,12 @@ REGISTRY: tuple[RuleSpec, ...] = (
             "setpoint mis-set",
             "zone sensor bias",
         ),
+        repairs=(
+            "Raise the supply-air temperature for {place} to suit the load",
+            "Free the terminal damper of {place}",
+            "Correct the set point of {place}",
+            "Recalibrate the room sensor of {place}",
+        ),
         condition=_zone_too_cold,
     ),
     RuleSpec(
@@ -702,6 +753,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=0.5,
         symptom="the terminal-unit damper position stayed away from its command",
         causes=("damper stuck", "actuator failed", "feedback miscalibrated"),
+        repairs=(
+            "Free the damper of {place}",
+            "Replace the damper actuator of {place}",
+            "Recalibrate the damper feedback of {place}",
+        ),
         condition=_vav_damper_feedback_mismatch,
     ),
     RuleSpec(
@@ -720,6 +776,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
             "coil valves bypassing or three-way valves left open",
             "fouled heat exchanger",
             "supply-air setpoints set too low",
+        ),
+        repairs=(
+            "Close the bypassing coil valves and the three-way valves left open behind {place}",
+            "Clean the heat exchanger of {place}",
+            "Raise the supply-air set points of the air units behind {place}",
         ),
         condition=_ets_low_delta_t,
     ),
@@ -741,6 +802,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
             "terminal unit not following the timetable",
             "occupancy schedule out of date",
         ),
+        repairs=(
+            "Return {place} to unoccupied mode, at the standby set point, whenever no class is booked",
+            "Make the terminal unit serving {place} follow the timetable",
+            "Load the current timetable for {place}",
+        ),
         condition=_zone_overcooled_unscheduled,
     ),
     RuleSpec(
@@ -756,6 +822,11 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=1.0,
         symptom="the unit cooled on a weekend or holiday when no room it serves had a class",
         causes=("weekly schedule includes the weekend", "holiday calendar not loaded", "manual override"),
+        repairs=(
+            "Restore the weekend schedule on {place}",
+            "Load the holiday calendar into the controller of {place}",
+            "Release the manual override on {place}",
+        ),
         condition=_cooling_on_weekend,
         explain=_explain_weekend,
     ),
@@ -772,6 +843,7 @@ REGISTRY: tuple[RuleSpec, ...] = (
         scale=1.0,
         symptom="the unit cooled during Ramadan outside the shortened working hours, with no class scheduled",
         causes=("Ramadan schedule not loaded into the controller",),
+        repairs=("Load the Ramadan schedule into the controller of {place}",),
         condition=_cooling_ramadan_offhours,
         explain=_explain_ramadan,
     ),
