@@ -1,0 +1,423 @@
+{
+  "simulated": true,
+  "store": "qa-doh-campus",
+  "test_from": "2025-04-01",
+  "config": {
+    "fit_days": 190,
+    "calibration_days": 56,
+    "alpha": 0.05,
+    "gamma": 0.01,
+    "persistence": 2,
+    "cusum_k": 1.0,
+    "cusum_h": 8.0,
+    "cusum_clip": 3.0,
+    "scale_floor": 0.1,
+    "alpha_floor": 0.01,
+    "min_spread": 0.02,
+    "max_fit_cv_rmse": 30.0,
+    "exclude_days": 28,
+    "materiality": 0.03
+  },
+  "meters": {
+    "ADM-AHU-1-M-CHW": {
+      "baseline": "Calendar-aware TOWT",
+      "baseline_cv_rmse_pct": 44.7,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "ADM-M-CHW": {
+      "baseline": "Calendar-aware TOWT",
+      "baseline_cv_rmse_pct": 36.5,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "ADM-M-ELEC": {
+      "baseline": "Calendar-aware TOWT",
+      "baseline_cv_rmse_pct": 3.7,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 83
+    },
+    "DCP-1-M-CHW": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 44.1,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "DCP-1-M-ELEC": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 41.5,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "ENG-AHU-1-M-CHW": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 16.2,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 108
+    },
+    "ENG-AHU-2-M-CHW": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 31.6,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "ENG-M-CHW": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 20.5,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 108
+    },
+    "ENG-M-ELEC": {
+      "baseline": "Calendar-aware TOWT",
+      "baseline_cv_rmse_pct": 2.6,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 31
+    },
+    "LH-AHU-1-M-CHW": {
+      "baseline": "Time-of-week TOWT",
+      "baseline_cv_rmse_pct": 111.2,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "LH-AHU-2-M-CHW": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 27.4,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 81
+    },
+    "LH-M-CHW": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 26.0,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 68
+    },
+    "LH-M-ELEC": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 8.2,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 26
+    },
+    "LIB-AHU-1-M-CHW": {
+      "baseline": "Time-of-week TOWT",
+      "baseline_cv_rmse_pct": 105.7,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "LIB-AHU-2-M-CHW": {
+      "baseline": "Time-of-week TOWT",
+      "baseline_cv_rmse_pct": 105.0,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "LIB-M-CHW": {
+      "baseline": "Time-of-week TOWT",
+      "baseline_cv_rmse_pct": 83.3,
+      "judged": false,
+      "judged_days": 0,
+      "unjudged_days": 789,
+      "anomalies": 0
+    },
+    "LIB-M-ELEC": {
+      "baseline": "Calendar-aware TOWT + humidity",
+      "baseline_cv_rmse_pct": 16.2,
+      "judged": true,
+      "judged_days": 789,
+      "unjudged_days": 0,
+      "anomalies": 0
+    }
+  },
+  "anomaly_nodes": 505,
+  "evaluation": {
+    "development": {
+      "from": "2024-09-03",
+      "to": "2025-03-31",
+      "planted_faults": 3,
+      "not_judged": [
+        "S5 on ADM-M-CHW"
+      ],
+      "detected": 3,
+      "detection_rate": 1.0,
+      "median_delay_days": 1.0,
+      "day_precision": 0.187,
+      "day_precision_counts": {
+        "raised_in_window": 35,
+        "raised_outside_windows": 152
+      },
+      "faults": [
+        {
+          "fault": "S3",
+          "kind": "ahu_after_hours_operation",
+          "meter": "ENG-M-CHW",
+          "window": [
+            "2024-09-06",
+            "2024-11-30"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 86,
+          "raised_days": 6,
+          "detected": true,
+          "first_raised": "2024-09-07",
+          "delay_days": 1,
+          "excess_kwh_elec": 29185.6,
+          "true_effect_native": 127575.3,
+          "measured_native": 114046.2,
+          "native_unit": "kWh_th"
+        },
+        {
+          "fault": "S3",
+          "kind": "ahu_after_hours_operation",
+          "meter": "ENG-M-ELEC",
+          "window": [
+            "2024-09-06",
+            "2024-11-30"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 86,
+          "raised_days": 6,
+          "detected": true,
+          "first_raised": "2024-09-07",
+          "delay_days": 1,
+          "excess_kwh_elec": 30047.7,
+          "true_effect_native": 31189.0,
+          "measured_native": 30047.7,
+          "native_unit": "kWh"
+        },
+        {
+          "fault": "S5",
+          "kind": "ramadan_schedule_not_updated",
+          "meter": "ADM-M-CHW",
+          "window": [
+            "2025-03-01",
+            "2025-03-29"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 0,
+          "raised_days": 0,
+          "detected": false,
+          "first_raised": null,
+          "delay_days": null,
+          "excess_kwh_elec": 0.0,
+          "true_effect_native": 1494.0,
+          "measured_native": 0,
+          "native_unit": "kWh_th"
+        },
+        {
+          "fault": "S5",
+          "kind": "ramadan_schedule_not_updated",
+          "meter": "ADM-M-ELEC",
+          "window": [
+            "2025-03-01",
+            "2025-03-29"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 29,
+          "raised_days": 23,
+          "detected": true,
+          "first_raised": "2025-03-03",
+          "delay_days": 2,
+          "excess_kwh_elec": 2386.5,
+          "true_effect_native": 2350.9,
+          "measured_native": 2386.5,
+          "native_unit": "kWh"
+        }
+      ],
+      "fault_free": {
+        "meter_months": 37,
+        "meter_months_with_alarm": 16,
+        "share_of_months_with_alarm": 0.432,
+        "judged_meter_days": 1118,
+        "raised_meter_days": 123,
+        "false_alarm_rate_per_day": 0.11,
+        "false_alarm_episodes": 19,
+        "by_slice": {
+          "all": {
+            "days": 1118,
+            "events": 123,
+            "rate": 0.11
+          },
+          "summer": {
+            "days": 0,
+            "events": 0,
+            "rate": null
+          },
+          "shoulder": {
+            "days": 305,
+            "events": 2,
+            "rate": 0.0066
+          },
+          "winter": {
+            "days": 813,
+            "events": 121,
+            "rate": 0.1488
+          },
+          "ramadan": {
+            "days": 203,
+            "events": 2,
+            "rate": 0.0099
+          },
+          "eid_and_holidays": {
+            "days": 34,
+            "events": 3,
+            "rate": 0.0882
+          },
+          "weekend": {
+            "days": 320,
+            "events": 16,
+            "rate": 0.05
+          }
+        }
+      }
+    },
+    "test": {
+      "from": "2025-04-01",
+      "to": "2026-10-31",
+      "planted_faults": 2,
+      "not_judged": [
+        "S2 on LIB-M-CHW"
+      ],
+      "detected": 1,
+      "detection_rate": 0.5,
+      "median_delay_days": 6.0,
+      "day_precision": 0.175,
+      "day_precision_counts": {
+        "raised_in_window": 53,
+        "raised_outside_windows": 250
+      },
+      "faults": [
+        {
+          "fault": "S2",
+          "kind": "ahu_cooling_capacity_fault",
+          "meter": "LIB-M-CHW",
+          "window": [
+            "2025-06-08",
+            "2025-07-17"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 0,
+          "raised_days": 0,
+          "detected": false,
+          "first_raised": null,
+          "delay_days": null,
+          "excess_kwh_elec": 0.0,
+          "true_effect_native": -904.3,
+          "measured_native": 0,
+          "native_unit": "kWh_th"
+        },
+        {
+          "fault": "S2",
+          "kind": "ahu_cooling_capacity_fault",
+          "meter": "LIB-M-ELEC",
+          "window": [
+            "2025-06-08",
+            "2025-07-17"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 40,
+          "raised_days": 0,
+          "detected": false,
+          "first_raised": null,
+          "delay_days": null,
+          "excess_kwh_elec": 2553.0,
+          "true_effect_native": 848.8,
+          "measured_native": 2553.0,
+          "native_unit": "kWh"
+        },
+        {
+          "fault": "S4",
+          "kind": "low_delta_t",
+          "meter": "ADM-M-ELEC",
+          "window": [
+            "2025-08-01",
+            "2025-10-31"
+          ],
+          "learned_by_baseline": false,
+          "judged_days": 92,
+          "raised_days": 53,
+          "detected": true,
+          "first_raised": "2025-08-07",
+          "delay_days": 6,
+          "excess_kwh_elec": 4162.7,
+          "true_effect_native": 4221.1,
+          "measured_native": 4162.7,
+          "native_unit": "kWh"
+        }
+      ],
+      "fault_free": {
+        "meter_months": 145,
+        "meter_months_with_alarm": 33,
+        "share_of_months_with_alarm": 0.228,
+        "judged_meter_days": 4419,
+        "raised_meter_days": 250,
+        "false_alarm_rate_per_day": 0.0566,
+        "false_alarm_episodes": 42,
+        "by_slice": {
+          "all": {
+            "days": 4419,
+            "events": 250,
+            "rate": 0.0566
+          },
+          "summer": {
+            "days": 1830,
+            "events": 32,
+            "rate": 0.0175
+          },
+          "shoulder": {
+            "days": 1621,
+            "events": 94,
+            "rate": 0.058
+          },
+          "winter": {
+            "days": 968,
+            "events": 124,
+            "rate": 0.1281
+          },
+          "ramadan": {
+            "days": 240,
+            "events": 11,
+            "rate": 0.0458
+          },
+          "eid_and_holidays": {
+            "days": 92,
+            "events": 6,
+            "rate": 0.0652
+          },
+          "weekend": {
+            "days": 1268,
+            "events": 71,
+            "rate": 0.056
+          }
+        }
+      }
+    }
+  }
+}

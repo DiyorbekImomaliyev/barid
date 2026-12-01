@@ -27,9 +27,9 @@ MATCH (m:Meter {id: $meter})-[:METERS]->(root)
 OPTIONAL MATCH (root)<-[:SERVES_BUILDING]-(serving:ETS)
 OPTIONAL MATCH (root)-[:SUPPLIES_ETS]->(supplied:ETS)
 WITH root, collect(DISTINCT serving) + collect(DISTINCT supplied) AS stations
-UNWIND [root] + stations AS start
-MATCH p = (start) (()-[:CHW_SUPPLIES|FEEDS|SERVES|HAS_ROOM]->()){0,5} (u)
-WITH root, u, min(length(p) + CASE WHEN start = root THEN 0 ELSE 1 END) AS depth
+UNWIND [root] + stations AS origin
+MATCH p = (origin) (()-[:CHW_SUPPLIES|FEEDS|SERVES|HAS_ROOM]->()){0,5} (u)
+WITH root, u, min(length(p) + CASE WHEN origin = root THEN 0 ELSE 1 END) AS depth
 OPTIONAL MATCH (f:Fault {status: 'open'})-[:ON]->(u)
 RETURN $meter AS meter,
        u.id AS unit,

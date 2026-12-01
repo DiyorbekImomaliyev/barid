@@ -53,6 +53,7 @@ def test_campus_store_is_registered() -> None:
         "write_campus_interventions",
         "detect_campus_faults",
         "verify_campus_interventions",
+        "detect_unexplained_energy",
         "write_agent_ledger",  # last: it replays recorded sessions against the finished store
     ]
     assert spec.params == {}

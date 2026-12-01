@@ -51,6 +51,10 @@ PARAMS: dict[str, tuple[str, str]] = {
     ),
     "agent_judgment_trace": (CAMPUS, "MATCH (j:Judgment) WITH j LIMIT 1 RETURN {judgment: j.id} AS p"),
     "agent_ledger_accuracy": (CAMPUS, "RETURN {model: null} AS p"),
+    "agent_meter_subtree": (
+        CAMPUS,
+        "MATCH (m:Meter) WITH m ORDER BY m.id LIMIT 1 RETURN {meter: m.id, limit: 500} AS p",
+    ),
     "agent_observability": (CAMPUS, "MATCH (e:AHU) WITH e LIMIT 10 RETURN {ids: collect(e.id)} AS p"),
     "agent_outcome_lookup": (
         CAMPUS,
@@ -91,6 +95,7 @@ PARAMS: dict[str, tuple[str, str]] = {
         "MATCH (c:Client) WHERE c.signature IS NOT NULL WITH c LIMIT 1 "
         "RETURN {signature: c.signature, k: 3} AS p",
     ),
+    "mv_anomalies": (CAMPUS, "RETURN {meter: null, since: null, until: null, limit: 500} AS p"),
     "mv_outcomes": (CAMPUS, "RETURN {limit: 500} AS p"),
     "mv_unverified_interventions": (CAMPUS, "RETURN {limit: 500} AS p"),
 }

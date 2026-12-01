@@ -38,11 +38,12 @@
     "relate": "1.4.0"
   },
   "counts": {
-    "nodes": 1205,
-    "relationships": 2683,
+    "nodes": 1710,
+    "relationships": 3188,
     "labels": {
       "AHU": 7,
-      "Addressable": 1204,
+      "Addressable": 1709,
+      "Anomaly": 505,
       "Building": 4,
       "Bundle": 1,
       "CoolingPlant": 1,
@@ -52,7 +53,7 @@
       "Event": 39,
       "FCU": 6,
       "Fault": 174,
-      "Finding": 174,
+      "Finding": 679,
       "Floor": 9,
       "Intervention": 11,
       "Judgment": 24,
@@ -89,6 +90,7 @@
       "METERS": 17,
       "NEAREST_STATION": 1,
       "ON": 174,
+      "ON_METER": 505,
       "POINT_OF": 110,
       "RECOMMENDS": 9,
       "SCHEDULED_IN": 1122,
@@ -102,7 +104,8 @@
   "store_counts": {
     "labels": {
       "AHU": 7,
-      "Addressable": 13264,
+      "Addressable": 13769,
+      "Anomaly": 505,
       "Building": 4,
       "Bundle": 1,
       "CoolingPlant": 1,
@@ -112,7 +115,7 @@
       "Event": 39,
       "FCU": 6,
       "Fault": 174,
-      "Finding": 174,
+      "Finding": 679,
       "Floor": 9,
       "Intervention": 11,
       "Judgment": 24,
@@ -149,6 +152,7 @@
       "METERS": 17,
       "NEAREST_STATION": 1,
       "ON": 174,
+      "ON_METER": 505,
       "POINT_OF": 110,
       "RECOMMENDS": 9,
       "SCHEDULED_IN": 1122,
@@ -161,7 +165,7 @@
   },
   "subset": {
     "core": {
-      "exported": 735,
+      "exported": 1240,
       "budget": 3000
     },
     "points": {
@@ -211,6 +215,8 @@
       "active_minutes",
       "actual_kwh",
       "area_m2",
+      "band_hi",
+      "band_lo",
       "baseline_kwh",
       "break_setback_c",
       "capacity_kwh_th",
@@ -221,6 +227,7 @@
       "confidence",
       "contracted_tr",
       "cooling_capacity_kw",
+      "cusum",
       "cv_rmse",
       "design_delta_t_c",
       "design_flow_m3_s",
@@ -228,6 +235,7 @@
       "estimated_kwh",
       "estimated_kwh_high",
       "estimated_kwh_low",
+      "expected_kwh",
       "floor_area_m2",
       "fsu",
       "fsu_68",
@@ -244,6 +252,8 @@
       "peak_kwh",
       "plant_kw_per_tr",
       "r2",
+      "residual_kwh",
+      "residual_native",
       "rho",
       "saved_kwh",
       "saved_kwh_elec",
@@ -286,5 +296,5 @@
     "series": "series.json",
     "proofs": "proofs.json"
   },
-  "digest": "sha256:479f4df31afcd4da633f3acd516c5659315289239a0bca96d38d03cc3b35a966"
+  "digest": "sha256:1c312fb7b5857773b0ad14a74f7334f9f0540f512f7843d7db8a7dec3318a44d"
 }

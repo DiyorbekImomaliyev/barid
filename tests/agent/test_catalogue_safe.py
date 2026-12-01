@@ -38,6 +38,7 @@ STATIC: dict[str, Any] = {
     "day_type": None,
     "day_types": ["term", "closed"],
     "id": "ENG-AHU-1",
+    "meter": "ENG-M-ELEC",
     "ids": ["ENG-AHU-1", "QA-DOH-LH"],
     "ets": None,
     "status": None,

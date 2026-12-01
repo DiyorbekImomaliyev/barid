@@ -53,6 +53,7 @@ export const PARAMS = {
   agent_inbox: { building: "string?", limit: "int" },
   agent_judgment_trace: { judgment: "string" },
   agent_ledger_accuracy: { model: "string?" },
+  agent_meter_subtree: { limit: "int", meter: "string" },
   agent_observability: { ids: "strings" },
   agent_outcome_lookup: { ids: "strings" },
   agent_saving_days: { day_types: "strings", fault: "string" },
@@ -68,6 +69,7 @@ export const PARAMS = {
   fl_contamination: { client: "string", round: "int" },
   fl_model_lineage: { model: "string" },
   fl_similar_clients: { k: "int", signature: "numbers" },
+  mv_anomalies: { limit: "int", meter: "string?", since: "date?", until: "date?" },
   mv_outcomes: { limit: "int" },
   mv_unverified_interventions: { limit: "int" },
 } as const satisfies Record<string, Record<string, ParamKind>>;

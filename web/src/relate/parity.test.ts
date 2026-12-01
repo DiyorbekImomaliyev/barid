@@ -95,6 +95,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_inbox: { building: null, limit: 500 },
     agent_judgment_trace: { judgment: first("Judgment") },
     agent_ledger_accuracy: { model: null },
+    agent_meter_subtree: { limit: 500, meter: first("Meter") },
     agent_observability: { ids: [building, first("Zone"), first("AHU")] },
     agent_outcome_lookup: { ids: ids("Intervention") },
     agent_saving_days: { day_types: ["term", "break", "ramadan", "saturday", "closed"], fault: zoneFault },
@@ -110,6 +111,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     fl_contamination: { client: "panther", round: 1 },
     fl_model_lineage: { model: "fedavg/global" },
     fl_similar_clients: { k: 3, signature: [0, 0, 0, 0] },
+    mv_anomalies: { limit: 500, meter: null, since: null, until: null },
     mv_outcomes: { limit: 100 },
     mv_unverified_interventions: { limit: 100 },
   };

@@ -82,6 +82,7 @@ _CAMPUS_HOOKS = (
     "barid.twin.build:write_campus_interventions",
     "barid.fdd.hooks:detect_campus_faults",
     "barid.mv.hooks:verify_campus_interventions",
+    "barid.mv.hooks:detect_unexplained_energy",
     "barid.agent.build:write_agent_ledger",
 )
 _CAMPUS_LICENCE = "CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)"
