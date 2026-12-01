@@ -120,6 +120,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     mv_anomalies: { limit: 500, meter: null, since: null, until: null },
     mv_outcomes: { limit: 100 },
     mv_unverified_interventions: { limit: 100 },
+    web_audit_events: { limit: 500 },
     web_explore_campus: {},
     web_explore_faults: {},
     web_explore_rules: {},
