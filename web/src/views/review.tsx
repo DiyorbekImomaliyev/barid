@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { AgentText } from "@/components/agent-text";
-import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { FigureDetail, Headline, NotesRow, PlacePath, ReviewMarks } from "@/components/finding-card";
 import { WindowChart } from "@/components/record-chart";
@@ -631,7 +630,6 @@ function ReviewReady() {
   const openPos = open.findIndex((f) => f.id === id);
   const prev = pos > 0 ? needs[pos - 1] : undefined;
   const next = pos >= 0 && pos < needs.length - 1 ? needs[pos + 1] : undefined;
-  const dismissOpen = flags.dialog === "dismiss";
   const decision = finding ? decisions.get(finding.id) : undefined;
   // Review goes back to Today, to the view it was opened from ("Needs you" or "All").
   // The back link returns to where the record was opened (Today, Savings or Audit), never a dead end.
@@ -847,18 +845,6 @@ function ReviewReady() {
           next={next}
           onDismiss={() => {
             setDismiss(true);
-          }}
-        />
-        <DismissDialog
-          finding={finding}
-          open={dismissOpen}
-          onOpenChange={setDismiss}
-          onConfirm={(reason, until) => {
-            decide(finding.id, { kind: "dismissed", at: cs.asOf, reason, until });
-            setDismiss(false);
-            toast(`Dismissed until ${until}. Reason saved: ${reason}.`, () => {
-              undo(finding.id);
-            });
           }}
         />
       </div>

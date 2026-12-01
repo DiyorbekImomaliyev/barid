@@ -11,9 +11,10 @@ import { Money, RateWords, Share, ValueFigure } from "@/components/value";
 import { DayBars, EvidenceButton, type DayBar } from "@/components/viz";
 import { moneyOf, type CampusState } from "@/data/campus";
 import { confidenceLabel, type Finding } from "@/data/model";
-import { usePrices } from "@/data/prefs";
+import { approvalChange, changeLines, effectLines, figureOf, placeParts, statusOf, storeTime, type Figure, type TodayItem } from "@/data/fields/today";
+import { roleOf, usePrices, useRole } from "@/data/prefs";
 import { cn } from "@/lib/cn";
-import { day, dayYear, isoDay } from "@/lib/format";
+import { day, dayYear, dollars, int, isoDay } from "@/lib/format";
 
 const COOLING_TIP = "Thermal kWh: cooling delivered, not electricity.";
 
@@ -410,3 +411,170 @@ export function ReviewButton({ id, size = "md" }: { id: string; size?: "sm" | "m
 }
 
 export { Button };
+
+// ---------------------------------------------------------------- the store's cards (Today and Review)
+
+/** Money for a store figure, in the viewer's currency: the store's price, or the viewer's own rate when set. */
+export function StoreMoney({ kwh, qar, className }: { kwh: number; qar: number | null; className?: string }) {
+  const { currency, tariff } = usePrices();
+  const amount = tariff !== null ? kwh * tariff : qar;
+  // Nothing to price says nothing: a zero estimate shows its kWh alone.
+  if (!amount) return null;
+  return <span className={cn("tabular whitespace-nowrap", className)}>{currency === "USD" ? `$${dollars(amount)}` : `QAR\u00a0${int(amount)}`}</span>;
+}
+
+/** What the store's figure rests on: its period, its range, its note, simulated or not. */
+function StoreFigureDetail({ figure }: { figure: Figure }) {
+  if (figure.kind === "none") return <p className="type-copy-13 text-text">{figure.note ?? "Barid has no way to estimate a saving for this finding."}</p>;
+  return (
+    <>
+      <p className="type-copy-13 text-text">
+        {int(figure.kwh)}&nbsp;kWh of electricity at the cooling plant, {figure.basis === "measured" ? "measured" : "an estimate"}
+        {figure.period ? `, ${figure.period}` : ""}.
+        {figure.low !== null && figure.high !== null ? ` Range ${int(figure.low)} to ${int(figure.high)}\u00a0kWh.` : ""}
+      </p>
+      {figure.note ? <p className="type-copy-13 text-text">{figure.note}</p> : null}
+      <p className="type-copy-12 text-text-2">
+        {figure.simulated ? "Simulated: the campus is Barid's twin, not a real building. " : ""}
+        <Link to="/settings#prices" className="text-text underline decoration-dotted underline-offset-2">
+          Money at your rate
+        </Link>
+      </p>
+    </>
+  );
+}
+
+/** One figure: electricity in kWh leads, its period and basis follow, money once and small. */
+export function StoreFigure({ figure, size = "md", chip }: { figure: Figure; size?: "md" | "lg"; chip?: ReactNode }) {
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+      {figure.kind === "none" ? (
+        <span className="type-label-14 text-text-2">No saving estimated</span>
+      ) : (
+        <>
+          <span className={cn(size === "lg" ? "type-heading-24" : "type-heading-20", "text-text tabular")} data-kwh={figure.kwh}>
+            {int(figure.kwh)}
+          </span>
+          <span className="type-copy-13 text-text-2">
+            kWh{figure.frame ? ` ${figure.frame}` : ""} · {figure.basis}
+            {figure.simulated ? ", simulated" : ""}
+          </span>
+          <StoreMoney kwh={figure.kwh} qar={figure.qar} className="type-copy-12 text-text-3" />
+        </>
+      )}
+      <InfoMark label="About this figure" keep className="self-center">
+        <StoreFigureDetail figure={figure} />
+      </InfoMark>
+      {chip}
+    </span>
+  );
+}
+
+/** Building · floors · unit, each a way into Explore; the ids are in the tooltips. */
+export function StorePlace({ item, className }: { item: TodayItem; className?: string }) {
+  const { card, place } = item;
+  const floor = place?.floors[0]?.id ?? "none";
+  const to = `/explore?${card.judgment ? `finding=${card.judgment}&` : ""}floor=${floor}${place?.building ? `&building=${place.building.id}` : ""}`;
+  return (
+    <nav aria-label={`Where: ${card.title}`} className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 type-copy-13 text-text-2", className)}>
+      {placeParts(item).map((p, i) => (
+        <Fragment key={p.ids}>
+          {i > 0 ? (
+            <span aria-hidden className="text-text-3">
+              ·
+            </span>
+          ) : null}
+          <Tooltip label={p.ids}>
+            <Link to={to} className="rounded-(--radius-sm) hover:text-accent hover:underline">
+              {p.label}
+            </Link>
+          </Tooltip>
+        </Fragment>
+      ))}
+    </nav>
+  );
+}
+
+/** The graph change approving makes, as the preview prints it. */
+export function GraphChangeBlock({ item }: { item: TodayItem }) {
+  const role = useRole();
+  const lines = approvalChange(item, roleOf(role).name.toLowerCase()).flatMap(changeLines);
+  return (
+    <pre className="mt-1.5 overflow-x-auto rounded-(--radius-md) bg-bg p-3 type-mono-12 text-text-2" aria-label="The graph change approving makes">
+      {lines.join("\n")}
+    </pre>
+  );
+}
+
+/**
+ * Today's card from the store: title, place, one figure, the store's two plain lines on what approving does, and the
+ * graph change behind a disclosure.
+ */
+export function StoreCard({
+  item,
+  selected,
+  onHover,
+  actions,
+  tour,
+}: {
+  item: TodayItem;
+  selected?: boolean;
+  onHover?: (hovering: boolean) => void;
+  actions?: ReactNode;
+  tour?: string | undefined;
+}) {
+  const { card } = item;
+  const since = storeTime(card.finding.first_seen);
+  const id = `card-${String(card.rank)}`;
+  return (
+    <article
+      data-tour={tour}
+      data-card={card.id}
+      aria-labelledby={id}
+      aria-current={selected ? "true" : undefined}
+      onMouseEnter={onHover ? () => onHover(true) : undefined}
+      onMouseLeave={onHover ? () => onHover(false) : undefined}
+      className={cn("relative flex flex-col gap-2.5 rounded-(--radius-md) border bg-surface px-4 pt-3.5 pb-3", selected ? "border-border-strong" : "border-border")}
+    >
+      {selected ? <span aria-hidden className="absolute inset-y-2 left-0 w-0.5 rounded-(--radius-full) bg-accent" /> : null}
+      <header className="flex items-start gap-2.5">
+        <StatusIcon status={statusOf(card)} className="mt-0.5" />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h3 id={id} className="type-heading-16 text-balance text-text">
+            {card.title}
+          </h3>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+            <StorePlace item={item} />
+            {since ? (
+              <span className="type-copy-13 whitespace-nowrap text-text-2 tabular">
+                <span aria-hidden className="text-text-3">
+                  ·{" "}
+                </span>
+                since {dayYear(since)}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </header>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6.5">
+        <StoreFigure figure={figureOf(card.value)} />
+        {actions ? (
+          <>
+            <span className="flex-1" />
+            {actions}
+          </>
+        ) : null}
+      </div>
+      <ul className="flex flex-col gap-0.5 pl-6.5" aria-label="What approving does">
+        {effectLines(card).map((line) => (
+          <li key={line} className="type-copy-13 text-pretty text-text-2">
+            {line}
+          </li>
+        ))}
+      </ul>
+      <Disclosure className="pl-6.5" summary="Show the graph change" buttonClassName="type-copy-12">
+        <GraphChangeBlock item={item} />
+      </Disclosure>
+    </article>
+  );
+}

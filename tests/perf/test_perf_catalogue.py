@@ -36,6 +36,7 @@ _STAY_WEEK = (
     "WITH toString(d) AS since, toString(d + duration({days: 6})) AS until "
 )
 """The first week every stay the hotel store holds is inside, whichever weeks those are."""
+_CARD = "MATCH (c:InboxItem) WITH c ORDER BY c.rank, c.id LIMIT 1 "
 PARAMS: dict[str, tuple[str, str]] = {
     "agent_calendar": (CAMPUS, f"RETURN {{{_WINDOW}}} AS p"),
     "agent_campus_overview": (CAMPUS, "RETURN {limit: 50} AS p"),
@@ -116,6 +117,9 @@ PARAMS: dict[str, tuple[str, str]] = {
     "web_explore_campus": (CAMPUS, "RETURN {} AS p"),
     "web_explore_faults": (CAMPUS, "RETURN {} AS p"),
     "web_explore_rules": (CAMPUS, "RETURN {} AS p"),
+    "web_today_context": (CAMPUS, "RETURN {limit: 500} AS p"),
+    "web_today_outcome": (CAMPUS, f"{_CARD} RETURN {{card: c.id}} AS p"),
+    "web_today_path": (CAMPUS, f"{_CARD} RETURN {{card: c.id}} AS p"),
 }
 """For each entry: the store it runs on and a statement returning its parameters as one map ``p``."""
 

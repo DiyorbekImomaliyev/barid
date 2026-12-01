@@ -19,6 +19,7 @@ import { Toaster } from "@/components/ui/toast";
 import { useCampus } from "@/data/campus";
 import { useDecisions } from "@/data/decisions";
 import { DEMO_STATEMENT } from "@/data/demo";
+import { useNeedsYouCount, useStoreHorizon } from "@/data/fields/today";
 import { HOTEL_KEY } from "@/data/hotel";
 import { roleOf, ROLES, setRole, setSite, useRole, useSite } from "@/data/prefs";
 import { toast } from "@/components/ui/toast-store";
@@ -57,7 +58,24 @@ function HotelFreshness() {
 /** One "now": the as-of time, "Replay" when a page shows a later, recorded moment, or the age of a late copy. */
 function Freshness() {
   const { pathname } = useLocation();
-  return pathname.startsWith("/tonight") ? <HotelFreshness /> : <CampusFreshness />;
+  if (pathname.startsWith("/tonight")) return <HotelFreshness />;
+  // Today and Review read the visitor's copy of the store, so their one "now" is the copy's last day of data.
+  if (pathname === "/" || pathname === "/today" || pathname.startsWith("/findings/")) return <StoreFreshness />;
+  return <CampusFreshness />;
+}
+
+function StoreFreshness() {
+  const horizon = useStoreHorizon();
+  return (
+    <span className="inline-flex h-(--control-sm) items-center gap-2 rounded-(--radius-md) px-2 type-copy-12 text-text-2">
+      <DemoNote />
+      {horizon ? (
+        <span data-clock className="whitespace-nowrap tabular">
+          Data to {dayYear(horizon)}
+        </span>
+      ) : null}
+    </span>
+  );
 }
 
 function CampusFreshness() {
@@ -152,10 +170,9 @@ function HomeItem({ home, active }: { home: NavItem; active: boolean }) {
   );
 }
 
+/** The cards on the visitor's copy that need them, once Today or Review has read the copy. */
 function CampusHome({ home, active }: { home: NavItem; active: boolean }) {
-  const decided = useDecisions();
-  const open = useCampus().needs.filter((f) => !decided.has(f.id)).length;
-  return <CountedItem home={home} active={active} count={open} />;
+  return <CountedItem home={home} active={active} count={useNeedsYouCount() ?? 0} />;
 }
 
 function HotelHome({ home, active }: { home: NavItem; active: boolean }) {

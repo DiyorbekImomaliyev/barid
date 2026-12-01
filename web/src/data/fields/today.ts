@@ -1,0 +1,689 @@
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "react-router";
+
+import { newCommand, openYourCopy, useYourCopy, type ApplyResult, type CopyState, type YourCopy } from "@/data/commands";
+import { parseCard, type CardValue, type InboxCard, type NoteCommand, type ReasonCode, type Scope } from "@/data/contract";
+import { SCREEN_READS } from "@/data/fields/registry";
+import type { Status, Twin } from "@/data/model";
+import { DataError, unreachableText } from "@/data/source";
+import { SITE } from "@/data/source-wasm";
+import { forcedStateOf, type ForcedState } from "@/data/states";
+import type { Row, RunResult } from "@/relate/types";
+
+/**
+ * Today and Review, read from the visitor's own copy of the graph and from the bundle, never from a fixture:
+ *
+ * - the cards: `agent_inbox`, with each card's place and work order beside it (`web_today_context`);
+ * - one card's evidence path (`web_today_path`) and what has been measured for it (`web_today_outcome`);
+ * - how often the saving's range held on real meters: the bundle's `proofs.json`, copied from the committed report.
+ *
+ * `registry.ts` names each read (`SCREEN_READS`). The rows are shaped here; the views only draw.
+ */
+
+const INBOX_LIMIT = 500;
+
+/** A date-time as the store writes it ("2025-12-21T07:00:00+03:00[Asia/Qatar]"), as a Date; null stays null. */
+export function storeTime(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const date = new Date(value.replace(/\[[^\]]*\]$/, ""));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// --- The cards and their context -----------------------------------------------------------------------------
+
+export interface Named {
+  id: string;
+  name: string | null;
+}
+
+export interface CardPlace {
+  building: Named | null;
+  floors: Named[];
+  unit: (Named & { kind: string }) | null;
+  /** The work order approval opens or joins; `status` is null while it does not exist yet. */
+  workOrder: { id: string; status: string | null };
+}
+
+export interface TodayItem {
+  card: InboxCard;
+  place: CardPlace | null;
+}
+
+function record(value: unknown, what: string): Record<string, unknown> {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error(`${what} is not a map`);
+  return value as Record<string, unknown>;
+}
+
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+
+function named(value: unknown, what: string): Named {
+  const v = record(value, what);
+  if (typeof v.id !== "string") throw new Error(`${what} has no id`);
+  return { id: v.id, name: text(v.name) };
+}
+
+/** `web_today_context`: each card's place and work order, by card id. */
+export function placesOf({ rows }: Pick<RunResult, "rows">): Map<string, CardPlace> {
+  return new Map(
+    rows.map((row): [string, CardPlace] => {
+      if (typeof row.card !== "string") throw new Error("a context row names no card");
+      if (!Array.isArray(row.floors)) throw new Error(`the floors of ${row.card} are not a list`);
+      const unit = row.unit === null ? null : record(row.unit, "a card's unit");
+      const order = record(row.work_order, "a card's work order");
+      return [
+        row.card,
+        {
+          building: row.building === null ? null : named(row.building, "a card's building"),
+          floors: row.floors.map((f) => named(f, "a floor")),
+          unit: unit ? { ...named(unit, "a card's unit"), kind: text(unit.kind) ?? "" } : null,
+          workOrder: { id: text(order.id) ?? "", status: text(order.status) },
+        },
+      ];
+    }),
+  );
+}
+
+/** `agent_inbox` joined to `web_today_context`: every card, checked against the inbox card contract, in rank order. */
+export function itemsOf(inbox: Pick<RunResult, "rows">, context: Pick<RunResult, "rows">): TodayItem[] {
+  const places = placesOf(context);
+  return inbox.rows.map((row) => {
+    const card = parseCard(row);
+    return { card, place: places.get(card.id) ?? null };
+  });
+}
+
+/** "Needs you": a card nobody has decided and no note has put aside. */
+export const needsYou = (card: InboxCard): boolean => card.state === "new";
+
+/** The two plain lines the store wrote on what approving does and does not do. */
+export function effectLines(card: InboxCard): string[] {
+  return card.effect_text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/** A finding with a saving to win is waste; one with no saving to estimate is a fault to fix. */
+export const statusOf = (card: InboxCard): Status => (card.value.basis === "none" ? "fault" : "waste");
+
+// --- The figure ----------------------------------------------------------------------------------------------------
+
+export type Figure =
+  | { kind: "none"; note: string | null }
+  | {
+      kind: "kwh";
+      what: CardValue["what"];
+      basis: "measured" | "estimate";
+      /** Electricity, kWh. */
+      kwh: number;
+      low: number | null;
+      high: number | null;
+      /** Money as the store priced it, in QAR; the views show it in the viewer's currency. */
+      qar: number | null;
+      /** The period in two or three words ("a year"), or null when the store's period says it better in full. */
+      frame: string | null;
+      period: string | null;
+      simulated: boolean;
+      note: string | null;
+    };
+
+/** The store's period in the reader's words, when it is one of the store's two kinds. */
+export function frameOf(period: string | null): string | null {
+  if (!period) return null;
+  if (/^per year\b/.test(period)) return "a year";
+  if (/^the fault window\b/.test(period)) return "while it ran";
+  return null;
+}
+
+/** A card's one headline figure: electricity in kWh, or why there is none. */
+export function figureOf(value: CardValue): Figure {
+  if (value.basis === "none" || value.kwh === null) return { kind: "none", note: value.note };
+  return {
+    kind: "kwh",
+    what: value.what,
+    basis: value.basis,
+    kwh: value.kwh,
+    low: value.low,
+    high: value.high,
+    qar: value.qar,
+    frame: frameOf(value.period),
+    period: value.period,
+    simulated: value.simulated,
+    note: value.note,
+  };
+}
+
+// --- Where, in words -------------------------------------------------------------------------------------------------
+
+/** The kind of a graph node in the building's words. */
+export const KIND_WORD: Readonly<Record<string, string>> = {
+  CoolingPlant: "Cooling plant",
+  ETS: "Cooling station",
+  AHU: "Air unit",
+  VAV: "Air box",
+  Zone: "Room group",
+  Rooms: "Rooms",
+  Rule: "What Barid checked",
+  Finding: "What it found",
+};
+
+/** "level 1" from "Lecture Hall, level 1": the building is said once, before the floor. */
+function floorWord(floor: Named, building: Named | null): string {
+  const name = floor.name ?? floor.id;
+  return building?.name && name.startsWith(`${building.name}, `) ? name.slice(building.name.length + 2) : name;
+}
+
+/** The place in at most three short parts: building, floors, and the unit when it is not a room group. */
+export function placeParts(item: TodayItem): { label: string; ids: string }[] {
+  const { place, card } = item;
+  if (!place) return card.where.building ? [{ label: card.where.building, ids: card.where.building }] : [];
+  const parts: { label: string; ids: string }[] = [];
+  if (place.building) parts.push({ label: place.building.name ?? place.building.id, ids: place.building.id });
+  if (place.floors.length) {
+    const words = place.floors.map((f) => floorWord(f, place.building));
+    const label = words.length === 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ").replace(/^level /, "levels ")} and ${(words.at(-1) ?? "").replace(/^level /, "")}`;
+    parts.push({ label, ids: place.floors.map((f) => f.id).join(", ") });
+  }
+  if (place.unit && place.unit.kind !== "Zone") {
+    parts.push({ label: place.unit.name ?? `${KIND_WORD[place.unit.kind] ?? place.unit.kind} ${place.unit.id}`, ids: place.unit.id });
+  } else if (card.where.zones.length) {
+    const n = card.where.zones.length;
+    parts.push({ label: `${String(n)} room ${n === 1 ? "group" : "groups"}`, ids: card.where.zones.join(", ") });
+  }
+  return parts;
+}
+
+// --- What a decision changes in the graph -------------------------------------------------------------------------
+
+export interface GraphChange {
+  /** The node, by id; a node the command makes reads "new". */
+  entity: string;
+  label: string;
+  added: boolean;
+  props: { name: string; before: string | null; after: string }[];
+  /** Relationships it gains, as `TYPE target`. */
+  links: string[];
+}
+
+/**
+ * The graph change an approval makes, as the approve statement writes it (`queries/commands/command_approve.cypher`):
+ * a Decision that DECIDES the card and AUTHORISES its work order, the work order opened (or moved from proposed to
+ * approved), the card's state, and one ledger event.
+ */
+export function approvalChange(item: TodayItem, role: string): GraphChange[] {
+  const { card, place } = item;
+  const order = place?.workOrder ?? { id: card.work_order, status: null };
+  const decision = "D-<this approval>";
+  const work: GraphChange =
+    order.status === null
+      ? {
+          entity: order.id,
+          label: "Intervention",
+          added: true,
+          props: [{ name: "status", before: null, after: "approved" }],
+          links: place?.unit ? [`APPLIED_TO ${place.unit.id}`] : [],
+        }
+      : {
+          entity: order.id,
+          label: "Intervention",
+          added: false,
+          props: order.status === "proposed" ? [{ name: "status", before: "proposed", after: "approved" }] : [],
+          links: [],
+        };
+  return [
+    {
+      entity: decision,
+      label: "Decision",
+      added: true,
+      props: [
+        { name: "kind", before: null, after: "approve" },
+        { name: "role", before: null, after: role },
+      ],
+      links: [`DECIDES ${card.id}`, `AUTHORISES ${order.id}`],
+    },
+    work,
+    { entity: card.id, label: "InboxItem", added: false, props: [{ name: "state", before: card.state, after: "approved" }], links: [] },
+    { entity: "LedgerEvent", label: "LedgerEvent", added: true, props: [{ name: "kind", before: null, after: "decided" }], links: [] },
+  ];
+}
+
+/** One change as the Python preview prints it: `+` for a new node, `~` for a changed one. */
+export function changeLines(change: GraphChange): string[] {
+  const head = `${change.added ? "+" : "~"} ${change.label} ${change.entity}`;
+  const props = change.props.map((p) => (p.before === null ? `    ${p.name}: ${p.after}` : `    ${p.name}: ${p.before} -> ${p.after}`));
+  return [head, ...props, ...change.links.map((l) => `    -[:${l.split(" ", 1)[0] ?? ""}]-> ${l.slice(l.indexOf(" ") + 1)}`)];
+}
+
+// --- Dismissing as expected use -----------------------------------------------------------------------------------
+
+/** The store's pick-list for a dismissal (`reason_code`), in the person's words. */
+export const REASONS: readonly { code: ReasonCode; label: string; sub: string }[] = [
+  { code: "expected_use", label: "Expected use", sub: "Staff or an event are using the rooms" },
+  { code: "already_fixed", label: "Already fixed", sub: "Someone changed it outside Barid" },
+  { code: "wrong", label: "Barid is wrong", sub: "The readings or the reasoning are wrong" },
+  { code: "not_now", label: "Not now", sub: "Real, but it waits" },
+];
+
+/** A reason code in the person's words. */
+export const reasonWord = (code: ReasonCode | null): string => REASONS.find((r) => r.code === code)?.label ?? "no reason";
+
+/** Days until an expected-use note asks "still true?" (`barid.agent.commands.REVIEW_DAYS`). */
+export const REVIEW_DAYS = 30;
+
+/** Note scopes, narrowest first. */
+const LEVELS: readonly Scope[] = ["unit", "zone", "building", "site"];
+
+export type ExpectFields = Pick<NoteCommand, "reason" | "scope" | "review_at" | "rule_ids">;
+
+/**
+ * The note a dismissal as expected use leads to, prefilled for the person to confirm, as Python's `expect_from`
+ * writes it: about the narrowest place the card names, silencing only the card's rule, reviewed 30 days later.
+ */
+export function expectFrom(card: InboxCard, dismissal: { at: string; reason?: string | undefined }): ExpectFields {
+  const scope = LEVELS.find((level) => card.where[level] !== null) ?? "site";
+  const review = new Date(`${dismissal.at.slice(0, 10)}T00:00:00Z`);
+  review.setUTCDate(review.getUTCDate() + REVIEW_DAYS);
+  return {
+    reason: dismissal.reason ?? `Expected use: ${card.title}.`,
+    scope,
+    review_at: review.toISOString().slice(0, 10),
+    ...(card.finding.rule ? { rule_ids: [card.finding.rule] } : {}),
+  };
+}
+
+// --- The evidence path ------------------------------------------------------------------------------------------------
+
+export interface PathStep {
+  step: number;
+  kind: string;
+  ids: string[];
+  name: string | null;
+  detail: Record<string, unknown>;
+}
+
+/** `web_today_path`: the steps from the cooling plant to the finding, in order. */
+export function pathOf({ rows }: Pick<RunResult, "rows">): PathStep[] {
+  return rows.map((row: Row) => {
+    if (typeof row.step !== "number" || typeof row.kind !== "string" || !Array.isArray(row.ids)) throw new Error("a path row is not a step");
+    return {
+      step: row.step,
+      kind: row.kind,
+      ids: row.ids.map(String),
+      name: text(row.name),
+      detail: row.detail === null ? {} : record(row.detail, "a step's detail"),
+    };
+  });
+}
+
+// --- What has been measured -----------------------------------------------------------------------------------------
+
+export interface Outcome {
+  id: string;
+  verdict: string | null;
+  verdictReason: string | null;
+  kwh: number;
+  low: number | null;
+  high: number | null;
+  /** The interval is the placebo-calibrated one (true) or Guideline 14's own (false). */
+  calibrated: boolean;
+  levelPct: number;
+  qar: number | null;
+  savedPct: number | null;
+  from: string | null;
+  to: string | null;
+  meter: string | null;
+  meetsG14: boolean | null;
+  /** In a simulation the true saving is known: whether the interval holds it; null on real data. */
+  trueInInterval: boolean | null;
+  simulated: boolean;
+}
+
+export interface Measured {
+  own: boolean;
+  workOrder: { id: string; title: string | null; status: string | null; appliedFrom: string | null };
+  outcome: Outcome | null;
+}
+
+const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const bool = (value: unknown): boolean | null => (typeof value === "boolean" ? value : null);
+
+function outcomeOf(value: unknown): Outcome | null {
+  if (value === null) return null;
+  const o = record(value, "an outcome");
+  const kwh = num(o.kwh);
+  if (typeof o.id !== "string" || kwh === null) throw new Error("an outcome has no id or saving");
+  return {
+    id: o.id,
+    verdict: text(o.verdict),
+    verdictReason: text(o.verdict_reason),
+    kwh,
+    low: num(o.low),
+    high: num(o.high),
+    calibrated: o.calibrated === true,
+    levelPct: num(o.level_pct) ?? 90,
+    qar: num(o.qar),
+    savedPct: num(o.saved_pct),
+    from: text(o.reporting_start),
+    to: text(o.reporting_end),
+    meter: text(o.meter),
+    meetsG14: bool(o.meets_g14),
+    trueInInterval: bool(o.true_in_interval),
+    simulated: o.simulated === true,
+  };
+}
+
+/** `web_today_outcome`: the card's own work order first, then earlier work orders on the same place. */
+export function measuredOf({ rows }: Pick<RunResult, "rows">): Measured[] {
+  return rows.map((row) => {
+    const w = record(row.work_order, "a work order");
+    return {
+      own: row.own === true,
+      workOrder: { id: text(w.id) ?? "", title: text(w.title), status: text(w.status), appliedFrom: text(w.applied_from) },
+      outcome: outcomeOf(row.outcome),
+    };
+  });
+}
+
+// --- proofs.json ------------------------------------------------------------------------------------------------------
+
+export interface Proofs {
+  title: string;
+  /** The committed report the figures are copied from, and the command that writes it. */
+  source: string;
+  reproduce: string;
+  data: string;
+  licence: string;
+  simulated: boolean;
+  levelPct: number;
+  targetPct: number;
+  /** Held-out meters whose interval held their true saving of zero, pooled over every site. */
+  covered: number;
+  units: number;
+  coveragePct: number;
+  /** The 95 % binomial range of that coverage. */
+  coverageRange: [number, number];
+  withinTarget: boolean;
+}
+
+export const PROOFS_FORMAT = "barid-proofs/1";
+
+/** The bundle's `proofs.json`, read exactly as the export wrote it. */
+export function proofsOf(json: unknown): Proofs {
+  const root = record(json, "proofs.json");
+  if (root.format !== PROOFS_FORMAT) throw new Error(`proofs.json is ${String(root.format)}, not ${PROOFS_FORMAT}`);
+  const s = record(root.savings_interval, "the savings interval proof");
+  const pooled = record(record(s.coverage, "its coverage").pooled, "its pooled coverage");
+  const range = pooled.binomial_95_pct;
+  const figures = [num(s.level_pct), num(record(s.target, "its target").coverage_pct), num(pooled.covered), num(pooled.units), num(pooled.coverage_pct)];
+  if (figures.some((f) => f === null) || !Array.isArray(range) || range.length !== 2) throw new Error("proofs.json lacks a coverage figure");
+  const [levelPct, targetPct, covered, units, coveragePct] = figures as number[];
+  return {
+    title: text(s.title) ?? "",
+    source: text(s.source) ?? "",
+    reproduce: text(s.reproduce) ?? "",
+    data: text(s.data) ?? "",
+    licence: text(s.licence) ?? "",
+    simulated: s.simulated === true,
+    levelPct: levelPct ?? 0,
+    targetPct: targetPct ?? 0,
+    covered: covered ?? 0,
+    units: units ?? 0,
+    coveragePct: coveragePct ?? 0,
+    coverageRange: [Number(range[0]), Number(range[1])],
+    withinTarget: pooled.within_target === true,
+  };
+}
+
+// --- The twin's colours ---------------------------------------------------------------------------------------------
+
+const RANK: Readonly<Record<Status, number>> = { fault: 5, waste: 4, verify: 3, ok: 2, dismissed: 1 };
+
+function raise(map: Map<string, Status>, key: string | null | undefined, status: Status) {
+  if (!key) return;
+  const now = map.get(key);
+  if (!now || RANK[status] > RANK[now]) map.set(key, status);
+}
+
+/** The twin coloured by the cards that need someone: each card's zones, floors and building take its status. */
+export function twinOf(items: readonly TodayItem[], asOf: Date): Twin {
+  const twin: Twin = { asOf, openFaults: [], zoneStatus: new Map(), floorStatus: new Map(), buildingStatus: new Map(), floorFaults: new Map() };
+  for (const { card, place } of items) {
+    if (!needsYou(card)) continue;
+    const status = statusOf(card);
+    for (const zone of card.where.zones) raise(twin.zoneStatus, zone, status);
+    for (const floor of place?.floors ?? []) raise(twin.floorStatus, floor.id, status);
+    raise(twin.buildingStatus, place?.building?.id ?? card.where.building, status);
+  }
+  return twin;
+}
+
+// --- Deciding, on the copy -------------------------------------------------------------------------------------------
+
+/**
+ * The decisions Today and Review make, each one command applied to the visitor's copy with the statement Python uses.
+ * An approval can be undone (a withdrawal supersedes it); a dismissal is final; an expected-use note can be retracted.
+ */
+export const decide = {
+  approve: async (card: string): Promise<ApplyResult> => (await openYourCopy()).apply(newCommand("approve", card, {})),
+  withdraw: async (card: string): Promise<ApplyResult> => (await openYourCopy()).undo(card, "Approval undone in Barid."),
+  dismiss: async (card: string, code: ReasonCode, note: string): Promise<ApplyResult> =>
+    (await openYourCopy()).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) })),
+  expect: async (card: string, fields: ExpectFields): Promise<ApplyResult> => (await openYourCopy()).apply(newCommand("expect", card, fields)),
+  retract: async (note: string): Promise<ApplyResult> => (await openYourCopy()).apply(newCommand("retract", note, { reason: "Note undone in Barid." })),
+};
+
+/** The note an applied note command made (`F-<command id>`), from its row. */
+export const noteOf = (result: ApplyResult): string | null =>
+  result.status === "refused" ? null : typeof result.row.feedback === "string" ? result.row.feedback : null;
+
+// --- Reading it, on the copy and from the bundle --------------------------------------------------------------------
+
+export type Read<T> = { phase: "loading" } | { phase: "ready"; value: T } | { phase: "error"; error: Error };
+
+export interface Inbox {
+  items: TodayItem[];
+  /** The two runs behind the cards: rows, digest and the engine's time. */
+  runs: { inbox: RunResult; places: RunResult };
+  /** Milliseconds from the page's start to these cards. */
+  at: number;
+}
+
+/** The last inbox read on the copy, shared by Today, Review and the rail's count. */
+let inbox: Read<Inbox> = { phase: "loading" };
+const listeners = new Set<() => void>();
+
+function publish(next: Read<Inbox>) {
+  inbox = next;
+  for (const listener of listeners) listener();
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
+async function readInbox(copy: YourCopy): Promise<Inbox> {
+  const [cards, places] = await Promise.all([
+    copy.run(SCREEN_READS.inbox.query, { building: null, limit: INBOX_LIMIT }),
+    copy.run(SCREEN_READS.places.query, { limit: INBOX_LIMIT }),
+  ]);
+  return { items: itemsOf(cards, places), runs: { inbox: cards, places }, at: performance.now() };
+}
+
+const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
+
+/** The state forced with `?state=` (`data/states.ts`), so every state of these reads can be seen and tested. */
+function useForcedState(): ForcedState | null {
+  return forcedStateOf(useSearchParams()[0]);
+}
+
+const never: Read<never> = { phase: "loading" };
+
+/** A read as the forced state shows it: never settling, failing to reach the data, or settled with nothing in it. */
+function forced<T>(state: ForcedState | null, read: Read<T>, empty: (value: T) => T): Read<T> {
+  if (state === "loading") return never;
+  if (state === "error") return { phase: "error", error: new DataError("unreachable", unreachableText()) };
+  if (state === "empty" && read.phase === "ready") return { phase: "ready", value: empty(read.value) };
+  return read;
+}
+
+/**
+ * The cards on the visitor's copy, read again after every decision and reset. Opens the copy on first use; the last
+ * read stays on screen while the next one runs.
+ */
+export function useInbox(): { copy: CopyState; inbox: Read<Inbox>; retry: () => void } {
+  const copy = useYourCopy();
+  const current = forced(useForcedState(), useSyncExternalStore(subscribe, () => inbox), (value) => ({ ...value, items: [] }));
+  const { phase, decisions, error } = copy;
+  useEffect(() => {
+    if (phase === "failed" && error) publish({ phase: "error", error });
+    if (phase !== "open") return;
+    let live = true;
+    openYourCopy()
+      .then(readInbox)
+      .then(
+        (value) => {
+          if (live) publish({ phase: "ready", value });
+        },
+        (failure: unknown) => {
+          if (live) publish({ phase: "error", error: asError(failure) });
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [phase, decisions, error]);
+  const retry = useCallback(() => {
+    publish({ phase: "loading" });
+    openYourCopy().catch(() => undefined);
+  }, []);
+  return { copy, inbox: current, retry };
+}
+
+/** The last day the copy's data covers (`agent_store_horizon`), for the top bar of Today and Review. */
+export function useStoreHorizon(): Date | null {
+  const { phase } = useYourCopy();
+  const [day, setDay] = useState<Date | null>(null);
+  useEffect(() => {
+    if (phase !== "open") return;
+    let live = true;
+    openYourCopy()
+      .then((copy) => copy.run(SCREEN_READS.horizon.query, {}))
+      .then(
+        ({ rows }) => {
+          const last = text(rows[0]?.last_day);
+          if (live && last) setDay(new Date(`${last}T12:00:00+03:00`));
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, [phase]);
+  return day;
+}
+
+/** How many cards need the visitor, once Today or Review has read them; null before. Opens nothing. */
+export function useNeedsYouCount(): number | null {
+  const current = useSyncExternalStore(subscribe, () => inbox);
+  return current.phase === "ready" ? current.value.items.filter((i) => needsYou(i.card)).length : null;
+}
+
+export interface CardDetail {
+  path: PathStep[];
+  measured: Measured[];
+  runs: { path: RunResult; measured: RunResult };
+}
+
+/** One card's evidence path and what has been measured for it, read on the copy and again after each decision. */
+export function useCardDetail(card: string | null): Read<CardDetail> {
+  const forcedState = useForcedState();
+  const { phase, decisions } = useYourCopy();
+  const [state, setState] = useState<{ card: string | null; read: Read<CardDetail> }>({ card, read: { phase: "loading" } });
+  useEffect(() => {
+    if (phase !== "open" || !card) return;
+    let live = true;
+    openYourCopy()
+      .then((copy) => Promise.all([copy.run(SCREEN_READS.path.query, { card }), copy.run(SCREEN_READS.measured.query, { card })]))
+      .then(
+        ([path, measured]) => {
+          if (live) setState({ card, read: { phase: "ready", value: { path: pathOf(path), measured: measuredOf(measured), runs: { path, measured } } } });
+        },
+        (failure: unknown) => {
+          if (live) setState({ card, read: { phase: "error", error: asError(failure) } });
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [phase, decisions, card]);
+  return forced(forcedState, state.card === card ? state.read : never, (value) => value);
+}
+
+/** A bundle file of the campus, fetched once per page. */
+const bundleFiles = new Map<string, Promise<unknown>>();
+
+export function bundleFile(name: string): Promise<unknown> {
+  let pending = bundleFiles.get(name);
+  if (!pending) {
+    pending = fetch(new URL(`data/${SITE}/${name}`, document.baseURI)).then(async (response) => {
+      if (!response.ok) throw new Error(`Barid could not load ${name} (HTTP ${String(response.status)}).`);
+      return (await response.json()) as unknown;
+    });
+    pending.catch(() => bundleFiles.delete(name));
+    bundleFiles.set(name, pending);
+  }
+  return pending;
+}
+
+function useBundle<T>(name: string, shape: (json: unknown) => T): Read<T> {
+  const [read, setRead] = useState<Read<T>>({ phase: "loading" });
+  useEffect(() => {
+    let live = true;
+    bundleFile(name).then(
+      (json) => {
+        if (!live) return;
+        try {
+          setRead({ phase: "ready", value: shape(json) });
+        } catch (failure) {
+          setRead({ phase: "error", error: asError(failure) });
+        }
+      },
+      (failure: unknown) => {
+        if (live) setRead({ phase: "error", error: asError(failure) });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [name, shape]);
+  return read;
+}
+
+/** The interval's coverage on real meters, from the bundle's `proofs.json`. */
+export function useProofs(): Read<Proofs> {
+  return useBundle(SCREEN_READS.proofs.file, proofsOf);
+}
+
+export interface Statement {
+  title: string;
+  statement: string;
+}
+
+function statementsOf(json: unknown): Map<string, Statement> {
+  const queries = record(json, "catalog.json").queries;
+  if (!Array.isArray(queries)) throw new Error("catalog.json has no queries");
+  return new Map(
+    queries.map((q) => {
+      const v = record(q, "a catalogue entry");
+      return [String(v.id), { title: text(v.title) ?? String(v.id), statement: text(v.statement) ?? "" }];
+    }),
+  );
+}
+
+/** The bundle's catalogue statements, by id: the Cypher a query chip and "Show why" print. */
+export function useStatements(): Read<Map<string, Statement>> {
+  return useBundle("catalog.json", statementsOf);
+}

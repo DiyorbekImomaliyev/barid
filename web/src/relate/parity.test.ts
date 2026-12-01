@@ -80,6 +80,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
   const building = first("Building");
   const fault = first("Fault");
   const taught = graph.rels.filter((r) => r.type === "SCHEDULED_IN").map((r) => r.t).sort()[0] ?? first("Room");
+  const card = first("InboxItem");
   const window = { since, until };
   const cases: Record<QueryId, Params> = {
     agent_calendar: window,
@@ -120,6 +121,9 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     web_explore_campus: {},
     web_explore_faults: {},
     web_explore_rules: {},
+    web_today_context: { limit: 500 },
+    web_today_outcome: { card },
+    web_today_path: { card },
   };
   const swapped = Object.values(READ).map((spec): [QueryId, Params] => [spec.query, spec.params]);
   return [...swapped, ...Object.entries(cases).filter(([id]) => isQueryId(id)).map(([id, p]): [QueryId, Params] => [id as QueryId, p])];

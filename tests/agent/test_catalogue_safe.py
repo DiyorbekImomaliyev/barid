@@ -53,6 +53,7 @@ LOOKUP = {
     "fault": "MATCH (f:Fault) RETURN f.id AS v ORDER BY f.active_minutes DESC, v LIMIT 1",
     "day": "MATCH (d:DayProfile) RETURN d.id AS v ORDER BY v LIMIT 1",
     "judgment": "MATCH (j:Judgment) RETURN j.id AS v ORDER BY v LIMIT 1",
+    "card": "MATCH (c:InboxItem) RETURN c.id AS v ORDER BY v LIMIT 1",
     "client": "MATCH (c:Client) RETURN c.id AS v ORDER BY v LIMIT 1",
     "signature": "MATCH (c:Client) RETURN c.signature AS v ORDER BY c.id LIMIT 1",
     "model": "MATCH (m:ModelVersion {kind: 'personalised'}) RETURN m.id AS v ORDER BY v LIMIT 1",
