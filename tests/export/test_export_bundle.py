@@ -59,6 +59,7 @@ def test_bundle_files_and_manifest(sample: Sample, out: Path) -> None:
         "catalog.json",
         "manifest.json",
         "nodes.jsonl",
+        "proofs.json",
         "rels.jsonl",
         "series.json",
     ]
@@ -84,7 +85,7 @@ def test_export_is_deterministic(sample: Sample, tmp_path: Path) -> None:
     first, second = tmp_path / "a" / "sample", tmp_path / "b" / "sample"
     _export(sample, first)
     _export(sample, second)
-    for name in ("manifest.json", "nodes.jsonl", "rels.jsonl", "series.json", "catalog.json"):
+    for name in ("manifest.json", "nodes.jsonl", "rels.jsonl", "series.json", "catalog.json", "proofs.json"):
         assert (first / name).read_bytes() == (second / name).read_bytes(), name
 
 

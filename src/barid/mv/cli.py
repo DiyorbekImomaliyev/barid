@@ -14,7 +14,7 @@ import yaml
 from rich.console import Console
 
 from barid.data.bdg2 import Bdg2, require_zenodo
-from barid.mv import bdg2_quality
+from barid.mv import bdg2_quality, calibrate
 from barid.mv.campus import (
     CANDIDATES,
     SENSITIVITY,
@@ -80,6 +80,15 @@ def _store_meter_kind(store: Path | None, meter: str) -> str:
     finally:
         db.close()
     return str(rows[0]["kind"]) if rows and rows[0]["kind"] else ""
+
+
+@app.command("calibrate")
+def calibrate_command(
+    out: Annotated[Path, typer.Option(help="Report folder.")] = calibrate.REPORT_DIR,
+) -> None:
+    """Calibrate the savings interval on real BDG2 chilled-water meters and report its coverage."""
+    calibrate.run(out)
+    console.print(f"wrote the calibration report to {out}")
 
 
 @app.command("verify")

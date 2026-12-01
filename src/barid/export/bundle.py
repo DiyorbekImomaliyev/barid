@@ -28,6 +28,8 @@ import relate
 from barid import __version__
 from barid.catalog import Catalog
 from barid.export.graph import Budget, select_graph
+from barid.export.proofs import FILENAME as PROOFS
+from barid.export.proofs import proofs_json
 from barid.export.provenance import LicenceFrom, attribution_lines, read_bundle, source_entries
 from barid.export.series import (
     ANNUAL_DAYS,
@@ -197,6 +199,7 @@ def export_connection(
         "relationships": ("rels.jsonl", rels),
         "catalog": ("catalog.json", (_dump({"queries": catalog}) + "\n").encode()),
         "series": ("series.json", (_dump(series) + "\n").encode()),
+        "proofs": (PROOFS, proofs_json()),
     }
     for name, data in files.values():
         (out / name).write_bytes(data)

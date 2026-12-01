@@ -266,7 +266,8 @@
     "nodes": "nodes.jsonl",
     "relationships": "rels.jsonl",
     "catalog": "catalog.json",
-    "series": "series.json"
+    "series": "series.json",
+    "proofs": "proofs.json"
   },
   "digest": "sha256:898eb6386486ac83af8b62d705662f4dc66a3584219f4774e85eb8e6f53987ed"
 }

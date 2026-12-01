@@ -113,7 +113,7 @@ REPORT_DIR = repo_root() / "reports" / "mv" / "calibration"
 REPORT_JSON = "bdg2_calibration.json"
 REPORT_MD = "bdg2_calibration.md"
 REPORT_CSV = "bdg2_calibration_meters.csv"
-COMMAND = "python -m barid.mv.calibrate"
+COMMAND = "uv run barid mv calibrate"
 
 
 # --- Split conformal on placebo errors -------------------------------------------------------

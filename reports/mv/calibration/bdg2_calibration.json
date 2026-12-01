@@ -1,6 +1,6 @@
 {
  "title": "Savings interval calibrated on real chilled-water meters (BDG2)",
- "reproduce": "python -m barid.mv.calibrate",
+ "reproduce": "uv run barid mv calibrate",
  "data": {
   "source": "Building Data Genome 2 v1.0, Zenodo record 3887306 (doi:10.5281/zenodo.3887306); Miller C. et al. (2020), Scientific Data 7, 368, doi:10.1038/s41597-020-00712-x. Real metered buildings.",
   "licence": "CC BY 4.0",
