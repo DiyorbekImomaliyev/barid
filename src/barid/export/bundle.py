@@ -6,6 +6,7 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
     nodes.jsonl     {"id", "labels", "props"} per line
     rels.jsonl      {"s", "t", "type", "props"} per line
     catalog.json    queries/catalog entries that EXPLAIN classifies as pure reads
+    commands.json   the queries/commands statements a person's command runs, and the ledger append
     series.json     daily meter totals, annual building energy and the M&V series
 
 The parent folder also gets ``index.json``, which lists every bundle beside it so the
@@ -26,7 +27,7 @@ from typing import Any
 import relate
 
 from barid import __version__
-from barid.catalog import Catalog
+from barid.catalog import Catalog, Query
 from barid.export.graph import Budget, select_graph
 from barid.export.proofs import FILENAME as PROOFS
 from barid.export.proofs import proofs_json
@@ -42,10 +43,13 @@ from barid.export.wire import ExportError, JsonValue
 from barid.schema import SCHEMA_VERSION, Label, split_statements
 from barid.store import open_store
 
-__all__ = ["FORMAT", "ExportOptions", "export_connection", "export_store"]
+__all__ = ["FORMAT", "LEDGER_APPEND", "ExportOptions", "export_connection", "export_store"]
 
 FORMAT = "barid-browser-bundle/1"
 """Bumped when the bundle layout changes in a way the explorer must know about."""
+
+LEDGER_APPEND = "ledger_append"
+"""The statement that appends a command's ledger event; exported beside the command statements."""
 
 # Graph type first (it owns the keys), then indexes: the order apply_schema uses.
 _SCHEMA_FILES = ("graph_type.cypher", "schema.cypher")
@@ -84,6 +88,19 @@ def _schema_statements() -> list[str]:
     return [s for name in _SCHEMA_FILES for s in split_statements(package.joinpath(name).read_text("utf-8"))]
 
 
+def _entry(query: Query) -> dict[str, JsonValue]:
+    """A query as the browser reads it: its text, its parameters and what it says about itself."""
+    return {
+        "id": query.id,
+        "title": query.title,
+        "description": query.description,
+        "params": dict(query.params),
+        "statement": query.statement,
+        "fingerprint": query.fingerprint,
+        "meta": json.loads(json.dumps(query.meta, default=str)),
+    }
+
+
 def _catalog(db: relate.Connection, root: Path | None) -> tuple[list[dict[str, JsonValue]], dict[str, str]]:
     """Catalogue entries safe for the browser, plus the ids left out and why."""
     if root is None or not root.exists():
@@ -99,18 +116,23 @@ def _catalog(db: relate.Connection, root: Path | None) -> tuple[list[dict[str, J
         if kind != "r":
             skipped[query.id] = f"not a pure read (EXPLAIN query type {kind!r})"
             continue
-        entries.append(
-            {
-                "id": query.id,
-                "title": query.title,
-                "description": query.description,
-                "params": dict(query.params),
-                "statement": query.statement,
-                "fingerprint": query.fingerprint,
-                "meta": json.loads(json.dumps(query.meta, default=str)),
-            }
-        )
+        entries.append(_entry(query))
     return entries, skipped
+
+
+def _commands(root: Path | None) -> list[dict[str, JsonValue]]:
+    """The write statements a person's command may run in the browser's own copy of the graph.
+
+    Only the statements that apply a command (their ``commands`` names its kinds) and the ledger
+    append go out; the agent's and M&V's writes (``card_upsert``, ``card_verify``) stay behind.
+    """
+    if root is None or not root.exists():
+        return []
+    return [
+        _entry(query)
+        for query in sorted(Catalog.load(root).of_kind("commands"), key=lambda q: q.id)
+        if query.meta.get("commands") or query.id == LEDGER_APPEND
+    ]
 
 
 def _store_facts(db: relate.Connection) -> dict[str, Any]:
@@ -198,6 +220,7 @@ def export_connection(
         "nodes": ("nodes.jsonl", nodes),
         "relationships": ("rels.jsonl", rels),
         "catalog": ("catalog.json", (_dump({"queries": catalog}) + "\n").encode()),
+        "commands": ("commands.json", (_dump({"commands": _commands(options.queries)}) + "\n").encode()),
         "series": ("series.json", (_dump(series) + "\n").encode()),
         "proofs": (PROOFS, proofs_json()),
     }

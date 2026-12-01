@@ -222,6 +222,7 @@
     "nodes": "nodes.jsonl",
     "relationships": "rels.jsonl",
     "catalog": "catalog.json",
+    "commands": "commands.json",
     "series": "series.json",
     "proofs": "proofs.json"
   },

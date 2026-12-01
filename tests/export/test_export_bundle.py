@@ -9,11 +9,14 @@ from typing import Any
 import pytest
 import relate
 
+from barid.catalog import Catalog
 from barid.export import Budget, ExportError, ExportOptions, export_connection, export_store
+from barid.export.bundle import LEDGER_APPEND
 from barid.export.sample import SAMPLE_ID, Sample
 from barid.schema import Label
 from barid.store import merge_nodes, open_store
 
+QUERIES = Path(__file__).resolve().parents[2] / "queries"
 READ_QUERY = """// ---
 // id: zones_per_ahu
 // title: Zones per air handler
@@ -57,6 +60,7 @@ def test_bundle_files_and_manifest(sample: Sample, out: Path) -> None:
     manifest = _export(sample, out)
     assert sorted(p.name for p in out.iterdir()) == [
         "catalog.json",
+        "commands.json",
         "manifest.json",
         "nodes.jsonl",
         "proofs.json",
@@ -85,8 +89,45 @@ def test_export_is_deterministic(sample: Sample, tmp_path: Path) -> None:
     first, second = tmp_path / "a" / "sample", tmp_path / "b" / "sample"
     _export(sample, first)
     _export(sample, second)
-    for name in ("manifest.json", "nodes.jsonl", "rels.jsonl", "series.json", "catalog.json", "proofs.json"):
+    for name in (
+        "manifest.json",
+        "nodes.jsonl",
+        "rels.jsonl",
+        "series.json",
+        "catalog.json",
+        "commands.json",
+        "proofs.json",
+    ):
         assert (first / name).read_bytes() == (second / name).read_bytes(), name
+
+
+def test_commands_carry_each_command_statement_and_the_ledger_append(sample: Sample, tmp_path: Path) -> None:
+    """The browser's copy applies a command with the statement Python uses, read from the bundle."""
+    out = tmp_path / "data" / "sample"
+    manifest = _export(sample, out, ExportOptions(queries=QUERIES))
+    assert manifest["files"]["commands"] == "commands.json"
+    exported = json.loads((out / "commands.json").read_text("utf-8"))["commands"]
+    source = {q.id: q for q in Catalog.load(QUERIES).of_kind("commands")}
+    assert [c["id"] for c in exported] == sorted(c["id"] for c in exported)
+    assert {"card_upsert", "card_verify"}.isdisjoint(c["id"] for c in exported), (
+        "the agent's writes stay behind"
+    )
+    assert LEDGER_APPEND in {c["id"] for c in exported}
+    for entry in exported:
+        query = source[entry["id"]]
+        assert (entry["statement"], entry["params"], entry["fingerprint"]) == (
+            query.statement,
+            dict(query.params),
+            query.fingerprint,
+        )
+    kinds = sorted(k for c in exported for k in c["meta"].get("commands", []))
+    schema = json.loads((QUERIES / "contract" / "command.schema.json").read_text("utf-8"))
+    assert kinds == sorted(k for branch in schema["oneOf"] for k in branch["properties"]["kind"]["enum"])
+
+
+def test_a_bundle_without_a_query_root_has_no_commands(sample: Sample, out: Path) -> None:
+    _export(sample, out)
+    assert json.loads((out / "commands.json").read_text("utf-8")) == {"commands": []}
 
 
 def test_day_profiles_fill_the_budget_and_core_is_kept(sample: Sample, out: Path) -> None:
