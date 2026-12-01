@@ -84,7 +84,7 @@ export async function verifyChain(chain: readonly ChainEvent[], published: strin
 export function verdictText(v: Verdict): string {
   if (!v.ok) return `The chain breaks at ${String(v.firstBad)}: ${String(v.problem)}.`;
   const head = v.head ? `Head ${v.head.id}, ${v.head.hash.slice(0, 19)}…` : "The chain is empty.";
-  if (v.published === null) return `${String(v.events)} events hold together. ${head} The store published no head to compare with.`;
+  if (v.published === null) return `${String(v.events)} events hold together. ${head} No published head to compare with.`;
   const later = v.after === 0 ? "ends at the published head" : `ends ${String(v.after)} ${v.after === 1 ? "event" : "events"} after the published head, made in this browser`;
   return `${String(v.events)} events hold together. ${head} The built chain ${later}.`;
 }

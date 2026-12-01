@@ -97,7 +97,7 @@ function Log({ audit }: { audit: AuditData }) {
           The record
         </h2>
         <p className="max-w-(--measure) type-copy-13 text-text-2">
-          Every decision is chained to the one before it. {pluralise(built, "event")} were written when the store was built.
+          Every decision is chained to the one before it. {pluralise(built, "event")} came with Barid&rsquo;s data.
         </p>
         <LedgerCheck audit={audit} />
       </section>
