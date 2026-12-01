@@ -1,0 +1,426 @@
+"""The hotel-import Relate extension: the allow-list, validation, stay planning, and imports into a store.
+
+The sample feeds carry the personal columns a real PMS export has (a guest's name, a confirmation
+number, contact details, a passport number, payment data, notes), filled with invented values. The
+tests prove none of them reaches the graph, that the store check ``no_personal_data`` passes after an
+import and fails when such a field is written by hand, and that the import is idempotent.
+"""
+
+from __future__ import annotations
+
+import csv
+import datetime as dt
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+import relate
+
+from barid.catalog import Catalog
+
+REPO = Path(__file__).resolve().parents[2]
+PACKAGE = REPO / "extensions" / "hotel-import"
+ROOMS = PACKAGE / "samples" / "rooms.csv"
+EVENTS = PACKAGE / "samples" / "events.csv"
+HOTEL = REPO / "stores" / "qa-doh-hotel.rl"
+CAMPUS = REPO / "stores" / "qa-doh-campus.rl"
+
+FAKE_VALUES = (
+    *("Test Guest", "example.invalid", "CNF-", "X000", "+000 0000", "1900-01-01", "Example Co", "RACK"),
+    *("test note", "Test Event", "Test Contact", "DEP-"),
+)
+"""Every invented personal value in the samples (or a stem of it): none may reach the graph."""
+
+PERSONAL_COLUMNS = {
+    "guest_name", "confirmation_no", "email", "phone", "nationality", "passport_no", "date_of_birth",
+    "company", "vip_code", "rate_code", "payment_method", "card_last4", "notes",
+}  # fmt: skip
+
+
+def _extension() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("hotel_import", PACKAGE / "hotel_import.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses resolve their annotations through it
+    spec.loader.exec_module(module)
+    return module
+
+
+ext = _extension()
+D = dt.date.fromisoformat
+
+
+def _rooms(known: dict[str, tuple[dt.date, dt.date]] | None = None) -> Any:
+    guest = {str(n): f"HTL-R{n}" for n in range(1201, 1207)}
+    guest |= {v: v for v in list(guest.values())}
+    function = frozenset({"HTL-BALLROOM", "HTL-MEET-1", "HTL-MEET-2", "HTL-MEET-3"})
+    return ext.Rooms("QA-DOH-HTL", guest, function, known or {})
+
+
+def _screened(path: Path, allowed: frozenset[str]) -> list[dict[str, str]]:
+    return ext.screen(ext.read_feed(path), allowed)[0]
+
+
+# --------------------------------------------------------------------------- the allow-list
+
+
+def test_the_allow_lists_name_no_personal_field() -> None:
+    check = (REPO / "queries" / "checks" / "no_personal_data.cypher").read_text(encoding="utf-8")
+    for name in ext.ROOM_FIELDS | ext.EVENT_FIELDS:
+        assert not name.startswith(("guest", "booking", "name", "confirmation", "note")), name
+        assert not any(word in name for word in ("email", "phone", "passport", "nationality")), name
+    assert "'email', 'phone', 'passport', 'nationality'" in check  # the words above are the check's
+
+
+def test_screening_drops_every_field_off_the_list_and_keeps_no_value_of_one() -> None:
+    rows, dropped = ext.screen(ext.read_feed(ROOMS), ext.ROOM_FIELDS)
+    assert set(dropped) == PERSONAL_COLUMNS and set(dropped.values()) == {len(rows)}
+    assert all(set(row) <= ext.ROOM_FIELDS for row in rows)
+    kept = json.dumps(rows)
+    assert not [value for value in FAKE_VALUES if value in kept]
+    events, dropped = ext.screen(ext.read_feed(EVENTS), ext.EVENT_FIELDS)
+    assert set(dropped) == {"event_name", "contact_name", "contact_email", "contact_phone"} | {
+        "organiser",
+        "deposit_ref",
+        "notes",
+    }
+    assert not [value for value in FAKE_VALUES if value in json.dumps(events)]
+
+
+def test_field_names_are_read_as_the_allow_list_spells_them() -> None:
+    assert ext.field_name(" Room ID ") == "room_id"
+    assert ext.field_name("Departure-Date") == "departure_date"
+    assert ext.field_name(None) == ext.field_name("") == "(unnamed)"
+
+
+# --------------------------------------------------------------------------- validation and planning
+
+
+def test_each_rejected_row_has_a_reason_and_no_value() -> None:
+    accepted, rejected = ext.nights(_screened(ROOMS, ext.ROOM_FIELDS), _rooms())
+    assert len(accepted) == 24
+    assert rejected == {
+        ext.NO_ROOM: [25],
+        ext.SECOND_ROW: [26],
+        ext.BAD_STATUS: [27],
+        ext.RENTED_OOO: [28],
+        ext.BAD_NIGHT: [29],
+    }
+    rows = [{"room_id": "1201", "business_date": "2026-12-01", "status": "rented"} | extra for extra in (
+        {"arrival_date": "2026-12-02", "departure_date": "2026-12-04"},
+        {"arrival_date": "2026-12-01", "departure_date": "2026-12-02", "adults": "two"},
+        {"arrival_date": "2026-12-01"},
+        {"arrival_date": "2026-12-01", "departure_date": "2026-12-02", "ooo": "maybe"},
+    )]  # fmt: skip
+    assert ext.nights(rows, _rooms())[1] == {
+        ext.OUTSIDE_STAY: [1],
+        ext.BAD_COUNT: [2],
+        ext.BAD_STAY: [3],
+        ext.BAD_OOO: [4],
+    }
+
+
+def _stay(room: int, status: str, arrive: str, depart: str, guests: int | None) -> Any:
+    return ext.Stay(f"RS-HTL-R{room}-{arrive}", f"HTL-R{room}", status, D(arrive), D(depart), guests)
+
+
+SAMPLE_STAYS = [
+    _stay(1201, "rented", "2026-11-29", "2026-12-06", 2),  # in before the feed and after it
+    _stay(1202, "rented", "2026-12-02", "2026-12-04", 1),
+    _stay(1203, "out_of_order", "2026-12-01", "2026-12-03", None),
+    _stay(1203, "rented", "2026-12-04", "2026-12-07", 3),
+    _stay(1204, "rented", "2026-11-30", "2026-12-03", 1),  # left two nights before its departure_date
+    _stay(1206, "rented", "2026-12-01", "2026-12-05", 4),  # extended: the latest row's departure wins
+]
+
+
+def test_the_nights_become_stays_out_of_order_blocks_and_known_spans() -> None:
+    accepted, _ = ext.nights(_screened(ROOMS, ext.ROOM_FIELDS), _rooms())
+    stays, span = ext.plan_stays(accepted)
+    assert stays == SAMPLE_STAYS
+    assert span == {f"HTL-R{n}": (D("2026-12-01"), D("2026-12-04")) for n in range(1201, 1207)}
+
+
+def test_a_stay_never_spans_a_night_it_was_not_stated_for() -> None:
+    def night(day: str) -> Any:
+        return ext.Night("HTL-R1201", D(day), "rented", D("2026-12-01"), D("2026-12-09"), 1)
+
+    gap = [night("2026-12-01"), night("2026-12-02"), night("2026-12-05")]
+    vacant = ext.Night("HTL-R1201", D("2026-12-06"), "vacant")
+    stays, _ = ext.plan_stays([*gap, vacant])
+    assert [(s.arrive, s.depart) for s in stays] == [
+        (D("2026-12-01"), D("2026-12-03")),
+        (D("2026-12-05"), D("2026-12-06")),
+    ]
+
+
+def test_the_json_shape_reads_as_the_csv_does(tmp_path: Path) -> None:
+    with ROOMS.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    feed = tmp_path / "rooms.json"
+    feed.write_text(json.dumps(rows))
+    from_json = ext.nights(_screened(feed, ext.ROOM_FIELDS), _rooms())
+    assert from_json == ext.nights(_screened(ROOMS, ext.ROOM_FIELDS), _rooms())
+    feed.write_text('{"rows": []}')
+    with pytest.raises(ext.RefusedError, match="not a JSON array of objects"):
+        ext.read_feed(feed)
+
+
+def test_known_nights_widen_only_without_a_gap() -> None:
+    span = {"HTL-R1201": (D("2026-12-01"), D("2026-12-04"))}
+    assert ext.widen(span, {}) == span
+    assert ext.widen(span, span) == {}
+    assert ext.widen(span, {"HTL-R1201": (D("2026-11-20"), D("2026-11-30"))}) == {
+        "HTL-R1201": (D("2026-11-20"), D("2026-12-04"))
+    }
+    with pytest.raises(ext.RefusedError, match="import the nights between them first"):
+        ext.widen(span, {"HTL-R1201": (D("2026-11-20"), D("2026-11-29"))})
+
+
+def test_the_difference_ends_or_removes_what_the_feed_no_longer_states() -> None:
+    span = {"HTL-R1201": (D("2026-12-01"), D("2026-12-04")), "HTL-R1202": (D("2026-12-01"), D("2026-12-04"))}
+    planned = [
+        _stay(1201, "rented", "2026-12-01", "2026-12-03", 2),
+        _stay(1202, "rented", "2026-12-02", "2026-12-04", 1),
+    ]
+    existing = [
+        _stay(1201, "rented", "2026-12-01", "2026-12-05", 2),  # departs earlier now: updated
+        _stay(1202, "rented", "2026-12-02", "2026-12-04", 1),  # unchanged
+        _stay(1201, "rented", "2026-11-28", "2026-12-02", 1),  # not in the room on the first night: ended
+        _stay(1202, "out_of_order", "2026-12-04", "2026-12-06", None),  # not stated any more: removed
+    ]  # fmt: skip
+    changes = ext.diff(planned, existing, span)
+    assert (changes.new, changes.updated, changes.ended, changes.unchanged) == (0, 1, 1, 1)
+    assert changes.remove == ["RS-HTL-R1202-2026-12-04"]
+    assert [row["depart"] for row in changes.upsert] == ["2026-12-03", "2026-12-01"]
+
+
+def test_bookings_keep_the_kind_times_and_count_only() -> None:
+    accepted, rejected = ext.bookings(_screened(EVENTS, ext.EVENT_FIELDS), _rooms())
+    assert rejected == {ext.NO_SPACE: [3], ext.BAD_KIND: [4], ext.BAD_SPAN: [5]}
+    assert [b.row() for b in accepted] == [
+        {
+            "id": "EV-HTL-BALLROOM-2026-12-03T1800",
+            "room": "HTL-BALLROOM",
+            "kind": "wedding",
+            "start": "2026-12-03T18:00:00+03:00",
+            "end": "2026-12-03T23:30:00+03:00",
+            "first_day": "2026-12-03",
+            "last_day": "2026-12-03",
+            "attendance": 350,
+        },
+        {
+            "id": "EV-HTL-MEET-1-2026-12-02T0900",
+            "room": "HTL-MEET-1",
+            "kind": "conference",
+            "start": "2026-12-02T09:00:00+03:00",
+            "end": "2026-12-02T17:00:00+03:00",
+            "first_day": "2026-12-02",
+            "last_day": "2026-12-02",
+            "attendance": 40,
+        },
+    ]
+    naive = [
+        {
+            "space_id": "HTL-BALLROOM",
+            "start": "2026-12-03T18:00",
+            "end": "2026-12-03T19:00",
+            "type": "banquet",
+        }
+    ]
+    assert ext.bookings(naive, _rooms())[1] == {ext.BAD_TIME: [1]}
+
+
+def test_statements_and_calls_stay_inside_the_caps() -> None:
+    changes = ext.Changes(upsert=[s.row() for s in SAMPLE_STAYS], remove=["a", "b", "c"])
+    known = {"HTL-R1201": (D("2026-12-01"), D("2026-12-04"))}
+    items = ext.statements(changes, known, ext.Changes(), 2)
+    assert [item["statement"] for item in items] == [ext.REMOVE_STAYS] * 2 + [ext.UPSERT_STAYS] * 3 + [
+        ext.KNOWN_NIGHTS
+    ]
+    assert all(len(item["parameters"]["rows"]) <= 2 for item in items)
+    assert sum(len(c) for c in ext.calls(items, 10**6, 1)) == len(items)  # one per call, never dropped
+
+
+# --------------------------------------------------------------------------- imports into a store
+
+
+class LocalHost:
+    """Answers the host's tools from a store opened in this process, as Relate's host does."""
+
+    def __init__(self, db: relate.Connection) -> None:
+        self.db = db
+        self.caps = {"maxRowsPerStatement": 4, "maxStatements": 8, "maxRequestBytes": 1 << 20}
+        self.writes = 0
+        self.reports: list[str] = []
+
+    def call(self, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        if tool == "read_cypher":
+            found = self.db.execute(arguments["statement"], arguments.get("parameters", {}))
+            return {"rows": [dict(row) for row in found.fetchall()]}
+        if tool == "batch_cypher":
+            for item in arguments["statements"]:
+                self.db.execute(item["statement"], item["parameters"]).consume()
+                self.writes += 1
+            return {"results": []}
+        if tool == "report_output":
+            self.reports.append(arguments["text"])
+            return {}
+        raise AssertionError(f"unexpected tool {tool}")
+
+
+def _hotel_copy(tmp_path: Path) -> relate.Connection:
+    if not HOTEL.exists():
+        pytest.skip("the hotel store is not built")
+    copy = tmp_path / HOTEL.name
+    shutil.copyfile(HOTEL, copy)  # never open a committed store writable
+    return relate.connect(str(copy))  # the copy already carries the schema
+
+
+ENVELOPE = {"file": str(ROOMS), "events": str(EVENTS), "building": ""}
+SNAPSHOT = (
+    "MATCH (n) WHERE n:RoomStay OR n:Event OR n:GuestRoom "
+    "RETURN n.id AS id, properties(n) AS props, COUNT { (n)--() } AS degree ORDER BY id"
+)
+
+
+def _snapshot(db: relate.Connection) -> str:
+    return json.dumps([dict(row) for row in db.execute(SNAPSHOT).fetchall()], default=str)
+
+
+@pytest.fixture(scope="module")
+def imported(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[relate.Connection, Any, Any]]:
+    """A copy of the simulated hotel with the samples imported twice: the store, then both reports."""
+    db = _hotel_copy(tmp_path_factory.mktemp("hotel"))
+    first = ext.run(LocalHost(db), ENVELOPE)
+    before = _snapshot(db)
+    host = LocalHost(db)
+    again = ext.run(host, ENVELOPE)
+    assert host.writes == 0 and _snapshot(db) == before  # a second run writes nothing
+    yield db, first, again
+    db.close()
+
+
+def _checks() -> dict[str, str]:
+    return {q.id: q.statement for q in Catalog.load(REPO / "queries").of_kind("checks")}
+
+
+def test_the_import_writes_the_stays_bookings_and_known_nights(imported: Any) -> None:
+    db, first, again = imported
+    assert (first.stays.new, first.bookings.new, len(first.known)) == (6, 2, 6)
+    assert (again.stays.unchanged, again.bookings.unchanged, len(again.known)) == (6, 2, 0)
+    assert again.stays.upsert == again.stays.remove == again.bookings.upsert == []
+    stays = db.execute(
+        "MATCH (s:RoomStay)-[:IN_ROOM]->(r:GuestRoom) WHERE s.arrive >= date('2026-11-29') "
+        "RETURN s.id AS id, r.id AS room, s.status AS status, s.arrive AS arrive, s.depart AS depart, "
+        "s.guests AS guests ORDER BY id"
+    ).fetchall()
+    assert [ext.Stay(**dict(row)) for row in stays] == SAMPLE_STAYS
+    labels = db.execute(
+        "MATCH (s:RoomStay {id: 'RS-HTL-R1201-2026-11-29'}) RETURN labels(s) AS l, s.primary_label AS p"
+    )
+    assert dict(labels.fetchall()[0]) == {"l": ["RoomStay", "Addressable"], "p": "RoomStay"}
+    text = first.text()
+    assert "29 rows read, 24 accepted, 5 rejected" in text and "stays: 6 new, 0 updated" in text
+    assert not [value for value in FAKE_VALUES if value in text]
+
+
+def test_no_personal_value_reaches_the_graph_and_the_store_checks_pass(imported: Any) -> None:
+    db, _, _ = imported
+    graph = json.dumps(
+        [
+            dict(r)
+            for r in db.execute(
+                "MATCH (n) WHERE n:RoomStay OR n:Event OR n:GuestRoom RETURN properties(n) AS p"
+            )
+        ],
+        default=str,
+    )
+    assert not [value for value in FAKE_VALUES if value in graph]
+    checks = _checks()
+    for check in ("check_no_personal_data", "check_stays_do_not_overlap"):
+        assert db.execute(checks[check]).fetchall() == [], check
+
+
+def test_the_privacy_check_fails_on_a_personal_field_written_by_hand(tmp_path: Path) -> None:
+    db = _hotel_copy(tmp_path)
+    ext.run(LocalHost(db), ENVELOPE)
+    check = _checks()["check_no_personal_data"]
+    assert db.execute(check).fetchall() == []
+    db.execute(
+        "MATCH (s:RoomStay {id: 'RS-HTL-R1202-2026-12-02'}) SET s.guest_name = 'Test Guest 02'"
+    ).consume()
+    db.execute(
+        "MATCH (s:RoomStay {id: 'RS-HTL-R1206-2026-12-01'}) SET s.confirmation = 'CNF-000005'"
+    ).consume()
+    db.execute("MATCH (e:Event {id: 'EV-HTL-BALLROOM-2026-12-03T1800'}) SET e.contact_email = 'x'").consume()
+    found = {(row["element"], row["property"]) for row in db.execute(check).fetchall()}
+    assert found == {
+        ("RS-HTL-R1202-2026-12-02", "guest_name"),
+        ("RS-HTL-R1206-2026-12-01", "confirmation"),
+        ("EV-HTL-BALLROOM-2026-12-03T1800", "contact_email"),
+    }
+    db.close()
+
+
+def test_a_refused_feed_writes_nothing(tmp_path: Path) -> None:
+    db = _hotel_copy(tmp_path)
+    ext.run(LocalHost(db), ENVELOPE)
+    before = _snapshot(db)
+    later = tmp_path / "later.csv"
+    later.write_text("room_id,business_date,status\n1201,2026-12-20,vacant\n")
+    with pytest.raises(SystemExit, match="import the nights between them first"):
+        ext.walk(LocalHost(db), {"file": str(later), "events": "", "building": ""})
+    with pytest.raises(SystemExit, match="pass the room-status feed"):
+        ext.walk(LocalHost(db), {"file": "", "events": "", "building": ""})
+    assert _snapshot(db) == before
+    db.close()
+
+
+# --------------------------------------------------------------------------- through the real host
+
+
+def _relate(*args: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["relate", "--no-agent-mode", *args], capture_output=True, text=True, env=env, check=False
+    )
+
+
+@pytest.mark.cli
+@pytest.mark.skipif(shutil.which("relate") is None, reason="relate CLI not installed")
+def test_import_through_the_relate_host(tmp_path: Path) -> None:
+    if not HOTEL.exists():
+        pytest.skip("the hotel store is not built")
+    env = {
+        **os.environ,
+        "XDG_CONFIG_HOME": str(tmp_path / "config"),
+        "DO_NOT_TRACK": "1",
+        "RELATE_AGENT_MODE": "0",
+    }
+    checked = _relate("extension", "check", str(PACKAGE), env=env)
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    installed = _relate("extension", "install", "hotel-import", "--from", str(PACKAGE), env=env)
+    assert installed.returncode == 0, installed.stdout + installed.stderr
+    store = tmp_path / HOTEL.name
+    shutil.copyfile(HOTEL, store)
+    for attempt in ("first", "again"):
+        run = _relate("run", "hotel-import", str(ROOMS), "--events", str(EVENTS), "-d", str(store), env=env)
+        assert run.returncode == 0, run.stdout + run.stderr
+        assert ("stays: 0 new, 0 updated, 0 removed, 6 unchanged" in run.stdout) == (attempt == "again")
+        assert not [value for value in FAKE_VALUES if value in run.stdout]
+    db = relate.connect(str(store), read_only=True)
+    assert db.execute(
+        "MATCH (s:RoomStay) WHERE s.arrive >= date('2026-11-29') RETURN count(*) AS n"
+    ).fetchall()[0]["n"] == len(SAMPLE_STAYS)
+    assert db.execute(_checks()["check_no_personal_data"]).fetchall() == []
+    db.close()
+    refused = _relate("run", "hotel-import", str(ROOMS), "--building", "NO-SUCH", "-d", str(store), env=env)
+    assert refused.returncode == 1 and "has no guest rooms" in refused.stdout + refused.stderr

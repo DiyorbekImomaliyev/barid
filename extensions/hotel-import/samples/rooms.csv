@@ -1,0 +1,30 @@
+Room ID,Business Date,Status,Arrival Date,Departure Date,OOO,Adults,Children,Guest Name,Confirmation No,Email,Phone,Nationality,Passport No,Date of Birth,Company,VIP Code,Rate Code,Payment Method,Card Last4,Notes
+1201,2026-12-01,rented,2026-11-29,2026-12-06,false,2,0,Test Guest 01,CNF-000001,guest01@example.invalid,+000 0000 0001,ZZ,X0000001,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1201,2026-12-02,rented,2026-11-29,2026-12-06,false,2,0,Test Guest 01,CNF-000001,guest01@example.invalid,+000 0000 0001,ZZ,X0000001,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1201,2026-12-03,rented,2026-11-29,2026-12-06,false,2,0,Test Guest 01,CNF-000001,guest01@example.invalid,+000 0000 0001,ZZ,X0000001,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1201,2026-12-04,rented,2026-11-29,2026-12-06,false,2,0,Test Guest 01,CNF-000001,guest01@example.invalid,+000 0000 0001,ZZ,X0000001,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1202,2026-12-01,vacant,,,false,,,,,,,,,,,,,,,
+1202,2026-12-02,rented,2026-12-02,2026-12-04,false,1,0,Test Guest 02,CNF-000002,guest02@example.invalid,+000 0000 0002,ZZ,X0000002,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1202,2026-12-03,rented,2026-12-02,2026-12-04,false,1,0,Test Guest 02,CNF-000002,guest02@example.invalid,+000 0000 0002,ZZ,X0000002,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1202,2026-12-04,vacant,,,false,,,,,,,,,,,,,,,
+1203,2026-12-01,vacant,,,true,,,,,,,,,,,,,,,
+1203,2026-12-02,vacant,,,true,,,,,,,,,,,,,,,
+1203,2026-12-03,vacant,,,false,,,,,,,,,,,,,,,
+1203,2026-12-04,rented,2026-12-04,2026-12-07,false,2,1,Test Guest 03,CNF-000003,guest03@example.invalid,+000 0000 0003,ZZ,X0000003,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1204,2026-12-01,rented,2026-11-30,2026-12-05,false,1,0,Test Guest 04,CNF-000004,guest04@example.invalid,+000 0000 0004,ZZ,X0000004,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1204,2026-12-02,rented,2026-11-30,2026-12-05,false,1,0,Test Guest 04,CNF-000004,guest04@example.invalid,+000 0000 0004,ZZ,X0000004,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1204,2026-12-03,vacant,,,false,,,,,,,,,,,,,,,
+1204,2026-12-04,vacant,,,false,,,,,,,,,,,,,,,
+1205,2026-12-01,vacant,,,false,,,,,,,,,,,,,,,
+1205,2026-12-02,vacant,,,false,,,,,,,,,,,,,,,
+1205,2026-12-03,vacant,,,false,,,,,,,,,,,,,,,
+1205,2026-12-04,vacant,,,false,,,,,,,,,,,,,,,
+1206,2026-12-01,rented,2026-12-01,2026-12-03,false,2,2,Test Guest 05,CNF-000005,guest05@example.invalid,+000 0000 0005,ZZ,X0000005,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1206,2026-12-02,rented,2026-12-01,2026-12-05,false,2,2,Test Guest 05,CNF-000005,guest05@example.invalid,+000 0000 0005,ZZ,X0000005,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1206,2026-12-03,rented,2026-12-01,2026-12-05,false,2,2,Test Guest 05,CNF-000005,guest05@example.invalid,+000 0000 0005,ZZ,X0000005,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1206,2026-12-04,rented,2026-12-01,2026-12-05,false,2,2,Test Guest 05,CNF-000005,guest05@example.invalid,+000 0000 0005,ZZ,X0000005,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+9999,2026-12-01,rented,2026-12-01,2026-12-02,false,1,0,Test Guest 06,CNF-000006,guest06@example.invalid,+000 0000 0006,ZZ,X0000006,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1205,2026-12-02,rented,2026-12-02,2026-12-03,false,1,0,Test Guest 07,CNF-000007,guest07@example.invalid,+000 0000 0007,ZZ,X0000007,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1202,2026-12-05,occupied,,,false,,,Test Guest 08,CNF-000008,guest08@example.invalid,+000 0000 0008,ZZ,X0000008,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1206,2026-12-05,rented,2026-12-01,2026-12-05,true,2,2,Test Guest 05,CNF-000005,guest05@example.invalid,+000 0000 0005,ZZ,X0000005,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest
+1201,01/12/2026,rented,2026-11-29,2026-12-06,false,2,0,Test Guest 01,CNF-000001,guest01@example.invalid,+000 0000 0001,ZZ,X0000001,1900-01-01,Example Co,,RACK,card,0000,test note: not a real guest

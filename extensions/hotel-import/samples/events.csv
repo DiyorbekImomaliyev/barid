@@ -1,0 +1,6 @@
+Space ID,Start,End,Type,Attendance,Event Name,Contact Name,Contact Email,Contact Phone,Organiser,Deposit Ref,Notes
+HTL-BALLROOM,2026-12-03T18:00:00+03:00,2026-12-03T23:30:00+03:00,wedding,350,Test Event,Test Contact,contact@example.invalid,+000 0000 9999,Example Co,DEP-000001,test note
+HTL-MEET-1,2026-12-02T09:00:00+03:00,2026-12-02T17:00:00+03:00,conference,40,Test Event,Test Contact,contact@example.invalid,+000 0000 9999,Example Co,DEP-000001,test note
+HTL-R1201,2026-12-02T09:00:00+03:00,2026-12-02T10:00:00+03:00,conference,2,Test Event,Test Contact,contact@example.invalid,+000 0000 9999,Example Co,DEP-000001,test note
+HTL-MEET-2,2026-12-02T09:00:00+03:00,2026-12-02T12:00:00+03:00,party,20,Test Event,Test Contact,contact@example.invalid,+000 0000 9999,Example Co,DEP-000001,test note
+HTL-MEET-3,2026-12-02T12:00:00+03:00,2026-12-02T09:00:00+03:00,banquet,20,Test Event,Test Contact,contact@example.invalid,+000 0000 9999,Example Co,DEP-000001,test note
