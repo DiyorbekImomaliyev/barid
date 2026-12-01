@@ -4,6 +4,7 @@ import type { Names } from "@/data/names";
 import { spText } from "@/data/readings";
 import { readingIndex } from "@/data/time";
 import type { CampusData } from "@/data/source";
+import { dateFormat } from "@/lib/format";
 
 const HOUR = 3_600_000;
 
@@ -296,7 +297,7 @@ export function findingLanes(data: CampusData, facts: Facts, names: Names, findi
   const w0 = waste[0];
   const hours = w0 ? `${hh(w0.from)} to ${hh(w0.to)}` : "";
   const unit = names.ahu(ahu);
-  const daysText = `${String(fullDays)} break days (${ex.range.text})${today ? ` and since 07:00 on ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Qatar" }).format(asOf)}` : ""}`;
+  const daysText = `${String(fullDays)} break days (${ex.range.text})${today ? ` and since 07:00 on ${dateFormat({ day: "numeric", month: "short", timeZone: "Asia/Qatar" }).format(asOf)}` : ""}`;
 
   const summary =
     recipe.kind === "break"
@@ -305,7 +306,7 @@ export function findingLanes(data: CampusData, facts: Facts, names: Names, findi
   const headline =
     recipe.kind === "break"
       ? `${unit} ran ${hours} on ${daysText}, while ${name} had no classes.`
-      : `Since ${finding.firstSeen ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Qatar" }).format(finding.firstSeen) : "the break began"}, ${name} have been cooled while empty instead of held at ${String(standbySp)}\u00a0°C. ${unit} runs, and the rooms sit ${String(Math.round(standbySp - Math.min(...wasteTemps)))}\u00a0°C or more below it.`;
+      : `Since ${finding.firstSeen ? dateFormat({ day: "numeric", month: "short", timeZone: "Asia/Qatar" }).format(finding.firstSeen) : "the break began"}, ${name} have been cooled while empty instead of held at ${String(standbySp)}\u00a0°C. ${unit} runs, and the rooms sit ${String(Math.round(standbySp - Math.min(...wasteTemps)))}\u00a0°C or more below it.`;
 
   return {
     place: `${building?.name ?? ""} · ${names.floor(zone?.floor ?? "")} · ${name}`,

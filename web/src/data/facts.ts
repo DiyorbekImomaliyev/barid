@@ -1,6 +1,7 @@
 import { assumptionsOf, impactOf, parseTime } from "@/data/model";
 import type { DayRow, Outcome } from "@/data/types";
 import type { CampusData } from "@/data/source";
+import { dateFormat } from "@/lib/format";
 
 /**
  * One source for every figure the screens share. Each fact has a stable key;
@@ -19,7 +20,7 @@ const t = (key: string, text: string): F => ({ key, value: Number.NaN, text });
 
 const DAY = 86_400_000;
 const localDay = (d: Date) => new Date(d.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
-const shortDate = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const shortDate = (iso: string) => dateFormat({ day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
 /** Half the range as a share of the estimate, "±29 %". */
 const plusMinus = (key: string, low: number, value: number, high: number) => f(key, value ? ((high - low) / 2 / value) * 100 : 0);

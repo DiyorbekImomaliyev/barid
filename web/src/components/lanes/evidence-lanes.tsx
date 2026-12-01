@@ -7,6 +7,7 @@ import { indexAt } from "@/components/lanes/build";
 import { cn } from "@/lib/cn";
 import { token, tokenNumber } from "@/lib/tokens";
 import { useThemeName } from "@/lib/use-theme";
+import { dateFormat } from "@/lib/format";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -51,8 +52,8 @@ function niceMax(v: number): number {
 const fmtDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", weekday: "short", day: "numeric" });
 const fmtDayNum = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", day: "numeric" });
 /** The axis names its month once. */
-const fmtMonth = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", month: "short" });
-const fmtCursor = new Intl.DateTimeFormat("en-GB", {
+const fmtMonth = dateFormat({ timeZone: "Asia/Qatar", month: "short" });
+const fmtCursor = dateFormat({
   timeZone: "Asia/Qatar",
   day: "numeric",
   month: "short",
@@ -64,7 +65,7 @@ const fmtCursor = new Intl.DateTimeFormat("en-GB", {
 const fmtHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 /** The cursor names the hour it reads, so its end matches the top bar's time: "31 Dec, 07:00–08:00". */
 const hourRange = (t: number) => `${fmtCursor.format(new Date(t))}–${fmtHour.format(new Date(t + HOUR))}`;
-const fmtDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", weekday: "short", day: "numeric", month: "short" });
+const fmtDate = dateFormat({ timeZone: "Asia/Qatar", weekday: "short", day: "numeric", month: "short" });
 /** A day-wide cursor names the day it reads: "Tue 30 Dec". */
 const cursorText = (t: number, step: number) => (step >= DAY ? fmtDate.format(new Date(t + 12 * HOUR)) : hourRange(t));
 

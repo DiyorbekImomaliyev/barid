@@ -4,6 +4,7 @@ import { impactOf, type Finding } from "@/data/model";
 import type { Names } from "@/data/names";
 import { spText } from "@/data/readings";
 import type { CampusData } from "@/data/source";
+import { dateFormat } from "@/lib/format";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -118,7 +119,7 @@ export function chartLanes(data: CampusData, facts: Facts, names: Names, o: Char
         .filter((m) => o.range !== "two" || m % 3 === 0)
         .map((m) => ({ y, m, t: new Date(`${String(y)}-${String(m + 1).padStart(2, "0")}-01T00:00:00+03:00`).getTime() })),
     );
-    const fmt = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "Asia/Qatar" });
+    const fmt = dateFormat({ month: "short", timeZone: "Asia/Qatar" });
     const total = rows.reduce((s, r) => s + r.kwh, 0);
     return {
       place: bName,

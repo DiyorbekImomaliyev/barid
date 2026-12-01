@@ -3,6 +3,7 @@ import { runs } from "@/components/lanes/build";
 import type { Episode } from "@/data/episodes";
 import type { ExploreData } from "@/data/source";
 import { DAY, HOUR, localDay } from "@/data/time";
+import { dateFormat } from "@/lib/format";
 
 /**
  * The hours behind a finding, as lanes: what the reading was, what it should have been, and whether a class was booked.
@@ -284,7 +285,7 @@ function daily(data: Data, e: Episode): Strip {
   const what = e.fault.equipment_kind === "AHU" ? "The unit" : "The building";
   const point = mean === null ? "No cooling readings for these days" : `${what} drew ${whole(mean)} kWh a day while it ran`;
   const ticks: { t: number; label: string }[] = [];
-  const label = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", day: "numeric", month: "short" });
+  const label = dateFormat({ timeZone: "Asia/Qatar", day: "numeric", month: "short" });
   for (let t = t0; t < t1; t += 7 * DAY) ticks.push({ t, label: label.format(new Date(t + 12 * HOUR)) });
   const set: LaneSet = {
     place: e.title,

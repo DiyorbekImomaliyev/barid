@@ -16,9 +16,19 @@ export const qar = (n: number): string => (n < 10 ? `QAR ${one(n)}` : `QAR ${int
 export const tco2 = (n: number): string => `${n < 1 ? two(n) : one(n)} t CO₂`;
 
 const TZ = "Asia/Qatar";
-const dateFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short" });
-const dateYearFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
-const longFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+/**
+ * A date formatter in British English whose short months all have three letters: the locale's own data spells
+ * September "Sept" beside "Aug" and "Oct". Every short month on screen comes through here.
+ */
+export function dateFormat(options: Intl.DateTimeFormatOptions): { format: (date: Date | number) => string } {
+  const fmt = new Intl.DateTimeFormat("en-GB", options);
+  return { format: (date) => fmt.format(date).replace(/\bSept\b/, "Sep") };
+}
+
+const dateFmt = dateFormat({ timeZone: TZ, day: "numeric", month: "short" });
+const dateYearFmt = dateFormat({ timeZone: TZ, day: "numeric", month: "short", year: "numeric" });
+const longFmt = dateFormat({ timeZone: TZ, weekday: "short", day: "numeric", month: "short", year: "numeric" });
 const timeFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const weekdayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short" });
 

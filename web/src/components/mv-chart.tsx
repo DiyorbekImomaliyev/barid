@@ -7,10 +7,11 @@ import { impactOf } from "@/data/model";
 import type { MvDaily } from "@/data/types";
 import { token, tokenNumber } from "@/lib/tokens";
 import { useThemeName } from "@/lib/use-theme";
+import { dateFormat } from "@/lib/format";
 
 const DAY = 86_400_000;
 const at = (iso: string) => new Date(`${iso}T12:00:00+03:00`);
-const fmtMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "Asia/Qatar" });
+const fmtMonth = dateFormat({ month: "short", timeZone: "Asia/Qatar" });
 const nf = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const signed = (n: number) => (n < 0 ? `−${nf.format(-n)}` : nf.format(n));
 

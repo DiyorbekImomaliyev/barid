@@ -5,6 +5,7 @@ import type { InboxCard } from "@/data/contract";
 import { bundleFile } from "@/data/fields/bundle";
 import { HOTEL_SITE, type HotelRoom, type RoomState, type Tower } from "@/data/hotel";
 import type { Row, RunResult } from "@/relate/types";
+import { dateFormat } from "@/lib/format";
 
 /**
  * Tonight, read from the visitor's own copy of the hotel's graph and from its bundle:
@@ -172,7 +173,7 @@ export function roomStates(
   );
 }
 
-const dayWords = (day: string): string => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+const dayWords = (day: string): string => dateFormat({ day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
 /** `agent_room_stays`, one row, as a line: "Stay 29 Oct to 1 Nov, 3 nights, 2 guests". No row reads "No stay on this night." */
 export function stayText(row: Row | undefined): string {

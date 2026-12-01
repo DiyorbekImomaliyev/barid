@@ -2,12 +2,12 @@ import * as Plot from "@observablehq/plot";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Fix, FixSeries, Shade } from "@/data/fields/savings";
-import { int, isoDay, one } from "@/lib/format";
+import { dateFormat, int, isoDay, one } from "@/lib/format";
 import { token, tokenNumber } from "@/lib/tokens";
 import { useThemeName } from "@/lib/use-theme";
 
 const DAY = 86_400_000;
-const fmtMonth = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "Asia/Qatar" });
+const fmtMonth = dateFormat({ month: "short", timeZone: "Asia/Qatar" });
 
 /** Days further apart than this are not joined by a line: the series holds only the days the window covers. */
 const GAP_DAYS = 3;

@@ -4,6 +4,7 @@ import type { Names } from "@/data/names";
 import type { QueryRun } from "@/data/types";
 import type { HopTarget, PathHop } from "@/scene/contract";
 import type { CampusData } from "@/data/source";
+import { dateFormat } from "@/lib/format";
 
 /** One hop of "Why Barid thinks so" and of "Play the reasoning". Every sentence is a store fact. */
 export interface Hop extends PathHop {
@@ -28,7 +29,7 @@ const PREFER: Record<string, string[]> = {
 };
 
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-const dayMonth = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const dayMonth = (iso: string) => dateFormat({ day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
 const SCHEDULE_WORDS: Record<string, string> = {
   teaching: "Teaching timetable",

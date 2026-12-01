@@ -1,6 +1,7 @@
 import type { Facts } from "@/data/facts";
 import type { Campus, DayRow, Fault, Intervention, Judgment, Outcome, QueryRun } from "@/data/types";
 import type { CampusData } from "@/data/source";
+import { dateFormat } from "@/lib/format";
 
 export type Status = "fault" | "waste" | "verify" | "ok" | "dismissed";
 
@@ -237,7 +238,7 @@ export function findingsAt(data: CampusData, twin: Twin, facts: Facts): Finding[
       const m = breakDayExtra(data.daily, "LH-M-CHW", localDay(new Date(twin.asOf.getTime() - 14 * DAY)), localDay(new Date(twin.asOf.getTime() - DAY)));
       for (const d of m.days) days.push({ day: d.day, on: d.day_type === "break" && d.kwh > m.closedMean });
       const fmt = (d: string | undefined) =>
-        d ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : "";
+        d ? dateFormat({ day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`)) : "";
       caption = `Break days with cooling above a normal closed day, ${fmt(m.days[0]?.day)} to ${fmt(m.days[m.days.length - 1]?.day)}`;
     } else {
       for (let i = 13; i >= 0; i--) {
