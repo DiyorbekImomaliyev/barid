@@ -1,0 +1,72 @@
+"""Command parity: the committed fixture is what Python's command path leaves in the campus graph.
+
+``scripts/command_parity.py`` applies a fixed command sequence to a copy of the campus store and
+writes ``fixtures/command_parity.json``. The browser applies the same sequence to its own copy of
+the campus bundle and checks the same file (``web/src/lib/commands.test.ts``), so the two sides
+meet in one committed expectation.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from barid.agent.digest import canonical, digest
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "scripts" / "command_parity.py"
+FIXTURE = Path(__file__).parent / "fixtures" / "command_parity.json"
+CONTRACT = REPO / "queries" / "contract"
+
+
+def _script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("command_parity", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _validator(name: str) -> Draft202012Validator:
+    return Draft202012Validator(json.loads((CONTRACT / f"{name}.schema.json").read_text("utf-8")))
+
+
+@pytest.fixture(scope="module")
+def committed() -> dict[str, Any]:
+    return json.loads(FIXTURE.read_text("utf-8"))
+
+
+def test_the_fixture_is_what_python_leaves_today(committed: dict[str, Any]) -> None:
+    script = _script()
+    if not script.STORE.exists():
+        pytest.skip("campus store not built")
+    assert json.loads(json.dumps(script.expectation())) == committed, "run scripts/command_parity.py"
+
+
+def test_the_sequence_covers_every_outcome_and_a_valid_chain(committed: dict[str, Any]) -> None:
+    commands, events = committed["commands"], committed["events"]
+    for command in commands:
+        assert not list(_validator("command").iter_errors(command)), command["id"]
+    assert committed["outcomes"] == ["applied"] * 6 + ["replayed", "refused"]
+    assert {c["kind"] for c in commands} >= {"approve", "dismiss", "withdraw", "expect", "retract"}
+
+    applied = [c for c, o in zip(commands, committed["outcomes"], strict=True) if o == "applied"]
+    assert [e["kind"] for e in events] == ["genesis"] + ["decided"] * 3 + [
+        "feedback_added",
+        "decided",
+        "feedback_retracted",
+    ]
+    prev = "sha256:" + "0" * 64
+    for event, payload in zip(events, [None, *applied], strict=True):
+        assert not list(_validator("ledger_event").iter_errors(event)), event["id"]
+        body = {k: v for k, v in event.items() if k != "hash"}
+        assert event["hash"] == digest(body) and event["prev_hash"] == prev
+        if payload is not None:
+            assert event["payload_json"] == canonical(payload) and event["at"] == payload["at"]
+        prev = event["hash"]

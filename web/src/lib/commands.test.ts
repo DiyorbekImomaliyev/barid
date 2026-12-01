@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ContractError, eventHash, parseCommand, type Command, type LedgerEvent } from "@/data/contract";
 import { bundle, newDb } from "@/test/relate";
-import { Engine, prepareStore, ReadOnlyError } from "@/relate/engine";
-import { run, type Database } from "@/relate/loader";
+import { rowsDigest } from "@/relate/digest";
+import { countGraph, Engine, prepareStore, ReadOnlyError } from "@/relate/engine";
+import { run, runWire, type Database } from "@/relate/loader";
 import { memoryShelf, YourCopy, type CopyRecord, type CopySource, type Shelf, type Store } from "@/relate/opfs";
-import type { CatalogQuery, Manifest } from "@/relate/types";
+import type { CatalogQuery, Manifest, Params } from "@/relate/types";
 
 import { applyCommand, COMMAND_KINDS, commandEvent, CommandSet, genesisEvent, LEDGER_APPEND, type CommandStatement } from "./commands";
 
@@ -30,6 +31,10 @@ function copy(): Database {
   const db = newDb();
   prepareStore(db, campus.manifest.schema, campus.graph, campus.manifest.types);
   return db;
+}
+
+function graphCount(db: Database, what: "nodes" | "relationships"): number {
+  return countGraph(db)[what];
 }
 
 function counts(db: Database): string {
@@ -157,8 +162,38 @@ describe("applyCommand on your copy", () => {
   });
 });
 
+const catalogue = (read(`web/public/data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries;
+
+describe("parity with Python", () => {
+  /** Written by scripts/command_parity.py from Python applying the same commands to a copy of the store. */
+  const parity = read("tests/agent/fixtures/command_parity.json") as {
+    commands: Command[];
+    outcomes: string[];
+    events: LedgerEvent[];
+    added: { nodes: number; relationships: number };
+    reads: Record<string, { query?: string; statement?: string; params?: Params; digest: string }>;
+  };
+  const LEDGER = "MATCH (e:LedgerEvent) RETURN e {.id, .seq, .kind, .subject, .payload_json, .prev_hash, .hash, at: toString(e.at)} AS e ORDER BY e.seq";
+
+  it("leaves the graph Python leaves: the same outcomes, events, additions and reads", async () => {
+    const db = copy();
+    const [nodes, rels] = [graphCount(db, "nodes"), graphCount(db, "relationships")];
+    const outcomes = [];
+    for (const command of parity.commands) outcomes.push((await applyCommand(db, commands, command, context)).status);
+    expect(outcomes).toEqual(parity.outcomes);
+    expect(run(db, LEDGER).rows.map((r) => r.e)).toEqual(parity.events);
+    expect({ nodes: graphCount(db, "nodes") - nodes, relationships: graphCount(db, "relationships") - rels }).toEqual(parity.added);
+
+    const digests: Record<string, string> = {};
+    for (const [name, read] of Object.entries(parity.reads)) {
+      const statement = read.query ? catalogue.find((q) => q.id === read.query)?.statement : read.statement;
+      digests[name] = await rowsDigest(runWire(db, statement ?? "", read.params ?? {}).wire);
+    }
+    expect(digests).toEqual(Object.fromEntries(Object.entries(parity.reads).map(([name, read]) => [name, read.digest])));
+  });
+});
+
 describe("your copy", () => {
-  const catalogue = (read(`web/public/data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries;
   const source = (manifest: Manifest = campus.manifest): CopySource => ({ manifest, catalogue, commands: statements, graph: () => Promise.resolve(campus.graph) });
   const newer = { ...campus.manifest, digest: "sha256:" + "1".repeat(64) };
 
