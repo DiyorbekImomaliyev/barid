@@ -25,8 +25,7 @@ import numpy as np
 import pandas as pd
 import relate
 
-from barid.features import calendar_frame, us_region
-from barid.federated.bdg2 import (
+from barid.data.bdg2 import (
     CACHE_DIR,
     SITE_TIMEZONES,
     TRAIN_YEAR,
@@ -35,6 +34,7 @@ from barid.federated.bdg2 import (
     require_zenodo,
     unit_of,
 )
+from barid.features import calendar_frame, us_region
 from barid.schema import DAY_PROFILE_DIM, Label, Rel
 from barid.store import merge_nodes, merge_relationships, open_store, transaction
 

@@ -20,7 +20,7 @@ import numpy as np
 import typer
 from rich.console import Console
 
-from barid.federated.bdg2 import (
+from barid.data.bdg2 import (
     CACHE_DIR,
     CLIENTS,
     PROVENANCE,

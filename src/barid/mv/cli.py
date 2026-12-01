@@ -13,7 +13,7 @@ import typer
 import yaml
 from rich.console import Console
 
-from barid.federated.bdg2 import Bdg2, require_zenodo
+from barid.data.bdg2 import Bdg2, require_zenodo
 from barid.mv import bdg2_quality
 from barid.mv.campus import (
     CANDIDATES,

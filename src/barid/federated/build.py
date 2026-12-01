@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Protocol
 
-from barid.federated.bdg2 import CLIENTS, ZENODO_VARIANT, Bdg2, require_zenodo
+from barid.data.bdg2 import CLIENTS, ZENODO_VARIANT, Bdg2, require_zenodo
 from barid.federated.dataset import build_client_data
 from barid.federated.experiment import ExperimentConfig, Outcome, run_experiment
 from barid.federated.signature import read_signature

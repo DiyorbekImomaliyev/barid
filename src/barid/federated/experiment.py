@@ -24,7 +24,7 @@ import numpy as np
 import numpy.typing as npt
 
 from barid.catalog import Catalog
-from barid.federated.bdg2 import client as spec_of
+from barid.data.bdg2 import client as spec_of
 from barid.federated.dataset import ClientData
 from barid.federated.evaluation import ClientScore, Predictor, score_client
 from barid.federated.federation import ClientRecord, ModelRecord, write_federation

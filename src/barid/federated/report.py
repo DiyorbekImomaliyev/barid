@@ -16,8 +16,8 @@ from typing import Any
 
 import numpy as np
 
-from barid.federated.bdg2 import PROVENANCE, unit_of
-from barid.federated.bdg2 import client as spec_of
+from barid.data.bdg2 import PROVENANCE, unit_of
+from barid.data.bdg2 import client as spec_of
 from barid.federated.dataset import HOUR_FEATURES, METER_FEATURES, ClientData
 from barid.federated.dm import diebold_mariano
 from barid.federated.evaluation import ClientScore

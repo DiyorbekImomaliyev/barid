@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from barid.federated.bdg2 import BDG2_DIR, Bdg2
+from barid.data.bdg2 import BDG2_DIR, Bdg2
 from barid.mv.bdg2_quality import assess_meters, markdown, summarise
 from barid.mv.cli import app
 

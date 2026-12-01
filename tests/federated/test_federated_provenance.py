@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from barid.data.bdg2 import PROVENANCE, USED_FILES, ZENODO_VARIANT, require_zenodo
 from barid.data.registry import DATASETS
-from barid.federated.bdg2 import PROVENANCE, USED_FILES, ZENODO_VARIANT, require_zenodo
 
 
 def test_provenance_is_the_zenodo_record() -> None:

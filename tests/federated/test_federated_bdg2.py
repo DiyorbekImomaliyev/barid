@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from barid.catalog import Catalog
-from barid.federated.bdg2 import BDG2_DIR, CLIENTS, Bdg2, client
+from barid.data.bdg2 import BDG2_DIR, CLIENTS, Bdg2, client
 from barid.federated.dataset import HOUR_FEATURES, METER_FEATURES, build_client_data
 from barid.federated.signature import SIGNATURE_FEATURES, read_signature
 from barid.federated.stores import build_client_store

@@ -23,6 +23,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
+from barid.data.bdg2 import SITE_STATES, SITE_TIMEZONES, TEST_YEAR, TRAIN_YEAR, Bdg2, ClientSpec
 from barid.features import (
     calendar_frame,
     cooling_degree_hours,
@@ -32,7 +33,6 @@ from barid.features import (
     thermal_memory,
     us_region,
 )
-from barid.federated.bdg2 import SITE_STATES, SITE_TIMEZONES, TEST_YEAR, TRAIN_YEAR, Bdg2, ClientSpec
 
 __all__ = ["HOUR_FEATURES", "METER_FEATURES", "USE_GROUPS", "ClientData", "build_client_data", "use_group"]
 
@@ -90,7 +90,7 @@ def _temperature_scale(t: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFrame:
 
 
 def hour_features(weather: pd.DataFrame, region_tz: str, state: str | None) -> pd.DataFrame:
-    """Weather and calendar features for each hour of :data:`~barid.federated.bdg2.SPAN`."""
+    """Weather and calendar features for each hour of :data:`~barid.data.bdg2.SPAN`."""
     t = pd.Series(weather["temperature_c"])
     w = humidity_ratio(t, weather["rh_pct"])
     frame = pd.DataFrame(index=weather.index)

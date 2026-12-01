@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from barid.federated.bdg2 import PROVENANCE, TEST_YEAR, TRAIN_YEAR, Bdg2
+from barid.data.bdg2 import PROVENANCE, TEST_YEAR, TRAIN_YEAR, Bdg2
 from barid.mv.towt import fit_towt
 from barid.stats.metrics import HOURLY, FitMetrics, fit_metrics
 
