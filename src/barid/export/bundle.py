@@ -11,6 +11,8 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
     savings.json    each measured fix's daily baseline and meter (kWh of electricity), from its report
     hourly.json     the last days of the few hourly streams the explorer shows at the app time, when
                     the store's Parquet streams are beside it (``timeseries/<store id>/``)
+    rooms.json      a hotel's guest rooms: each room's air temperature and humidity, hour by hour,
+                    for the last few days, in the shape of hourly.json
 
 The parent folder also gets ``index.json``, which lists every bundle beside it so the
 explorer can offer a store switcher. Output is deterministic (sorted, no timestamps) so a
@@ -33,7 +35,7 @@ import relate
 from barid import __version__
 from barid.catalog import Catalog, Query
 from barid.export.graph import Budget, select_graph
-from barid.export.hourly import HOURLY_DAYS, hourly_readings
+from barid.export.hourly import HOURLY_DAYS, ROOM_DAYS, hourly_readings, room_readings
 from barid.export.proofs import FILENAME as PROOFS
 from barid.export.proofs import proofs_json
 from barid.export.provenance import LicenceFrom, attribution_lines, read_bundle, source_entries
@@ -82,6 +84,7 @@ class ExportOptions:
     timeseries: Path | None = None
     """The store's hourly Parquet streams; ``export_store`` finds them beside the store when unset."""
     hourly_days: int = HOURLY_DAYS
+    room_days: int = ROOM_DAYS
     simulated: bool | None = None
     """``None`` reads the ``simulated`` flag from the store's Site or Building nodes."""
     title: str | None = None
@@ -242,6 +245,8 @@ def export_connection(
         last_day = dt.date.fromisoformat(str(calendar[-1][0]))
         hourly = hourly_readings(db, options.timeseries, last_day, options.hourly_days)
         files["hourly"] = ("hourly.json", (_dump(hourly) + "\n").encode())
+        if (rooms := room_readings(db, options.timeseries, last_day, options.room_days)) is not None:
+            files["rooms"] = ("rooms.json", (_dump(rooms) + "\n").encode())
     for name, data in files.values():
         (out / name).write_bytes(data)
 

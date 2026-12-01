@@ -13,13 +13,16 @@ import pytest
 import relate
 
 from barid.export import ExportError, ExportOptions, export_connection
-from barid.export.hourly import POINT_SUFFIXES, hourly_readings
+from barid.export.graph import Budget, select_graph
+from barid.export.hourly import POINT_SUFFIXES, ROOM_SUFFIXES, hourly_readings, room_readings
 from barid.export.series import campus_calendar
 from barid.store import open_store
 
 _ROOT = Path(__file__).resolve().parents[2]
 _CAMPUS = _ROOT / "stores" / "qa-doh-campus.rl"
 _SERIES = _ROOT / "stores" / "timeseries" / "qa-doh-campus"
+_HOTEL = _ROOT / "stores" / "qa-doh-hotel.rl"
+_HOTEL_SERIES = _ROOT / "stores" / "timeseries" / "qa-doh-hotel"
 
 
 @pytest.fixture(scope="module")
@@ -85,3 +88,32 @@ def test_the_bundle_carries_hourly_json_only_with_the_streams(
 def test_streams_must_be_beside_the_store(campus: relate.Connection, tmp_path: Path) -> None:
     with pytest.raises(ExportError, match=r"points\.parquet"):
         hourly_readings(campus, tmp_path, dt.date(2026, 10, 31))
+
+
+def test_the_campus_has_no_guest_rooms_and_no_stays(campus: relate.Connection) -> None:
+    assert room_readings(campus, _SERIES, dt.date(2026, 10, 31)) is None
+    assert "room_stays" not in select_graph(campus, Budget()).tiers
+
+
+def test_a_hotel_bundle_carries_its_rooms_last_days_and_only_their_stays() -> None:
+    if not _HOTEL.exists() or not (_HOTEL_SERIES / "rooms.parquet").is_file():
+        pytest.skip("hotel store not built")
+    db = open_store(_HOTEL, read_only=True)
+    try:
+        rooms = room_readings(db, _HOTEL_SERIES, dt.date(2026, 10, 31), days=1)
+        selection = select_graph(db, Budget())
+    finally:
+        db.close()
+    assert rooms is not None and (rooms["start"], rooms["hours"]) == ("2026-10-31T00:00:00+03:00", 24)
+    streams = cast("dict[str, list[float | None]]", rooms["streams"])
+    assert len(streams) == 600 and all(s.endswith(ROOM_SUFFIXES) for s in streams), "300 rooms, two streams"
+    readings = pd.read_parquet(
+        _HOTEL_SERIES / "rooms.parquet", filters=[("stream_id", "==", "HTL-Z1001.ZN_RH")]
+    )
+    last = readings[readings["timestamp"] == pd.Timestamp("2026-10-31T23:00:00+03:00")]
+    assert streams["HTL-Z1001.ZN_RH"][-1] == pytest.approx(round(float(last["value"].to_numpy()[0]), 1))
+
+    stays = [n for n in selection.nodes if "RoomStay" in n["labels"]]
+    tier = selection.tiers["room_stays"]
+    assert 0 < len(stays) == tier["exported"] < tier["total"]
+    assert all(str(n["props"]["depart"]) > "2026-10-28" for n in stays), "only the last three days' stays"

@@ -6,9 +6,11 @@ store can be far larger, almost all of it DayProfile aggregates, so the export i
 
 1. **Core**: topology, meters, rules, faults and the judgment ledger. Always exported in
    full, because every view depends on it.
-2. **Points**: telemetry point metadata, shown in the inspector. Exported while the node
+2. **RoomStays** (a hotel's): only the stays in the last few days of the PMS's record, the
+   days the bundle's room readings cover. Older stays stay in the store.
+3. **Points**: telemetry point metadata, shown in the inspector. Exported while the node
    budget allows.
-3. **DayProfiles**: the most recent days of every meter, spread evenly across meters, to
+4. **DayProfiles**: the most recent days of every meter, spread evenly across meters, to
    fill what is left of the budget. Older days stay in the store.
 
 Relationships follow their endpoints: one is exported when both of its nodes are.
@@ -36,7 +38,13 @@ _NODE_COLUMNS = "n.id AS id, labels(n) AS labels, properties(n) AS props"
 _COUNT_LABELS = "MATCH (n) UNWIND labels(n) AS label RETURN label, count(*) AS n ORDER BY label LIMIT $limit"
 _COUNT_TYPES = "MATCH ()-[r]->() RETURN type(r) AS type, count(*) AS n ORDER BY type LIMIT $limit"
 _CORE_NODES = (
-    f"MATCH (n) WHERE NOT n:`{Label.DAY_PROFILE}` AND NOT n:`{Label.POINT}` "
+    f"MATCH (n) WHERE NOT n:`{Label.DAY_PROFILE}` AND NOT n:`{Label.POINT}` AND NOT n:`{Label.ROOM_STAY}` "
+    f"RETURN {_NODE_COLUMNS} ORDER BY id LIMIT $limit"
+)
+# The stays that overlap the last ``days`` days up to the PMS's last arrival.
+_RECENT_STAYS = (
+    f"MATCH (s:`{Label.ROOM_STAY}`) WITH max(s.arrive) AS last "
+    f"MATCH (n:`{Label.ROOM_STAY}`) WHERE n.depart > last - duration({{days: $days}}) "
     f"RETURN {_NODE_COLUMNS} ORDER BY id LIMIT $limit"
 )
 _POINTS = f"MATCH (n:`{Label.POINT}`) RETURN {_NODE_COLUMNS} ORDER BY id LIMIT $limit"
@@ -62,6 +70,8 @@ class Budget:
     """Target node count. Core nodes are always exported, even past this target."""
     profile_days: int = 30
     """At most this many recent DayProfiles per meter."""
+    stay_days: int = 3
+    """A hotel's RoomStays that overlap this many days up to the last arrival (as its room readings)."""
 
 
 class NodeRow(TypedDict):
@@ -134,7 +144,9 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
     store_types = {str(r["type"]): int(r["n"]) for r in _rows(db, _COUNT_TYPES)}
 
     core = _encode_nodes(_rows(db, _CORE_NODES), types)
-    remaining = max(budget.max_nodes - len(core), 0)
+    has_stays = store_labels.get(Label.ROOM_STAY, 0) > 0
+    stays = _encode_nodes(_rows(db, _RECENT_STAYS, days=budget.stay_days), types) if has_stays else []
+    remaining = max(budget.max_nodes - len(core) - len(stays), 0)
     points = _encode_nodes(_rows(db, _POINTS, limit=remaining), types) if remaining else []
     remaining -= len(points)
 
@@ -142,7 +154,7 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
     days = min(budget.profile_days, remaining // meters) if meters else 0
     profiles = _encode_nodes(_rows(db, _RECENT_PROFILES, days=days), types) if days else []
 
-    nodes = core + points + profiles
+    nodes = core + stays + points + profiles
     _check_unique(nodes)
     exported = {node["id"] for node in nodes}
     relationships: list[RelRow] = []
@@ -162,4 +174,10 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
             "days_per_meter": days,
         },
     }
+    if has_stays:
+        tiers["room_stays"] = {
+            "exported": len(stays),
+            "total": store_labels[Label.ROOM_STAY],
+            "days": budget.stay_days,
+        }
     return GraphSelection(nodes, relationships, types, store_labels, store_types, tiers)
