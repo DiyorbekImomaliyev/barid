@@ -1,0 +1,67 @@
+// ---
+// id: card_upsert
+// title: Post a finding's card to the inbox, or refresh it
+// description: >
+//   The agent's one write to the inbox: card C-<finding id> RAISED_FOR the finding, EXPLAINED_BY
+//   the judgment behind its text (none for a fallback card). A new card opens in state new; a
+//   refresh rewrites what code rendered (text, value, rank, place) and never the state, the
+//   decisions or the flags that memory sets, so a recurring finding updates its card instead of
+//   opening another. Every value is computed by barid.agent.inbox; the same inputs write the
+//   same card.
+// params:
+//   finding: STRING. The finding id.
+//   opened_at: STRING. When the finding was detected, as a zoned date-time.
+//   rank: INTEGER. Order in the inbox, 1 first.
+//   judgment: STRING or null. The judgment that explains the card.
+//   title: STRING. One line in the building's words.
+//   summary: STRING. The reason in plain words.
+//   recommended_action: STRING. The action approval opens a work order for.
+//   work_order: STRING. The work order approval opens or approves.
+//   effect_text: STRING. The two plain lines on what approval does and does not do.
+//   severity: STRING or null. The rule-derived level.
+//   site: STRING or null. Site id.
+//   building: STRING or null. Building id.
+//   zone: STRING or null. Zone id, when the finding is on a zone.
+//   unit: STRING or null. Unit id, when the finding is on a unit.
+//   meter: STRING or null. Meter id, when the finding is on a meter.
+//   zones: LIST<STRING>. Zones that show the symptoms.
+//   simulated: BOOLEAN. The site's data is simulated.
+//   value_what: STRING. saving or excess.
+//   value_basis: STRING. estimate or none (measured comes from an Outcome at read time).
+//   value_kwh: FLOAT or null. Electricity, kWh.
+//   value_low: FLOAT or null. Low end, kWh electricity.
+//   value_high: FLOAT or null. High end, kWh electricity.
+//   value_qar: FLOAT or null. Illustrative money value, QAR.
+//   value_tco2: FLOAT or null. CO2, tonnes.
+//   value_period: STRING or null. What the kWh covers.
+//   value_source: STRING or null. The estimate or anomaly id.
+//   value_note: STRING or null. Why there is no number, or what limits it.
+//   value_query: STRING or null. The catalogue read behind the number.
+//   value_day_types: LIST<STRING> or null. Its day types, for agent_saving_days.
+// returns:
+//   card: The card id.
+//   state: The card's state.
+// ---
+MATCH (f:Finding {id: $finding})
+MERGE (c:InboxItem {id: 'C-' + $finding})
+  ON CREATE SET c:Addressable, c.primary_label = 'InboxItem', c.state = 'new',
+                c.opened_at = datetime($opened_at)
+SET c.rank = $rank,
+    c.text_source = CASE WHEN $judgment IS NULL THEN 'fallback' ELSE 'model' END,
+    c.title = $title, c.summary = $summary, c.recommended_action = $recommended_action,
+    c.work_order = $work_order, c.effect_text = $effect_text, c.severity = $severity,
+    c.site = $site, c.building = $building, c.zone = $zone, c.unit = $unit, c.meter = $meter,
+    c.zones = $zones, c.simulated = $simulated,
+    c.value_what = $value_what, c.value_basis = $value_basis, c.value_kwh = $value_kwh,
+    c.value_low = $value_low, c.value_high = $value_high, c.value_qar = $value_qar,
+    c.value_tco2 = $value_tco2, c.value_period = $value_period, c.value_source = $value_source,
+    c.value_note = $value_note, c.value_query = $value_query, c.value_day_types = $value_day_types
+MERGE (c)-[:RAISED_FOR]->(f)
+WITH c
+OPTIONAL MATCH (c)-[stale:EXPLAINED_BY]->(old:Judgment)
+WHERE $judgment IS NULL OR old.id <> $judgment
+DELETE stale
+WITH DISTINCT c
+OPTIONAL MATCH (j:Judgment {id: $judgment})
+FOREACH (_ IN CASE WHEN j IS NULL THEN [] ELSE [1] END | MERGE (c)-[:EXPLAINED_BY]->(j))
+RETURN c.id AS card, c.state AS state
