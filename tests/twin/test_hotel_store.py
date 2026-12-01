@@ -202,9 +202,13 @@ def test_no_guest_identity_in_the_graph(db: relate.Connection) -> None:
 
 
 def test_a_stay_states_its_room_dates_and_head_count_only(result: HotelResult) -> None:
-    for row in stay_rows(result):
+    rows = stay_rows(result)
+    for row in rows:
         assert set(row) == {"id", "room", "status", "arrive", "depart", "guests"}
         assert row["id"] == f"RS-{row['room']}-{row['arrive']}"
+    trend_from = result.hotel.grms.trend_from.isoformat()
+    assert min(r["depart"] for r in rows) > trend_from
+    assert len(rows) == sum(s.depart > result.hotel.grms.trend_from for s in result.occupants.stays)
 
 
 def test_no_guest_identity_in_the_streams(series_dir: Path) -> None:

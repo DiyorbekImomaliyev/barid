@@ -8,7 +8,8 @@ ballroom's bookings and every room stay. Raw series stay in Parquet (ADR-002).
 
 A stay is what a property-management system knows about a room, minus the guest: a status,
 arrival and departure dates and a head count. No name, booking reference, contact detail or
-nationality exists anywhere in the twin, so none can reach the graph.
+nationality exists anywhere in the twin, so none can reach the graph. Stays are written for the
+GRMS trend window, where the room points are (see :func:`stay_rows`).
 
 The riser and MAU meters measure branches of the ETS's secondary circuit, so they meter the
 ETS and carry the branch they measure (``branch``); the building's own meters meter the
@@ -75,8 +76,9 @@ def hotel_provenance(hotel: HotelScenario) -> str:
         "Fictional hotel authored by Barid. Topology, guest-room control and planted faults come from "
         "src/barid/twin/scenarios/doha_hotel.yaml; meters, points and room states are simulated from "
         f"{hotel.start.isoformat()} to {hotel.end.isoformat()} by barid.twin.hotel from ERA5 reanalysis "
-        "for Doha (Copernicus Climate Change Service, via Open-Meteo, CC BY 4.0). Room stays carry a "
-        "status and a head count only. Not measured data."
+        "for Doha (Copernicus Climate Change Service, via Open-Meteo, CC BY 4.0). Room stays, from "
+        f"{hotel.grms.trend_from.isoformat()} (the GRMS trend window), carry a status and a head count "
+        "only. Not measured data."
     )
 
 
@@ -659,8 +661,15 @@ def _calendar(db: relate.Connection, result: HotelResult) -> dict[str, int]:
 
 
 def stay_rows(result: HotelResult) -> list[Row]:
-    """Every stay as the PMS states it: status, dates and a head count, nothing about the guest."""
-    rooms = result.hotel.guest_rooms
+    """The stays of the GRMS trend window as the PMS states them: status, dates and a head count.
+
+    Only stays with a night in the trend window are written: that is where the room points are,
+    so that is where a room's state per night is read. The store check that no two rented stays
+    of a room share a night compares every pair of a room's stays; on the whole period (about
+    250 stays a room) it runs past the CI gate's 30 s budget, on the window in about a second.
+    Occupancy over the whole period stays in the graph as each DayProfile's ``occupancy_pct``.
+    """
+    rooms, trend_from = result.hotel.guest_rooms, result.hotel.grms.trend_from
     return [
         {
             "id": f"RS-{rooms[s.room].room_id}-{s.arrive.isoformat()}",
@@ -671,6 +680,7 @@ def stay_rows(result: HotelResult) -> list[Row]:
             "guests": s.guests,
         }
         for s in result.occupants.stays
+        if s.depart > trend_from
     ]
 
 
