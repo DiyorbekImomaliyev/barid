@@ -24,6 +24,7 @@ import { dayYear, time } from "@/lib/format";
 import type { Focus } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import { TwinView } from "@/scene/twin-view";
+import { workOrderOf } from "@/data/contract";
 
 function Card({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -86,7 +87,7 @@ function DecidedRow({ item }: { item: TodayItem }) {
   const who = d ? `${role.charAt(0).toUpperCase()}${role.slice(1)}${at ? `, ${dayYear(at)} ${time(at)}` : ""}` : "";
   const what =
     card.state === "approved"
-      ? `Approved · work order ${card.work_order}`
+      ? `Approved · work order ${workOrderOf(card)}`
       : card.state === "dismissed"
         ? `Dismissed: ${reasonWord(d?.reason_code ?? null)}${d?.reason ? `, “${d.reason}”` : ""}`
         : card.state === "withdrawn"

@@ -52,6 +52,7 @@ import { tokenNumber } from "@/lib/tokens";
 import type { Focus } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import { TwinView } from "@/scene/twin-view";
+import { workOrderOf } from "@/data/contract";
 
 /** Savings, Audit and Explore still link to findings of the sample fixture; those open in their own view. */
 const SampleReview = lazy(async () => ({ default: (await import("@/views/review-sample")).SampleReview }));
@@ -306,12 +307,12 @@ function DecideFooter({
         {card.state === "withdrawn" ? <CardHistory card={card} /> : null}
         <p className="type-copy-12 text-text-2">
           {card.state === "approved"
-            ? `Work order ${card.work_order} waits for the site team. Nothing changes in the building until they apply it.`
+            ? `Work order ${workOrderOf(card)} waits for the site team. Nothing changes in the building until they apply it.`
             : card.state === "dismissed"
               ? `Final: a dismissal has no undo.${card.decision?.reason ? ` “${card.decision.reason}”` : ""}`
               : card.state === "withdrawn"
                 ? "The approval stays on record, superseded."
-                : `Work order ${card.work_order} was applied and measured.`}
+                : `Work order ${workOrderOf(card)} was applied and measured.`}
         </p>
       </div>
       <div className="flex items-center gap-2">
@@ -440,7 +441,7 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
         </Tabs.Content>
         <Tabs.Content value="measured" className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-tablet:flex-none max-tablet:overflow-visible">
           {detail ? (
-            <MeasuredPanel card={card.id} measured={detail.measured} run={detail.runs.measured} proofs={proofs} workOrder={card.work_order} />
+            <MeasuredPanel card={card.id} measured={detail.measured} run={detail.runs.measured} proofs={proofs} workOrder={workOrderOf(card)} />
           ) : (
             <div role="status" aria-busy="true" aria-label="Reading what is measured" className="flex flex-col gap-3">
               <Skeleton className="w-2/3" />

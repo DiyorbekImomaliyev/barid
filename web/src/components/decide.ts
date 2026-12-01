@@ -4,6 +4,7 @@ import type { CardNote, InboxCard, ReasonCode } from "@/data/contract";
 import { SITE } from "@/data/fields/bundle";
 import { commandKindOf, decideOn, noteOf, sayAgain, type ExpectFields } from "@/data/fields/today";
 import { dayYear, isoDay } from "@/lib/format";
+import { workOrderOf } from "@/data/contract";
 
 /** Words for a command that did not apply: the copy's own reason. */
 const refusedText = (what: string, result: ApplyResult) => (result.status === "refused" ? `Not ${what}: ${result.reason}` : "");
@@ -13,7 +14,7 @@ export async function approveCard(card: InboxCard, site: string = SITE): Promise
   const result = await decideOn(site).approve(card.id);
   if (result.status === "refused") toast(refusedText("approved", result));
   else
-    toast(`Approved. Work order ${card.work_order} is open for the site team.`, () => {
+    toast(`Approved. Work order ${workOrderOf(card)} is open for the site team.`, () => {
       void withdrawCard(card, site);
     });
   return result;

@@ -92,7 +92,7 @@ test.describe("Savings on the store", () => {
 
   test("an approved fix waits for measurement, from the visitor's copy", async ({ page }) => {
     await open(page, "/today?list=all");
-    const card = page.locator('article[data-card="C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700"]');
+    const card = page.locator('article[data-card="C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600"]');
     await card.getByRole("link", { name: "Review" }).click();
     await page.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();

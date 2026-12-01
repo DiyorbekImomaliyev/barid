@@ -37,6 +37,11 @@ export function shownWorkOrder(id: string): string {
   for (const prefix of ["INT-", "WO-"]) if (id.startsWith(prefix)) return `WO-${id.slice(prefix.length)}`;
   return id;
 }
+
+/** A card's work order as a person reads it: the card's own printed form, or the stored id with the one prefix. */
+export function workOrderOf(card: { work_order: string | null; work_order_shown?: string }): string {
+  return card.work_order_shown ?? (card.work_order ? shownWorkOrder(card.work_order) : "");
+}
 export const FACTS = ["finding", "reason", "value"] as const;
 export const LEDGER_KINDS = [
   "genesis",

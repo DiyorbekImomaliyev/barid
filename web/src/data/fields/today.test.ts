@@ -35,8 +35,8 @@ import { hopsOf, stepFact } from "./today-path";
 const SITE = "qa-doh-campus";
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/${path}`, import.meta.url)), "utf8"));
 
-/** The classroom card: the standby on two first-floor Lecture Hall room groups that stopped holding. */
-const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+/** The Lecture Hall unit's card: four first-floor room groups cooled while empty and too cold, one cause. */
+const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 describe("what Today and Review read", () => {
   it("reads only the store and bundle files, never a fixture, by catalogue id", () => {
@@ -79,7 +79,7 @@ describe("Today's and Review's fields from the campus bundle", () => {
     expect(placeParts(item(CLASSROOMS))).toEqual([
       { label: "Lecture Hall", ids: "QA-DOH-LH" },
       { label: "level 1", ids: "LH-L1" },
-      { label: "1 room group", ids: "LH-L1-Z4" },
+      { label: "4 room groups", ids: "LH-L1-Z1, LH-L1-Z2, LH-L1-Z3, LH-L1-Z4" },
     ]);
   });
 
@@ -155,7 +155,7 @@ describe("Today's and Review's fields from the campus bundle", () => {
     const { card } = item(CLASSROOMS);
     expect(expectFrom(card, { at: "2026-12-01T09:30:00Z" })).toEqual({
       reason: `Expected use: ${card.title}.`,
-      scope: "zone",
+      scope: "unit",
       review_at: "2026-12-31",
       rule_ids: ["zone_overcooled_unscheduled"],
     });
@@ -166,16 +166,17 @@ describe("Today's and Review's fields from the campus bundle", () => {
 
   it("draws the evidence path from the cooling plant to the rooms, then the rule and the finding", async () => {
     const path = pathOf(await catalogue.run("web_today_path", { card: CLASSROOMS }));
-    expect(path.map((s) => s.kind)).toEqual(["CoolingPlant", "ETS", "AHU", "VAV", "Zone", "Rooms", "Rule", "Finding"]);
-    expect(path.map((s) => s.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(path.map((s) => s.kind)).toEqual(["CoolingPlant", "ETS", "AHU", "VAV", "Zone", "Zone", "Rooms", "Rule", "Finding"]);
+    expect(path.map((s) => s.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(path[2]).toMatchObject({ ids: ["LH-AHU-2"], name: "First-floor classrooms" });
     // Each step says one fact from the store, and points the model at its place.
     const facts = path.map(stepFact);
     expect(facts[0]).toBe("1,600\u00a0TR plant, supplies the campus");
     expect(facts[4]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
-    expect(facts[5]).toBe("3 classrooms");
+    expect(facts[5]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
+    expect(facts[6]).toBe("12 classrooms");
     const hops = hopsOf(path, item(CLASSROOMS));
-    expect(hops.map((h) => h.at.kind)).toEqual(["plant", "ets", "ahu", "zones", "zones", "zones", "building", "zones"]);
+    expect(hops.map((h) => h.at.kind)).toEqual(["plant", "ets", "ahu", "zones", "zones", "zones", "zones", "building", "zones"]);
     expect(hops[1]).toMatchObject({ title: "Cooling station", ids: "ETS-LH" });
   });
 

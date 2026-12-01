@@ -19,7 +19,7 @@ interface Step {
 }
 
 /** The classroom card on the visitor's copy: the standby on first-floor Lecture Hall room groups. */
-const CLASSROOMS = `/findings/${encodeURIComponent("C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700")}/review`;
+const CLASSROOMS = `/findings/${encodeURIComponent("C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600")}/review`;
 
 /** Four steps, a first-time reader's first minute. Titles of five words or fewer, one sentence of fifteen or fewer. */
 const STEPS: Step[] = [

@@ -4,6 +4,7 @@ import type { Measured, Outcome, Proofs, Read } from "@/data/fields/today";
 import { SCREEN_READS } from "@/data/fields/registry";
 import { dayYear, int, isoDay, one } from "@/lib/format";
 import type { RunResult } from "@/relate/types";
+import { shownWorkOrder } from "@/data/contract";
 
 /** The verdict word exactly as the store recorded it, in a neutral pill: never a status colour. */
 function VerdictPill({ verdict }: { verdict: string | null }) {
@@ -41,11 +42,11 @@ function OutcomeBlock({ m, o, run, card }: { m: Measured; o: Outcome; run: RunRe
   return (
     <li className="flex flex-col gap-2 border-t border-border-subtle py-3 first:border-t-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="type-label-13 text-text">{m.workOrder.title ?? m.workOrder.id}</span>
+        <span className="type-label-13 text-text">{m.workOrder.title ?? shownWorkOrder(m.workOrder.id)}</span>
         <VerdictPill verdict={o.verdict} />
       </div>
       <p className="type-copy-12 text-text-2">
-        {[m.workOrder.id, o.meter ? `meter ${o.meter}` : null, period].filter(Boolean).join(" · ")}
+        {[shownWorkOrder(m.workOrder.id), o.meter ? `meter ${o.meter}` : null, period].filter(Boolean).join(" · ")}
       </p>
       {o.verdictReason ? <p className="type-copy-13 text-text">{o.verdictReason}</p> : null}
       <p className="flex flex-wrap items-baseline gap-x-1.5 type-copy-13 text-text-2">

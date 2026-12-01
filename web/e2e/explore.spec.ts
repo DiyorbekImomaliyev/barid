@@ -13,8 +13,8 @@ async function sampleFields(page: Page): Promise<string[]> {
 const axe = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
 
-/** The classroom card: the standby on two first-floor Lecture Hall room groups that stopped holding. */
-const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+/** The Lecture Hall unit's card: four first-floor room groups cooled while empty and too cold, one cause. */
+const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 /** The selected card in the side panel, opened first where the panel is a sheet. */
 async function selectedCard(page: Page, id: string) {
@@ -44,14 +44,14 @@ test.describe("Explore on the store", () => {
   test("a selected card shows its judgment, work order and evidence from the store, and opens the real Review", async ({ page }) => {
     await open(page, `/explore?finding=${encodeURIComponent(CLASSROOMS)}`);
     const card = await selectedCard(page, CLASSROOMS);
-    await expect(card).toContainText("Classrooms 110–112");
+    await expect(card).toContainText("Lecture Hall air unit 2");
     await expect(card.getByText(/% sure$/)).toBeVisible();
-    await expect(card).toContainText(/Work order\s*INT-e8ced5148a09 · proposed/);
+    await expect(card).toContainText(/Work order\s*WO-e8ced5148a09 · proposed/);
     for (const chip of ["The finding", "The reasoning"]) await expect(card.getByRole("button", { name: new RegExp(`^Query behind ${chip.toLowerCase()}`) })).toBeVisible();
     expect(await sampleFields(page)).toEqual([]);
     await card.getByRole("link", { name: "Review" }).click();
     await expect(page).toHaveURL(new RegExp(`#/findings/${encodeURIComponent(CLASSROOMS)}/review`));
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Classrooms 110–112");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Lecture Hall air unit 2");
     expect(await sampleFields(page)).toEqual([]);
   });
 

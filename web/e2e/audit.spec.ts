@@ -15,8 +15,8 @@ async function goTo(page: Page, route: string) {
   }, route);
 }
 
-/** The classroom card: the standby on two first-floor Lecture Hall room groups that stopped holding. */
-const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+/** The Lecture Hall unit's card: four first-floor room groups cooled while empty and too cold, one cause. */
+const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 test.describe("Audit on the store", () => {
   test("approve on the store → Audit lists it first → Verify passes → undo → both rows show", async ({ page }) => {

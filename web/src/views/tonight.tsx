@@ -55,6 +55,7 @@ import type { Status } from "@/data/model";
 import { cn } from "@/lib/cn";
 import { dayYear, time } from "@/lib/format";
 import type { TowerLook } from "@/scene/tower-control";
+import { workOrderOf } from "@/data/contract";
 
 /** The tower tile's colour token for each state. A room above the visitor's humidity limit takes `OVER_TONE`. */
 const TONES: Record<RoomState | "unknown", string> = {
@@ -378,7 +379,7 @@ function ReviewedRow({ item }: { item: TodayItem }) {
   const at = storeTime(d?.at);
   const what =
     card.state === "approved"
-      ? `Approved · work order ${card.work_order}`
+      ? `Approved · work order ${workOrderOf(card)}`
       : card.state === "dismissed"
         ? `Dismissed: ${reasonWord(d?.reason_code ?? null)}`
         : card.state === "withdrawn"

@@ -155,6 +155,7 @@ export function frameOf(period: string | null): string | null {
   if (/^per year\b/.test(period)) return "a year";
   if (/^the fault window\b/.test(period)) return "while it ran";
   if (/^the finding's \d+ unscheduled hours\b/.test(period)) return "while it ran";
+  if (/^each zone's own flagged hours\b/.test(period)) return "while it ran";
   return null;
 }
 

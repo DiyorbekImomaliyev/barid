@@ -15,8 +15,8 @@ async function sampleFields(page: Page): Promise<string[]> {
   return ((await pill.first().getAttribute("data-fields")) ?? "").split(" ").filter(Boolean);
 }
 
-/** The classroom card: the standby on two first-floor Lecture Hall room groups that stopped holding. */
-const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+/** The Lecture Hall unit's card: four first-floor room groups cooled while empty and too cold, one cause. */
+const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 test.describe("Today and Review on the store", () => {
   test("Today lists the cards from the visitor's copy, with the store's two lines, and no Sample pill", async ({ page }) => {
@@ -39,7 +39,7 @@ test.describe("Today and Review on the store", () => {
   test("Today → Review → Show why → Approve → Measured, with no Sample pill on the way", async ({ page }) => {
     await open(page, "/today?list=all");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Classrooms 110–112");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Lecture Hall air unit 2");
     await expect(page.getByRole("list", { name: /^Why/ }).getByRole("listitem").first()).toContainText("Cooling plant");
     expect(await sampleFields(page)).toEqual([]);
 
@@ -51,7 +51,7 @@ test.describe("Today and Review on the store", () => {
 
     await page.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
-    await expect(page.getByText(/work order INT-e8ced5148a09/i).first()).toBeVisible();
+    await expect(page.getByText(/work order WO-e8ced5148a09/i).first()).toBeVisible();
 
     await page.getByRole("tab", { name: "Measured" }).click();
     const measured = page.getByRole("tabpanel", { name: "Measured" });

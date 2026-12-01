@@ -14,7 +14,7 @@ import { auditOf, gradesOf, roleName } from "./audit";
 
 const SITE = "qa-doh-campus";
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/${path}`, import.meta.url)), "utf8"));
-const CARD = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+const CARD = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 describe("Audit's fields from the campus copy", () => {
   const campus = bundle(SITE);

@@ -11,6 +11,7 @@ import { useJudgment, type ExploreFinding, type ExploreState } from "@/data/expl
 import { figureOf } from "@/data/fields/today";
 import { useNow } from "@/data/time";
 import { dayYear, int } from "@/lib/format";
+import { shownWorkOrder } from "@/data/contract";
 
 /** A place's findings at the app time: what is running first, then the ones that ended, collapsed. */
 
@@ -65,7 +66,7 @@ function FindingRecord({ finding }: { finding: ExploreFinding }) {
       </dd>
       <dt className="text-text-2">Work order</dt>
       <dd className="min-w-0 text-text">
-        <span className="type-mono-12">{order.id}</span>
+        <span className="type-mono-12">{shownWorkOrder(order.id)}</span>
         <span className="text-text-2"> · {order.status ?? "opens when approved"}</span>
       </dd>
       <dt className="text-text-2">Evidence</dt>
