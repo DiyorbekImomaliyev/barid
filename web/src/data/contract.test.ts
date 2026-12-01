@@ -13,6 +13,7 @@ import {
   parseCommand,
   parseDecision,
   parseLedgerEvent,
+  shownWorkOrder,
   toJsonSchema,
   type LedgerEvent,
 } from "./contract";
@@ -89,9 +90,17 @@ describe("the campus fixture holds to the contract", () => {
   it("every card shows its work order with the one prefix, and its effect names that form", () => {
     for (const card of session.cards.map(parseCard)) {
       expect(card.work_order_shown).toMatch(/^WO-/);
-      expect(card.work_order_shown?.slice(3)).toBe(card.work_order.replace(/^(INT|WO)-/, ""));
+      expect(card.work_order_shown).toBe(shownWorkOrder(card.work_order));
       expect(card.effect_text).toContain(`work order ${card.work_order_shown}`);
     }
+  });
+
+  it("shows an agent's proposal and a new work order with the same prefix", () => {
+    expect([shownWorkOrder("INT-e8ced5148a09"), shownWorkOrder("WO-1"), shownWorkOrder("I1")]).toEqual([
+      "WO-e8ced5148a09",
+      "WO-1",
+      "I1",
+    ]);
   });
 
   it("every card lists its cause's symptoms, each rule once, and one card holds several", () => {

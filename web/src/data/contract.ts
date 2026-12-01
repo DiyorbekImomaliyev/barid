@@ -26,6 +26,17 @@ export const SCOPES = ["site", "building", "zone", "unit"] as const;
 /** What a stored note says about its subject (a command's kind `expect` is stored as `expected`). */
 export const FEEDBACK_KINDS = ["expected", "false_alarm", "confirm", "note"] as const;
 export const CLOSED_REASONS = ["superseded", "retracted"] as const;
+
+/**
+ * A work order as a person reads it, the same rule as Python's `shown_work_order`: every one shows
+ * the prefix WO-. An agent's proposal keeps its stored id (INT-...), which commands send; only what
+ * is printed changes. A card carries this as `work_order_shown`; use it for a work order read
+ * elsewhere (an Intervention's id).
+ */
+export function shownWorkOrder(id: string): string {
+  for (const prefix of ["INT-", "WO-"]) if (id.startsWith(prefix)) return `WO-${id.slice(prefix.length)}`;
+  return id;
+}
 export const FACTS = ["finding", "reason", "value"] as const;
 export const LEDGER_KINDS = [
   "genesis",
