@@ -26,6 +26,20 @@ export default defineConfig({
     // worker, never inlined into a chunk.
     assetsInlineLimit: (file) => (file.endsWith(".wasm") ? false : undefined),
     chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      output: {
+        // Named vendor chunks: React and the UI kit load with the first screen; three.js and the charts load only
+        // with the views that draw them.
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /[\\/]node_modules[\\/](react|react-dom|react-router|scheduler|cookie|set-cookie-parser)[\\/]/ },
+            { name: "ui", test: /[\\/]node_modules[\\/](radix-ui|@radix-ui|@floating-ui|lucide-react|clsx|tailwind-merge)[\\/]/ },
+            { name: "three", test: /[\\/]node_modules[\\/]three[\\/]/ },
+            { name: "plot", test: /[\\/]node_modules[\\/](@observablehq|d3-[\w-]+|internmap|interval-tree-1d|isoformat|binary-search-bounds)[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: "node",
