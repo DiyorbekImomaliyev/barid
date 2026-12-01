@@ -7,11 +7,13 @@ mistaken for an answer:
 1. **Relate** (:func:`explain`): ``EXPLAIN`` on the harness's connection, which plans and never
    runs. The statement must plan as a pure read (query type ``r``; Relate 1.4 says ``rw`` for a
    write hidden in ``CALL {}``, ``FOREACH`` or ``LOAD CSV``, ``w`` for ``CREATE`` and ``s`` for a
-   schema change) and name only labels, relationship types, properties and parameters the store
-   has (warnings 01N50, 01N51, 01N52, 01N60). A refusal carries Relate's own message.
-2. **Text** (:func:`refusal`, checked first because it is cheaper): no ``LOAD CSV``, no procedure
-   or namespaced function outside a read-only allow-list (the risk Neo4j's own MCP page names: a
-   custom procedure misclassified as read-only), and not the agent's own judgments.
+   schema change), name only labels, relationship types, properties and parameters the store
+   has (warnings 01N50, 01N51, 01N52, 01N60), and join its patterns (03N90, a cartesian
+   product). A refusal carries Relate's own message.
+2. **Text** (:func:`refusal`, checked first because it is cheaper): no ``LOAD CSV``, no
+   variable-length path without an upper bound, no procedure or namespaced function outside a
+   read-only allow-list (the risk Neo4j's own MCP page names: a custom procedure misclassified
+   as read-only), and not the agent's own judgments.
 3. **The server**: the read-only MCP server runs it ``--safe`` within the statement budget.
 
 **The repair loop is bounded.** A refused statement may be repaired once: the next statement
@@ -43,6 +45,8 @@ from barid.agent.session import content_text
 from barid.catalog import statement_params
 
 __all__ = [
+    "CARTESIAN_PRODUCT",
+    "MAX_HOPS",
     "NOTHING",
     "PROCEDURES",
     "REPAIRS",
@@ -59,6 +63,9 @@ REPAIRS = 1
 UNKNOWN_NAMES = frozenset({"01N50", "01N51", "01N52"})
 """Relate 1.4's warnings for an unknown label, relationship type and property key."""
 MISSING_PARAMETER = "01N60"
+CARTESIAN_PRODUCT = "03N90"
+"""Relate 1.4's performance notice for MATCH patterns that share no node: every row of one times
+every row of the other. Explore refuses it and passes on Relate's remedy."""
 NOTHING = "Returned nothing: possibly a wrong label or direction."
 
 PROCEDURES = frozenset(
@@ -85,6 +92,11 @@ _COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.DOTALL)
 _LOAD_CSV = re.compile(r"\bLOAD\s+CSV\b", re.IGNORECASE)
 _CALL = re.compile(r"\bCALL\s+([A-Za-z_][\w.]*)", re.IGNORECASE)
 _DOTTED_CALL = re.compile(r"(?<![\w.$])([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s*\(")
+_UNBOUNDED = re.compile(r"\*\s*(?:\d*\s*\.\.)?\s*[\]{]|\)\s*\{\s*\d*\s*,\s*\}|\)\s*[+*]\s*(?=[(<-])")
+"""A variable-length relationship or quantified path with no upper bound: ``[*]``, ``[:T*2..]``,
+``(...){1,}``, ``(...)+`` or ``(...)*``."""
+MAX_HOPS = 6
+"""The longest walk the supply graph needs: storage, plant, ETS, AHU, VAV, zone, room."""
 
 
 def _code(statement: str) -> str:
@@ -99,6 +111,18 @@ def refusal(statement: str) -> str | None:
         return "the statement is empty."
     if _LOAD_CSV.search(code):
         return "LOAD CSV reads files; Explore reads the graph only."
+    if _UNBOUNDED.search(code):
+        return (
+            f"a variable-length path has no upper bound; give it one (*1..{MAX_HOPS} or {{1,{MAX_HOPS}}}: "
+            "the supply graph is never deeper)."
+        )
+    if reads_judgments(statement):
+        return "Explore reads the twin, not the agent's own judgments (Judgment, QueryRun and their links)."
+    return _callable_refusal(code)
+
+
+def _callable_refusal(code: str) -> str | None:
+    """Why a procedure or function ``code`` calls is not allowed, or None."""
     for name in _CALL.findall(code):
         if name.lower() not in PROCEDURES:
             return (
@@ -109,8 +133,6 @@ def refusal(statement: str) -> str | None:
         namespace = name.lower().split(".", 1)[0]
         if name.lower() not in PROCEDURES and namespace not in FUNCTION_NAMESPACES:
             return f"function {name} is not a built-in function Explore may call."
-    if reads_judgments(statement):
-        return "Explore reads the twin, not the agent's own judgments (Judgment, QueryRun and their links)."
     return None
 
 
@@ -134,7 +156,7 @@ class Plan:
             )
             what = kind or "not a pure read"
             return f"Relate plans it as query type {self.query_type!r} ({what}); Explore runs reads only."
-        named = [f"{code} {text}" for code, text in self.warnings]
+        named = [f"{code} {text.rstrip('.')}" for code, text in self.warnings]
         return f"Relate warns: {'; '.join(named)}." if named else None
 
 
@@ -144,13 +166,19 @@ def explain(db: relate.Connection, statement: str, params: dict[str, Any]) -> Pl
         summary = db.execute("EXPLAIN " + statement, params).consume()
     except relate.Error as exc:
         return Plan(query_type=None, error=" ".join(str(exc).split())[:500])
-    acted = UNKNOWN_NAMES | {MISSING_PARAMETER}
+    acted = UNKNOWN_NAMES | {MISSING_PARAMETER, CARTESIAN_PRODUCT}
     warnings = tuple(
-        (str(n.get("gql_status")), str(n.get("description") or n.get("title") or ""))
-        for n in summary.notifications
-        if n.get("gql_status") in acted
+        (str(n.get("gql_status")), _notice(n)) for n in summary.notifications if n.get("gql_status") in acted
     )
     return Plan(query_type=summary.query_type, warnings=warnings)
+
+
+def _notice(notification: dict[str, Any]) -> str:
+    text = str(notification.get("description") or notification.get("title") or "").rstrip(".")
+    remedy = notification.get("remedy")
+    if notification.get("gql_status") == CARTESIAN_PRODUCT and remedy:
+        return f"{text}. {str(remedy).rstrip('.')}"
+    return text
 
 
 @dataclass(slots=True)
@@ -185,8 +213,7 @@ class Explorer:
             return self._refuse(
                 decision,
                 f"{problem} That was the repair; Explore is now closed for this session. Answer from "
-                "catalogue "
-                "queries, or say that Explore could not answer the question.",
+                "catalogue queries, or say that Explore could not answer the question.",
             )
         return self._refuse(decision, f"{problem} You may repair it once: send one corrected statement.")
 

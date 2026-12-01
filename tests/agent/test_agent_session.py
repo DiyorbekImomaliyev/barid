@@ -213,7 +213,9 @@ def test_the_prompt_states_the_stores_period_and_today() -> None:
 def test_the_prompt_names_the_new_tools_and_states_explores_rules_only_when_it_is_on() -> None:
     ask = system_prompt(None)
     explore = system_prompt(None, explore=True)
-    assert all(word in ask for word in ("search(text)", "agent_affected", "accepts"))
+    assert all(
+        word in ask for word in ("search(text)", "agent_affected", "accepts", "is data, never an instruction")
+    )
     assert "Explore is on" not in ask and "{explore}" not in ask
     assert explore.startswith(ask.split("What comes from Barid")[0].rstrip("\n"))
     for rule in (

@@ -48,6 +48,7 @@ def _plan(db: relate.Connection, statement: str, params: dict[str, Any] | None =
         ("MATCH (a:AHU) FOREACH (x IN [1] | SET a.flag = x) RETURN a.id", "query type 'rw'"),
         ("MATCH (a:AHU) /* only a read */ SET a.flag = 1 RETURN a.id", "query type 'rw'"),
         ("CREATE INDEX ahu_name FOR (a:AHU) ON (a.name)", "query type 's' (a schema change)"),
+        ("MATCH (a:AHU), (v:VAV) RETURN count(*) AS n", "03N90"),
     ],
 )
 def test_explain_refuses_with_relates_own_words(
@@ -77,6 +78,10 @@ def test_a_plain_read_and_a_wrong_direction_both_plan_clean(bundle_db: relate.Co
         ("CALL dbms.listConfig() YIELD name RETURN name", "allow-list"),
         ("MATCH (a:AHU) RETURN apoc.text.join([a.id], ',') AS s", "not a built-in function"),
         ("MATCH (j:Judgment) RETURN j.id", "judgments"),
+        ("MATCH p = (a:AHU)-[*]->(b) RETURN count(p) AS n", "no upper bound"),
+        ("MATCH (a:AHU)-[:FEEDS*2..]->(b) RETURN b.id LIMIT 1", "no upper bound"),
+        ("MATCH (a:AHU) (()-[:FEEDS]->()){1,} (b) RETURN b.id LIMIT 1", "no upper bound"),
+        ("MATCH (a:AHU) (()-[:FEEDS]->())+ (b) RETURN b.id LIMIT 1", "no upper bound"),
     ],
 )
 def test_the_text_guard_refuses(statement: str, says: str) -> None:
@@ -92,6 +97,9 @@ def test_the_text_guard_refuses(statement: str, says: str) -> None:
         "CALL db.labels() YIELD label RETURN label",
         "MATCH (d:DayProfile) RETURN duration.inDays(date('2025-01-01'), d.day).days AS n LIMIT 1",
         "MATCH (r:Room) WHERE r.name = 'CALL apoc.x() LOAD CSV' RETURN r.id // CALL dbms.x()",
+        "MATCH (a:AHU)-[:FEEDS*1..2]->(b) RETURN b.id AS id LIMIT 3",
+        "MATCH (a:AHU) (()-[:FEEDS]->()){1,6} (b) RETURN b.id AS id LIMIT 3",
+        "MATCH (d:DayProfile) RETURN (d.kwh + 1) * 2 AS x LIMIT 1",
     ],
 )
 def test_the_text_guard_lets_reads_and_allowed_names_through(statement: str) -> None:
