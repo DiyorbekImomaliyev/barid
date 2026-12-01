@@ -61,15 +61,19 @@ MAX_ROWS = 10_000
 _OPEN_CARDS = f"""
 MATCH (c:{Label.INBOX_ITEM})
 WHERE c.state IN ['new', 'suppressed']
-OPTIONAL MATCH (c)-[:{Rel.RAISED_FOR}]->(:{Label.FINDING})-[:{Rel.DETECTED_BY}]->(r:{Label.RULE})
-RETURN c.id AS card, coalesce(r.safety_floor, false) AS safety_floor,
+RETURN c.id AS card,
+       EXISTS {{
+         MATCH (c)-[:{Rel.RAISED_FOR}|{Rel.COVERS}]->(:{Label.FINDING})-[:{Rel.DETECTED_BY}]->(s:{Label.RULE})
+         WHERE s.safety_floor = true
+       }} AS safety_floor,
        c.suppressed_by AS suppressed_by, c.rank_lowered_by AS rank_lowered_by,
        coalesce(c.conflict, false) AS conflict, coalesce(c.review_due, false) AS review_due,
        coalesce(c.note_ids, []) AS note_ids
 ORDER BY card
 LIMIT $limit
 """
-"""The cards memory may change, with the verdict they carry now."""
+"""The cards memory may change, with the verdict they carry now. A card is under a safety floor
+when any finding it holds is: a card of one cause can hold a waste symptom and a comfort breach."""
 
 
 class AgentMemoryError(RuntimeError):

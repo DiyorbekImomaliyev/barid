@@ -13,8 +13,8 @@ import { expect, open, test } from "./fixtures";
 /** A message with Undo stays 10 s, unless the machine asks for reduced motion (80 ms). */
 test.use({ reducedMotion: "no-preference" });
 
-const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
-const TITLE = /Classrooms 110–112/;
+const CLASSROOMS = "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700";
+const TITLE = /Chemistry laboratory/;
 
 /** Approve on Review, then undo it there: the approval is withdrawn and kept. */
 async function approveThenUndo(page: Page) {
@@ -60,7 +60,7 @@ test.describe("Withdraw keeps the decision's history", () => {
 });
 
 /** The card that shares the classrooms' zone and rule: a dismissal as expected use keeps it quiet. */
-const NEXT = "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200";
+const NEXT = "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600";
 
 /** Dismiss the classrooms as expected use and add the note. */
 async function expectUse(page: Page) {

@@ -17,8 +17,8 @@ const MAX_ROWS = 10_000;
 const OPEN_CARDS = `
 MATCH (c:InboxItem)
 WHERE c.state IN ['new', 'suppressed']
-OPTIONAL MATCH (c)-[:RAISED_FOR]->(:Finding)-[:DETECTED_BY]->(r:Rule)
-RETURN c.id AS card, coalesce(r.safety_floor, false) AS safety_floor,
+RETURN c.id AS card,
+       EXISTS { MATCH (c)-[:RAISED_FOR|COVERS]->(:Finding)-[:DETECTED_BY]->(s:Rule) WHERE s.safety_floor = true } AS safety_floor,
        c.suppressed_by AS suppressed_by, c.rank_lowered_by AS rank_lowered_by,
        coalesce(c.conflict, false) AS conflict, coalesce(c.review_due, false) AS review_due,
        coalesce(c.note_ids, []) AS note_ids

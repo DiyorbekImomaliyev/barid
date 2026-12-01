@@ -18,7 +18,7 @@
 // returns:
 //   card: The card the note applies to.
 //   rule: The card's rule, or null.
-//   safety_floor: The rule is a safety floor, so a note may lower the card, never hide it.
+//   safety_floor: The card holds a finding of a safety-floor rule, so a note may lower the card, never hide it.
 //   feedback: The note's id.
 //   kind: expected, false_alarm, confirm or note.
 //   text: What the person said.
@@ -45,7 +45,7 @@ WHERE n.valid_from <= at AND (n.valid_to IS NULL OR at < n.valid_to)
   AND (n.rule_ids IS NULL OR r.id IN n.rule_ids)
 RETURN c.id AS card,
        r.id AS rule,
-       coalesce(r.safety_floor, false) AS safety_floor,
+       EXISTS { MATCH (c)-[:RAISED_FOR|COVERS]->(:Finding)-[:DETECTED_BY]->(s:Rule) WHERE s.safety_floor = true } AS safety_floor,
        n.id AS feedback,
        n.kind AS kind,
        n.text AS text,

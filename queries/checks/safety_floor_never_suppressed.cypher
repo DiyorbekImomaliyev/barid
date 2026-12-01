@@ -11,7 +11,7 @@
 //   finding: Id of its finding.
 //   rule: Id of the safety-floor rule.
 // ---
-MATCH (c:InboxItem)-[:RAISED_FOR]->(f)-[:DETECTED_BY]->(r:Rule)
+MATCH (c:InboxItem)-[:RAISED_FOR|COVERS]->(f)-[:DETECTED_BY]->(r:Rule)
 WHERE r.safety_floor = true AND (c.state = 'suppressed' OR c.suppressed_by IS NOT NULL)
 RETURN c.id AS card, f.id AS finding, r.id AS rule
 LIMIT 100

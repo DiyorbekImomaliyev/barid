@@ -91,3 +91,15 @@ def test_memory_scenarios_reach_every_flag_and_every_outcome_is_applied(committe
     }
     # A safety-floor card is lowered, never suppressed.
     assert all(c["state"] == "new" for c in cards if c["flags"]["rank_lowered_by"])
+
+
+def test_a_card_that_holds_a_comfort_breach_is_never_kept_quiet(committed: dict[str, Any]) -> None:
+    """A card of one cause can lead with a waste finding and also hold a too-cold one: a note
+    about its unit lowers its rank and leaves it in front of the manager."""
+    by_name = {s["name"]: s for s in committed["memory"]}
+    scenario = by_name[
+        "a note on a card that also holds a comfort breach lowers the rank and never suppresses"
+    ]
+    (card,) = scenario["steps"][-1]["cards"]
+    assert card["state"] == "new" and card["flags"]["suppressed_by"] is None
+    assert card["flags"]["rank_lowered_by"] is not None

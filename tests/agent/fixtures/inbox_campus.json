@@ -368,7 +368,7 @@
         "last_seen": "2026-02-08T09:00:00+03:00[Asia/Qatar]",
         "rule": "zone_overcooled_unscheduled",
         "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },
@@ -465,7 +465,7 @@
         "last_seen": "2026-02-08T07:00:00+03:00[Asia/Qatar]",
         "rule": "zone_overcooled_unscheduled",
         "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },
@@ -1183,7 +1183,7 @@
         "last_seen": "2025-02-27T07:00:00+03:00[Asia/Qatar]",
         "rule": "zone_overcooled_unscheduled",
         "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "critical",
         "status": "resolved"
       },
@@ -1939,7 +1939,7 @@
         "last_seen": "2026-02-08T09:00:00+03:00[Asia/Qatar]",
         "rule": "zone_overcooled_unscheduled",
         "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },

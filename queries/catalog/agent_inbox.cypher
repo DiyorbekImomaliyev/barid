@@ -84,7 +84,7 @@ RETURN c.id AS id,
         rule: r.id,
         rule_title: coalesce(r.title, f.title),
         severity: c.severity_level,
-        safety_floor: coalesce(r.safety_floor, false),
+        safety_floor: EXISTS { MATCH (c)-[:RAISED_FOR|COVERS]->(:Finding)-[:DETECTED_BY]->(s:Rule) WHERE s.safety_floor = true },
         first_seen: toString(coalesce(head(COLLECT {
           MATCH (c)-[:RAISED_FOR|COVERS]->(s:Finding) WHERE s.first_seen IS NOT NULL
           RETURN s.first_seen ORDER BY s.first_seen LIMIT 1 }), f.first_seen)),

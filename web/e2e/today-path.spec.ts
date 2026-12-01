@@ -75,7 +75,7 @@ test.describe("Today and Review on the store", () => {
     await dialog.getByRole("radio", { name: /Expected use/ }).check();
     await dialog.getByRole("button", { name: "Dismiss finding" }).click();
     await expect(dialog.getByRole("heading", { name: "Expect this use?" })).toBeVisible();
-    await expect(dialog).toContainText("LH-L1-Z4");
+    await expect(dialog).toContainText("LH-AHU-2");
     await expect(dialog).toContainText("zone_overcooled_unscheduled");
     await dialog.getByRole("button", { name: "Add the note" }).click();
     await expect(dialog).toBeHidden();

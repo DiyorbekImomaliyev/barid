@@ -85,12 +85,14 @@ def sequence() -> list[dict[str, Any]]:
     return [*commands, by_id["cmd-0001"], refused]
 
 
-ZONE = "LH-L1-Z4"
+ZONE = "ENG-L1-Z1"
 RULE = "zone_overcooled_unscheduled"
 FLOOR_RULE = "zone_too_cold"
 FIRST = f"C-{RULE}:{ZONE}:20251221T0700"
-SECOND = f"C-{RULE}:{ZONE}:20240623T1200"
-SAFETY = f"C-{FLOOR_RULE}:{ZONE}:20251221T0900"
+SECOND = f"C-{RULE}:{ZONE}:20241216T0600"
+SAFETY = f"C-{FLOOR_RULE}:ENG-L1-Z2:20260906T1600"
+MIXED = f"C-{RULE}:LH-L1-Z1:20251217T0600"
+"""A card of one cause whose lead finding is waste and which also holds a comfort breach (too cold)."""
 NOTE_KINDS = ("note", "expect", "confirm", "retract")
 
 
@@ -148,6 +150,9 @@ SCENARIOS: dict[str, list[dict[str, Any]]] = {
     ],
     "an expected note on a safety-floor rule lowers the rank and never suppresses": [
         _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00", rule=FLOOR_RULE),
+    ],
+    "a note on a card that also holds a comfort breach lowers the rank and never suppresses": [
+        {**_note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00"), "target": MIXED, "scope": "unit"},
     ],
     "retract reopens, and saying the note again puts the card back as it was": [
         _note("mem-1", "expect", FM, "2026-12-03T09:00:00+03:00"),

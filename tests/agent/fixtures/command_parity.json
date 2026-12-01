@@ -153,7 +153,7 @@
         "building": null,
         "limit": 500
       },
-      "digest": "sha256:202ca75158194ef9f940d63de608305c100627fdc5045348a521d002beebf7a5"
+      "digest": "sha256:7400f8ec414910ce23b411497fe024dcad343225fee3872c94c8d9c1bdf73d72"
     },
     "decisions": {
       "statement": "MATCH (d:Decision)\nOPTIONAL MATCH (d)-[:DECIDES]->(c:InboxItem)\nOPTIONAL MATCH (d)-[:SUPERSEDES]->(p:Decision)\nOPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)\nRETURN d.id AS id, d.kind AS kind, d.role AS role, toString(d.at) AS at, d.command_id AS command_id,\n       c.id AS card, c.state AS card_state, d.reason AS reason, d.reason_code AS reason_code,\n       d.work_order AS work_order, p.id AS supersedes, w.status AS work_order_status,\n       toString(w.plan_frozen_at) AS plan_frozen_at\nORDER BY id",
@@ -175,7 +175,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -192,9 +192,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -206,9 +206,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -229,7 +229,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -242,7 +242,7 @@
         {
           "id": "mem-2",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:05:00+03:00",
           "reason": "expect by facility-manager",
@@ -259,9 +259,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -273,9 +273,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -293,9 +293,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -307,9 +307,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -330,7 +330,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -343,7 +343,7 @@
         {
           "id": "mem-2",
           "kind": "confirm",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "chief-engineer",
           "at": "2026-12-03T09:05:00+03:00",
           "reason": "confirm by chief-engineer",
@@ -360,9 +360,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -374,9 +374,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -394,9 +394,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": true,
                 "rank_lowered_by": null,
@@ -409,9 +409,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "new",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": true,
                 "rank_lowered_by": null,
@@ -433,7 +433,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -446,7 +446,7 @@
         {
           "id": "mem-2",
           "kind": "confirm",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:05:00+03:00",
           "reason": "confirm by facility-manager",
@@ -463,9 +463,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -477,9 +477,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -497,9 +497,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -511,9 +511,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "new",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -534,7 +534,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -547,7 +547,7 @@
         {
           "id": "mem-2",
           "kind": "confirm",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "chief-engineer",
           "at": "2026-12-03T09:05:00+03:00",
           "reason": "confirm by chief-engineer",
@@ -572,9 +572,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -586,9 +586,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -606,9 +606,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": true,
                 "rank_lowered_by": null,
@@ -621,9 +621,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "new",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": true,
                 "rank_lowered_by": null,
@@ -642,9 +642,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -656,9 +656,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -679,7 +679,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+          "target": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -696,9 +696,49 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+              "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
               "state": "new",
-              "rank": 46,
+              "rank": 19,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": "F-mem-1",
+                "review_due": false,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a note on a card that also holds a comfort breach lowers the rank and never suppresses",
+      "commands": [
+        {
+          "id": "mem-1",
+          "kind": "expect",
+          "target": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
+          "role": "facility-manager",
+          "at": "2026-12-03T09:00:00+03:00",
+          "reason": "expect by facility-manager",
+          "scope": "unit",
+          "review_at": "2027-01-04",
+          "rule_ids": [
+            "zone_overcooled_unscheduled"
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "command": "mem-1",
+          "outcome": "applied",
+          "cards": [
+            {
+              "id": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
+              "state": "new",
+              "rank": 22,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": "F-mem-1",
@@ -719,7 +759,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -740,7 +780,7 @@
         {
           "id": "mem-3",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:10:00+03:00",
           "reason": "expect by facility-manager",
@@ -757,9 +797,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -771,9 +811,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -796,9 +836,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -810,9 +850,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -833,7 +873,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -846,7 +886,7 @@
         {
           "id": "mem-2",
           "kind": "note",
-          "target": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+          "target": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
           "role": "chief-engineer",
           "at": "2026-12-06T09:00:00+03:00",
           "reason": "note by chief-engineer",
@@ -863,9 +903,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -877,9 +917,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -897,23 +937,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
               "state": "new",
-              "rank": 6,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
-              "state": "new",
-              "rank": 15,
+              "rank": 2,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -925,9 +951,23 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
-              "rank": 25,
+              "rank": 8,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-mem-1"
+              ]
+            },
+            {
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
+              "state": "new",
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -948,7 +988,7 @@
         {
           "id": "mem-1",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason": "expect by facility-manager",
@@ -961,7 +1001,7 @@
         {
           "id": "mem-2",
           "kind": "note",
-          "target": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+          "target": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
           "role": "chief-engineer",
           "at": "2026-12-11T09:00:00+03:00",
           "reason": "note by chief-engineer",
@@ -978,9 +1018,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -992,9 +1032,9 @@
               ]
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -1012,9 +1052,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
+              "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
               "state": "new",
-              "rank": 15,
+              "rank": 2,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -1035,7 +1075,7 @@
         {
           "id": "mem-1",
           "kind": "dismiss",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:00+03:00",
           "reason_code": "expected_use"
@@ -1043,7 +1083,7 @@
         {
           "id": "mem-2",
           "kind": "expect",
-          "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+          "target": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
           "role": "facility-manager",
           "at": "2026-12-03T09:00:05+03:00",
           "reason": "expect by facility-manager",
@@ -1060,9 +1100,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "dismissed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -1078,9 +1118,9 @@
           "outcome": "applied",
           "cards": [
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "dismissed",
-              "rank": 6,
+              "rank": 8,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
@@ -1090,9 +1130,9 @@
               "notes": []
             },
             {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
+              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
               "state": "suppressed",
-              "rank": 25,
+              "rank": 15,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
