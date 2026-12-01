@@ -6,6 +6,7 @@
 //   sensor, plus a supply-fan status. AHUs without damper feedback do not bind this rule;
 //   APAR R2/R18 and R10 still judge the damper from temperatures. Unreliable points are
 //   never bound.
+// safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:

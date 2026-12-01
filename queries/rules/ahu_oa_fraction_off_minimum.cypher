@@ -6,6 +6,7 @@
 //   and outdoor-air damper commands and a supply-fan status. The design minimum outdoor-air
 //   fraction and minimum damper position are read from the AHU node when it carries them.
 //   Unreliable points are never bound.
+// safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:

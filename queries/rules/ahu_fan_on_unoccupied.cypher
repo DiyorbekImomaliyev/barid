@@ -6,6 +6,7 @@
 //   own controller. Buildings without an occupancy point are judged by the calendar rules
 //   (ahu_cooling_on_weekend, ahu_cooling_ramadan_offhours) instead. Unreliable points are
 //   never bound.
+// safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:

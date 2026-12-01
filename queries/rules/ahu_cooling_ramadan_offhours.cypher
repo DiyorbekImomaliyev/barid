@@ -12,6 +12,7 @@
 //   Ramadan day. The weekly timetable of every room the AHU serves (with its
 //   Ramadan or regular regime and the academic terms it runs in) exempts classes that run
 //   outside those hours. A hotel keeps its hours through Ramadan and is not judged.
+// safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:

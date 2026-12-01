@@ -12,6 +12,7 @@
 //   unit's supply-fan status is optional: when bound, the zone is only judged while air is
 //   being delivered. This rule needs the graph: telemetry alone cannot tell an empty classroom
 //   from a full one.
+// safety_floor: false
 // params:
 //   equipment: List of zone ids to bind, or null for every zone.
 // returns:

@@ -6,6 +6,7 @@
 //   command, an outdoor-air damper command and a supply-fan status. The damper command is
 //   required because free cooling (APAR mode 2) can only be recognised from it.
 //   Unreliable points are never bound.
+// safety_floor: false
 // params:
 //   equipment: List of AHU ids to bind, or null for every AHU.
 // returns:

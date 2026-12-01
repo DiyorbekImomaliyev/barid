@@ -13,6 +13,10 @@ ASHRAE Guideline 36 is not a source: no text, table or sequence from it is repro
 
 The thresholds are fixed in `src/barid/fdd/config.py` and were set before any score was computed. Nothing was fitted to the LBNL files (`reports/fdd/lbnl_eval.md`) or to the campus twin (`reports/fdd/campus_scenarios.md`).
 
+## Safety floors
+
+A rule that guards humidity, a comfort limit or safety is a safety floor (`safety_floor: true` in its binding's front matter, `Rule.safety_floor` in the graph): its findings are never suppressed and a saving never relaxes it. Two are: `zone_too_cold` (a comfort breach) and `guest_room_humidity_high` (the humidity guard). Every other rule here finds wasted energy, and its front matter says `safety_floor: false`.
+
 ## Which points a rule accepts
 
 A binding query accepts, per role, the Brick classes the rule was written for, and a few more that Brick's own semantics justify. A `Discharge_Fan` part is a `Supply_Fan` (its subclass). A plain `Fan` part counts as the supply fan only when its own air path (`brick:feeds`) reaches a terminal unit or a zone. A valve on a `Chilled_Water_Valve` or `Cooling_Valve` part belongs to the cooling coil, and heating valves work the same way. `Cooling_Command` ("controls the amount of cooling to be delivered, typically as a proportion of total cooling output") is the cooling control signal APAR reads. The rules that use that signal accept it when there is no valve command. The two valve-feedback rules do not, because they compare a valve's command with that valve's position. The table and its reasons are in `src/barid/fdd/roles.py`, and `tests/fdd/test_roles.py` holds every AHU query to it. Nothing else is stretched: a pressure or airflow sensor is not a fan status. `reports/twin/brick_coverage.md` reports, per dataset and rule, how many AHUs a rule can run on before and after these extensions, and what each rule lacks where it cannot.

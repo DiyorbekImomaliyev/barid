@@ -655,6 +655,7 @@ REGISTRY: tuple[RuleSpec, ...] = (
         optional=("occ",),
         unit="degC",
         scale=3.0,
+        safety_floor=True,
         symptom="the zone stayed colder than its lower setpoint while its air handler was running",
         causes=(
             "supply air too cold for the load",

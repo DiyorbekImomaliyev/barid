@@ -6,6 +6,7 @@
 //   serving unit (an AHU through a VAV box, or an FCU directly) exposes a supply-fan status.
 //   The serving unit is found by walking FEEDS and SERVES upstream at most two hops. The
 //   lower setpoint is heating_setpoint_c when the zone has one, otherwise setpoint_c.
+// safety_floor: true
 // params:
 //   equipment: List of zone ids to bind, or null for every zone.
 // returns:

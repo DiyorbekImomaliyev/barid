@@ -5,6 +5,7 @@
 //   One row per VAV box that exposes a damper position command and a damper position
 //   sensor, fed by an AHU (or itself carrying) a supply-fan status, so the damper is only
 //   judged while air is moving. Unreliable points are never bound.
+// safety_floor: false
 // params:
 //   equipment: List of VAV ids to bind, or null for every VAV box.
 // returns:
