@@ -98,7 +98,7 @@ def test_ramadan_event_carries_working_hours(db: relate.Connection) -> None:
 
 def test_day_profiles_are_normalised(db: relate.Connection, result: SimulationResult) -> None:
     rows = day_profile_rows(result)
-    assert len(rows) == 5 * 1035
+    assert len(rows) == 12 * 1035
     for row in rows[:50]:
         assert len(row["shape"]) == 24
         assert sum(row["shape"]) == pytest.approx(1.0, abs=1e-4)

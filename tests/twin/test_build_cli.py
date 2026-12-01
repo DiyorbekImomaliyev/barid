@@ -59,7 +59,7 @@ def test_snapshot_store_is_the_full_run_cut_at_its_horizon(root: Path, campus: C
         params={"horizon": "2025-12-31"},
     )
     counts = build_campus_store(ctx)
-    assert counts["DayProfile"] == 5 * 731
+    assert counts["DayProfile"] == 12 * 731
     last = pd.Timestamp("2025-12-31 23:00", tz=campus.site.tz)
     meters = pd.read_parquet(ctx.timeseries_dir / "meters.parquet")
     assert pd.DatetimeIndex(meters["timestamp"]).max() == last
@@ -82,7 +82,7 @@ def test_campus_builder_writes_streams_reports_and_graph(root: Path) -> None:
         store_id="qa-doh-campus", root=root, work_dir=root / "work", data_dir=root / "data/raw"
     )
     counts = build_campus_store(ctx)
-    assert counts["Zone"] == 32 and counts["DayProfile"] == 5 * 1035
+    assert counts["Zone"] == 32 and counts["DayProfile"] == 12 * 1035
     assert {p.name for p in ctx.timeseries_dir.iterdir()} >= {
         "meters.parquet",
         "points.parquet",

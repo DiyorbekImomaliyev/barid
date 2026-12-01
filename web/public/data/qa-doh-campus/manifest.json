@@ -38,16 +38,16 @@
     "relate": "1.4.0"
   },
   "counts": {
-    "nodes": 988,
-    "relationships": 2466,
+    "nodes": 1205,
+    "relationships": 2683,
     "labels": {
       "AHU": 7,
-      "Addressable": 987,
+      "Addressable": 1204,
       "Building": 4,
       "Bundle": 1,
       "CoolingPlant": 1,
       "Course": 234,
-      "DayProfile": 150,
+      "DayProfile": 360,
       "ETS": 4,
       "Event": 39,
       "FCU": 6,
@@ -56,7 +56,7 @@
       "Floor": 9,
       "Intervention": 11,
       "Judgment": 24,
-      "Meter": 10,
+      "Meter": 17,
       "OperatingSchedule": 9,
       "Outcome": 2,
       "Point": 110,
@@ -79,14 +79,14 @@
       "EVIDENCED_BY": 56,
       "FEEDS": 26,
       "FOLLOWS_SCHEDULE": 15,
-      "HAS_DAY": 150,
+      "HAS_DAY": 360,
       "HAS_FLOOR": 9,
       "HAS_OPERATING_SCHEDULE": 9,
       "HAS_ROOM": 82,
       "HAS_ZONE": 32,
       "LOCATED_AT": 4,
       "MEASURED_ON": 2,
-      "METERS": 10,
+      "METERS": 17,
       "NEAREST_STATION": 1,
       "ON": 174,
       "POINT_OF": 110,
@@ -102,12 +102,12 @@
   "store_counts": {
     "labels": {
       "AHU": 7,
-      "Addressable": 6012,
+      "Addressable": 13264,
       "Building": 4,
       "Bundle": 1,
       "CoolingPlant": 1,
       "Course": 234,
-      "DayProfile": 5175,
+      "DayProfile": 12420,
       "ETS": 4,
       "Event": 39,
       "FCU": 6,
@@ -116,7 +116,7 @@
       "Floor": 9,
       "Intervention": 11,
       "Judgment": 24,
-      "Meter": 10,
+      "Meter": 17,
       "OperatingSchedule": 9,
       "Outcome": 2,
       "Point": 110,
@@ -139,14 +139,14 @@
       "EVIDENCED_BY": 56,
       "FEEDS": 26,
       "FOLLOWS_SCHEDULE": 15,
-      "HAS_DAY": 5175,
+      "HAS_DAY": 12420,
       "HAS_FLOOR": 9,
       "HAS_OPERATING_SCHEDULE": 9,
       "HAS_ROOM": 82,
       "HAS_ZONE": 32,
       "LOCATED_AT": 4,
       "MEASURED_ON": 2,
-      "METERS": 10,
+      "METERS": 17,
       "NEAREST_STATION": 1,
       "ON": 174,
       "POINT_OF": 110,
@@ -161,7 +161,7 @@
   },
   "subset": {
     "core": {
-      "exported": 728,
+      "exported": 735,
       "budget": 3000
     },
     "points": {
@@ -169,8 +169,8 @@
       "total": 110
     },
     "day_profiles": {
-      "exported": 150,
-      "total": 5175,
+      "exported": 360,
+      "total": 12420,
       "days_per_meter": 30
     }
   },
@@ -286,5 +286,5 @@
     "series": "series.json",
     "proofs": "proofs.json"
   },
-  "digest": "sha256:b9fc541dfac8b6c69fd6a6b0d240e2be279065915c2e30402dd7989531f52f21"
+  "digest": "sha256:479f4df31afcd4da633f3acd516c5659315289239a0bca96d38d03cc3b35a966"
 }

@@ -1,4 +1,5 @@
 stream_id,entity,kind,unit,building,brick_class,part_class
+ADM-AHU-1-M-CHW,ADM-AHU-1-M-CHW,chilledwater,kWh_th,QA-DOH-ADM,Chilled_Water_Meter,
 ADM-AHU-1.CHW_VLV,ADM-AHU-1,chw_valve,%,QA-DOH-ADM,Valve_Position_Command,Chilled_Water_Coil
 ADM-AHU-1.FAN_STATUS,ADM-AHU-1,fan_status,on/off,QA-DOH-ADM,Fan_On_Off_Status,Supply_Fan
 ADM-AHU-1.SAT,ADM-AHU-1,supply_air_temp,degC,QA-DOH-ADM,Supply_Air_Temperature_Sensor,
@@ -19,10 +20,12 @@ ADM-M-CHW,ADM-M-CHW,chilledwater,kWh_th,QA-DOH-ADM,Building_Chilled_Water_Meter,
 ADM-M-ELEC,ADM-M-ELEC,electricity,kWh,QA-DOH-ADM,Building_Electrical_Meter,
 DCP-1-M-CHW,DCP-1-M-CHW,chilledwater,kWh_th,DCP-1,Chilled_Water_Meter,
 DCP-1-M-ELEC,DCP-1-M-ELEC,electricity,kWh,DCP-1,Electrical_Meter,
+ENG-AHU-1-M-CHW,ENG-AHU-1-M-CHW,chilledwater,kWh_th,QA-DOH-ENG,Chilled_Water_Meter,
 ENG-AHU-1.CHW_VLV,ENG-AHU-1,chw_valve,%,QA-DOH-ENG,Valve_Position_Command,Chilled_Water_Coil
 ENG-AHU-1.FAN_STATUS,ENG-AHU-1,fan_status,on/off,QA-DOH-ENG,Fan_On_Off_Status,Supply_Fan
 ENG-AHU-1.SAT,ENG-AHU-1,supply_air_temp,degC,QA-DOH-ENG,Supply_Air_Temperature_Sensor,
 ENG-AHU-1.SAT_SP,ENG-AHU-1,supply_air_temp_setpoint,degC,QA-DOH-ENG,Supply_Air_Temperature_Setpoint,
+ENG-AHU-2-M-CHW,ENG-AHU-2-M-CHW,chilledwater,kWh_th,QA-DOH-ENG,Chilled_Water_Meter,
 ENG-AHU-2.CHW_VLV,ENG-AHU-2,chw_valve,%,QA-DOH-ENG,Valve_Position_Command,Chilled_Water_Coil
 ENG-AHU-2.FAN_STATUS,ENG-AHU-2,fan_status,on/off,QA-DOH-ENG,Fan_On_Off_Status,Supply_Fan
 ENG-AHU-2.SAT,ENG-AHU-2,supply_air_temp,degC,QA-DOH-ENG,Supply_Air_Temperature_Sensor,
@@ -57,10 +60,12 @@ ETS-LH.CHW_FLOW,ETS-LH,chw_flow,L/s,QA-DOH-LH,Chilled_Water_Flow_Sensor,
 ETS-LIB.CHWR_T,ETS-LIB,chw_return_temp,degC,QA-DOH-LIB,Chilled_Water_Return_Temperature_Sensor,
 ETS-LIB.CHWS_T,ETS-LIB,chw_supply_temp,degC,QA-DOH-LIB,Chilled_Water_Supply_Temperature_Sensor,
 ETS-LIB.CHW_FLOW,ETS-LIB,chw_flow,L/s,QA-DOH-LIB,Chilled_Water_Flow_Sensor,
+LH-AHU-1-M-CHW,LH-AHU-1-M-CHW,chilledwater,kWh_th,QA-DOH-LH,Chilled_Water_Meter,
 LH-AHU-1.CHW_VLV,LH-AHU-1,chw_valve,%,QA-DOH-LH,Valve_Position_Command,Chilled_Water_Coil
 LH-AHU-1.FAN_STATUS,LH-AHU-1,fan_status,on/off,QA-DOH-LH,Fan_On_Off_Status,Supply_Fan
 LH-AHU-1.SAT,LH-AHU-1,supply_air_temp,degC,QA-DOH-LH,Supply_Air_Temperature_Sensor,
 LH-AHU-1.SAT_SP,LH-AHU-1,supply_air_temp_setpoint,degC,QA-DOH-LH,Supply_Air_Temperature_Setpoint,
+LH-AHU-2-M-CHW,LH-AHU-2-M-CHW,chilledwater,kWh_th,QA-DOH-LH,Chilled_Water_Meter,
 LH-AHU-2.CHW_VLV,LH-AHU-2,chw_valve,%,QA-DOH-LH,Valve_Position_Command,Chilled_Water_Coil
 LH-AHU-2.FAN_STATUS,LH-AHU-2,fan_status,on/off,QA-DOH-LH,Fan_On_Off_Status,Supply_Fan
 LH-AHU-2.SAT,LH-AHU-2,supply_air_temp,degC,QA-DOH-LH,Supply_Air_Temperature_Sensor,
@@ -87,10 +92,12 @@ LH-L1-Z6.ZN_SP,LH-L1-Z6,zone_air_temp_setpoint,degC,QA-DOH-LH,Zone_Air_Temperatu
 LH-L1-Z6.ZN_T,LH-L1-Z6,zone_air_temp,degC,QA-DOH-LH,Zone_Air_Temperature_Sensor,
 LH-M-CHW,LH-M-CHW,chilledwater,kWh_th,QA-DOH-LH,Building_Chilled_Water_Meter,
 LH-M-ELEC,LH-M-ELEC,electricity,kWh,QA-DOH-LH,Building_Electrical_Meter,
+LIB-AHU-1-M-CHW,LIB-AHU-1-M-CHW,chilledwater,kWh_th,QA-DOH-LIB,Chilled_Water_Meter,
 LIB-AHU-1.CHW_VLV,LIB-AHU-1,chw_valve,%,QA-DOH-LIB,Valve_Position_Command,Chilled_Water_Coil
 LIB-AHU-1.FAN_STATUS,LIB-AHU-1,fan_status,on/off,QA-DOH-LIB,Fan_On_Off_Status,Supply_Fan
 LIB-AHU-1.SAT,LIB-AHU-1,supply_air_temp,degC,QA-DOH-LIB,Supply_Air_Temperature_Sensor,
 LIB-AHU-1.SAT_SP,LIB-AHU-1,supply_air_temp_setpoint,degC,QA-DOH-LIB,Supply_Air_Temperature_Setpoint,
+LIB-AHU-2-M-CHW,LIB-AHU-2-M-CHW,chilledwater,kWh_th,QA-DOH-LIB,Chilled_Water_Meter,
 LIB-AHU-2.CHW_VLV,LIB-AHU-2,chw_valve,%,QA-DOH-LIB,Valve_Position_Command,Chilled_Water_Coil
 LIB-AHU-2.FAN_STATUS,LIB-AHU-2,fan_status,on/off,QA-DOH-LIB,Fan_On_Off_Status,Supply_Fan
 LIB-AHU-2.SAT,LIB-AHU-2,supply_air_temp,degC,QA-DOH-LIB,Supply_Air_Temperature_Sensor,

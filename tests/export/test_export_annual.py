@@ -156,7 +156,8 @@ def test_campus_year_matches_the_hourly_meter_readings() -> None:
     building_of = {
         str(r["stream_id"]): str(r["building"])
         for r in pd.read_csv(_CAMPUS_SERIES / "streams.csv").to_dict("records")
-        if r["kind"] == "chilledwater" and r["building"] in areas
+        # the building's own meter only: its air-handling units carry meters of the same kind
+        if r["brick_class"] == "Building_Chilled_Water_Meter" and r["building"] in areas
     }
     hourly = pd.read_parquet(_CAMPUS_SERIES / "meters.parquet")
     readings = [

@@ -51,7 +51,7 @@ def test_committed_bundle_covers_its_streams(store: str) -> None:
         for r in db.execute("MATCH (n) RETURN labels(n)[0] AS label, count(*) AS n").fetchall()
     }
     db.close()
-    assert counts["Building"] == 4 and counts["DayProfile"] == 5 * days
+    assert counts["Building"] == 4 and counts["DayProfile"] == 12 * days
 
 
 @pytest.mark.data
