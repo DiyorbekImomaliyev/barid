@@ -125,7 +125,7 @@ _BASE: dict[str, str] = {
         ("InboxItem", "effect_text", "'Approval resets one schedule.'", "1"),
         # The card as queries/commands/card_upsert writes it
         ("InboxItem", "title", "'AHU-1 runs out of hours'", "1"),
-        ("InboxItem", "severity", "'high'", "3.0"),
+        ("InboxItem", "severity_level", "'high'", "3.0"),
         ("InboxItem", "zones", "['Z-1', 'Z-2']", "[1, 2]"),
         ("InboxItem", "simulated", "true", "'yes'"),
         ("InboxItem", "value_kwh", "120.5", "'120.5'"),

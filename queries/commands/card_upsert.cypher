@@ -18,7 +18,7 @@
 //   recommended_action: STRING. The action approval opens a work order for.
 //   work_order: STRING. The work order approval opens or approves.
 //   effect_text: STRING. The two plain lines on what approval does and does not do.
-//   severity: STRING or null. The rule-derived level.
+//   severity: STRING or null. The rule-derived level, stored as severity_level (the name a fault uses for its level).
 //   site: STRING or null. Site id.
 //   building: STRING or null. Building id.
 //   zone: STRING or null. Zone id, when the finding is on a zone.
@@ -49,7 +49,7 @@ MERGE (c:InboxItem {id: 'C-' + $finding})
 SET c.rank = $rank,
     c.text_source = CASE WHEN $judgment IS NULL THEN 'fallback' ELSE 'model' END,
     c.title = $title, c.summary = $summary, c.recommended_action = $recommended_action,
-    c.work_order = $work_order, c.effect_text = $effect_text, c.severity = $severity,
+    c.work_order = $work_order, c.effect_text = $effect_text, c.severity_level = $severity,
     c.site = $site, c.building = $building, c.zone = $zone, c.unit = $unit, c.meter = $meter,
     c.zones = $zones, c.simulated = $simulated,
     c.value_what = $value_what, c.value_basis = $value_basis, c.value_kwh = $value_kwh,

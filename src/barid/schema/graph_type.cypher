@@ -86,7 +86,7 @@ ALTER CURRENT GRAPH TYPE SET {
   // "edit then approve" and stay unused unless it ships.
   (intervention:Intervention => {id :: STRING IS KEY, action :: STRING NOT NULL, status :: STRING NOT NULL,
     start :: DATE, mv_option :: STRING, acts_on :: LIST<STRING NOT NULL>, plan_frozen_at :: ZONED DATETIME,
-    mds_kwh :: FLOAT,
+    mds_kwh :: FLOAT, proposed_by :: STRING,
     param_name :: STRING, param_min :: FLOAT, param_max :: FLOAT, param_grid :: LIST<FLOAT NOT NULL>,
     preview_kwh_grid :: LIST<FLOAT NOT NULL>, preview_worst_zone_c_grid :: LIST<FLOAT NOT NULL>,
     external_id :: STRING, priority :: STRING, assigned_role :: STRING, due_date :: DATE,
@@ -104,7 +104,7 @@ ALTER CURRENT GRAPH TYPE SET {
     suppressed_by :: STRING, rank_lowered_by :: STRING, conflict :: BOOLEAN, review_due :: BOOLEAN,
     effect_text :: STRING, cost_usd :: FLOAT,
     title :: STRING, summary :: STRING, recommended_action :: STRING, work_order :: STRING,
-    severity :: STRING, site :: STRING, building :: STRING, zone :: STRING, unit :: STRING, meter :: STRING,
+    severity_level :: STRING, site :: STRING, building :: STRING, zone :: STRING, unit :: STRING, meter :: STRING,
     zones :: LIST<STRING NOT NULL>, simulated :: BOOLEAN,
     value_what :: STRING, value_basis :: STRING, value_kwh :: FLOAT, value_low :: FLOAT, value_high :: FLOAT,
     value_qar :: FLOAT, value_tco2 :: FLOAT, value_period :: STRING, value_source :: STRING,
