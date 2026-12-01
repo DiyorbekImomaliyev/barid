@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from barid.agent.diagnosis import AgentReport, Diagnosis
 from barid.agent.digest import digest, rows_digest, schema_digest
-from barid.agent.guard import GET_SCHEMA, READ_CYPHER
+from barid.agent.guard import GET_SCHEMA, LIST_QUERIES, READ_CYPHER
 from barid.agent.savings import SavingEstimate
 
 __all__ = [
@@ -120,6 +120,19 @@ def content_text(content: Any) -> str:
     return str(content)
 
 
+def listing_digest(entries: Any) -> str:
+    """Digest of a ``list_queries`` payload without each entry's ``statement``.
+
+    Ids, titles, descriptions, parameters and order stay in, so a listing that gains, loses or
+    reorders an entry changes the digest, while an edit to a statement's text does not.
+    """
+    if isinstance(entries, list):
+        entries = [
+            {k: v for k, v in e.items() if k != "statement"} if isinstance(e, dict) else e for e in entries
+        ]
+    return digest(entries)
+
+
 def result_facts(tool: str, content: Any) -> ResultFacts:
     """Digest a tool result. For ``read_cypher`` only columns and rows count (not timings)."""
     text = content_text(content)
@@ -146,7 +159,7 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
     count = len(data) if isinstance(data, list) else 1
     return ResultFacts(
         row_count=None if error else count,
-        digest=digest(data),
+        digest=listing_digest(data) if tool == LIST_QUERIES else digest(data),
         error=str(error) if error else None,
         model_text=None,
     )

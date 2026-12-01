@@ -3,8 +3,9 @@
 Each recorded call is checked again:
 
 * a call the guard denied must still be denied;
-* an allowed catalogue call must still name the same catalogue text (fingerprint), and its
-  re-run through Relate's MCP server must give the same digest of columns and rows;
+* an allowed catalogue call is re-run through Relate's MCP server and must give the same digest
+  of columns and rows. If the catalogue text changed since recording (a different fingerprint)
+  but the digest still matches, the call passes and is listed as "text changed";
 * ``get_schema`` must give the same schema (ledger excluded), and Barid's own tools the same
   payload.
 
@@ -46,6 +47,7 @@ class CallCheck:
     note: str
     expected: str | None = None
     actual: str | None = None
+    text_changed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +63,11 @@ class ReplayResult:
     @property
     def ok(self) -> bool:
         return all(c.ok for c in self.checks) and self.diagnosis_matches
+
+    @property
+    def text_changed(self) -> list[CallCheck]:
+        """Calls that passed although the catalogue statement's text changed since recording."""
+        return [c for c in self.checks if c.text_changed]
 
     @property
     def failures(self) -> list[CallCheck]:
@@ -116,10 +123,7 @@ async def _check(call: ToolCall, guard: Guard, toolbox: Toolbox, executor: Execu
         return CallCheck(call.n, tool, ok=True, note="still denied")
     if not decision.allow:
         return CallCheck(call.n, tool, ok=False, note=f"is denied now: {decision.reason}")
-    if decision.fingerprint != call.fingerprint:
-        return CallCheck(
-            call.n, tool, ok=False, note=f"catalogue entry {call.query_id} changed since recording"
-        )
+    text_changed = decision.fingerprint != call.fingerprint
     content, is_error = await _execute(call, decision, toolbox, executor)
     facts = result_facts(call.tool, content)
     if call.error is not None:
@@ -133,9 +137,11 @@ async def _check(call: ToolCall, guard: Guard, toolbox: Toolbox, executor: Execu
         call.n,
         tool,
         ok=ok,
-        note=f"{label}: {'same' if ok else 'different'} result ({facts.row_count} rows)",
+        note=f"{label}: {'same' if ok else 'different'} result ({facts.row_count} rows)"
+        + (", text changed" if text_changed else ""),
         expected=call.digest,
         actual=facts.digest,
+        text_changed=text_changed and ok,
     )
 
 

@@ -15,10 +15,11 @@ import relate
 from barid.agent import runner
 from barid.agent.guard import ALLOWED_TOOLS, ESTIMATE_SAVING, GET_SCHEMA, LIST_QUERIES, READ_CYPHER, Guard
 from barid.agent.horizon import store_horizon
+from barid.agent.mcp import McpExecutor
 from barid.agent.replay import replay, resolve_session, resolve_store
 from barid.agent.runner import Recorder, build_options, run_session
-from barid.agent.session import SessionRecord, ToolCall, load_session, save_session
-from barid.agent.settings import REPO_ROOT, AgentSettings
+from barid.agent.session import SessionRecord, ToolCall, listing_digest, load_session, save_session
+from barid.agent.settings import REPO_ROOT, SESSIONS, AgentSettings
 from barid.agent.tools import Toolbox
 from barid.catalog import Catalog
 
@@ -158,7 +159,6 @@ def test_replay_fails_loudly_when_anything_changed(
     record, _ = session
     calls = [c.model_copy() for c in record.tool_calls]
     calls[2].digest = "sha256:graph-changed"
-    calls[3].fingerprint = "sha256:old-text"
     calls[1].decision = "allow"
     calls[7].decision = "allow"
     calls[5].error = None
@@ -166,11 +166,75 @@ def test_replay_fails_loudly_when_anything_changed(
     tampered = record.model_copy(update={"tool_calls": calls})
     result = asyncio.run(replay(tampered, db=bundle_db, catalog=catalog, executor=direct))
     notes = {c.n: c.note for c in result.failures}
-    assert set(notes) == {1, 2, 3, 4, 6, 8}
-    assert "different result" in notes[3] and "changed since recording" in notes[4]
+    assert set(notes) == {1, 2, 3, 6, 8}
+    assert "different result" in notes[3]
     assert notes[1] == "was denied when recorded, is allowed now" and notes[2].startswith("is denied now")
     assert notes[6] == "estimate_saving: different result (None rows)"
     assert not result.ok
+
+
+def test_a_text_only_change_passes_and_is_reported(
+    session: tuple[SessionRecord, Any], bundle_db: relate.Connection, catalog: Catalog, direct: Any
+) -> None:
+    record, _ = session
+    calls = [c.model_copy() for c in record.tool_calls]
+    calls[3].fingerprint = "sha256:old-text"
+    result = asyncio.run(
+        replay(
+            record.model_copy(update={"tool_calls": calls}), db=bundle_db, catalog=catalog, executor=direct
+        )
+    )
+    assert result.ok, result.failures
+    assert [c.n for c in result.text_changed] == [4]
+    assert result.text_changed[0].note.endswith(", text changed")
+
+
+def test_a_row_change_fails_even_when_the_text_changed(
+    session: tuple[SessionRecord, Any], bundle_db: relate.Connection, catalog: Catalog, direct: Any
+) -> None:
+    record, _ = session
+    calls = [c.model_copy() for c in record.tool_calls]
+    calls[3].fingerprint = "sha256:old-text"
+    calls[3].digest = "sha256:other-rows"
+    result = asyncio.run(
+        replay(
+            record.model_copy(update={"tool_calls": calls}), db=bundle_db, catalog=catalog, executor=direct
+        )
+    )
+    assert [c.n for c in result.failures] == [4] and not result.ok
+    assert result.text_changed == []
+
+
+def test_the_listing_digest_ignores_statements_but_not_entries(catalog: Catalog) -> None:
+    listing = Toolbox(db=None, guard=Guard(catalog)).list_queries()  # type: ignore[arg-type]
+    base = listing_digest(listing)
+    edited = [{**e, "statement": e["statement"] + " // edited"} for e in listing]
+    assert listing_digest(edited) == base
+    assert listing_digest(listing[1:]) != base
+    assert listing_digest([*listing, {**listing[0], "id": "extra"}]) != base
+    assert listing_digest([listing[1], listing[0], *listing[2:]]) != base
+    assert listing_digest([{**listing[0], "title": "other"}, *listing[1:]]) != base
+
+
+@pytest.mark.parametrize("path", sorted(SESSIONS.glob("*.json")), ids=lambda p: p.stem)
+def test_every_recorded_session_replays_green(path: Path, catalog: Catalog) -> None:
+    """Through Relate's MCP server, as ``barid agent replay`` runs it."""
+    record = load_session(path)
+    store = resolve_store(record, None)
+    if not store.exists():
+        pytest.skip("campus store not built")
+    db = relate.connect(str(store), read_only=True)
+
+    async def run() -> Any:
+        async with McpExecutor.open(store, explore=record.explore) as executor:
+            return await replay(record, db=db, catalog=catalog, executor=executor)
+
+    try:
+        result = asyncio.run(run())
+    finally:
+        db.close()
+    assert result.ok, result.failures
+    assert result.text_changed == []
 
 
 def test_replay_notices_a_changed_diagnosis(
