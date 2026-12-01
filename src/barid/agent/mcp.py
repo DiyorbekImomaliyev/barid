@@ -2,8 +2,11 @@
 
 The server is the stock ``relate serve --mcp stdio`` on the store, always read-only. A
 folder store is followed live (``--read-only=live``), so the harness's writer can record
-the ledger beside it; a ``.rl`` bundle is served as a read-only snapshot. Explore mode adds
-``--safe``, which makes the server refuse unbounded results.
+the ledger beside it; a ``.rl`` bundle is served as a read-only snapshot. Every server runs
+``--safe``, which refuses unbounded reads (every catalogue ``COLLECT {}`` carries an inner
+``LIMIT`` for it), and has the statement budget of :data:`~barid.agent.guard.QUERY_TIMEOUT_S`
+as its default and ceiling. On Relate 1.4 those two flags do not reach MCP stdio calls, so the
+budget that binds is the one the guard puts on every call; the flags take over if that changes.
 
 Replay talks to the same server through :class:`McpExecutor`, so a replayed result is
 produced by exactly the code that produced the recorded one.
@@ -21,6 +24,7 @@ from typing import Any, Protocol
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from barid.agent.guard import QUERY_TIMEOUT_S
 from barid.store import relate_cli
 
 __all__ = ["ENV", "Executor", "McpExecutor", "ToolResult", "server_args"]
@@ -30,10 +34,27 @@ ENV = {"DO_NOT_TRACK": "1", "RELATE_AGENT_MODE": "0"}
 
 
 def server_args(store: Path, *, explore: bool = False) -> list[str]:
-    """Arguments of ``relate`` that serve ``store`` over MCP stdio, read-only."""
+    """Arguments of ``relate`` that serve ``store`` over MCP stdio: read-only, safe and budgeted.
+
+    Explore and catalogue sessions get the same server, so ``explore`` changes nothing here; the
+    guard is what lets free statements through.
+    """
     freshness = "--read-only" if store.suffix == ".rl" else "--read-only=live"
-    args = ["--no-agent-mode", "serve", "--database", str(store), "--mcp", "stdio", freshness]
-    return [*args, "--safe"] if explore else args
+    budget = str(QUERY_TIMEOUT_S)
+    return [
+        "--no-agent-mode",
+        "serve",
+        "--database",
+        str(store),
+        "--mcp",
+        "stdio",
+        freshness,
+        "--query-timeout-secs",
+        budget,
+        "--query-timeout-max-secs",
+        budget,
+        "--safe",
+    ]
 
 
 @dataclass(frozen=True, slots=True)

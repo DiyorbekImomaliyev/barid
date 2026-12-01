@@ -2,9 +2,10 @@
 
 The model never writes Cypher of its own. ``read_cypher`` passes only when its statement is
 a catalogue entry the agent may use, given by id or by exact text, with exactly the entry's
-declared parameters; the guard then hands the server the catalogue's own text. Everything
-else is denied with a message that says what would have been allowed, so a denial teaches
-the model instead of stalling it.
+declared parameters; the guard then hands the server the catalogue's own text, with the
+statement budget :data:`QUERY_TIMEOUT_S` in place of any the model sent. Everything else is
+denied with a message that says what would have been allowed, so a denial teaches the model
+instead of stalling it.
 
 Which entries the agent may use:
 
@@ -16,9 +17,9 @@ Which entries the agent may use:
   agent judges from the twin's facts and M&V's verified Outcomes, not from earlier
   judgments, and a session that read its own ledger could not be replayed once it grew.
 
-The explicit ``--explore`` mode also lets free statements through. The server then runs
-with ``--safe`` (bounded results) and read-only, and every such call is flagged in the
-session record.
+The explicit ``--explore`` mode also lets free statements through, under the same budget. The
+server is read-only and runs ``--safe`` (bounded results) in every mode, and every such call is
+flagged in the session record.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ __all__ = [
     "ESTIMATE_SAVING",
     "GET_SCHEMA",
     "LIST_QUERIES",
+    "QUERY_TIMEOUT_S",
     "READ_CYPHER",
     "STRUCTURED_OUTPUT",
     "Decision",
@@ -57,6 +59,10 @@ ALLOWED_TOOLS = (READ_CYPHER, GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING)
 AGENT_PREFIXES = ("agent_", "fdd_", "mv_")
 BOUNDS = {"limit": 500, "k": 50}
 """Parameters that bound a result, with their largest accepted value."""
+QUERY_TIMEOUT_S = 10
+"""Statement budget of every ``read_cypher`` call, in seconds. The guard sends it as the call's
+``timeout_seconds``: on Relate 1.4 that argument is what bounds an MCP stdio call, since the
+server's ``--query-timeout-secs`` and ``--query-timeout-max-secs`` do not reach it."""
 
 JUDGMENT_NAMES = (Label.JUDGMENT, Label.QUERY_RUN, Rel.ABOUT, Rel.EVIDENCED_BY, Rel.RECOMMENDS)
 """The agent's own part of the ledger. Interventions and Outcomes are M&V's, and readable."""
@@ -134,7 +140,11 @@ class Guard:
         if query is None:
             if self.explore:
                 return Decision(
-                    READ_CYPHER, allow=True, reason="explore mode: free read-only statement", explore=True
+                    READ_CYPHER,
+                    allow=True,
+                    reason="explore mode: free read-only statement",
+                    updated_input=_budgeted(statement, params),
+                    explore=True,
                 )
             return Decision(
                 READ_CYPHER,
@@ -149,14 +159,13 @@ class Guard:
                 reason=f"{query.id}: {'; '.join(problems)}. Declared parameters: {_describe(query)}.",
                 query_id=query.id,
             )
-        updated = {"statement": query.statement, "parameters": params} if by_id is not None else None
         return Decision(
             READ_CYPHER,
             allow=True,
             reason=f"catalogue entry {query.id}",
             query_id=query.id,
             params=params,
-            updated_input=updated,
+            updated_input=_budgeted(query.statement, params),
             fingerprint=query.fingerprint,
         )
 
@@ -204,6 +213,11 @@ def check_params(query: Query, params: dict[str, Any]) -> list[str]:
         if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= largest:
             problems.append(f"{name} must be an integer from 1 to {largest}")
     return problems
+
+
+def _budgeted(statement: str, params: dict[str, Any]) -> dict[str, Any]:
+    """The ``read_cypher`` input the server runs: only these keys, so the model cannot set its own budget."""
+    return {"statement": statement, "parameters": params, "timeout_seconds": QUERY_TIMEOUT_S}
 
 
 def _describe(query: Query) -> str:

@@ -64,16 +64,22 @@ def test_a_catalogue_id_is_rewritten_to_its_statement(guard: Guard, catalog: Cat
     assert decision.updated_input == {
         "statement": catalog.get("agent_faults").statement,
         "parameters": FAULTS,
+        "timeout_seconds": 10,
     }
     assert decision.fingerprint == catalog.get("agent_faults").fingerprint
 
 
-def test_exact_catalogue_text_passes_unchanged(guard: Guard, catalog: Catalog) -> None:
+def test_exact_catalogue_text_runs_with_the_budget(guard: Guard, catalog: Catalog) -> None:
     text = "  " + catalog.get("agent_calendar").statement.replace("\n", "\n   ") + " ;"
     decision = guard.decide(
         READ_CYPHER, {"statement": text, "parameters": {"since": "2025-03-01", "until": "2025-03-31"}}
     )
-    assert decision.allow and decision.query_id == "agent_calendar" and decision.updated_input is None
+    assert decision.allow and decision.query_id == "agent_calendar"
+    assert decision.updated_input == {
+        "statement": catalog.get("agent_calendar").statement,
+        "parameters": {"since": "2025-03-01", "until": "2025-03-31"},
+        "timeout_seconds": 10,
+    }
 
 
 def test_free_cypher_is_denied_with_close_catalogue_ids(guard: Guard) -> None:
