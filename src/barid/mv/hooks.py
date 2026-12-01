@@ -1,9 +1,11 @@
 """M&V's post-build hooks, which the store registry names by string.
 
-``verify_campus_interventions`` verifies every intervention the store holds, read from the graph
+``verify_campus_interventions`` measures every intervention the store holds, read from the graph
 the earlier hooks wrote rather than from the scenario: layers talk through the graph, and M&V
-never imports the simulator. Each verification runs the same code as ``barid mv verify
---store``, so a bundle holds exactly the outcomes a user running that command would get.
+never imports the simulator. Each one derives its plan from the graph, freezes it on the work
+order and measures it with the calibrated interval, running the same code as ``barid mv verify
+--store``, so a bundle holds exactly the outcomes a user running that command would get. The
+stores in :data:`RECORDED_PLAN_STORES` keep the scenario's plan until their recordings are redone.
 
 ``detect_unexplained_energy`` scores every meter against its baseline and writes an ``Anomaly``
 for each day it raises (see :mod:`barid.mv.anomaly`); on the simulated campus it also scores
@@ -34,26 +36,42 @@ from barid.mv.anomaly import (
     write_anomalies,
 )
 from barid.mv.campus import read_series
+from barid.mv.cli import PlanSource
 from barid.mv.cli import verify_command as mv_verify
 from barid.paths import BuildContext, write_report
 from barid.schema import Label, Rel
 from barid.store import count_rows, intervention_ids, open_store
 
-__all__ = ["detect_unexplained_energy", "verify_campus_interventions"]
+__all__ = ["RECORDED_PLAN_STORES", "detect_unexplained_energy", "plan_source", "verify_campus_interventions"]
 
 CAMPUS_SCENARIO = Path("src") / "barid" / "twin" / "scenarios" / "doha_campus.yaml"
+
+RECORDED_PLAN_STORES = frozenset({"qa-doh-campus-2025"})
+"""Stores whose recorded agent sessions read the Outcome of the scenario's plan (the building meter,
+every hour, the Guideline 14 interval). They keep that Outcome, so the sessions replay unchanged,
+until the sessions are recorded again; then this set is emptied. A store's ``mv_plan`` param
+(``graph`` or ``scenario``) overrides it."""
+
+
+def plan_source(ctx: BuildContext) -> PlanSource:
+    """Where this store's measurements take their plan from."""
+    default = PlanSource.SCENARIO if ctx.store_id in RECORDED_PLAN_STORES else PlanSource.GRAPH
+    return PlanSource(ctx.params.get("mv_plan", default))
 
 
 def verify_campus_interventions(ctx: BuildContext) -> dict[str, int]:
     """Post-build hook 3: ``barid mv verify --intervention <id> --store <work dir>`` for each one."""
     series = [ctx.timeseries_dir / "meters.parquet", ctx.timeseries_dir / "weather.parquet"]
     truth = ctx.reports_dir / "twin" / "campus_ground_truth.json"
+    source = plan_source(ctx)
     for intervention in intervention_ids(ctx.work_dir):
         mv_verify(
             intervention=intervention,
             store=ctx.work_dir,
             series=series,
             ground_truth=truth,
+            scenario=ctx.root / CAMPUS_SCENARIO,
+            plan_source=source,
             out=ctx.reports_dir / "mv",
         )
     verified = f"MATCH (:{Label.INTERVENTION})-[:{Rel.VERIFIED_BY}]->(o:{Label.OUTCOME}) RETURN count(o) AS n"

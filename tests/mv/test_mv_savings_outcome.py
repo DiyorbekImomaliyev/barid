@@ -13,13 +13,16 @@ import pytest
 from barid.mv.impact import MeterKind
 from barid.mv.outcome import (
     OUTCOME_CONTRACT,
+    Calibration,
     Measurement,
     Verdict,
+    calibrated_verdict,
     check_outcome,
     outcome_properties,
     record_outcome,
     verdict,
 )
+from barid.mv.plan import PLACEBO_CONFORMAL, UNIT, MVPlan
 from barid.mv.savings import BaselineEvidence, verify_savings
 from barid.schema import Label
 from barid.store import merge_nodes, open_store
@@ -161,3 +164,91 @@ def test_verdict_rules(scenario: Scenario, change: dict[str, float | bool], expe
     decision, reason = verdict(replace(result, **change))  # pyright: ignore[reportArgumentType]
     assert decision is expected
     assert reason.endswith(".")
+
+
+def _calibration(low: float, high: float, *, units: int = 63) -> Calibration:
+    return Calibration(low, high, units, "campus air_unit, every hour", 92.1, "reports/mv/calibration/x.json")
+
+
+@pytest.mark.parametrize(
+    ("interval", "change", "expected", "words"),
+    [
+        ((5.0, 50.0), {}, Verdict.VERIFIED, "excludes zero and the baseline meets"),
+        ((-5.0, 50.0), {}, Verdict.INCONCLUSIVE, "includes zero."),
+        ((-5.0, 50.0), {"cv_rmse": 38.9}, Verdict.INCONCLUSIVE, "includes zero, and the baseline fails"),
+        ((5.0, 50.0), {"cv_rmse": 38.9}, Verdict.INCONCLUSIVE, "excludes zero, but the baseline fails"),
+        ((5.0, 50.0), {"nmbe": -12.0}, Verdict.INCONCLUSIVE, "NMBE -12.0 %"),
+        ((-50.0, -5.0), {}, Verdict.INCREASED, "below zero"),
+    ],
+)
+def test_a_calibrated_verdict_needs_its_interval_above_zero_and_a_g14_baseline(
+    scenario: Scenario,
+    interval: tuple[float, float],
+    change: dict[str, float],
+    expected: Verdict,
+    words: str,
+) -> None:
+    result, _ = verify_savings(*scenario(0.1))
+    result = replace(result, **change)  # pyright: ignore[reportArgumentType]
+    decision, reason = calibrated_verdict(result, _calibration(*interval))
+    assert decision is expected and words in reason
+    assert calibrated_verdict(result, None)[0] is Verdict.INCONCLUSIVE  # no tested interval, no claim
+
+
+def test_an_outcome_on_a_frozen_plan_carries_its_interval_and_evidence(scenario: Scenario) -> None:
+    result, _ = verify_savings(*scenario(0.1))
+    plan = MVPlan(
+        intervention="I9",
+        title="Standby",
+        building="B1",
+        meter="AHU-1-M-CHW",
+        temperature="WS.OAT",
+        baseline=MEASUREMENT.baseline,
+        reporting=MEASUREMENT.reporting,
+        option="B",
+        role=UNIT,
+        building_meter="B1-M-CHW",
+        interval_method=PLACEBO_CONFORMAL,
+    )
+    cal = _calibration(0.6 * result.saved_kwh, 1.2 * result.saved_kwh)
+    beside = {
+        "meter": "B1-M-CHW",
+        "saved_kwh": result.saved_kwh,
+        "saved_pct": 4.0,
+        "low_kwh": -1.0,
+        "high_kwh": 2.0 * result.saved_kwh,
+        "verdict": "inconclusive",
+        "verdict_reason": "The 90 % calibrated interval includes zero.",
+    }
+    props = outcome_properties(
+        result,
+        replace(MEASUREMENT, meter=plan.meter),
+        simulated=True,
+        selected_baseline="TOWT",
+        true_saved_kwh=0.65 * result.saved_kwh,
+        plan=plan,
+        plan_version=2,
+        calibration=cal,
+        beside=beside,
+    )
+    assert props["verdict"] == calibrated_verdict(result, cal)[0]
+    assert props["option"] == "B" and props["plan_version"] == 2 and props["plan_digest"] == plan.digest
+    assert props["window"] == "every hour" and props["interval_method"] == PLACEBO_CONFORMAL
+    assert props["ci_low_cal"] == round(cal.low_kwh, 1) and props["n_calibration"] == 63
+    assert props["ci_low_cal_elec"] == pytest.approx(
+        cal.low_kwh * props["plant_kw_per_tr"] / 3.516853, rel=1e-3
+    )
+    assert props["calibration_coverage_pct"] == 92.1 and props["calibration_set"] == plan.calibration
+    assert props["whole_building_verdict"] == "inconclusive" and props["whole_building_meter"] == "B1-M-CHW"
+    assert props["true_in_interval"] is True  # against the calibrated interval, not the in-year one
+    assert not any(
+        isinstance(v, str) and "QAR" in v for k, v in props.items() if k.startswith(("ci_", "whole"))
+    )
+    with pytest.raises(ValueError, match="calibrated interval above zero"):
+        check_outcome({**props, "verdict": "verified", "ci_low_cal": -1.0})
+    with pytest.raises(ValueError, match="calibrated interval above zero"):
+        check_outcome({**props, "verdict": "verified", "baseline_meets_g14": False})
+    bare = outcome_properties(
+        result, MEASUREMENT, simulated=True, selected_baseline="TOWT", plan=plan, calibration=None
+    )
+    assert bare["verdict"] == "inconclusive" and "ci_low_cal" not in bare

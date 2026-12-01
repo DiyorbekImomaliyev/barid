@@ -1,12 +1,18 @@
-"""Guideline 14 verification of a planted intervention on the simulated campus.
+"""Measuring a planted fix on the simulated campus, on its frozen plan, with a calibrated interval.
 
-The campus scenario names, for each intervention, the meter to verify and the baseline and
-reporting windows. This module fits TOWT to the baseline window of that meter (with the
-weather station's outdoor temperature), projects it over the reporting window, and reports
-avoided energy with its Guideline 14 uncertainty. Because the campus is simulated, the true
-saving is known from the counterfactual run (the same campus with the intervention
-withheld), so the report can say whether the interval contains it. Every number here is
-labelled simulated: it shows the method works, not what a real Doha building would save.
+Each intervention's plan (:mod:`barid.mv.plan`) names the meter where the fix acts, the baseline
+and reporting periods, the day types and hours it acts in, and the candidate baselines. This
+module fits the candidates on the baseline period of that meter (with the weather station's
+outdoor air), picks the one with the lowest baseline CV(RMSE), projects it over the reporting
+period and sums the avoided energy over the plan's window. The headline interval is calibrated
+on the twins' no-fix placebo units of the same meter role over the same window
+(:mod:`barid.mv.calibrate`); the Guideline 14 interval stays beside it. A unit's saving is also
+measured on its building's meter, on the same window, and reported beside it.
+
+Because the campus is simulated, the true saving is known from the counterfactual run (the same
+campus with the intervention withheld), so the report checks each estimate against it. Every
+number here is labelled simulated: it shows the method works, not what a real Doha building
+would save.
 """
 
 from __future__ import annotations
@@ -14,89 +20,71 @@ from __future__ import annotations
 import datetime as dt
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
-import yaml
 
-from barid.features.calendar import QATAR, calendar_frame, hijri_date, islamic_year
-from barid.features.psychro import humidity_ratio
-from barid.mv.impact import KWH_TH_PER_TR_HOUR, MeterKind, impact
-from barid.mv.outcome import Measurement, baseline_meets_g14, outcome_properties
-from barid.mv.savings import BaselineEvidence, SavingsResult, verify_savings
+from barid.mv.calibrate import (
+    PLACEBO_REPORT,
+    Bounds,
+    CalibratedInterval,
+    TwinScore,
+    calibrated_interval,
+    twin_bounds,
+    twin_evidence,
+)
+from barid.mv.impact import DEFAULT_FACTORS, KWH_TH_PER_TR_HOUR, MeterKind, impact, meter_unit
+from barid.mv.outcome import (
+    Calibration,
+    Measurement,
+    baseline_meets_g14,
+    calibrated_verdict,
+    outcome_properties,
+    verdict,
+)
+from barid.mv.plan import (
+    BUILDING,
+    CANDIDATES,
+    HOTEL_CANDIDATES,
+    MODE_PERIODS,
+    PLACEBO_CONFORMAL,
+    SENSITIVITY,
+    Candidate,
+    MVPlan,
+    Window,
+    calibration_key,
+    campus_day_types,
+    campus_modes,
+    driver_stream,
+    model_frame,
+    span_mask,
+)
+from barid.mv.savings import BaselineEvidence, SavingsResult, fit_baseline, verify_savings
 from barid.mv.towt import ModalTOWTFit, TOWTFit
-from barid.stats.metrics import HOURLY
+from barid.stats.metrics import HOURLY, fit_metrics
 from barid.stats.svg import Svg, fmt, nice_ticks
 
 __all__ = [
-    "MVPlan",
+    "EVERY_DAY",
+    "PlaceboWindow",
     "Verification",
+    "calibration_for",
     "chart",
     "markdown",
-    "plan_from_scenario",
+    "measure",
+    "minimum_detectable",
     "read_series",
+    "score_twin_placebos",
+    "self_checks",
     "true_saving",
     "verify",
 ]
 
-
-@dataclass(frozen=True, slots=True)
-class MVPlan:
-    intervention: str
-    title: str
-    building: str
-    meter: str
-    temperature: str
-    baseline: tuple[dt.date, dt.date]
-    reporting: tuple[dt.date, dt.date]
-    humidity: str = ""
-    """Outdoor relative-humidity stream (%), for the humidity-ratio covariate."""
-    meter_kind: str = ""
-    """``chilledwater`` or ``electricity`` (Meter.kind); empty when unknown."""
-
-
-_KIND_SUFFIXES = {"-M-CHW": MeterKind.CHILLED_WATER, "-M-ELEC": MeterKind.ELECTRICITY}
-
-
-def meter_kind_for(meter: str, declared: object = None) -> str:
-    """The plan's meter kind: as declared in the scenario, else by the campus naming convention.
-
-    The twin names meters ``<building>-M-CHW`` and ``<building>-M-ELEC``; any other id with no
-    declared kind is left unknown (empty) rather than guessed.
-    """
-    if declared:
-        return str(MeterKind(str(declared)))
-    return next((str(kind) for suffix, kind in _KIND_SUFFIXES.items() if meter.endswith(suffix)), "")
-
-
-def _date(value: object) -> dt.date:
-    return value if isinstance(value, dt.date) else dt.date.fromisoformat(str(value))
-
-
-def plan_from_scenario(path: Path, intervention: str) -> MVPlan:
-    """Read one intervention's M&V plan from a campus scenario YAML."""
-    raw: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for item in raw.get("interventions", []):
-        if item.get("id") == intervention:
-            mv = item["mv"]
-            return MVPlan(
-                intervention=intervention,
-                title=str(item.get("title", intervention)),
-                building=str(item.get("building", "")),
-                meter=str(mv["meter"]),
-                temperature=f"{raw['weather_station']['id']}.OAT",
-                humidity=f"{raw['weather_station']['id']}.OA_RH",
-                baseline=(_date(mv["baseline"][0]), _date(mv["baseline"][1])),
-                reporting=(_date(mv["reporting"][0]), _date(mv["reporting"][1])),
-                meter_kind=meter_kind_for(str(mv["meter"]), mv.get("meter_kind")),
-            )
-    msg = f"{path}: no intervention {intervention!r}"
-    raise LookupError(msg)
-
-
+DayTypes = Callable[[pd.DatetimeIndex], np.ndarray[Any, np.dtype[np.object_]]]
 LONG_COLUMNS = ("timestamp", "stream_id", "value")
 
 
@@ -134,94 +122,6 @@ def true_saving(ground_truth: Path, intervention: str) -> float | None:
     return None
 
 
-MODE_PERIODS = {"closed": 24, "break": 24}
-"""Modes without a weekly pattern use hour-of-day bins; teaching modes keep hour-of-week."""
-
-
-@dataclass(frozen=True, slots=True)
-class Candidate:
-    """One pre-declared baseline model: an operating calendar and covariates, or neither."""
-
-    name: str
-    calendar: bool = False
-    humidity: bool = False
-    driver: str = ""
-    """Weather stream suffix used in place of dry-bulb temperature (``OA_WBT``), or empty."""
-    selectable: bool = True
-    """False for sensitivity variants: reported beside the result, never recorded."""
-    floor: bool = True
-    """Predictions floored at zero (energy is non-negative); False only to show the difference."""
-
-    @property
-    def method(self) -> str:
-        parts = ["TOWT (LBNL)"]
-        if self.driver == "OA_WBT":
-            parts.append("wet-bulb temperature in place of dry-bulb")
-        if self.calendar:
-            parts.append("one TOWT per operating mode from the academic and Qatar public calendars")
-        if self.humidity:
-            parts.append("outdoor humidity ratio as a covariate")
-        parts.append(
-            "least squares on predictions floored at zero"
-            if self.floor
-            else "no zero floor (plain least squares)"
-        )
-        return "; ".join(parts) + "; savings uncertainty per ASHRAE Guideline 14-2014 Annex B"
-
-
-CANDIDATES = (
-    Candidate("Time-of-week TOWT"),
-    Candidate("Calendar-aware TOWT", calendar=True),
-    Candidate("Calendar-aware TOWT + humidity", calendar=True, humidity=True),
-)
-"""The one recorded is the candidate with the lowest baseline CV(RMSE) (n - p), the Guideline 14
-fitness statistic, so the choice never sees the reporting period or the truth. The list itself
-was not fixed blind: the humidity candidate was added after the dry-bulb candidates overstated
-the simulated I1 saving."""
-
-SENSITIVITY = (
-    Candidate("Time-of-week TOWT + humidity", humidity=True, selectable=False),
-    Candidate("Calendar-aware TOWT on wet-bulb", calendar=True, driver="OA_WBT", selectable=False),
-    Candidate(
-        "Calendar-aware TOWT + humidity, no zero floor",
-        calendar=True,
-        humidity=True,
-        floor=False,
-        selectable=False,
-    ),
-)
-"""Other reasonable ways to bring humidity in, reported to show how much the answer depends on
-that choice; never recorded."""
-
-
-def campus_modes(
-    index: pd.DatetimeIndex, scenario: Mapping[str, Any]
-) -> np.ndarray[Any, np.dtype[np.object_]]:
-    """Operating mode of each hour: ``closed``, ``break``, ``regular_term``, ``summer_term`` or
-    ``ramadan_term``, from the academic terms and Eid closures the scenario publishes and the
-    Qatar calendar (weekend, public holidays, Ramadan). No timetable or occupancy data is used."""
-    calendar = calendar_frame(index, QATAR)
-    days = np.array(pd.DatetimeIndex(index).tz_convert(QATAR.tz).date if index.tz else index.date)
-    closed = ~calendar["is_workday"].to_numpy(dtype=bool)
-    offsets = scenario.get("eid_closure_offsets", {})
-    first, last = days.min(), days.max()
-    for year in range(hijri_date(first)[0] - 1, hijri_date(last)[0] + 1):
-        islamic = islamic_year(year)
-        for which, start in (("eid_al_fitr", islamic.eid_al_fitr), ("eid_al_adha", islamic.eid_al_adha)):
-            low, high = offsets.get(which, [0, -1])
-            span = (start + dt.timedelta(days=int(low)), start + dt.timedelta(days=int(high)))
-            closed |= (days >= span[0]) & (days <= span[1])
-    term = np.full(days.size, "", dtype=object)
-    for t in scenario.get("academic_terms", []):
-        inside = (days >= _date(t["start"])) & (days <= _date(t["end"]))
-        term[inside] = "summer_term" if t.get("kind") == "summer" else "regular_term"
-    ramadan = calendar["is_ramadan"].to_numpy(dtype=bool)
-    modes = np.where(term == "", "break", term).astype(object)
-    modes[(term != "") & ramadan] = "ramadan_term"
-    modes[closed] = "closed"
-    return modes
-
-
 def _window(frame: pd.DataFrame, window: tuple[dt.date, dt.date]) -> pd.DataFrame:
     days = np.array(pd.DatetimeIndex(frame.index).date)
     return frame.loc[(days >= window[0]) & (days <= window[1])]
@@ -248,17 +148,34 @@ class Verification:
     weekly: pd.DataFrame
     """Per week: actual_kwh, baseline_kwh (fitted or projected), band_kwh, period."""
     daily: pd.DataFrame
-    """Per reporting day: baseline_kwh and actual_kwh (the explorer's M&V series)."""
+    """Per reporting day: baseline_kwh and actual_kwh over the window (the explorer's M&V series)."""
     true_saved_kwh: float | None
     selected: str = CANDIDATES[0].name
     candidates: Mapping[str, SavingsResult] = field(default_factory=dict[str, SavingsResult])
     """Every candidate baseline's result on the same data, by name (the selected one included)."""
     sensitivity: Mapping[str, SavingsResult] = field(default_factory=dict[str, SavingsResult])
     """Sensitivity variants' results, by name; never recorded."""
+    calibration: Calibration | None = None
+    """The placebo-calibrated interval and its evidence; None on a Guideline 14 plan."""
+    beside: Verification | None = None
+    """The same window measured on the building's meter, for a plan on a unit's meter."""
+    plan_version: int = 0
+    """Version of the frozen plan measured on; 0 when the plan was never frozen in a store."""
+    window_days: int = 0
+
+    @property
+    def interval(self) -> tuple[float, float]:
+        """The headline interval: calibrated when the plan asks for it, else Guideline 14."""
+        if self.calibration is not None:
+            return self.calibration.low_kwh, self.calibration.high_kwh
+        return self.result.ci_low, self.result.ci_high
 
     @property
     def truth_in_interval(self) -> bool | None:
-        return _contains(self.result, self.true_saved_kwh)
+        if self.true_saved_kwh is None:
+            return None
+        low, high = self.interval
+        return bool(low <= self.true_saved_kwh <= high)
 
     def outcome(self, *, simulated: bool) -> dict[str, Any]:
         """The Outcome properties (the ledger contract) for the recorded baseline."""
@@ -274,7 +191,29 @@ class Verification:
             simulated=simulated,
             selected_baseline=self.selected,
             true_saved_kwh=self.true_saved_kwh,
+            plan=self.plan if self.plan.interval_method == PLACEBO_CONFORMAL else None,
+            plan_version=self.plan_version,
+            calibration=self.calibration,
+            beside=None if self.beside is None else self.beside.headline(),
         )
+
+    def headline(self) -> dict[str, Any]:
+        """The figures a report or another meter's Outcome quotes: saving, interval, verdict."""
+        decision, reason = (
+            calibrated_verdict(self.result, self.calibration)
+            if self.plan.interval_method == PLACEBO_CONFORMAL
+            else verdict(self.result)
+        )
+        low, high = self.interval
+        return {
+            "meter": self.plan.meter,
+            "saved_kwh": self.result.saved_kwh,
+            "saved_pct": self.result.saved_pct,
+            "low_kwh": low,
+            "high_kwh": high,
+            "verdict": str(decision),
+            "verdict_reason": reason,
+        }
 
     def as_dict(self, *, simulated: bool) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -296,38 +235,68 @@ class Verification:
         out["selection_rule"] = "lowest baseline CV(RMSE) with n - p among the declared candidates"
         out["candidates"] = {k: _summary(r, self.true_saved_kwh) for k, r in self.candidates.items()}
         out["sensitivity"] = {k: _summary(r, self.true_saved_kwh) for k, r in self.sensitivity.items()}
+        if self.plan.interval_method == PLACEBO_CONFORMAL:
+            out["plan"] = {
+                **json.loads(self.plan.as_json()),
+                "digest": self.plan.digest,
+                "version": self.plan_version,
+                "window_key": self.plan.window.key,
+                "window_days": self.window_days,
+                "model": self.plan.model,
+                "features": list(self.plan.features),
+                "calibration": self.plan.calibration,
+            }
+            out["headline"] = {k: _round(v) for k, v in self.headline().items()}
+            out["self_checks"] = self_checks(self)
+            if self.beside is not None:
+                out["beside"] = {
+                    **{k: _round(v) for k, v in self.beside.headline().items()},
+                    "self_checks": self_checks(self.beside),
+                }
         if self.plan.meter_kind:
             out["outcome"] = self.outcome(simulated=simulated)
         return out
 
 
-def _driver(plan: MVPlan, candidate: Candidate) -> str:
-    """The weather column a candidate regresses on: the plan's dry-bulb stream or a sibling."""
-    if not candidate.driver:
-        return plan.temperature
-    return f"{plan.temperature.rsplit('.', 1)[0]}.{candidate.driver}"
+def _round(value: Any) -> Any:
+    return round(value, 1) if isinstance(value, float) else value
+
+
+def self_checks(v: Verification) -> dict[str, bool | None]:
+    """What only a simulation can check: is the estimate where the truth is?
+
+    ``truth_in_interval``: the twin's true saving lies in the headline interval. ``sign``: the
+    estimate and the truth have the same sign. ``window``: every reporting hour summed lies in
+    the reporting period and the plan's window. ``unit``: the saving is in the meter's own unit
+    and its electricity is the thermal saving at the plant factor, not the thermal saving itself.
+    """
+    o = v.outcome(simulated=True) if v.plan.meter_kind else {}
+    elec_ok = None
+    if o:
+        per = impact(1.0, o["meter_kind"]).kwh_elec_per_kwh
+        elec_ok = bool(abs(o["saved_kwh_elec"] - v.result.saved_kwh * per) <= 0.1) and (
+            o["meter_kind"] != MeterKind.CHILLED_WATER or (o["unit"] == "kWh_th" and per < 1.0)
+        )
+    truth = v.true_saved_kwh
+    days = pd.DatetimeIndex(pd.to_datetime(v.daily.index)).date if len(v.daily) else np.array([])
+    in_period = bool(
+        len(days) == 0 or (min(days) >= v.plan.reporting[0] and max(days) <= v.plan.reporting[1])
+    )
+    return {
+        "truth_in_interval": v.truth_in_interval,
+        "sign": None if truth is None else bool(np.sign(v.result.saved_kwh) == np.sign(truth)),
+        "window": in_period and v.result.n_reporting <= 24 * max(v.window_days, 1),
+        "unit": elec_ok,
+    }
 
 
 def _frame(
     series: pd.DataFrame,
     plan: MVPlan,
     window: tuple[dt.date, dt.date],
-    *,
-    humidity: bool = False,
-    driver: str = "",
+    candidate: Candidate,
 ) -> pd.DataFrame:
-    driver = driver or plan.temperature
-    needed = (plan.meter, plan.temperature, driver, *((plan.humidity,) if humidity else ()))
-    for column in needed:
-        if column not in series.columns:
-            msg = f"series has no column {column!r}"
-            raise KeyError(msg)
-    part = _window(series, window)
-    frame = pd.DataFrame({"temperature_c": part[driver], "load_kwh": part[plan.meter]})
-    if humidity:
-        ratio = humidity_ratio(part[plan.temperature], part[plan.humidity])
-        frame["x_humidity_ratio_g_per_kg"] = 1000.0 * np.asarray(ratio, dtype=float)
-    return frame
+    return model_frame(_window(series, window), plan.meter, plan.temperature, plan.humidity, candidate)
 
 
 def _weekly(
@@ -360,46 +329,62 @@ def _weekly(
     )
 
 
+def _in_window(frame: pd.DataFrame, window: Window, day_types: DayTypes | None) -> pd.DataFrame:
+    if not window.hours:
+        return frame
+    if day_types is None:
+        msg = f"the window {window.key!r} needs the calendar's day types"
+        raise ValueError(msg)
+    index = pd.DatetimeIndex(frame.index)
+    return frame.loc[window.mask(index, day_types(index))]
+
+
 def verify(
     series: pd.DataFrame,
     plan: MVPlan,
     *,
     modes: Callable[[pd.DatetimeIndex], np.ndarray[Any, np.dtype[np.object_]]] | None = None,
+    day_types: DayTypes | None = None,
     candidates: Sequence[Candidate] = CANDIDATES[:1],
     counterfactual: pd.DataFrame | None = None,
     true_saved_kwh: float | None = None,
-    confidence: float = 0.90,
+    calibration: Calibration | None = None,
+    bounds: Bounds | None = None,
+    plan_version: int = 0,
 ) -> Verification:
-    """Run the Guideline 14 verification for one plan.
+    """Measure one plan.
 
-    Every candidate baseline is fitted (``modes`` is the operating calendar the calendar-aware
-    candidates need); the one recorded has the lowest baseline CV(RMSE) among the selectable
-    candidates, so the choice uses no reporting-period data and no truth. Sensitivity variants
-    (``selectable=False``) are fitted and reported but never recorded. The truth comes from
-    ``counterfactual`` streams (the same campus with the intervention withheld) or directly as
-    ``true_saved_kwh``.
+    Every candidate baseline is fitted on every baseline hour (``modes`` is the operating calendar
+    the calendar-aware candidates need); the one recorded has the lowest baseline CV(RMSE) among
+    the selectable candidates, so the choice uses no reporting-period data and no truth.
+    Sensitivity variants (``selectable=False``) are fitted and reported but never recorded. The
+    saving is summed over the reporting hours inside the plan's window (``day_types`` gives each
+    hour's day type). With ``bounds`` (the placebo quantiles of the plan's twin, role and window)
+    the headline interval is calibrated; ``calibration`` carries the evidence to quote with it.
+    The truth comes from ``counterfactual`` streams (the same campus with the intervention
+    withheld), summed over the same hours, or directly as ``true_saved_kwh``.
     """
     fitted_candidates: dict[
         str, tuple[SavingsResult, TOWTFit | ModalTOWTFit, pd.DataFrame, pd.DataFrame]
     ] = {}
     sensitivity: dict[str, SavingsResult] = {}
     for candidate in candidates:
-        driver = _driver(plan, candidate)
+        driver = driver_stream(plan.temperature, candidate)
         if (
             (candidate.calendar and modes is None)
             or (candidate.humidity and plan.humidity not in series.columns)
             or driver not in series.columns
         ):
             continue
-        baseline = _frame(series, plan, plan.baseline, humidity=candidate.humidity, driver=driver)
-        reporting = _frame(series, plan, plan.reporting, humidity=candidate.humidity, driver=driver)
+        baseline = _frame(series, plan, plan.baseline, candidate)
+        reporting = _in_window(_frame(series, plan, plan.reporting, candidate), plan.window, day_types)
         if candidate.calendar and modes is not None:
             baseline = baseline.assign(mode=modes(pd.DatetimeIndex(baseline.index)))
             reporting = reporting.assign(mode=modes(pd.DatetimeIndex(reporting.index)))
         result, model = verify_savings(
             baseline,
             reporting,
-            confidence=confidence,
+            confidence=plan.confidence,
             periods=MODE_PERIODS,
             method=candidate.method,
             floor=0.0 if candidate.floor else None,
@@ -425,10 +410,13 @@ def verify(
     daily.index.name = "day"
     truth = true_saved_kwh
     if counterfactual is not None:
-        withheld = _window(counterfactual, plan.reporting)[plan.meter]
+        withheld = _window(counterfactual, plan.reporting)[plan.meter].reindex(rep_idx)
         actual = reporting["load_kwh"]
         valid = np.isfinite(projected) & actual.notna().to_numpy()
         truth = float((withheld.to_numpy(dtype=float) - actual.to_numpy(dtype=float))[valid].sum())
+    if bounds is not None:
+        interval = calibrated_interval(result.saved_kwh, result.baseline_kwh, bounds)
+        calibration = _with_interval(calibration, interval)
     return Verification(
         plan,
         result,
@@ -439,10 +427,255 @@ def verify(
         selected,
         {k: v[0] for k, v in fitted_candidates.items()},
         sensitivity,
+        calibration,
+        None,
+        plan_version,
+        len(daily),
     )
 
 
-def _rows(results: Sequence[SavingsResult], truth: float | None) -> list[str]:
+def _with_interval(evidence: Calibration | None, interval: CalibratedInterval) -> Calibration:
+    base = evidence or Calibration(0.0, 0.0, interval.units, "", None, "")
+    return Calibration(
+        low_kwh=interval.low_kwh,
+        high_kwh=interval.high_kwh,
+        units=interval.units,
+        group=base.group,
+        coverage_pct=base.coverage_pct,
+        report=base.report,
+    )
+
+
+def calibration_for(
+    plan: MVPlan, scores: Sequence[TwinScore], summary: Mapping[str, Any] | None
+) -> tuple[Bounds | None, Calibration | None]:
+    """The placebo quantiles a plan's interval uses, and the coverage evidence to quote with them."""
+    bounds = twin_bounds(scores, plan.twin, plan.role, plan.calibration_key)
+    if bounds is None:
+        return None, None
+    evidence = twin_evidence(summary, plan.twin, plan.role, plan.calibration_key) if summary else None
+    return bounds, Calibration(0.0, 0.0, bounds.units, plan.calibration, evidence, PLACEBO_REPORT)
+
+
+def measure(
+    series: pd.DataFrame,
+    plan: MVPlan,
+    *,
+    scenario: Mapping[str, Any],
+    scores: Sequence[TwinScore],
+    summary: Mapping[str, Any] | None,
+    candidates: Sequence[Candidate] = CANDIDATES,
+    counterfactual: pd.DataFrame | None = None,
+    true_saved_kwh: float | None = None,
+    plan_version: int = 0,
+) -> Verification:
+    """Measure a frozen plan with its calibrated interval; a unit's plan also on its building's meter.
+
+    The beside measurement keeps the plan's window, model and interval method and changes only the
+    meter (and so the placebo role that calibrates it); it is quoted, never recorded on its own.
+    """
+
+    def modes(index: pd.DatetimeIndex) -> np.ndarray[Any, np.dtype[np.object_]]:
+        return campus_modes(index, scenario)
+
+    def day_types(index: pd.DatetimeIndex) -> np.ndarray[Any, np.dtype[np.object_]]:
+        return campus_day_types(index, scenario)
+
+    def one(p: MVPlan, chosen: Sequence[Candidate]) -> Verification:
+        bounds, evidence = calibration_for(p, scores, summary)
+        return verify(
+            series,
+            p,
+            modes=modes,
+            day_types=day_types,
+            candidates=chosen,
+            counterfactual=counterfactual,
+            true_saved_kwh=true_saved_kwh,
+            calibration=evidence,
+            bounds=bounds,
+            plan_version=plan_version,
+        )
+
+    main = one(plan, candidates)
+    if not plan.building_meter:
+        return main
+    side = replace(plan, meter=plan.building_meter, role=BUILDING, option="C", building_meter="")
+    return replace(main, beside=one(side, [c for c in candidates if c.selectable]))
+
+
+def minimum_detectable(
+    series: pd.DataFrame, plan: MVPlan, scenario: Mapping[str, Any], bounds: Bounds | None
+) -> float | None:
+    """The smallest saving whose calibrated interval would clear zero, from baseline data alone.
+
+    ``q_hi`` times the cooling the plan's window would hold over the reporting period, taken as the
+    baseline period's mean energy per window hour times the reporting period's window hours (the
+    reporting calendar is known in advance; no reporting reading is used).
+    """
+    if bounds is None or plan.meter not in series.columns:
+        return None
+    base = _window(series, plan.baseline)
+    later = _window(series, plan.reporting)
+    base_idx, later_idx = pd.DatetimeIndex(base.index), pd.DatetimeIndex(later.index)
+    in_base = plan.window.mask(base_idx, campus_day_types(base_idx, scenario))
+    hours = int(plan.window.mask(later_idx, campus_day_types(later_idx, scenario)).sum())
+    per_hour = float(np.nanmean(base[plan.meter].to_numpy(dtype=float)[in_base])) if in_base.any() else 0.0
+    return max(bounds.high, 0.0) * per_hour * hours
+
+
+# --- Scoring the twins' placebo units ----------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class PlaceboWindow:
+    """A window to score placebo units on: a plan's window laid on its reporting days."""
+
+    window: Window
+    reporting: tuple[dt.date, dt.date]
+
+    @property
+    def key(self) -> str:
+        """The same key as :attr:`MVPlan.calibration_key` of a plan with this window and period."""
+        return calibration_key(self.window, self.reporting)
+
+    @classmethod
+    def of(cls, plan: MVPlan) -> PlaceboWindow:
+        return cls(plan.window, plan.reporting)
+
+
+EVERY_DAY = PlaceboWindow(Window(), (dt.date(2025, 1, 1), dt.date(2025, 12, 31)))
+"""The whole-year window, :data:`barid.mv.calibrate.EVERY_HOUR`."""
+
+
+@dataclass(frozen=True, slots=True)
+class _MeterTask:
+    twin: str
+    meter: str
+    role: str
+    pairs: tuple[tuple[int, int], ...]
+    frames: Mapping[int, pd.DataFrame]
+    """Per weather year: the meter's load, the station's streams and (campus) the mode."""
+    masks: Mapping[str, np.ndarray[Any, np.dtype[np.bool_]]]
+    candidates: tuple[Candidate, ...]
+    temperature: str
+    humidity: str
+
+
+def _score_meter(task: _MeterTask) -> list[TwinScore]:
+    """Fit each pair's first year by every candidate, keep the lowest CV(RMSE), score the next year."""
+    scores: list[TwinScore] = []
+    for fit_year, predict_year in task.pairs:
+        best: tuple[float, float, str, TOWTFit | ModalTOWTFit, Candidate] | None = None
+        for candidate in task.candidates:
+            frame = _placebo_frame(task, fit_year, candidate)
+            model = fit_baseline(frame, periods=MODE_PERIODS, floor=0.0 if candidate.floor else None)
+            metrics = fit_metrics(frame["load_kwh"], model.predict_frame(frame), n_params=model.n_params)
+            if best is None or metrics.cv_rmse_pct < best[0]:
+                best = (metrics.cv_rmse_pct, metrics.nmbe_pct, candidate.name, model, candidate)
+        if best is None:
+            continue
+        cv, nmbe, name, model, candidate = best
+        scored = _placebo_frame(task, predict_year, candidate)
+        predicted = model.predict_frame(scored)
+        metered = scored["load_kwh"].to_numpy(dtype=float)
+        valid = np.isfinite(predicted) & np.isfinite(metered)
+        for key, mask in task.masks.items():
+            inside = valid & mask
+            scores.append(
+                TwinScore(
+                    unit=f"{task.meter}:{fit_year}-{predict_year}",
+                    twin=task.twin,
+                    meter=task.meter,
+                    role=task.role,
+                    fit_year=fit_year,
+                    predict_year=predict_year,
+                    window=key,
+                    selected=name,
+                    cv_rmse=cv,
+                    nmbe=nmbe,
+                    predicted_kwh=float(predicted[inside].sum()),
+                    metered_kwh=float(metered[inside].sum()),
+                )
+            )
+    return scores
+
+
+def _placebo_frame(task: _MeterTask, year: int, candidate: Candidate) -> pd.DataFrame:
+    source = task.frames[year]
+    frame = model_frame(source, task.meter, task.temperature, task.humidity, candidate)
+    if candidate.calendar:
+        frame = frame.assign(mode=source["mode"].to_numpy())
+    return frame
+
+
+def score_twin_placebos(
+    folder: Path,
+    scenario: Mapping[str, Any],
+    windows: Sequence[PlaceboWindow],
+    *,
+    workers: int = 1,
+) -> list[TwinScore]:
+    """Score every placebo unit of ``folder`` (``barid twin placebo``) on ``windows``.
+
+    The campus is scored on every window, by its own candidates and calendar; the hotel, which has
+    no academic calendar, on the whole-year window only, by :data:`HOTEL_CANDIDATES`. Units are
+    read from ``units.csv`` and the long-form series beside it; the simulator is never imported.
+    """
+    units = pd.read_csv(folder / "units.csv")
+    years = sorted({int(y) for y in units["fit_year"]} | {int(y) for y in units["predict_year"]})
+    weather = {y: read_series(folder / "weather" / f"{y}.parquet") for y in years}
+    station = next(c for c in weather[years[0]].columns if c.endswith(".OAT")).rsplit(".", 1)[0]
+    temperature, humidity = f"{station}.OAT", f"{station}.OA_RH"
+    tasks: list[_MeterTask] = []
+    for twin, rows in units.groupby("twin", sort=True):
+        name = str(twin)
+        series = {y: read_series(folder / name / f"{y}.parquet") for y in years}
+        index = pd.DatetimeIndex(series[years[0]].index)
+        campus = name == "campus"
+        chosen = list(windows) if campus else [w for w in windows if not w.window.hours]
+        types = campus_day_types(index, scenario) if campus else None
+        masks = {
+            w.key: span_mask(index, w.reporting)
+            & (w.window.mask(index, types) if types is not None else np.ones(len(index), dtype=bool))
+            for w in chosen
+        }
+        modes = campus_modes(index, scenario) if campus else None
+        for meter, role in sorted(set(zip(rows["meter"].astype(str), rows["role"].astype(str), strict=True))):
+            meter_rows = rows.loc[rows["meter"].astype(str) == meter]
+            frames: dict[int, pd.DataFrame] = {}
+            for y in years:
+                frame = weather[y][[temperature, humidity]].assign(**{meter: series[y][meter]})
+                frames[y] = frame.assign(mode=modes) if modes is not None else frame
+            pairs = tuple(
+                sorted(
+                    {
+                        (int(a), int(b))
+                        for a, b in zip(meter_rows["fit_year"], meter_rows["predict_year"], strict=True)
+                    }
+                )
+            )
+            tasks.append(
+                _MeterTask(
+                    name,
+                    meter,
+                    role,
+                    pairs,
+                    frames,
+                    masks,
+                    CANDIDATES if campus else HOTEL_CANDIDATES,
+                    temperature,
+                    humidity,
+                )
+            )
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_score_meter, tasks))
+    else:
+        results = [_score_meter(t) for t in tasks]
+    return [s for batch in results for s in batch]
+
+
+def _rows(results: Sequence[SavingsResult], truth: float | None, unit: str = "kWh") -> list[str]:
     def cells(fn: Callable[[SavingsResult], str]) -> str:
         return " | ".join(fn(r) for r in results)
 
@@ -453,10 +686,10 @@ def _rows(results: Sequence[SavingsResult], truth: float | None) -> list[str]:
         f"| Parameters p | {cells(lambda r: str(r.n_params))} |",
         f"| Baseline CV(RMSE), n - p | {cells(lambda r: f'{r.cv_rmse:.1f} % ({meets(r)} G14 hourly)')} |",
         f"| Baseline NMBE, n - p | {cells(lambda r: f'{r.nmbe:.2f} %')} |",
-        f"| Adjusted baseline, reporting period | {cells(lambda r: f'{r.baseline_kwh:,.0f} kWh')} |",
-        f"| Actual, reporting period | {cells(lambda r: f'{r.actual_kwh:,.0f} kWh')} |",
-        f"| Avoided energy | {cells(lambda r: f'**{r.saved_kwh:,.0f} kWh ({r.saved_pct:.1f} %)**')} |",
-        f"| 90 % interval | {cells(lambda r: f'{r.ci_low:,.0f} to {r.ci_high:,.0f} kWh')} |",
+        f"| Adjusted baseline, reporting period | {cells(lambda r: f'{r.baseline_kwh:,.0f} {unit}')} |",
+        f"| Actual, reporting period | {cells(lambda r: f'{r.actual_kwh:,.0f} {unit}')} |",
+        f"| Avoided energy | {cells(lambda r: f'**{r.saved_kwh:,.0f} {unit} ({r.saved_pct:.1f} %)**')} |",
+        f"| 90 % interval | {cells(lambda r: f'{r.ci_low:,.0f} to {r.ci_high:,.0f} {unit}')} |",
         f"| FSU at 68 % (G14 asks < 50 %) | {cells(lambda r: f'{100 * r.fsu_68:.1f} %')} |",
         f"| Residual lag-1 autocorrelation | {cells(lambda r: f'{r.rho:.2f}')} |",
     ]
@@ -471,46 +704,43 @@ def _rows(results: Sequence[SavingsResult], truth: float | None) -> list[str]:
 
 
 def _impact_section(v: Verification, *, simulated: bool) -> list[str]:
-    """The Outcome's verdict and the conversion chain from metered energy to CO2 and QAR."""
+    """The Outcome's verdict and the conversion chain from metered energy to electricity and CO2."""
     o = v.outcome(simulated=simulated)
     r = v.result
     unit = o["unit"]
     chain = impact(1.0, o["meter_kind"])
     per = chain.kwh_elec_per_kwh
+    low, high = v.interval
 
-    def span(low: float, high: float, digits: int = 0) -> str:
-        return f"{low:,.{digits}f} to {high:,.{digits}f}"
+    def span(a: float, b: float, digits: int = 0) -> str:
+        return f"{a:,.{digits}f} to {b:,.{digits}f}"
 
-    lo, hi = r.ci_low * per, r.ci_high * per
+    lo, hi = low * per, high * per
     lines = [
         "",
-        "### Verdict and what the saving is worth",
+        "### Verdict and the conversion chain",
         "",
         f"**Verdict: `{o['verdict']}`.** {o['verdict_reason']}",
         "",
         f"| Step | Factor | Saving | {100 * r.confidence:.0f} % interval |",
         "|---|---|---:|---:|",
-        f"| Metered saving on `{o['meter']}` | | {r.saved_kwh:,.0f} {unit} | {span(r.ci_low, r.ci_high)} "
-        f"{unit} |",
     ]
     if "plant_kw_per_tr" in o:
         lines.append(
             f"| Plant electricity avoided | {o['plant_kw_per_tr']:.2f} kW/TR, i.e. {per:.4f} kWh per kWh_th "
-            f"(1 TR-hour = {KWH_TH_PER_TR_HOUR:.4f} kWh_th) | {o['saved_kwh_elec']:,.0f} kWh | "
+            f"(1 TR-hour = {KWH_TH_PER_TR_HOUR:.4f} kWh_th) | **{o['saved_kwh_elec']:,.0f} kWh** | "
             f"{span(lo, hi)} kWh |"
         )
     factor = o["grid_kgco2_per_kwh"]
-    tariff = o["tariff_qar_per_kwh"]
     lines += [
+        f"| Metered saving on `{o['meter']}` | | {r.saved_kwh:,.0f} {unit} | {span(low, high)} {unit} |",
         f"| CO2 avoided | {factor:.4f} kgCO2/kWh | {o['saved_tco2']:,.1f} t | "
         f"{span(lo * factor / 1000.0, hi * factor / 1000.0, 1)} t |",
-        f"| Illustrative value | {tariff:.3f} QAR/kWh | QAR {o['saved_qar']:,.0f} | "
-        f"QAR {span(lo * tariff, hi * tariff)} |",
         "",
-        f"{o['impact_assumptions']} The factors and their sources are in `barid.mv.impact`; they are "
-        "written onto the Outcome, so the agent and the explorer display these figures and never compute "
-        "them. The interval column scales the saving's interval by the same factors; the factors' own "
-        "uncertainty is not included.",
+        f"Plant electricity: {DEFAULT_FACTORS.plant_source}. Grid CO2: {DEFAULT_FACTORS.grid_source}. "
+        "The factors are in `barid.mv.impact`; they are written onto the Outcome, so the agent and the "
+        "explorer display these figures and never compute them. The interval column scales the headline "
+        "interval by the same factors; the factors' own uncertainty is not included.",
     ]
     if "plant_kw_per_tr" in o:
         lines += [
@@ -521,8 +751,8 @@ def _impact_section(v: Verification, *, simulated: bool) -> list[str]:
     if simulated:
         lines += [
             "",
-            "These are simulated savings, so the CO2 and QAR figures are simulated too: they show the "
-            "conversion, not a Doha result.",
+            "These are simulated savings, so the electricity and CO2 figures are simulated too: they show "
+            "the conversion, not a Doha result.",
         ]
     return lines
 
@@ -577,8 +807,8 @@ def _sensitivity(v: Verification) -> list[str]:
     for name, r in {v.selected: v.result, **v.sensitivity}.items():
         tag = " (recorded)" if name == v.selected else ""
         row = (
-            f"| {name}{tag} | {r.cv_rmse:.1f} % | {r.saved_kwh:,.0f} kWh | "
-            f"{r.ci_low:,.0f} to {r.ci_high:,.0f} kWh |"
+            f"| {name}{tag} | {r.cv_rmse:.1f} % | {r.saved_kwh:,.0f} {_unit(v)} | "
+            f"{r.ci_low:,.0f} to {r.ci_high:,.0f} {_unit(v)} |"
         )
         if truth is not None:
             inside = "inside" if _contains(r, truth) else "outside"
@@ -595,7 +825,124 @@ def _sensitivity(v: Verification) -> list[str]:
     return lines
 
 
-def markdown(v: Verification, *, simulated: bool) -> str:
+def _real_interval(v: Verification, real: Bounds | None) -> str:
+    if real is None:
+        return "n/a"
+    i = calibrated_interval(v.result.saved_kwh, v.result.baseline_kwh, real)
+    word = "excludes" if i.low_kwh > 0 or i.high_kwh < 0 else "includes"
+    return f"{i.low_kwh:,.0f} to {i.high_kwh:,.0f} ({word} zero)"
+
+
+def _headline_rows(vs: Sequence[Verification], real: Bounds | None) -> list[str]:
+    def row(name: str, cell: Callable[[Verification], str]) -> str:
+        return f"| {name} | " + " | ".join(cell(x) for x in vs) + " |"
+
+    def elec(x: Verification) -> str:
+        o = x.outcome(simulated=True)
+        per = impact(1.0, o["meter_kind"]).kwh_elec_per_kwh
+        low, high = x.interval
+        return f"**{o['saved_kwh_elec']:,.0f} kWh** ({low * per:,.0f} to {high * per:,.0f})"
+
+    def truth(x: Verification) -> str:
+        if x.true_saved_kwh is None:
+            return "n/a"
+        return f"{x.true_saved_kwh:,.0f}: {'inside' if x.truth_in_interval else 'outside'} the interval"
+
+    units = meter_unit(vs[0].plan.meter_kind) if vs[0].plan.meter_kind else "kWh"
+    level = 100 * vs[0].plan.confidence
+    return [
+        "| | " + " | ".join(f"`{x.plan.meter}` (Option {x.plan.option})" for x in vs) + " |",
+        "|---|" + "---:|" * len(vs),
+        row("Electricity saved, plant", elec),
+        row(f"Cooling saved, {units}", lambda x: f"{x.result.saved_kwh:,.0f}"),
+        row("Share of that meter's cooling in the window", lambda x: f"{x.result.saved_pct:.1f} %"),
+        row(
+            f"Calibrated {level:.0f} % interval, {units}",
+            lambda x: f"{x.interval[0]:,.0f} to {x.interval[1]:,.0f}",
+        ),
+        row("Verdict", lambda x: f"`{x.headline()['verdict']}`"),
+        row(f"True saving (simulated), {units}", truth),
+        row(
+            "Baseline CV(RMSE), NMBE (G14: <= 30 %, within 10 %)",
+            lambda x: f"{x.result.cv_rmse:.1f} %, {x.result.nmbe:.2f} %",
+        ),
+        row(
+            "Guideline 14 FSU interval (in-year scatter only)",
+            lambda x: f"{x.result.ci_low:,.0f} to {x.result.ci_high:,.0f}",
+        ),
+        row("Same saving, interval calibrated on real meters", lambda x: _real_interval(x, real)),
+    ]
+
+
+def _unit(v: Verification) -> str:
+    return meter_unit(v.plan.meter_kind) if v.plan.meter_kind else "kWh"
+
+
+def _plan_section(v: Verification) -> list[str]:
+    p = v.plan
+    c = v.calibration
+    evidence = (
+        "too few placebo units: no calibrated interval"
+        if c is None
+        else f"{c.units} units; with one weather pair held out it covered "
+        + ("an untested share" if c.coverage_pct is None else f"{c.coverage_pct:.1f} %")
+        + f" of their zero savings (`{c.report}`)"
+    )
+    frozen = f"version {v.plan_version}" if v.plan_version else "derived, not frozen in a store"
+    beside = f", with `{p.building_meter}` measured beside it on the same window" if p.building_meter else ""
+    return [
+        "## The plan, fixed before the reporting period",
+        "",
+        f"Derived from the graph by `{p.rules}` and frozen on the work order at approval ({frozen}; "
+        f"digest `{p.digest}`). A different plan is refused unless it is recorded as a new version.",
+        "",
+        f"- **Meter**: `{p.meter}`, the smallest meter that holds everything the fix touches (IPMVP Option "
+        f"{p.option}){beside}.",
+        f"- **Periods**: baseline {p.baseline[0]} to {p.baseline[1]}, fitted on every hour; reporting "
+        f"{p.reporting[0]} to {p.reporting[1]}.",
+        f"- **Window**: {p.window.key}, the day types and hours the fix acts in, from the operating "
+        f"schedules in the graph: {v.window_days} days, {v.result.n_reporting} hours.",
+        f"- **Model**: {p.model}. Features: {', '.join(p.features)}.",
+        f"- **Interval**: `{p.interval_method}`, calibrated on {p.calibration}: {evidence}.",
+        "- **Minimum detectable saving**: "
+        + ("n/a" if p.mds_kwh is None else f"{p.mds_kwh:,.0f} {meter_unit(p.meter_kind)}")
+        + ", from the baseline period alone.",
+    ]
+
+
+def _checks_section(vs: Sequence[Verification]) -> list[str]:
+    names = {
+        "truth_in_interval": "The true saving lies in the interval",
+        "sign": "The estimate has the truth's sign",
+        "window": "Every hour summed lies in the reporting period and the window",
+        "unit": "Thermal saving in kWh_th, electricity at the plant factor",
+    }
+    checks = [self_checks(x) for x in vs]
+
+    def mark(value: bool | None) -> str:
+        return "n/a" if value is None else ("pass" if value else "**fail**")
+
+    return [
+        "## Self-checks against the twin's truth (simulated)",
+        "",
+        "Only a simulation knows the true saving: the same campus run with the fix withheld, without "
+        "sensor noise. The twin publishes it for the building"
+        + (
+            "; the fix changes only the cooling of the units it touches, and the twin's building meter is "
+            "the sum of its units' meters plus a constant communications load, so the same truth holds on "
+            "the unit's meter"
+            if len(vs) > 1
+            else ""
+        )
+        + ". The fix acts only inside its window, so all of it falls there.",
+        "",
+        "| Check | " + " | ".join(f"`{x.plan.meter}`" for x in vs) + " |",
+        "|---|" + "---|" * len(vs),
+        *(f"| {label} | " + " | ".join(mark(c[key]) for c in checks) + " |" for key, label in names.items()),
+    ]
+
+
+def markdown(v: Verification, *, simulated: bool, real: Bounds | None = None) -> str:
     r, plan = v.result, v.plan
     label = "simulated" if simulated else "measured"
     lines = [
@@ -610,6 +957,28 @@ def markdown(v: Verification, *, simulated: bool) -> str:
             "Doha ERA5 weather; they demonstrate the verification method and are not a measured Doha saving.",
             "",
         ]
+    if plan.interval_method == PLACEBO_CONFORMAL:
+        vs = [v] if v.beside is None else [v, v.beside]
+        lines += [
+            "## Result",
+            "",
+            *_headline_rows(vs, real),
+            "",
+            *(f"`{x.plan.meter}`: {x.headline()['verdict_reason']}" for x in vs),
+            "",
+            "The verdict rests on the calibrated interval: the twin's no-fix placebo units of the same meter "
+            "role, scored over the same window. The last row applies the interval calibrated on "
+            f"{real.units if real else 'the'} real chilled-water meters whose baselines meet Guideline 14 "
+            "(BDG2, a whole year, US buildings) to the same saving: what a real building's change between "
+            "years would allow. It is for scale only.",
+            "",
+            *_plan_section(v),
+            "",
+            *_checks_section(vs),
+            "",
+            "## Details of the measurement",
+            "",
+        ]
     lines += [
         f"The baseline is fitted to {plan.baseline[0]} to {plan.baseline[1]} ({r.n_baseline} hours) with "
         f"`{plan.temperature}` and projected over the reporting window {plan.reporting[0]} to "
@@ -618,7 +987,7 @@ def markdown(v: Verification, *, simulated: bool) -> str:
     if v.true_saved_kwh is not None:
         lines += [
             "",
-            f"**True saving: {v.true_saved_kwh:,.0f} kWh** (the twin's counterfactual run with the "
+            f"**True saving: {v.true_saved_kwh:,.0f} {_unit(v)}** (the twin's counterfactual run with the "
             "intervention "
             "withheld, without sensor noise). Only a simulation can say this; it is what the verification is "
             "checked against.",
@@ -648,7 +1017,7 @@ def markdown(v: Verification, *, simulated: bool) -> str:
         "",
         f"| Quantity | {header} |",
         "|---|" + "---:|" * len(names),
-        *_rows(results, v.true_saved_kwh),
+        *_rows(results, v.true_saved_kwh, _unit(v)),
     ]
     if r.cv_rmse > HOURLY.cv_rmse_pct or abs(r.nmbe) > HOURLY.nmbe_pct:
         lines += [
@@ -678,11 +1047,11 @@ def markdown(v: Verification, *, simulated: bool) -> str:
         "",
         f"![Weekly baseline and actual for {plan.meter}](campus_{plan.intervention}.svg)",
         "",
-        "The interval uses the Guideline 14 fractional-savings-uncertainty formula with the "
+        "The Guideline 14 interval uses the fractional-savings-uncertainty formula with the "
         "autocorrelation correction (effective sample size n(1 - rho)/(1 + rho)). It covers the scatter of "
-        "the baseline model, not a baseline that is systematically wrong in the reporting period, and not "
-        "meter error: an interval that misses the truth is evidence of bias, which is why the fit is checked "
-        "against the Guideline 14 limits first.",
+        "the baseline model in the year it was fitted, not a shift between years, and not meter error: an "
+        "interval that misses the truth is evidence of bias. The calibrated interval is built to cover the "
+        "shift too, and its coverage was tested on placebo units with the same window.",
     ]
     return "\n".join(lines) + "\n"
 
@@ -713,7 +1082,7 @@ def chart(v: Verification, *, simulated: bool) -> str:
         width,
         height,
         f"{v.plan.intervention}: weekly chilled-water energy, baseline vs actual ({label})",
-        "Weekly kWh of the verified meter: actual, the TOWT baseline fitted then projected, and the "
+        "Weekly kWh of the measured meter: actual, the TOWT baseline fitted then projected, and the "
         "Guideline 14 90 % uncertainty band over the reporting period.",
     )
     svg.text(

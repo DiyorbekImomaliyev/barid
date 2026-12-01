@@ -39,8 +39,9 @@ import csv
 import io
 import json
 import math
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from fractions import Fraction
 from importlib import resources
 from pathlib import Path
@@ -54,12 +55,16 @@ from scipy import stats
 from barid.data.bdg2 import PROVENANCE, TEST_YEAR, TRAIN_YEAR, Bdg2, require_zenodo
 from barid.mv.bdg2_quality import HOT_SITES
 from barid.mv.outcome import baseline_meets_g14
+from barid.mv.plan import BUILDING, UNIT
 from barid.mv.savings import SavingsResult, verify_savings
 from barid.paths import repo_root
 from barid.stats.metrics import HOURLY, FitMetrics, fit_metrics
 
 __all__ = [
     "ALPHA",
+    "EVERY_HOUR",
+    "PLACEBO_REPORT",
+    "PLACEBO_UNITS",
     "SHARES",
     "Bounds",
     "CalibratedInterval",
@@ -69,18 +74,24 @@ __all__ = [
     "PlaceboUnit",
     "PowerPoint",
     "RecoveryCase",
+    "TwinScore",
     "calibrated_interval",
     "calibration_meters",
     "check_time_order",
     "conformal_bounds",
     "exact_interval",
+    "hotel_answer",
     "leave_one_group_out",
     "markdown",
     "meters_csv",
     "min_units",
+    "placebo_proof",
     "placebo_unit",
     "placebo_units",
     "power_curve",
+    "read_twin_scores",
+    "read_twin_summary",
+    "real_meter_bounds",
     "recovery",
     "run",
     "select_meters",
@@ -88,9 +99,15 @@ __all__ = [
     "smallest_verified_share",
     "split_years",
     "summarise",
+    "twin_bounds",
+    "twin_evidence",
+    "twin_markdown",
+    "twin_scores_csv",
+    "twin_summary",
     "verified_threshold",
     "within_target",
     "write_reports",
+    "write_twin_reports",
 ]
 
 FloatArray = npt.NDArray[np.float64]
@@ -869,6 +886,382 @@ def run(out: Path = REPORT_DIR, data: Bdg2 | None = None) -> dict[str, Any]:
     summary = summarise(units, len(meters))
     write_reports(out, summary, units)
     return summary
+
+
+# --- The same interval on the twins' placebo units (simulated) --------------------------------
+#
+# The twins re-run their 2025 calendar with no fix under each ERA5 weather year 2016-2025
+# (``barid twin placebo``), so a unit is a meter fitted on one weather year and scored on the next.
+# Their truth is zero by construction. Here each unit is scored exactly as a subject is: the same
+# candidates, picked by the lowest baseline CV(RMSE), and the saving summed over the subject's
+# window only. Coverage is tested leaving one weather pair out, so a pair's units never
+# calibrate their own interval; units of one pair share their weather shift.
+
+PLACEBO_JSON = "placebo_calibration.json"
+PLACEBO_MD = "placebo_calibration.md"
+PLACEBO_CSV = "placebo_calibration_units.csv"
+PLACEBO_COMMAND = "uv run barid twin placebo && uv run barid mv placebo"
+PLACEBO_UNITS = REPORT_DIR / PLACEBO_CSV
+PLACEBO_REPORT = f"reports/mv/calibration/{PLACEBO_JSON}"
+"""Where an Outcome says its coverage evidence is, relative to the repository root."""
+"""The scored units, committed: a build calibrates its subjects from this file, not the simulator."""
+EVERY_HOUR = "every hour, every day"
+"""The window of a whole-year saving, the only one every twin is scored on."""
+
+
+@dataclass(frozen=True, slots=True)
+class TwinScore:
+    """One placebo unit scored over one window: the saving it shows where the truth is zero."""
+
+    unit: str
+    twin: str
+    meter: str
+    role: str
+    fit_year: int
+    predict_year: int
+    window: str
+    selected: str
+    cv_rmse: float
+    nmbe: float
+    predicted_kwh: float
+    metered_kwh: float
+
+    @property
+    def pair(self) -> str:
+        return f"{self.fit_year}-{self.predict_year}"
+
+    @property
+    def error(self) -> float:
+        """The signed cumulative error: the saving fraction a no-fix unit shows."""
+        return (self.predicted_kwh - self.metered_kwh) / self.predicted_kwh
+
+    @property
+    def meets_g14_baseline(self) -> bool:
+        return self.cv_rmse <= HOURLY.cv_rmse_pct and abs(self.nmbe) <= HOURLY.nmbe_pct
+
+
+_TWIN_COLUMNS = tuple(f.name for f in fields(TwinScore))
+
+
+def twin_scores_csv(scores: Sequence[TwinScore]) -> str:
+    """Every scored unit and window, one row each, as deterministic bytes."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow((*_TWIN_COLUMNS, "error_pct"))
+    for s in sorted(scores, key=lambda x: (x.window, x.twin, x.role, x.meter, x.fit_year)):
+        writer.writerow(
+            (
+                *(getattr(s, c) for c in _TWIN_COLUMNS[:8]),
+                f"{s.cv_rmse:.3f}",
+                f"{s.nmbe:.3f}",
+                f"{s.predicted_kwh:.1f}",
+                f"{s.metered_kwh:.1f}",
+                f"{100 * s.error:.4f}",
+            )
+        )
+    return buffer.getvalue()
+
+
+def read_twin_scores(path: Path = PLACEBO_UNITS) -> list[TwinScore]:
+    """The committed scored units (:func:`twin_scores_csv`)."""
+    if not path.exists():
+        msg = f"{path}: no placebo calibration; run `{PLACEBO_COMMAND}` and commit its reports"
+        raise FileNotFoundError(msg)
+    with path.open(encoding="utf-8", newline="") as handle:
+        return [
+            TwinScore(
+                unit=row["unit"],
+                twin=row["twin"],
+                meter=row["meter"],
+                role=row["role"],
+                fit_year=int(row["fit_year"]),
+                predict_year=int(row["predict_year"]),
+                window=row["window"],
+                selected=row["selected"],
+                cv_rmse=float(row["cv_rmse"]),
+                nmbe=float(row["nmbe"]),
+                predicted_kwh=float(row["predicted_kwh"]),
+                metered_kwh=float(row["metered_kwh"]),
+            )
+            for row in csv.DictReader(handle)
+        ]
+
+
+def _group(scores: Iterable[TwinScore], twin: str, role: str, window: str) -> list[TwinScore]:
+    return [s for s in scores if s.twin == twin and s.role == role and s.window == window]
+
+
+def twin_bounds(
+    scores: Iterable[TwinScore], twin: str, role: str, window: str, alpha: float = ALPHA
+) -> Bounds | None:
+    """The interval a subject of ``twin`` and ``role`` uses on ``window``: every such unit calibrates it.
+
+    None when the window was never scored or has fewer than :func:`min_units` units.
+    """
+    group = _group(scores, twin, role, window)
+    return conformal_bounds([s.error for s in group], alpha) if group else None
+
+
+def twin_evidence(summary: Mapping[str, Any], twin: str, role: str, window: str) -> float | None:
+    """The held-out coverage (percent) the report found for ``twin`` and ``role`` on ``window``."""
+    for w in summary.get("windows", []):
+        if w["key"] == window:
+            row = w["by_group"].get(f"{twin} {role}", {})
+            return float(row["coverage_pct"]) if row.get("validated") else None
+    return None
+
+
+def real_meter_bounds(path: Path = REPORT_DIR / REPORT_JSON) -> Bounds | None:
+    """The interval calibrated on the real meters whose baseline meets Guideline 14, for scale."""
+    if not path.exists():
+        return None
+    q = json.loads(path.read_text(encoding="utf-8"))["sensitivity"]["all_units"]
+    return Bounds(low=q["q_lo_pct"] / 100.0, high=q["q_hi_pct"] / 100.0, units=int(q["calibration_units"]))
+
+
+def read_twin_summary(path: Path = REPORT_DIR / PLACEBO_JSON) -> dict[str, Any] | None:
+    """The committed twin calibration report, or None before it is first written."""
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def _validated(group: Sequence[TwinScore], alpha: float) -> list[GroupCoverage] | None:
+    """Leave-one-weather-pair-out coverage, or None when a pair's complement is too small to calibrate."""
+    pairs = [s.pair for s in group]
+    largest = max(pairs.count(p) for p in set(pairs))
+    if len(group) - largest < min_units(alpha):
+        return None
+    return leave_one_group_out(pairs, [s.error for s in group], alpha)
+
+
+def _twin_window(scores: Sequence[TwinScore], window: str, alpha: float) -> dict[str, Any]:
+    """Coverage of one window: by twin and role, by meter role over both twins, and pooled."""
+    groups = sorted({(s.twin, s.role) for s in scores if s.window == window})
+    by_group: dict[str, Any] = {}
+    covered: dict[str, list[int]] = {}
+    for twin, role in groups:
+        group = _group(scores, twin, role, window)
+        name = f"{twin} {role}"
+        bounds = conformal_bounds([s.error for s in group], alpha)
+        held = _validated(group, alpha)
+        if held is None or bounds is None:
+            by_group[name] = {
+                "units": len(group),
+                "validated": False,
+                "note": "too few units to calibrate alone",
+            }
+            continue
+        hit, n = sum(c.covered for c in held), sum(c.units for c in held)
+        by_group[name] = {
+            **_coverage(hit, n),
+            "validated": True,
+            "by_pair": {c.group: {"units": c.units, "covered": c.covered} for c in held},
+            "subject_interval": _bounds(bounds),
+            "meets_g14_baseline": sum(s.meets_g14_baseline for s in group),
+        }
+        tally = covered.setdefault(role, [0, 0])
+        tally[0] += hit
+        tally[1] += n
+    pooled = [sum(t[0] for t in covered.values()), sum(t[1] for t in covered.values())]
+    return {
+        "key": window,
+        "by_group": by_group,
+        "by_role": {role: _coverage(*t) for role, t in sorted(covered.items())},
+        "pooled": _coverage(*pooled) if pooled[1] else None,
+    }
+
+
+def twin_summary(
+    scores: Sequence[TwinScore],
+    plans: Mapping[str, Sequence[str]],
+    placebo: Mapping[str, Any],
+    real: Mapping[str, Any] | None = None,
+    alpha: float = ALPHA,
+    *,
+    hotel: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Every figure of the twin calibration report.
+
+    ``plans`` maps each scored window to the interventions whose frozen plan uses it;
+    ``placebo`` is the twins' placebo report (``reports/twin/placebo.json``); ``real`` the BDG2
+    calibration summary, quoted beside the twins' coverage; ``hotel`` :func:`hotel_answer`.
+    """
+    windows = sorted({s.window for s in scores}, key=lambda w: (w != EVERY_HOUR, w))
+    return {
+        "title": "Savings interval calibrated on the twins' no-fix placebo units (simulated)",
+        "reproduce": PLACEBO_COMMAND,
+        "data": {
+            "simulated": True,
+            "source": "the twins' weather-swap placebo runs: their 2025 calendar under ERA5 weather years "
+            f"{min(s.fit_year for s in scores)}-{max(s.predict_year for s in scores)}, no fix, "
+            "true saving zero",
+            "placebo_report": "reports/twin/placebo.json",
+            "placebo_digest": placebo.get("outputs", {}).get("digest"),
+        },
+        "estimator": "each unit fitted on its first weather year by the subject's own candidates (lowest "
+        "baseline CV(RMSE)) and scored on the next; the saving is summed over the window only",
+        "method": "split conformal on the signed cumulative error of no-fix units of the subject's twin and "
+        "meter role, scored over the subject's window; the interval of a saving s over a predicted baseline "
+        "P is [s - q_hi P, s - q_lo P]",
+        "validation": "leave one weather pair out: calibrate on the other pairs' units of the same twin and "
+        "role, count the held-out pair's units whose interval holds their zero saving",
+        "level_pct": _pct(1.0 - alpha, 1),
+        "target": {"coverage_pct": TARGET_PCT, "tolerance_pct": TOLERANCE_PCT},
+        "units": len({s.unit for s in scores}),
+        "windows": [{**_twin_window(scores, w, alpha), "plans": sorted(plans.get(w, ()))} for w in windows],
+        "real_meters": None
+        if real is None
+        else {
+            "source": f"reports/mv/calibration/{REPORT_JSON}",
+            "method": "leave one site out",
+            **real["coverage"]["pooled"],
+            "g14_baseline_only": real["sensitivity"]["pooled"],
+        },
+        **({} if hotel is None else {"hotel": dict(hotel)}),
+    }
+
+
+def placebo_proof(summary: Mapping[str, Any]) -> dict[str, Any]:
+    """The twin coverage figures a bundle's ``proofs.json`` carries, copied without changing a number."""
+    return {
+        "title": summary["title"],
+        "source": PLACEBO_REPORT,
+        "reproduce": summary["reproduce"],
+        "simulated": summary["data"]["simulated"],
+        "data": summary["data"]["source"],
+        "method": summary["method"],
+        "validation": summary["validation"],
+        "level_pct": summary["level_pct"],
+        "target": summary["target"],
+        "windows": [
+            {"key": w["key"], "plans": w["plans"], "by_role": w["by_role"], "pooled": w["pooled"]}
+            for w in summary["windows"]
+        ],
+        "real_meters": summary["real_meters"],
+    }
+
+
+def hotel_answer(scenario: Mapping[str, Any], scores: Sequence[TwinScore]) -> dict[str, Any]:
+    """Whether the hotel twin holds a dated fix to measure, and what it would need if not."""
+    fixes = [i["id"] for i in scenario.get("interventions", [])]
+    faults = [f"{s['id']} ({s['start']} to {s['end']})" for s in scenario.get("scenarios", [])]
+    by_role = Counter(s.role for s in scores if s.twin == "hotel" and s.window == EVERY_HOUR)
+    roles = ", ".join(f"{n} {role.replace('_', ' ')}" for role, n in sorted(by_role.items()))
+    needs = [
+        "a work order: an Intervention with its start date, the entities it is APPLIED_TO and its "
+        "baseline and reporting periods, so a plan can be derived and frozen at approval;",
+        "a baseline before that date long enough to cover the year's occupancy range (twelve months), and a "
+        "reporting period after it with the same, unfaulted operation;",
+        "room-nights per day as a model feature: the graph holds them as RoomStay arrive and depart dates, "
+        "but the placebo runs keep one year's bookings under every weather year, so an interval calibrated "
+        "on them would not cover a change in occupancy; placebo runs with resampled bookings would;",
+        "the same run with the fix withheld, kept per meter, as the simulated truth;",
+        f"at least {min_units()} placebo units per meter role that can be validated alone (it has {roles} "
+        "units over the weather pairs; the riser and building roles fall short), or more weather pairs.",
+    ]
+    return {
+        "dated_fix": fixes or None,
+        "finding": (
+            f"The hotel twin has a dated fix to measure: {', '.join(fixes)}."
+            if fixes
+            else "The hotel twin has no dated fix to measure. Its scenarios are planted faults, each with a "
+            f"start and an end ({'; '.join(faults)}), and none is a work order. No fix is invented here."
+        ),
+        "needs": needs if not fixes else [],
+    }
+
+
+def _cov_cell(row: Mapping[str, Any] | None) -> str:
+    if row is None or not row.get("validated", True):
+        return "too few units"
+    low, high = row["binomial_95_pct"]
+    return f"{row['covered']} / {row['units']} = **{row['coverage_pct']:.1f} %** ({low:.1f} to {high:.1f} %)"
+
+
+def twin_markdown(summary: Mapping[str, Any]) -> str:
+    """The report a person reads; every figure comes from :func:`twin_summary`."""
+    target, real = summary["target"], summary["real_meters"]
+    goal = f"{target['coverage_pct']} % ± {target['tolerance_pct']} %"
+    lines = [
+        f"# {summary['title']}",
+        "",
+        f"Generated by `{summary['reproduce']}`. Simulated data: {summary['data']['source']} "
+        f"({summary['units']} units; placebo build digest `{summary['data']['placebo_digest']}`).",
+        "",
+        f"Method: {summary['method']}. Estimator: {summary['estimator']}. "
+        f"Validation: {summary['validation']}. "
+        f"Target: {goal} on every row.",
+        "",
+        "## Coverage of the 90 % interval",
+        "",
+        "| Window | Plans | Building | Air unit | Pooled |",
+        "|---|---|---|---|---|",
+    ]
+    for w in summary["windows"]:
+        roles = w["by_role"]
+        lines.append(
+            f"| {w['key']} | {', '.join(w['plans']) or '-'} | {_cov_cell(roles.get(BUILDING))} "
+            f"| {_cov_cell(roles.get(UNIT))} | {_cov_cell(w['pooled'])} |"
+        )
+    if real is not None:
+        lines += [
+            "",
+            f"Real meters, for comparison (BDG2, {real['method']}, every hour of a year): "
+            f"{real['covered']} / {real['units']} = **{real['coverage_pct']:.1f} %**; on the "
+            f"{real['g14_baseline_only']['units']} whose baseline meets Guideline 14: "
+            f"{real['g14_baseline_only']['coverage_pct']:.1f} %. Source: `{real['source']}`.",
+        ]
+    lines += ["", "## By twin and meter role", ""]
+    for w in summary["windows"]:
+        lines += [
+            f"### {w['key']}",
+            "",
+            "| Twin and role | Coverage, one weather pair held out | Subject interval q_lo to q_hi "
+            "(all units) | Baselines meeting G14 |",
+            "|---|---|---|---:|",
+        ]
+        for name, row in w["by_group"].items():
+            if not row["validated"]:
+                lines.append(f"| {name} | {row['units']} units: {row['note']} | | |")
+                continue
+            q = row["subject_interval"]
+            lines.append(
+                f"| {name} | {_cov_cell(row)} | {q['q_lo_pct']:.2f} % to {q['q_hi_pct']:.2f} % "
+                f"({q['calibration_units']} units) | {row['meets_g14_baseline']} / {row['units']} |"
+            )
+        lines.append("")
+    lines += [
+        "## Limits",
+        "",
+        "- Simulated: the twins are fictional; only their weather is real. Coverage here shows the method "
+        "is honest on the twin, not that a real building's interval would be as narrow; the real-meter row "
+        "is the evidence for that, and it is wider.",
+        "- A placebo unit changes only its weather. Its calendar, occupancy and equipment are the same in "
+        "both years, so a subject whose use changes between years (a new timetable, a new tenant) meets an "
+        "error these units do not hold.",
+        "- The units of one weather pair share its shift, and every meter of a twin shares its weather: the "
+        "binomial interval treats them as independent, so the real uncertainty of each coverage figure is "
+        "larger.",
+        "- The subject windows were laid on the placebo calendar by month and day; the subject's own year "
+        "has its own breaks and Ramadan dates.",
+    ]
+    hotel = summary.get("hotel")
+    if hotel is not None:
+        lines += ["", "## The hotel", "", hotel["finding"], "", "To measure one, the twin would need:", ""]
+        lines += [f"- {need}" for need in hotel["needs"]]
+    return "\n".join(lines) + "\n"
+
+
+def write_twin_reports(out: Path, summary: Mapping[str, Any], scores: Sequence[TwinScore]) -> list[Path]:
+    """JSON, Markdown and the scored units (which builds read), as deterministic bytes."""
+    out.mkdir(parents=True, exist_ok=True)
+    files = {
+        PLACEBO_JSON: json.dumps(summary, indent=1, ensure_ascii=False, allow_nan=False) + "\n",
+        PLACEBO_MD: twin_markdown(summary),
+        PLACEBO_CSV: twin_scores_csv(scores),
+    }
+    for name, text in files.items():
+        (out / name).write_text(text, encoding="utf-8")
+    return [out / name for name in files]
 
 
 if __name__ == "__main__":

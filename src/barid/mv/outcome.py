@@ -9,7 +9,14 @@ the web views (which only display these values, never compute them) can rely on 
 later as a metered one. Queries reach the meter through ``MEASURED_ON``; the ``meter``
 property repeats its id for display only.
 
-Verdict rules (:func:`verdict`), applied in order:
+A plan frozen with the placebo-calibrated interval (``interval_method: placebo_conformal``,
+:func:`calibrated_verdict`) has one rule: ``verified`` only when the calibrated interval excludes
+zero and the baseline meets the Guideline 14 hourly limits; ``increased`` when the whole
+calibrated interval is below zero on such a baseline; otherwise ``inconclusive``, with the reason.
+:func:`check_outcome` refuses an Outcome that says otherwise, so nothing is rounded up.
+
+Verdict rules of the Guideline 14 interval (:func:`verdict`, plans written before calibration),
+applied in order:
 
 ``increased``
     The whole interval is below zero: energy use rose beyond the baseline's uncertainty.
@@ -35,16 +42,19 @@ from typing import Any
 import relate
 
 from barid.mv.impact import DEFAULT_FACTORS, ImpactFactors, MeterKind, impact, meter_unit
+from barid.mv.plan import PLACEBO_CONFORMAL, MVPlan
 from barid.mv.savings import SavingsResult
 from barid.schema import Label, Rel
 from barid.stats.metrics import HOURLY
 
 __all__ = [
     "OUTCOME_CONTRACT",
+    "Calibration",
     "Measurement",
     "OutcomeField",
     "Verdict",
     "baseline_meets_g14",
+    "calibrated_verdict",
     "check_outcome",
     "outcome_properties",
     "record_outcome",
@@ -97,7 +107,9 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         "reporting_end": _F("Last day of the reporting period, ISO date, inclusive."),
         # the saving
         "saved_kwh": _F("Avoided energy over the reporting period: baseline_kwh - actual_kwh.", "<unit>"),
-        "saved_pct": _F("saved_kwh as a share of baseline_kwh.", "%"),
+        "saved_pct": _F(
+            "saved_kwh as a share of baseline_kwh: the share of that meter's energy over the window.", "%"
+        ),
         "baseline_kwh": _F("Adjusted baseline: the model projected over the reporting period.", "<unit>"),
         "actual_kwh": _F("Metered energy over the same reporting hours.", "<unit>"),
         "ci_low": _F("Lower bound of saved_kwh's interval at `confidence`.", "<unit>"),
@@ -107,7 +119,9 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         "option": _F(
             "IPMVP option of the frozen plan: 'B' (the unit's meter) or 'C' (whole building).", "", True
         ),
-        "window": _F("Reporting days the saving covers: 'all', or a day type the measure acts on.", "", True),
+        "window": _F(
+            "Day types and hours the saving is summed over, e.g. 'break 07:00-15:00'; 'every hour'.", "", True
+        ),
         "interval_method": _F(
             "How the headline interval was made: 'g14_fsu' (ci_low, ci_high) or 'placebo_conformal' "
             "(ci_low_cal, ci_high_cal).",
@@ -116,7 +130,28 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         ),
         "ci_low_cal": _F("Lower bound of the placebo-calibrated interval at `confidence`.", "<unit>", True),
         "ci_high_cal": _F("Upper bound of the placebo-calibrated interval at `confidence`.", "<unit>", True),
-        "n_calibration": _F("Placebo windows the calibrated interval was fitted on.", "", True),
+        "n_calibration": _F("Placebo units the calibrated interval was fitted on.", "", True),
+        "ci_low_cal_elec": _F("ci_low_cal as plant (or metered) electricity.", "kWh", True),
+        "ci_high_cal_elec": _F("ci_high_cal as plant (or metered) electricity.", "kWh", True),
+        "calibration_set": _F("The placebo units it rests on: twin, meter role and window.", "", True),
+        "calibration_coverage_pct": _F(
+            "Coverage of that set's interval, one weather pair held out at a time (target 90 +/- 5).",
+            "%",
+            True,
+        ),
+        "calibration_report": _F("The report holding that coverage evidence.", "", True),
+        "plan_version": _F(
+            "Version of the frozen plan measured on (Intervention.mv_plan_version).", "", True
+        ),
+        "plan_digest": _F("Digest of that plan (Intervention.mv_plan_digest).", "", True),
+        # the same window on the building's meter, beside a unit's (Option B) result
+        "whole_building_meter": _F("The building's meter, measured beside on the same window.", "", True),
+        "whole_building_saved_kwh": _F("Avoided energy on the building's meter.", "<unit>", True),
+        "whole_building_saved_pct": _F("That saving as a share of the building's energy.", "%", True),
+        "whole_building_ci_low_cal": _F("Lower bound of its calibrated interval.", "<unit>", True),
+        "whole_building_ci_high_cal": _F("Upper bound of its calibrated interval.", "<unit>", True),
+        "whole_building_verdict": _F("Its verdict, by the same rule.", "", True),
+        "whole_building_verdict_reason": _F("Why, in one sentence.", "", True),
         # baseline fitness (ASHRAE Guideline 14)
         "cv_rmse": _F("Baseline CV(RMSE), in-sample with n - p.", "%"),
         "nmbe": _F("Baseline NMBE, in-sample with n - p.", "%"),
@@ -138,7 +173,12 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         "true_saved_kwh": _F(
             "True saving from the twin's counterfactual run; simulations only.", "<unit>", True
         ),
-        "true_in_interval": _F("true_saved_kwh lies within [ci_low, ci_high]; simulations only.", "", True),
+        "true_in_interval": _F(
+            "true_saved_kwh lies within the headline interval (ci_low_cal, ci_high_cal when calibrated, else "
+            "ci_low, ci_high); simulations only.",
+            "",
+            True,
+        ),
         # impact (barid.mv.impact; factors and sources in impact_assumptions)
         "plant_kw_per_tr": _F(
             "Cooling-plant electricity per ton of refrigeration; chilled water only.", "kW/TR", True
@@ -164,6 +204,20 @@ class Measurement:
     kind: MeterKind
     baseline: tuple[dt.date, dt.date]
     reporting: tuple[dt.date, dt.date]
+
+
+@dataclass(frozen=True, slots=True)
+class Calibration:
+    """A saving's placebo-calibrated interval and the evidence it rests on."""
+
+    low_kwh: float
+    high_kwh: float
+    units: int
+    group: str
+    """The calibration set: twin, meter role and window."""
+    coverage_pct: float | None
+    """Its coverage with one weather pair held out; None when it could not be tested."""
+    report: str
 
 
 def baseline_meets_g14(result: SavingsResult) -> bool:
@@ -193,6 +247,59 @@ def verdict(result: SavingsResult) -> tuple[Verdict, str]:
     return Verdict.VERIFIED, f"The {level} interval excludes zero and the baseline meets Guideline 14."
 
 
+def calibrated_verdict(result: SavingsResult, calibration: Calibration | None) -> tuple[Verdict, str]:
+    """The verdict of a plan frozen with the calibrated interval (rule in the module docstring)."""
+    level = f"{100 * result.confidence:.0f} %"
+    if calibration is None:
+        return (
+            Verdict.INCONCLUSIVE,
+            "No calibrated interval: too few placebo units for this meter and window.",
+        )
+    g14 = baseline_meets_g14(result)
+    failure = (
+        ""
+        if g14
+        else f"the baseline fails Guideline 14 (CV(RMSE) {result.cv_rmse:.1f} %, NMBE {result.nmbe:.1f} %)"
+    )
+    if calibration.low_kwh <= 0 <= calibration.high_kwh:
+        reason = f"The {level} calibrated interval includes zero" + (f", and {failure}." if failure else ".")
+        return Verdict.INCONCLUSIVE, reason
+    if not g14:
+        return Verdict.INCONCLUSIVE, f"The {level} calibrated interval excludes zero, but {failure}."
+    if calibration.high_kwh < 0:
+        return Verdict.INCREASED, f"The whole {level} calibrated interval is below zero: energy use rose."
+    return (
+        Verdict.VERIFIED,
+        f"The {level} calibrated interval excludes zero and the baseline meets Guideline 14.",
+    )
+
+
+def _calibrated(
+    plan: MVPlan, plan_version: int, calibration: Calibration | None, kind: MeterKind
+) -> dict[str, Any]:
+    props: dict[str, Any] = {
+        "option": plan.option,
+        "window": plan.window.key,
+        "interval_method": plan.interval_method,
+        "plan_version": plan_version,
+        "plan_digest": plan.digest,
+        "calibration_set": plan.calibration,
+    }
+    if calibration is not None:
+        per = impact(1.0, kind).kwh_elec_per_kwh
+        props |= {
+            "ci_low_cal": round(calibration.low_kwh, 1),
+            "ci_high_cal": round(calibration.high_kwh, 1),
+            "ci_low_cal_elec": round(calibration.low_kwh * per, 1),
+            "ci_high_cal_elec": round(calibration.high_kwh * per, 1),
+            "n_calibration": calibration.units,
+            "calibration_report": calibration.report,
+        }
+        if calibration.coverage_pct is not None:
+            props["calibration_coverage_pct"] = calibration.coverage_pct
+    return props
+
+
 def outcome_properties(
     result: SavingsResult,
     measurement: Measurement,
@@ -201,10 +308,19 @@ def outcome_properties(
     selected_baseline: str,
     true_saved_kwh: float | None = None,
     factors: ImpactFactors = DEFAULT_FACTORS,
+    plan: MVPlan | None = None,
+    plan_version: int = 0,
+    calibration: Calibration | None = None,
+    beside: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Every Outcome property for one verified saving, checked against the contract."""
+    """Every Outcome property for one measured saving, checked against the contract.
+
+    With ``plan`` (a plan frozen with the calibrated interval) the verdict is
+    :func:`calibrated_verdict` and the Outcome carries the plan, the calibrated interval with its
+    evidence, and ``beside``: the same window on the building's meter.
+    """
     props = result.as_properties()
-    decision, reason = verdict(result)
+    decision, reason = verdict(result) if plan is None else calibrated_verdict(result, calibration)
     props |= {
         "simulated": simulated,
         "selected_baseline": selected_baseline,
@@ -220,9 +336,24 @@ def outcome_properties(
         "verdict_reason": reason,
         **impact(result.saved_kwh, measurement.kind, factors).as_properties(),
     }
+    low, high = result.ci_low, result.ci_high
+    if plan is not None:
+        props |= _calibrated(plan, plan_version, calibration, measurement.kind)
+        if calibration is not None:
+            low, high = calibration.low_kwh, calibration.high_kwh
+    if beside is not None:
+        props |= {
+            "whole_building_meter": beside["meter"],
+            "whole_building_saved_kwh": round(beside["saved_kwh"], 1),
+            "whole_building_saved_pct": round(beside["saved_pct"], 2),
+            "whole_building_ci_low_cal": round(beside["low_kwh"], 1),
+            "whole_building_ci_high_cal": round(beside["high_kwh"], 1),
+            "whole_building_verdict": beside["verdict"],
+            "whole_building_verdict_reason": beside["verdict_reason"],
+        }
     if true_saved_kwh is not None:
         props["true_saved_kwh"] = round(true_saved_kwh, 1)
-        props["true_in_interval"] = bool(result.ci_low <= true_saved_kwh <= result.ci_high)
+        props["true_in_interval"] = bool(low <= true_saved_kwh <= high)
     check_outcome(props)
     return props
 
@@ -243,6 +374,10 @@ def check_outcome(props: Mapping[str, Any]) -> None:
         problems.append(f"unit {props.get('unit')!r} does not match meter_kind {props['meter_kind']!r}")
     if props.get("meter_kind") == MeterKind.CHILLED_WATER and "plant_kw_per_tr" not in props:
         problems.append("a chilled-water saving needs plant_kw_per_tr (thermal energy is not electricity)")
+    if props.get("interval_method") == PLACEBO_CONFORMAL and props.get("verdict") == Verdict.VERIFIED:
+        low = props.get("ci_low_cal")
+        if low is None or low <= 0 or props.get("baseline_meets_g14") is not True:
+            problems.append("'verified' needs a calibrated interval above zero and a Guideline 14 baseline")
     if problems:
         msg = "Outcome breaks its contract: " + "; ".join(problems)
         raise ValueError(msg)

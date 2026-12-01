@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -12,18 +13,18 @@ import pandas as pd
 import pytest
 from typer.testing import CliRunner
 
-from barid.mv.campus import (
+from barid.mv.campus import chart, markdown, read_series, self_checks, verify
+from barid.mv.cli import app
+from barid.mv.outcome import Verdict
+from barid.mv.plan import (
     CANDIDATES,
     SENSITIVITY,
     Candidate,
+    Hours,
+    Window,
     campus_modes,
-    chart,
-    markdown,
     plan_from_scenario,
-    read_series,
-    verify,
 )
-from barid.mv.cli import app
 from barid.store import open_store
 
 SCENARIO = """
@@ -82,7 +83,17 @@ def test_cli_records_the_outcome(campus: tuple[Path, Path, Path], tmp_path: Path
     db.execute("CREATE (:Intervention {id: 'I9', action: 'standby', status: 'applied'})").consume()
     db.close()
     out = tmp_path / "reports"
-    args = ["verify", "--intervention", "I9", "--store", str(store), "--series", str(series)]
+    args = [
+        "verify",
+        "--intervention",
+        "I9",
+        "--plan",
+        "scenario",
+        "--store",
+        str(store),
+        "--series",
+        str(series),
+    ]
     args += ["--counterfactual", str(counterfactual), "--scenario", str(scenario), "--out", str(out)]
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 0, result.output
@@ -157,3 +168,61 @@ def test_sensitivity_variants_are_reported_never_recorded(campus: tuple[Path, Pa
     text = markdown(v, simulated=True)
     assert "How far to trust this" in text
     assert "not fixed blind" in text
+
+
+REPORTS = Path(__file__).resolve().parents[2] / "reports" / "mv"
+
+
+@pytest.mark.parametrize(
+    ("intervention", "meter", "option", "window", "beside"),
+    [
+        ("I1", "LH-AHU-2-M-CHW", "B", "break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30", "LH-M-CHW"),
+        ("I2", "LH-M-CHW", "C", "break 07:00-15:00", None),
+    ],
+)
+def test_the_committed_campus_reports_follow_their_frozen_plans(
+    intervention: str, meter: str, option: str, window: str, beside: str | None
+) -> None:
+    """Each fix measured where and when it acts, with a verdict its calibrated interval earns."""
+    report = json.loads((REPORTS / f"campus_{intervention}.json").read_text())
+    plan, head, o = report["plan"], report["headline"], report["outcome"]
+    assert (plan["meter"], plan["option"], plan["window_key"], plan["version"]) == (meter, option, window, 1)
+    assert plan["interval_method"] == o["interval_method"] == "placebo_conformal"
+    assert (o["meter"], o["window"], o["plan_digest"]) == (meter, window, plan["digest"])
+    excludes_zero = head["low_kwh"] > 0 or head["high_kwh"] < 0
+    meets = excludes_zero and o["baseline_meets_g14"] and head["low_kwh"] > 0
+    expected = str(Verdict.VERIFIED if meets else Verdict.INCONCLUSIVE)
+    assert head["verdict"] == o["verdict"] == expected
+    assert (o["ci_low_cal"], o["ci_high_cal"]) == (head["low_kwh"], head["high_kwh"])
+    assert o["calibration_coverage_pct"] is not None and o["n_calibration"] >= 19
+    assert report["self_checks"] == {"truth_in_interval": True, "sign": True, "window": True, "unit": True}
+    assert report["simulated"] is True and o["simulated"] is True
+    if beside is None:
+        assert report.get("beside") is None and "whole_building_meter" not in o
+    else:
+        assert report["beside"]["meter"] == o["whole_building_meter"] == beside
+        assert report["beside"]["verdict"] == o["whole_building_verdict"]
+    text = (REPORTS / f"campus_{intervention}.md").read_text()
+    assert "QAR" not in text and "Simulated data" in text and f"`{head['verdict']}`" in text
+
+
+def test_a_windowed_saving_sums_only_the_hours_the_fix_acts_in(campus: tuple[Path, Path, Path]) -> None:
+    scenario, series, counterfactual = campus
+    whole_plan = plan_from_scenario(scenario, "I9")
+    plan = replace(whole_plan, meter_kind="chilledwater", window=Window((Hours("term", 480, 1080),)))
+
+    def day_types(index: pd.DatetimeIndex) -> np.ndarray[Any, np.dtype[np.object_]]:
+        return np.where(index.day_of_week < 5, "term", "closed").astype(object)
+
+    frame, cf = read_series(series), read_series(counterfactual)
+    whole = verify(frame, whole_plan, counterfactual=cf)
+    v = verify(frame, plan, day_types=day_types, counterfactual=cf)
+    hours = pd.date_range("2025-01-01", "2025-06-30 23:00", freq="h")
+    inside = (hours.day_of_week < 5) & (hours.hour >= 8) & (hours.hour < 18)
+    assert v.result.n_reporting == int(np.count_nonzero(inside))
+    assert v.true_saved_kwh is not None and whole.true_saved_kwh is not None
+    assert 0 < v.true_saved_kwh < whole.true_saved_kwh  # the truth is summed over the same hours
+    assert v.result.saved_pct == pytest.approx(15.0, abs=2.0)
+    assert self_checks(v) == {"truth_in_interval": True, "sign": True, "window": True, "unit": True}
+    with pytest.raises(ValueError, match="needs the calendar"):
+        verify(frame, plan)
