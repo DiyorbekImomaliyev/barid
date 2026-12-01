@@ -1,6 +1,6 @@
 import { isOpenAt } from "@/data/model";
 import { HOUR, readingIndex } from "@/data/time";
-import type { CampusData } from "@/data/source";
+import type { Campus, Fault, Series } from "@/data/types";
 
 /**
  * One reading per room group at the app time: the hour that ends at `t`.
@@ -21,7 +21,7 @@ export interface ZoneReading {
   to: number;
 }
 
-export function zoneReading(data: CampusData, zoneId: string, t: number): ZoneReading {
+export function zoneReading(data: { campus: Pick<Campus, "zones">; series: Series }, zoneId: string, t: number): ZoneReading {
   const i = readingIndex(data, t);
   const zone = data.campus.zones.find((z) => z.id === zoneId);
   const occupied = zone?.setpoint_c ?? 23.5;
@@ -38,7 +38,7 @@ export const tempText = (v: number | null) => (v === null ? "–" : v.toFixed(1)
 export const spText = (v: number | null) => (v === null ? "–" : Number.isInteger(v) ? String(v) : v.toFixed(1));
 
 /** Room groups with an open below-target alarm at `t` (the cold colour follows alarms, at the app time). */
-export function coldZonesAt(data: CampusData, t: number): Set<string> {
+export function coldZonesAt(data: { faults: readonly Fault[] }, t: number): Set<string> {
   return new Set(data.faults.filter((f) => f.rule_id === "zone_too_cold" && isOpenAt(f, new Date(t))).map((f) => f.equipment));
 }
 

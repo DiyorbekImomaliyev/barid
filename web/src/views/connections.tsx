@@ -1,12 +1,12 @@
 import { Plus } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { wastingAt } from "@/components/lanes/build";
 import { StatusIcon } from "@/components/status";
-import type { CampusState } from "@/data/campus";
-import type { Finding, Status } from "@/data/model";
+import { coldWhileEmptyAt, wastingZonesAt, type ExploreFinding, type ExploreState } from "@/data/explore";
+import type { Status } from "@/data/model";
 import { scheduleWords, type Hop } from "@/data/paths";
-import { coldZonesAt, tempText, zoneReading } from "@/data/readings";
+import { tempText, zoneReading } from "@/data/readings";
+import type { Campus } from "@/data/types";
 import { localDay, readingIndex } from "@/data/time";
 import { affectedBy, etsOf, kindOf, scheduleOf, supplyOf, unitOf, type NodeKind } from "@/data/topology";
 import { cn } from "@/lib/cn";
@@ -60,24 +60,34 @@ function place(cols: GNode[][], anchorOf: (n: GNode) => number[]) {
   }
 }
 
+/** The column a step of a finding's path stands over: plant, station, unit, room group, rooms; the rule has none. */
+const HOP_COL: Readonly<Record<string, number>> = { CoolingPlant: 0, ETS: 1, AHU: 2, VAV: 2, Zone: 3, Rooms: 4 };
+const hopCol = (hop: Pick<Hop, "role">): number | null => HOP_COL[hop.role] ?? null;
+
+/** The units a finding is on: its own unit, or the units of its room groups. */
+function findingUnits(c: Campus, finding: Pick<ExploreFinding, "zones" | "unit">): string[] {
+  const units = finding.zones.map((z) => unitOf(c, z)).filter((x): x is string => Boolean(x));
+  return finding.unit && kindOf(c, finding.unit) !== "ets" ? [finding.unit, ...units] : units;
+}
+
 /** The ids on the path: the selection's supply and reach, or the finding's units and room groups, with their stations. */
-function pathKeep(c: CampusState["data"]["campus"], selected: string | null, finding: Finding | null, day: string): Set<string> | null {
+function pathKeep(c: Campus, selected: string | null, finding: ExploreFinding | null, day: string): Set<string> | null {
   let ids: string[];
   if (selected) {
     const reach = affectedBy(c, selected, day);
     ids = [c.plant.id, selected, ...supplyOf(c, selected), ...reach.ets, ...reach.units, ...reach.zones];
   } else if (finding) {
-    ids = [c.plant.id, ...finding.zones.map((z) => unitOf(c, z)).filter((x): x is string => Boolean(x)), ...finding.zones];
+    ids = [c.plant.id, ...(finding.unit ? [finding.unit] : []), ...findingUnits(c, finding), ...finding.zones];
   } else return null;
   const stations = ids.filter((u) => kindOf(c, u) === "ahu" || kindOf(c, u) === "fcu").map((u) => etsOf(c, u) ?? "");
   return new Set([...ids, ...stations]);
 }
 
 export interface ConnectionsProps {
-  cs: CampusState;
+  cs: Pick<ExploreState, "data" | "names" | "twin">;
   /** The building followed down to its rooms (Explore's selection). */
   building: string | null;
-  finding: Finding | null;
+  finding: ExploreFinding | null;
   hops: Hop[];
   /** The step "Show why" is on, if it is playing. */
   activeHop: number | null;
@@ -128,9 +138,10 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
       (p, q) => (c.ahus.some((a) => a.id === p) ? 0 : 1) - (c.ahus.some((a) => a.id === q) ? 0 : 1) || p.localeCompare(q),
     );
     const zoneOrder = [...zones].sort((p, q) => units.indexOf(unitOf(c, p.id) ?? "") - units.indexOf(unitOf(c, q.id) ?? "") || p.id.localeCompare(q.id));
-    const cold = coldZonesAt(data, t);
+    const cold = coldWhileEmptyAt(data.faults, t);
+    const wasting = wastingZonesAt(data.faults, t);
     const meter = data.series.streams[`${b.code}-M-CHW`]?.[readingIndex(data, t)] ?? null;
-    const dayType = data.daily.find((d) => d.meter === `${b.code}-M-CHW` && d.day === day)?.day_type ?? null;
+    const dayType = data.daily.get(day)?.day_type ?? null;
 
     // Rooms open for the room groups in view: the selected one, else the finding's, else the open floor's.
     const selKind = selected ? kindOf(c, selected) : null;
@@ -209,7 +220,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
     const zoneNodes: GNode[] = zoneOrder.map((z) => {
       const r = zoneReading(data, z.id, t);
       const st = cs.twin.zoneStatus.get(z.id) ?? null;
-      const now = st && (latest || wastingAt(data, cs.needs, z.id, t)) ? st : null;
+      const now = st && (latest || wasting.has(z.id)) ? st : null;
       return {
         id: z.id,
         kind: "zone" as const,
@@ -280,7 +291,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
     place([schedNodes], (n) => n.parents.map(centre).filter((v): v is number => v !== null));
     const height = Math.max(...cols.flat().map((n) => n.y + n.h)) + PAD;
     return { cols, byId, height, roomsIn, focusZones, folded: Boolean(keep) };
-  }, [c, data, building, names, cs.twin, cs.needs, t, latest, day, zone, floor, finding, selected, showAll]);
+  }, [c, data, building, names, cs.twin, t, latest, day, zone, floor, finding, selected, showAll]);
 
   if (!graph) {
     return (
@@ -304,12 +315,14 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
     lit = new Set([selected, ...supplyOf(c, selected), ...reach.ets, ...reach.units, ...reach.zones, ...reach.rooms]);
     for (const n of graph.cols[5] ?? []) if (n.parents.some((p) => lit?.has(p)) || n.id === selected) lit.add(n.id);
   } else if (pathMode && finding) {
-    const units = finding.zones.map((z) => unitOf(c, z)).filter((x): x is string => Boolean(x));
-    lit = new Set([c.plant.id, ...units.map((u) => etsOf(c, u) ?? ""), ...units, ...finding.zones, ...graph.roomsIn.map((r) => r.id)]);
+    const units = findingUnits(c, finding);
+    const station = finding.unit && kindOf(c, finding.unit) === "ets" ? [finding.unit] : [];
+    lit = new Set([c.plant.id, ...station, ...units.map((u) => etsOf(c, u) ?? ""), ...units, ...finding.zones, ...graph.roomsIn.map((r) => r.id)]);
     for (const n of graph.cols[5] ?? []) lit.add(n.id);
   }
   const dim = (id: string) => lit !== null && !lit.has(id);
-  const hopCol = activeHop !== null ? activeHop - 1 : null;
+  const playing = hops.find((h) => h.n === activeHop);
+  const activeCol = playing ? hopCol(playing) : null;
 
   const edges: { d: string; on: boolean; key: string }[] = [];
   // Rooms join their timetable through one bracket, not one line each: the column stays a list, never a fan.
@@ -358,15 +371,15 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
       <div className="sticky top-0 z-(--z-labels) shrink-0 border-b border-border-subtle bg-canvas" style={{ width: innerW }}>
         <div className={cn("relative", pathMode ? "h-16" : "h-8")}>
           {COLS.map((label, i) => {
-            const hop = pathMode ? hops.find((h) => h.n === i + 1) : undefined;
+            const hop = pathMode ? hops.find((h) => hopCol(h) === i) : undefined;
             return (
               <div key={label} className="absolute top-2 flex flex-col gap-0.5" style={{ left: xs[i], width: COL_W[i] }}>
-                <span className={cn("flex items-center gap-1.5 type-label-12", hopCol === i ? "text-text" : "text-text-3")}>
+                <span className={cn("flex items-center gap-1.5 type-label-12", activeCol === i ? "text-text" : "text-text-3")}>
                   {hop ? (
                     <span
                       className={cn(
                         "inline-flex size-(--badge) items-center justify-center rounded-(--radius-full) type-label-12 tabular",
-                        hopCol === i ? "bg-accent-solid text-on-solid" : "border border-accent text-accent",
+                        activeCol === i ? "bg-accent-solid text-on-solid" : "border border-accent text-accent",
                       )}
                     >
                       {hop.n}
@@ -407,7 +420,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
                 n.status && !quiet ? "border-2 border-waste-fill" : "border-border",
                 isSel && "outline-2 outline-offset-2 outline-accent",
                 quiet && "opacity-45",
-                hopCol === ci && !dim(n.id) && "border-accent",
+                activeCol === ci && !dim(n.id) && "border-accent",
                 n.kind !== "more" && "hover:border-border-strong",
               );
               const style = { left: xs[ci], top: n.y + 16, width: COL_W[ci], height: n.h };

@@ -10,7 +10,7 @@ import { clampTime, DAY, HOUR, localDay, setViewTime, timeWindow, useNow } from 
 
 import { cn } from "@/lib/cn";
 import { day, dayTime, dayYear, time, weekday } from "@/lib/format";
-import type { CampusData } from "@/data/source";
+import type { ExploreData } from "@/data/source";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const KIND_WORD: Record<string, string> = {
@@ -23,16 +23,14 @@ const KIND_WORD: Record<string, string> = {
 };
 type Range = "day" | "week" | "month" | "year";
 type Speed = "1" | "4" | "16" | "64";
-/** Where Play starts when the time stands at the latest data: the start of the evidence window (two term days, then the break). */
-const PLAY_FROM = new Date("2025-12-16T00:00:00+03:00").getTime();
 const TICK_MS = 100;
 
 const at0 = (iso: string) => new Date(`${iso}T00:00:00+03:00`).getTime();
 const dayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", day: "numeric" });
 const wdFmt = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Qatar", weekday: "short" });
 
-/** The track's span for a range, around the current time. */
-function domain(range: Range, t: number): { t0: number; t1: number } {
+/** The track's span for a range, around the current time; the year view spans the whole window. */
+function domain(range: Range, t: number, win: { min: number; max: number }): { t0: number; t1: number } {
   const d0 = at0(localDay(t));
   if (range === "day") return { t0: d0, t1: d0 + DAY };
   if (range === "week") return { t0: d0 - 6 * DAY, t1: d0 + DAY };
@@ -42,25 +40,37 @@ function domain(range: Range, t: number): { t0: number; t1: number } {
     next.setUTCMonth(next.getUTCMonth() + 1);
     return { t0: at0(`${m}-01`), t1: next.getTime() };
   }
-  return { t0: at0("2025-01-01"), t1: at0("2026-01-01") };
+  return { t0: at0(localDay(win.min)), t1: at0(localDay(win.max)) + DAY };
+}
+
+/** The first of each month from `t0` to `t1`, as instants. */
+function monthStarts(t0: number, t1: number): number[] {
+  const local = new Date(t0 + 3 * HOUR);
+  const out: number[] = [];
+  for (let i = 0; ; i++) {
+    const t = Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + i, 1) - 3 * HOUR;
+    if (t >= t1) return out;
+    if (t >= t0) out.push(t);
+  }
 }
 
 /**
  * The scrubber moves the one app time. Play advances it (1× = one hour a second); speed and range
  * are one menu each; the track is a slider (← → an hour, ⇧ a day, Home, End). The time can stand anywhere in
- * `timeWindow`; the rest of the track is context. The year view plays the whole window: the faults and the calendar
- * it shows come from the store for every hour of it.
+ * `timeWindow`, the year to the store's last day; the rest of the track is context. The year view plays the whole
+ * window: the faults and the calendar it shows come from the store for every hour of it.
  */
-export function Scrubber({ data }: { data: CampusData }) {
+export function Scrubber({ data }: { data: Pick<ExploreData, "meta" | "campus"> }) {
   const [range, setRange] = useState<Range>("month");
   const [speed, setSpeed] = useState<Speed>("16");
   const [playing, setPlaying] = useState(false);
   const { t: now, latest } = useNow(data);
   const tNow = now.getTime();
   const win = timeWindow(data);
-  const { t0, t1 } = domain(range, tNow);
+  const { t0, t1 } = domain(range, tNow, win);
   const pct = (t: number) => ((t - t0) / (t1 - t0)) * 100;
   const clampPct = (v: number) => Math.min(100, Math.max(0, v));
+  const playFrom = range === "year" ? win.min : Math.max(win.min, t0 + HOUR);
   const go = (t: number) => {
     setViewTime(clampTime(data, t));
   };
@@ -94,8 +104,8 @@ export function Scrubber({ data }: { data: CampusData }) {
       setPlaying(false);
       return;
     }
-    // At the latest data, Play replays: the year view its whole window, the others the break's evidence window.
-    if (latest) setViewTime(range === "year" ? win.min : Math.max(win.min, PLAY_FROM));
+    // At the latest data, Play replays what the track shows: the whole window in the year view, else its span.
+    if (latest) setViewTime(playFrom);
     setPlaying(true);
   };
 
@@ -109,7 +119,7 @@ export function Scrubber({ data }: { data: CampusData }) {
   );
   const labels = useMemo(() => {
     const out: { t: number; text: string }[] = [];
-    if (range === "year") MONTHS.forEach((m, i) => out.push({ t: new Date(Date.UTC(2025, i, 1) - 3 * HOUR).getTime(), text: m }));
+    if (range === "year") for (const t of monthStarts(t0, t1)) out.push({ t, text: MONTHS[new Date(t + 3 * HOUR).getUTCMonth()] ?? "" });
     else if (range === "month") for (let t = t0; t < t1; t += 7 * DAY) out.push({ t, text: dayFmt.format(new Date(t + 12 * HOUR)) });
     else if (range === "week") for (let t = t0; t < t1; t += DAY) out.push({ t, text: wdFmt.format(new Date(t + 12 * HOUR)) });
     else for (let h = 0; h < 24; h += 6) out.push({ t: t0 + h * HOUR, text: `${String(h).padStart(2, "0")}:00` });
@@ -139,7 +149,7 @@ export function Scrubber({ data }: { data: CampusData }) {
 
   return (
     <div className="relative flex h-(--scrubber-h) shrink-0 items-center gap-3 border-t border-border bg-surface px-4" role="group" aria-label="Time">
-      <IconButton label={playing ? "Pause" : latest ? (range === "year" ? "Play the year" : "Play the break from 16 Dec") : "Play"} shortcut="Space" onClick={toggle}>
+      <IconButton label={playing ? "Pause" : latest ? (range === "year" ? "Play the year" : `Play from ${day(new Date(playFrom))}`) : "Play"} shortcut="Space" onClick={toggle}>
         {playing ? <Pause className="size-(--icon)" /> : <Play className="size-(--icon)" />}
       </IconButton>
       <MenuSelect

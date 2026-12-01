@@ -1,4 +1,4 @@
-import type { CampusData } from "@/data/source";
+import type { Campus } from "@/data/types";
 
 /**
  * Plain names for graph ids: names lead, ids go in tooltips.
@@ -40,7 +40,7 @@ function roomGroup(rooms: string[], fallback: string): string {
   return `${kind} (${String(rooms.length)})`;
 }
 
-export function namesOf(data: CampusData): Names {
+export function namesOf(data: { campus: Campus }): Names {
   const rooms = new Map<string, string[]>();
   for (const r of data.campus.rooms) rooms.set(r.zone, [...(rooms.get(r.zone) ?? []), r.name]);
   const floors = new Map(data.campus.floors.map((f) => [f.id, f]));

@@ -61,7 +61,15 @@ function Freshness() {
   if (pathname.startsWith("/tonight")) return <HotelFreshness />;
   // Today and Review read the visitor's copy of the store, so their one "now" is the copy's last day of data.
   if (pathname === "/" || pathname === "/today" || pathname.startsWith("/findings/")) return <StoreFreshness />;
+  // Explore's clock is the store's last hour of data; the other campus pages still read the sample fixture.
+  if (pathname.startsWith("/explore")) return <ExploreFreshness />;
   return <CampusFreshness />;
+}
+
+const CLOCK_FIELDS = ["meta"] as const;
+
+function ExploreFreshness() {
+  return <ClockFreshness data={useData(CLOCK_FIELDS)} />;
 }
 
 function StoreFreshness() {
@@ -79,7 +87,10 @@ function StoreFreshness() {
 }
 
 function CampusFreshness() {
-  const { data } = useCampus();
+  return <ClockFreshness data={useCampus().data} />;
+}
+
+function ClockFreshness({ data }: { data: { meta: { as_of: string } } }) {
   const health = useDataHealth();
   const asOf = new Date(data.meta.as_of);
   const now = useNow(data);

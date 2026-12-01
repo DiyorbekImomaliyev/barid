@@ -90,9 +90,21 @@ test.describe("Today and Review on the store", () => {
     expect(await axe()).toEqual([]);
   });
 
-  test.fixme("the path ends on Explore 3D without the Sample pill", async ({ page }) => {
-    // Left: Explore still reads meta, series, daily and annotations (and its time window) from sample fixtures.
-    await open(page, "/explore");
+  test("Today → Review → Show why → Approve → Measured → Explore 3D, with no Sample pill on the way", async ({ page }) => {
+    await open(page, "/today");
+    await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
+    await page.getByRole("button", { name: "Show why" }).click();
+    await expect(page.getByRole("region", { name: "The query behind the path" })).toBeVisible();
+    await page.getByRole("button", { name: /^Approve/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
+    await page.getByRole("tab", { name: "Measured" }).click();
+    await expect(page.getByRole("tabpanel", { name: "Measured" })).toContainText("Not measured yet");
+    expect(await sampleFields(page)).toEqual([]);
+
+    // The card's place opens Explore on it, though it no longer needs anyone.
+    await page.getByRole("navigation", { name: /^Where:/ }).first().getByRole("link").first().click();
+    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`finding=${encodeURIComponent(CLASSROOMS)}`));
     expect(await sampleFields(page)).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import type { Facts } from "@/data/facts";
-import type { DayRow, Fault, Intervention, Judgment, Outcome, QueryRun } from "@/data/types";
+import type { Campus, DayRow, Fault, Intervention, Judgment, Outcome, QueryRun } from "@/data/types";
 import type { CampusData } from "@/data/source";
 
 export type Status = "fault" | "waste" | "verify" | "ok" | "dismissed";
@@ -269,7 +269,7 @@ export function findingsAt(data: CampusData, twin: Twin, facts: Facts): Finding[
 }
 
 /** Every campus id starts with its building code (LH-L1-Z1, LIB-AHU-2), except ETS-<code>. */
-export function buildingOf(data: CampusData, id: string) {
+export function buildingOf(data: { campus: Pick<Campus, "buildings"> }, id: string) {
   const parts = id.split("-");
   const code = parts[0] === "ETS" ? parts[1] : parts[0];
   return data.campus.buildings.find((b) => b.code === code);

@@ -1,14 +1,12 @@
-import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, Maximize2, PanelRight, X } from "lucide-react";
+import { ChevronRight, CircleAlert, PanelRight, X } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { setAsk, useAsk } from "@/components/ask-store";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { StaleBanner } from "@/components/stale-banner";
-import { defaultZone, findingLanes, hasLanes, wastingAt, zoneWasteMask } from "@/components/lanes/build";
-import { EvidenceLanes } from "@/components/lanes/evidence-lanes";
 import { PlayCaption } from "@/components/play-caption";
 import { usePlay } from "@/components/use-play";
 import { Button } from "@/components/ui/button";
@@ -16,13 +14,13 @@ import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
-import { useCampus } from "@/data/campus";
-import type { Finding } from "@/data/model";
+import { activeZonesAt, coldWhileEmptyAt, pickFinding, useExplore } from "@/data/explore";
+import { useCardDetail } from "@/data/fields/today";
+import { hopsOf } from "@/data/fields/today-path";
 import { buildingOf } from "@/data/model";
-import { pathOf } from "@/data/paths";
 import { affectsLine, kindOf, type NodeKind } from "@/data/topology";
-import { coldZonesAt, tempText, zoneReading } from "@/data/readings";
-import { readingIndex, setViewTime, useNow } from "@/data/time";
+import { tempText, zoneReading } from "@/data/readings";
+import { useNow } from "@/data/time";
 import { cn } from "@/lib/cn";
 import { tokenNumber } from "@/lib/tokens";
 import { DOCKED, useMedia } from "@/lib/use-media";
@@ -30,12 +28,10 @@ import type { Focus, ZoneValue } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import type { ViewLevel } from "@/scene/twin-scene";
 import { TwinView } from "@/scene/twin-view";
-import { AgentPanel } from "@/views/agent-panel";
+import { StoreQuestions } from "@/views/agent-panel";
 import { Connections } from "@/views/connections";
 import { BuildingInspector, EquipmentInspector, FloorInspector, SiteInspector } from "@/views/inspector";
 import { Scrubber } from "@/views/scrubber";
-
-const HERO = "J-3b8f8a29288e";
 
 /** Docked, the side panel names the place and the camera bar moves between levels, so the crumbs show only undocked. */
 function ViewToolbar({
@@ -75,24 +71,22 @@ function ViewToolbar({
 }
 
 function ExploreReady() {
-  const cs = useCampus();
-  const { data, facts, names } = cs;
+  const cs = useExplore();
+  const { data, names } = cs;
   const flags = useFlags();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const empty = cs.findings.length === 0;
+  const empty = cs.inbox.phase === "ready" && cs.needs.length === 0;
   const site = useMemo(() => buildSite(data.campus, cs.twin), [data, cs.twin]);
+  const floorOfZone = (z: string | undefined) => (z ? (data.campus.zones.find((x) => x.id === z)?.floor ?? null) : null);
 
-  // One selection, held in the URL.
-  const fp = params.get("finding");
-  const finding: Finding | null = fp === "none" ? null : (cs.needs.find((f) => f.id === (fp ?? HERO)) ?? null);
-  const siteLevel = params.get("level") === "site";
-  const fz = finding ? defaultZone(finding.id) : null;
-  const findingFloor = fz ? (data.campus.zones.find((z) => z.id === fz)?.floor ?? null) : (finding?.floors[0] ?? null);
+  // One selection, held in the URL. Today's links name a card; a link without one opens on the first card that needs you.
   const floorParam = params.get("floor");
+  const finding = pickFinding(cs, params.get("finding"), floorParam);
+  const siteLevel = params.get("level") === "site";
+  const findingFloor = finding ? (floorOfZone(finding.zones[0]) ?? finding.floors[0] ?? null) : null;
   const floor = siteLevel || floorParam === "none" ? null : (floorParam ?? findingFloor ?? (finding ? null : "LH-L1"));
   const zoneParam = params.get("zone");
-  const zone = zoneParam && data.campus.zones.find((z) => z.id === zoneParam)?.floor === floor ? zoneParam : null;
+  const zone = zoneParam && floorOfZone(zoneParam) === floor ? zoneParam : null;
   const buildingParam = params.get("building");
   const buildingId = floor
     ? (data.campus.floors.find((f) => f.id === floor)?.building ?? null)
@@ -116,17 +110,15 @@ function ExploreReady() {
   const setTab = (v: string) => {
     setAsk(v === "agent");
   };
-  // The bottom has one focal point. The strip opens as its takeaway line only, at every level; the
-  // lanes open on demand (and while "Show why" plays, which points at them). `?lanes=open` opens them for a link or a shot.
-  const [lanesPref, setLanesPref] = useState<boolean | null>(flags.lanes === "closed" || empty ? false : params.get("lanes") === "open" ? true : null);
-  // The lanes open with the two rows the takeaway names; the others open on request.
   const docked = useMedia(DOCKED);
   const [dockOpen, setDockOpen] = useState(params.get("dock") === "open");
   const [hoverHop] = useState<number | null>(null);
 
-  const hops = useMemo(() => (finding ? pathOf(data, finding, names, facts) : []), [data, finding, names, facts]);
+  // The finding's path from the cooling plant, read on the copy (`web_today_path`), the same steps Review plays.
+  const detail = useCardDetail(finding?.id ?? null);
+  const steps = detail.phase === "ready" ? detail.value.path : null;
+  const hops = useMemo(() => (finding && steps ? hopsOf(steps, finding.item) : []), [finding, steps]);
   const play = usePlay(hops.length);
-  const lanesOpen = lanesPref ?? play.active !== null;
 
   const update = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -138,11 +130,10 @@ function ExploreReady() {
   };
   const selectFinding = (id: string) => {
     const f = cs.needs.find((x) => x.id === id);
-    const z = defaultZone(id);
     play.stop();
     update({
       finding: id,
-      floor: (z ? data.campus.zones.find((x) => x.id === z)?.floor : f?.floors[0]) ?? null,
+      floor: f ? (floorOfZone(f.zones[0]) ?? f.floors[0] ?? null) : null,
       zone: null,
       level: null,
       building: null,
@@ -161,7 +152,7 @@ function ExploreReady() {
       return;
     }
     const owner = finding?.zones.includes(z) ? finding : cs.needs.find((f) => f.zones.includes(z));
-    update({ zone: z, node: null, floor: data.campus.zones.find((x) => x.id === z)?.floor ?? null, level: null, ...(owner ? { finding: owner.id } : {}) });
+    update({ zone: z, node: null, floor: floorOfZone(z), level: null, ...(owner ? { finding: owner.id } : {}) });
     setTab("inspector");
     setDockOpen(true);
   };
@@ -170,10 +161,15 @@ function ExploreReady() {
     ? {
         id: finding.id,
         status: finding.status,
-        building: finding.building,
+        building: finding.building ?? "",
         floors: finding.floors,
         zones: finding.zones,
-        ahus: [...new Set(data.campus.zones.filter((z) => finding.zones.includes(z.id)).map((z) => z.ahu ?? ""))].filter(Boolean),
+        ahus: [
+          ...new Set([
+            ...data.campus.zones.filter((z) => finding.zones.includes(z.id)).map((z) => z.ahu ?? ""),
+            ...(finding.unit && kindOf(data.campus, finding.unit) === "ahu" ? [finding.unit] : []),
+          ]),
+        ].filter(Boolean),
       }
     : null;
 
@@ -182,23 +178,17 @@ function ExploreReady() {
   const tNow = now.t.getTime();
   const zoneValues = useMemo(() => {
     const m = new Map<string, ZoneValue>();
-    const cold = coldZonesAt(data, tNow);
+    // "Below target while empty" only in hours a waste rule holds there; with the unit off nobody is cooling the room.
+    const cold = coldWhileEmptyAt(data.faults, tNow);
     for (const z of data.campus.zones) {
       const r = zoneReading(data, z.id, tNow);
-      // "below target while empty" only in hours the waste rule holds; with the unit off nobody is cooling the room.
-      if (r.temp !== null) m.set(z.id, { text: `${tempText(r.temp)}°`, cold: cold.has(z.id) && wastingAt(data, cs.needs, z.id, tNow) });
+      if (r.temp !== null) m.set(z.id, { text: `${tempText(r.temp)}°`, cold: cold.has(z.id) });
     }
     return m;
-  }, [data, tNow, cs.needs]);
-  const activeZones = useMemo(() => {
-    if (!finding || !hasLanes(finding.id)) return null;
-    const i = readingIndex(data, tNow);
-    return finding.zones.filter((z) => zoneWasteMask(data, finding.id, z)?.[i] ?? false);
-  }, [data, finding, tNow]);
-  const activeRole = play.active !== null ? hops.find((h) => h.n === play.active)?.role : undefined;
-  const lanesHighlight = activeRole === "zones" || activeRole === "rooms" ? "waste" : activeRole === "timetable" ? "calendar" : null;
-
-  const lanes = useMemo(() => (finding ? findingLanes(data, facts, names, finding, zone) : null), [data, facts, names, finding, zone]);
+  }, [data, tNow]);
+  // At the latest data the open card lights all its room groups, as its status says; a replayed hour lights only those
+  // where its rule held then.
+  const activeZones = useMemo(() => (finding && !now.latest ? activeZonesAt(data.faults, finding, tNow) : null), [data, finding, tNow, now.latest]);
 
   const building = data.campus.buildings.find((b) => b.id === buildingId);
   const floorObj = data.campus.floors.find((f) => f.id === floor);
@@ -219,7 +209,10 @@ function ExploreReady() {
     bottom: 0,
     left: play.active !== null ? tokenNumber("caption-w") + tokenNumber("space-unit") * 8 : 0,
   };
-  const common = { cs, finding: finding?.id ?? null, onFinding: selectFinding };
+  // The panel lists the cards that need someone, and the selected card even once it is decided.
+  const listed = finding && !cs.needs.includes(finding) ? [finding, ...cs.needs] : cs.needs;
+  const common = { cs: { ...cs, needs: listed }, finding: finding?.id ?? null, onFinding: selectFinding };
+  const review = finding ? `/findings/${encodeURIComponent(finding.id)}/review` : null;
   // A node picked in Connections: a room group or a room selects its room group; equipment keeps its building in view.
   const selectNode = (id: string, kind: NodeKind) => {
     play.stop();
@@ -229,11 +222,11 @@ function ExploreReady() {
     }
     if (kind === "room") {
       const z = data.campus.rooms.find((r) => r.id === id)?.zone ?? null;
-      update({ zone: z, node: id, floor: data.campus.zones.find((x) => x.id === z)?.floor ?? null, level: null });
+      update({ zone: z, node: id, floor: floorOfZone(z ?? undefined), level: null });
     } else {
       const b =
         kind === "plant"
-          ? (buildingId ?? finding?.building ?? null)
+          ? (buildingId ?? (finding?.building ?? null))
           : kind === "schedule"
             ? (data.campus.schedules.find((x) => x.id === id)?.building ?? buildingId)
             : (buildingOf(data, id)?.id ?? buildingId);
@@ -242,7 +235,7 @@ function ExploreReady() {
     setTab("inspector");
     setDockOpen(true);
   };
-  const graphBuilding = buildingId ?? finding?.building ?? null;
+  const graphBuilding = buildingId ?? (finding?.building ?? null);
   const selectedNode = node ?? zone;
   const graphLine = (() => {
     if (!selectedNode) return null;
@@ -253,8 +246,10 @@ function ExploreReady() {
       const name = k === "room" ? (data.campus.rooms.find((r) => r.id === selectedNode)?.name ?? "") : names.zone(selectedNode);
       return `${name} · cooled by ${u?.ahu ? names.ahu(u.ahu).toLowerCase() : "its own fan coil"}, ${names.ets(u?.ets ?? data.campus.ets.find((e) => e.building === buildingOf(data, z ?? "")?.id)?.id ?? "")}`;
     }
-    return affectsLine(cs, selectedNode, tNow);
+    return affectsLine(data.campus, cs.needs, selectedNode, tNow);
   })();
+  const pathRooms = finding ? data.campus.rooms.filter((r) => finding.zones.includes(r.zone)).length : 0;
+  const strip = empty ? "No open findings" : cs.inbox.phase === "loading" ? "Reading your copy" : !finding ? "Select a finding" : "No hourly lanes yet";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -301,16 +296,13 @@ function ExploreReady() {
                     (finding?.building === graphBuilding ? (
                       <>
                         {finding.title}
-                        <span className="type-copy-13 text-text-2">
-                          {" "}
-                          · its path: {data.campus.rooms.filter((r) => finding.zones.includes(r.zone)).length} rooms
-                        </span>
+                        {pathRooms ? <span className="type-copy-13 text-text-2"> · its path: {pathRooms} rooms</span> : null}
                       </>
                     ) : (
                       <span className="type-copy-13 text-text-2">Select anything to see what it affects</span>
                     ))}
                 </h2>
-                {finding && !empty && finding.building === graphBuilding ? (
+                {finding && hops.length && finding.building === graphBuilding ? (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -387,7 +379,7 @@ function ExploreReady() {
                     No open findings. {data.campus.zones.length} room groups checked.
                   </div>
                 ) : null}
-                {finding && play.active === null && !empty ? (
+                {finding && play.active === null ? (
                   <div
                     className={cn(
                       "absolute top-3 left-4 z-(--z-labels) flex max-w-(--measure) items-center gap-2 rounded-(--radius-md) border border-border bg-raised p-1.5 shadow-e2",
@@ -396,18 +388,18 @@ function ExploreReady() {
                   >
                     {/* Docked, the side panel names the finding; the canvas keeps only its one action. */}
                     {docked ? null : <span className="min-w-0 truncate type-label-13 text-text">{finding.title}</span>}
-                    <Button variant="secondary" size="sm" onClick={play.start}>
+                    <Button variant="secondary" size="sm" onClick={play.start} disabled={!hops.length}>
                       Show why
                     </Button>
                   </div>
                 ) : null}
-                {play.active !== null && finding ? (
+                {play.active !== null && review ? (
                   <PlayCaption
                     hops={hops}
                     play={play}
                     end={
                       <Link
-                        to={`/findings/${finding.id}/review`}
+                        to={review}
                         className="inline-flex h-(--control-sm) items-center rounded-(--radius-md) bg-accent-solid px-2.5 type-label-13 text-on-solid hover:bg-accent-solid-hover"
                       >
                         Review
@@ -418,77 +410,8 @@ function ExploreReady() {
               </TwinView>
             </div>
           )}
-          <section
-            aria-label="Evidence"
-            className={cn("flex shrink-0 flex-col border-t border-border bg-surface", lanesOpen && lanes ? "" : "h-(--lanes-header-h)")}
-          >
-            <div className="flex h-(--lanes-header-h) shrink-0 items-center gap-3 pr-2 pl-4">
-              {empty || !finding ? (
-                <h2 className="min-w-0 flex-1 truncate type-label-14 text-text-2">{empty ? "No open findings" : "Select a finding"}</h2>
-              ) : !lanes ? (
-                <h2 className="min-w-0 flex-1 truncate type-label-14 text-text-2">No hourly lanes yet</h2>
-              ) : (
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  {/* A takeaway title, the place, and the sentence one click away. */}
-                  <h2 className="shrink-0 type-label-14 text-text">{lanes.takeaway}</h2>
-                  <span className="min-w-0 truncate type-copy-12 text-text-2" title={lanes.place}>
-                    {lanes.place.split(" · ").at(-1)}
-                  </span>
-                  <InfoMark label="About this evidence">
-                    <span className="type-copy-13 text-text">{flags.lanes === "loading" ? "Loading readings" : lanes.headline}</span> Hourly readings.
-                  </InfoMark>
-                </div>
-              )}
-              {/* The strip is the short story for the selection; every row, any place and long ranges are Charts' job. */}
-              {lanes && finding && lanesOpen ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const q = new URLSearchParams({ finding: finding.id, building: finding.building, ...(zone ? { zone } : {}) });
-                    void navigate(`/charts?${q.toString()}`);
-                  }}
-                  className="inline-flex h-(--control-sm) shrink-0 items-center gap-1.5 rounded-(--radius-md) px-2 type-label-13 text-text-2 hover:bg-hover hover:text-text"
-                >
-                  <Maximize2 aria-hidden className="size-(--icon-sm)" />
-                  All rows in Charts
-                </button>
-              ) : null}
-              {!lanes ? null : lanesOpen ? (
-                <IconButton
-                  label="Hide the readings"
-                  size="sm"
-                  onClick={() => {
-                    setLanesPref(false);
-                  }}
-                >
-                  <ChevronDown className="size-(--icon)" />
-                </IconButton>
-              ) : (
-                <button
-                  type="button"
-                  aria-expanded={false}
-                  onClick={() => {
-                    setLanesPref(true);
-                  }}
-                  className="inline-flex h-(--control-sm) shrink-0 items-center gap-1.5 rounded-(--radius-md) px-2 type-label-13 text-text-2 hover:bg-hover hover:text-text"
-                >
-                  Show the readings
-                  <ChevronUp aria-hidden className="size-(--icon-sm)" />
-                </button>
-              )}
-            </div>
-            {lanesOpen && lanes ? (
-              <EvidenceLanes
-                key={`${finding?.id ?? ""}-${zone ?? ""}`}
-                set={lanes}
-                rows={lanes.story}
-                now={tNow}
-                onTime={setViewTime}
-                highlight={lanesHighlight}
-                className="min-h-0 flex-1"
-                mode={flags.lanes === "nodata" || flags.lanes === "loading" ? flags.lanes : "ready"}
-              />
-            ) : null}
+          <section aria-label="Evidence" className="flex h-(--lanes-header-h) shrink-0 items-center gap-3 border-t border-border bg-surface pr-2 pl-4">
+            <h2 className="min-w-0 flex-1 truncate type-label-14 text-text-2">{strip}</h2>
           </section>
         </div>
 
@@ -549,7 +472,7 @@ function ExploreReady() {
               )}
             </Tabs.Content>
             <Tabs.Content value="agent" className="min-h-0 flex-1">
-              <AgentPanel cs={cs} finding={finding ?? cs.findings.find((f) => f.id === HERO)} state={flags.agent} onZone={selectZone} />
+              <StoreQuestions finding={finding} names={names} />
             </Tabs.Content>
           </Tabs.Root>
         </aside>
@@ -571,11 +494,8 @@ function ExploreLoading() {
           <div className="relative flex min-h-0 flex-1 items-center justify-center bg-canvas">
             <span className="type-copy-13 text-text-3">Loading the campus twin</span>
           </div>
-          <div className="flex h-(--lanes-h) flex-col gap-3 border-t border-border bg-surface p-4">
+          <div className="flex h-(--lanes-header-h) items-center border-t border-border bg-surface px-4">
             <Skeleton className="w-48" />
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="w-3/4" />
-            <Skeleton className="h-16 w-full" />
           </div>
         </div>
         <div className="flex w-(--dock-w) flex-col gap-4 border-l border-border bg-surface p-4">

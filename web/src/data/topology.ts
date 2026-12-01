@@ -1,4 +1,3 @@
-import type { CampusState } from "@/data/campus";
 import { localDay } from "@/data/time";
 import type { Campus } from "@/data/types";
 
@@ -74,9 +73,8 @@ export function supplyOf(c: Campus, id: string): string[] {
   return [zone, unit, ets, kind === "schedule" ? null : c.plant.id].filter((x): x is string => Boolean(x));
 }
 
-/** The one line over the graph: what the selection affects, counted from the store. */
-export function affectsLine(cs: CampusState, id: string, t: number): string {
-  const c = cs.data.campus;
+/** "Affects 1 unit, 4 room groups and 12 rooms · 2 open findings": what `id` feeds at `t`, and the findings there. */
+export function affectsLine(c: Campus, findings: readonly { zones: readonly string[] }[], id: string, t: number): string {
   const day = localDay(t - 1);
   const r = affectedBy(c, id, day);
   const kind = kindOf(c, id);
@@ -85,7 +83,7 @@ export function affectsLine(cs: CampusState, id: string, t: number): string {
   if (kind === "plant" || kind === "ets" || kind === "schedule") parts.push(`${String(r.units.length)} ${r.units.length === 1 ? "unit" : "units"}`);
   if (kind !== "zone" && kind !== "room") parts.push(`${String(r.zones.length)} room ${r.zones.length === 1 ? "group" : "groups"}`);
   if (kind !== "room") parts.push(`${String(r.rooms.length)} ${r.rooms.length === 1 ? "room" : "rooms"}`);
-  const open = cs.needs.filter((f) => f.zones.some((z) => r.zones.includes(z))).length;
+  const open = findings.filter((f) => f.zones.some((z) => r.zones.includes(z))).length;
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}` : (parts[0] ?? "");
   return `Affects ${list}${open ? ` · ${String(open)} open ${open === 1 ? "finding" : "findings"}` : ""}`;
 }

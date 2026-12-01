@@ -485,7 +485,7 @@ export function StoreFigure({ figure, size = "md", chip, card }: { figure: Figur
 export function StorePlace({ item, className }: { item: TodayItem; className?: string }) {
   const { card, place } = item;
   const floor = place?.floors[0]?.id ?? "none";
-  const to = `/explore?${card.judgment ? `finding=${card.judgment}&` : ""}floor=${floor}${place?.building ? `&building=${place.building.id}` : ""}`;
+  const to = `/explore?finding=${encodeURIComponent(card.id)}&floor=${floor}${place?.building ? `&building=${place.building.id}` : ""}`;
   return (
     <nav aria-label={`Where: ${card.title}`} className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 type-copy-13 text-text-2", className)}>
       {placeParts(item).map((p, i) => (
