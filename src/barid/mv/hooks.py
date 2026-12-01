@@ -111,7 +111,8 @@ def _markdown(report: dict[str, Any]) -> str:
             f"## {name.capitalize()}: {block['from']} to {block['to']}",
             "",
             f"Planted faults found: {block['detected']} of {block['planted_faults']} "
-            f"(median delay {block['median_delay_days']} days). "
+            f"(median delay {block['median_delay_days']} days); not judged, baseline too poor: "
+            f"{', '.join(block['not_judged']) or 'none'}. "
             f"Raised days inside a fault window: {_percent(block['day_precision'])} of all raised days "
             "(precision).",
             "",
@@ -176,6 +177,7 @@ def detect_unexplained_energy(ctx: BuildContext) -> dict[str, int]:
                 s.meter: {
                     "baseline": s.baseline,
                     "baseline_cv_rmse_pct": round(s.baseline_cv_rmse, 1),
+                    "judged": s.judged,
                     "judged_days": len(s.days),
                     "unjudged_days": s.unscored_days,
                     "anomalies": sum(d.verdict.raised for d in s.days),

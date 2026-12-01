@@ -11,8 +11,8 @@
 //   Quote `simulated` with every number: on the campus twin the data are simulated.
 // params:
 //   meter: Meter id, or null for every meter.
-//   since: First day (a date), or null.
-//   until: Last day (a date), or null.
+//   since: First local date (YYYY-MM-DD), or null.
+//   until: Last local date (YYYY-MM-DD), or null.
 //   limit: Maximum number of anomalies to return.
 // returns:
 //   anomaly: Anomaly id (A-<meter>-<day>).
@@ -25,7 +25,7 @@
 //   expected_kwh: What the baseline explained that day, kWh of electricity.
 //   band_lo: Lower edge of the conformal band on the residual, kWh of electricity.
 //   band_hi: Upper edge; a residual above it is outside the band.
-//   cusum: CUSUM statistic that day, in standard deviations (over 5 is a drift alarm).
+//   cusum: CUSUM statistic that day, in standard deviations (over 8 is a drift alarm).
 //   confidence: One minus the conformal p-value of the day, 0 to 1.
 //   raised_by: band, cusum or both.
 //   status: open when the meter was still being flagged at the end of the data, else closed.
@@ -33,8 +33,8 @@
 // ---
 MATCH (a:Anomaly)-[:ON_METER]->(m:Meter)
 WHERE ($meter IS NULL OR m.id = $meter)
-  AND ($since IS NULL OR a.day >= $since)
-  AND ($until IS NULL OR a.day <= $until)
+  AND ($since IS NULL OR a.day >= date($since))
+  AND ($until IS NULL OR a.day <= date($until))
 RETURN a.id AS anomaly,
        m.id AS meter,
        m.kind AS meter_kind,

@@ -181,6 +181,17 @@ def test_an_injected_excess_is_found_sized_and_dated(make_building: Callable[...
     assert all(a.band_hi < a.residual_kwh for a in in_window if a.raised_by in ("band", "both"))
 
 
+def test_a_meter_whose_baseline_fails_guideline_14_is_not_judged(
+    make_building: Callable[..., pd.DataFrame],
+) -> None:
+    series = _series(make_building)
+    noisy = series.copy()
+    noisy["B-M-ELEC"] = np.random.default_rng(7).uniform(0.0, 400.0, len(noisy))
+    scoring = _score(noisy)
+    assert scoring.baseline_cv_rmse > 30.0
+    assert not scoring.judged and scoring.days == () and anomalies_of(scoring) == []
+
+
 def test_a_fault_free_year_raises_few_alarms(make_building: Callable[..., pd.DataFrame]) -> None:
     scoring = _score(_series(make_building))
     assert len(anomalies_of(scoring)) <= 0.05 * len(scoring.days)
@@ -352,7 +363,7 @@ def test_anomalies_are_written_once_and_read_back_through_the_catalogue() -> Non
     query = CATALOGUE.get("mv_anomalies")
     db.execute("EXPLAIN " + query.statement).consume()
     listed = db.execute(
-        query.statement, {"meter": None, "since": dt.date(2025, 3, 2), "until": None, "limit": 10}
+        query.statement, {"meter": None, "since": "2025-03-02", "until": None, "limit": 10}
     ).fetchall()
     assert [r["day"] for r in listed] == [dt.date(2025, 3, 3), dt.date(2025, 3, 2)]
     assert listed[0]["residual_kwh"] == 120.0 and listed[0]["simulated"] is True

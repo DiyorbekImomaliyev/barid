@@ -62,7 +62,7 @@ from barid.mv.campus import campus_modes
 from barid.mv.impact import MeterKind, impact, meter_unit
 from barid.mv.towt import ModalTOWTFit, fit_modal_towt
 from barid.schema import Label, Rel
-from barid.stats.metrics import cv_rmse
+from barid.stats.metrics import HOURLY, cv_rmse
 from barid.stats.slices import SLICES, SliceCount, label_days, rate_by_slice
 from barid.store import run, transaction
 
@@ -144,6 +144,10 @@ class DetectorConfig:
     min_spread: float = 0.02
     """Smallest spread of the window the CUSUM standardises by, in score units: a baseline is not
     trusted to better than 2 % of a day's energy, so a flat window cannot make noise look huge."""
+    max_fit_cv_rmse: float = HOURLY.cv_rmse_pct
+    """A meter whose baseline misses the hourly CV(RMSE) limit of ASHRAE Guideline 14 (30 %) on its own
+    fit window is not judged: a baseline that cannot say what the meter should have used cannot say
+    what it should not have. Its days are reported as not judged, never as clear."""
     exclude_days: int = 28
     """How long a flagged episode is kept out of the calibration window and the refits: four weeks.
     After that the episode is taken as a new normal (a new season the model never saw, a lasting
@@ -422,6 +426,8 @@ class MeterScoring:
     elec_per_unit: float
     """kWh of plant electricity per kWh the meter reads (1 for an electricity meter)."""
     simulated: bool = True
+    judged: bool = True
+    """False when the baseline fails ``DetectorConfig.max_fit_cv_rmse``: no day of the meter was judged."""
 
 
 def score_meter(
@@ -450,7 +456,8 @@ def score_meter(
     verdicts: list[Verdict | None] = [None] * n_days
     refits: list[dt.date] = []
     scale_floor = 0.0
-    for start in range(config.fit_days, n_days, config.calibration_days):
+    trusted = fit_cv <= config.max_fit_cv_rmse
+    for start in range(config.fit_days, n_days if trusted else config.fit_days, config.calibration_days):
         stop = min(start + config.calibration_days, n_days)
         trainable = (h.day < start) & ~flagged[h.day]
         model = _fit(h, trainable, candidate)
@@ -494,6 +501,7 @@ def score_meter(
         unscored_days=n_days - config.scoring_start - len(judged),
         elec_per_unit=impact(1.0, kind).kwh_elec_per_kwh,
         simulated=simulated,
+        judged=trusted,
     )
 
 
@@ -664,7 +672,12 @@ def drift_cards(
     rows = run(
         db,
         catalogue.get("mv_anomalies"),
-        {"meter": meter, "since": since, "until": until, "limit": 10_000},
+        {
+            "meter": meter,
+            "since": None if since is None else since.isoformat(),
+            "until": None if until is None else until.isoformat(),
+            "limit": 10_000,
+        },
     )
     by_meter: dict[str, list[dict[str, Any]]] = {}
     for row in sorted(rows, key=lambda r: (r["meter"], r["day"])):
@@ -812,7 +825,8 @@ def _block(
     by_meter = {s.meter: s for s in scorings}
     inside = [f for f in faults if first <= f.start <= last]
     rows = [_meter_fault_row(by_meter[m], f) for f in inside for m in f.meters if m in by_meter]
-    headline = [r for r in rows if not r["learned_by_baseline"]]
+    headline = [r for r in rows if not r["learned_by_baseline"] and r["judged_days"] > 0]
+    not_judged = [f"{r['fault']} on {r['meter']}" for r in rows if r["judged_days"] == 0]
     detected = [r for r in headline if r["detected"]]
     delays = sorted(r["delay_days"] for r in detected if r["delay_days"] is not None)
     tp = fp = clean_days = alarm_days = episodes = months = months_with_alarm = 0
@@ -852,6 +866,7 @@ def _block(
         "from": first.isoformat(),
         "to": last.isoformat(),
         "planted_faults": len(headline),
+        "not_judged": not_judged,
         "detected": len(detected),
         "detection_rate": None if not headline else round(len(detected) / len(headline), 3),
         "median_delay_days": None if not delays else float(np.median(delays)),
