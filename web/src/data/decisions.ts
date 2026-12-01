@@ -35,7 +35,7 @@ export function resetDecisions() {
   decisions = new Map();
   emit();
   // The copy's module loads only now; a reset that fails is reported through `useYourCopy`.
-  void import("@/data/commands").then((copy) => copy.forgetYourCopy(), () => undefined);
+  void import("@/data/commands").then((copy) => Promise.all([copy.forgetYourCopy(), copy.forgetYourCopy("qa-doh-hotel")]), () => undefined);
 }
 
 export function useDecisions(): Map<string, Decision> {
