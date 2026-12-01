@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
 
 import { newCommand, openYourCopy, useYourCopy, type ApplyResult, type CopyState, type YourCopy } from "@/data/commands";
@@ -8,6 +8,7 @@ import type { Status, Twin } from "@/data/model";
 import { DataError, unreachableText } from "@/data/source";
 import { SITE } from "@/data/source-wasm";
 import { forcedStateOf, type ForcedState } from "@/data/states";
+import { ScreenContext, setReady } from "@/data/use-data";
 import type { Row, RunResult } from "@/relate/types";
 
 /**
@@ -560,6 +561,14 @@ export function useInbox(): { copy: CopyState; inbox: Read<Inbox>; retry: () => 
     openYourCopy().catch(() => undefined);
   }, []);
   return { copy, inbox: current, retry };
+}
+
+/** Marks the screen ready for the browser tests once its figures are drawn, and unready while they load. */
+export function useScreenReady(ready: boolean) {
+  const onScreen = useContext(ScreenContext);
+  useLayoutEffect(() => {
+    if (onScreen) setReady(ready);
+  }, [onScreen, ready]);
 }
 
 /** The last day the copy's data covers (`agent_store_horizon`), for the top bar of Today and Review. */

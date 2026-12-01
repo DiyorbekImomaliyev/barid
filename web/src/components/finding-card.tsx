@@ -444,19 +444,30 @@ function StoreFigureDetail({ figure }: { figure: Figure }) {
   );
 }
 
-/** One figure: electricity in kWh leads, its period and basis follow, money once and small. */
-export function StoreFigure({ figure, size = "md", chip }: { figure: Figure; size?: "md" | "lg"; chip?: ReactNode }) {
+/**
+ * One figure: electricity in kWh leads, its period and basis follow, money once and small. With the card's id it is
+ * tagged for the browser's facts check, so the same card's figure must read the same on Today and on Review.
+ */
+export function StoreFigure({ figure, size = "md", chip, card }: { figure: Figure; size?: "md" | "lg"; chip?: ReactNode; card?: string }) {
+  const key = card && figure.kind !== "none" ? `card.${card}.kwh` : undefined;
   return (
-    <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+    <span
+      className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1"
+      data-headline={key ? card : undefined}
+      data-headline-fact={key}
+      data-headline-kwh={key && figure.kind !== "none" ? String(figure.kwh) : undefined}
+      data-headline-qar={key && figure.kind !== "none" && figure.qar !== null ? String(figure.qar) : undefined}
+    >
       {figure.kind === "none" ? (
         <span className="type-label-14 text-text-2">No saving estimated</span>
       ) : (
         <>
-          <span className={cn(size === "lg" ? "type-heading-24" : "type-heading-20", "text-text tabular")} data-kwh={figure.kwh}>
+          <span className={cn(size === "lg" ? "type-heading-24" : "type-heading-20", "text-text tabular")} data-fact={key}>
             {int(figure.kwh)}
-          </span>
-          <span className="type-copy-13 text-text-2">
-            kWh{figure.frame ? ` ${figure.frame}` : ""} · {figure.basis}
+          </span>{" "}
+          <span className="type-copy-13 text-text-2" data-basis={figure.basis}>
+            kWh{figure.frame ? " " : ""}
+            {figure.frame ? <span data-headline-frame="">{figure.frame}</span> : null} · {figure.basis}
             {figure.simulated ? ", simulated" : ""}
           </span>
           <StoreMoney kwh={figure.kwh} qar={figure.qar} className="type-copy-12 text-text-3" />
@@ -557,7 +568,7 @@ export function StoreCard({
         </div>
       </header>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6.5">
-        <StoreFigure figure={figureOf(card.value)} />
+        <StoreFigure figure={figureOf(card.value)} card={card.id} />
         {actions ? (
           <>
             <span className="flex-1" />
@@ -565,7 +576,8 @@ export function StoreCard({
           </>
         ) : null}
       </div>
-      <ul className="flex flex-col gap-0.5 pl-6.5" aria-label="What approving does">
+      {/* `data-agent-text`: the store's own two lines, quoted as written, not product copy. */}
+      <ul data-agent-text="" className="flex flex-col gap-0.5 pl-6.5" aria-label="What approving does">
         {effectLines(card).map((line) => (
           <li key={line} className="type-copy-13 text-pretty text-text-2">
             {line}

@@ -1,199 +1,68 @@
-import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, CircleAlert, Clock, EyeOff, Undo2 } from "lucide-react";
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Check, ChevronDown, ChevronUp, CircleAlert, Clock, Undo2 } from "lucide-react";
+import { Tabs } from "radix-ui";
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
-import { AgentText } from "@/components/agent-text";
+import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
+import { approveCard, dismissCard, expectCard, withdrawCard } from "@/components/decide";
+import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { FigureDetail, Headline, NotesRow, PlacePath, ReviewMarks } from "@/components/finding-card";
-import { WindowChart } from "@/components/record-chart";
-import { Fact } from "@/components/fact";
-import { findingLanes } from "@/components/lanes/build";
-import { EvidenceLanes } from "@/components/lanes/evidence-lanes";
-import { MvChart } from "@/components/mv-chart";
+import { EvidencePath, ShowWhy } from "@/components/evidence-path";
+import { GraphChangeBlock, StoreFigure, StorePlace } from "@/components/finding-card";
+import { MeasuredPanel } from "@/components/measured-result";
 import { PlayCaption } from "@/components/play-caption";
-import { usePlay } from "@/components/use-play";
-import { QueryChip } from "@/components/query-chip";
+import { StoreQueryChip } from "@/components/query-chip";
+import { StaleBanner } from "@/components/stale-banner";
+import { StatusIcon } from "@/components/status";
 import { useTourState } from "@/components/tour-store";
-import { Term } from "@/components/term";
-import { Disclosure, InfoMark } from "@/components/ui/popover";
-import { SetpointShift } from "@/components/viz";
-import { StatusIcon, StatusPill } from "@/components/status";
+import { usePlay } from "@/components/use-play";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { Disclosure, InfoMark } from "@/components/ui/popover";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { toast } from "@/components/ui/toast-store";
-import { moneyOf, useCampus, type CampusState } from "@/data/campus";
-import { currentRole, roleName, roleOf } from "@/data/prefs";
-import { HOLD_FIX, STOPPED, stoppedOf } from "@/data/slip";
-import { decide, undo, useDecisions, type Decision } from "@/data/decisions";
-import type { Finding } from "@/data/model";
-import { activeSchedule, pathOf, scheduleWords, type Hop } from "@/data/paths";
-import { appliesOn, firstResultOn, onDay } from "@/data/applies";
-import { registerOf, STANDING_WORD } from "@/data/register";
-import { setViewTime, useNow } from "@/data/time";
+import type { CopyState } from "@/data/commands";
+import type { CardEvidence, InboxCard } from "@/data/contract";
+import {
+  effectLines,
+  figureOf,
+  needsYou,
+  reasonWord,
+  statusOf,
+  storeTime,
+  twinOf,
+  useCardDetail,
+  useInbox,
+  useProofs,
+  useScreenReady,
+  useStatements,
+  type CardDetail,
+  type PathStep,
+  type TodayItem,
+} from "@/data/fields/today";
+import { SCREEN_READS } from "@/data/fields/registry";
+import { hopsOf } from "@/data/fields/today-path";
+import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
+import { dayYear, int, time } from "@/lib/format";
 import { tokenNumber } from "@/lib/tokens";
-import { day, dayYear, one, time } from "@/lib/format";
 import type { Focus } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import { TwinView } from "@/scene/twin-view";
-import { StaleBanner } from "@/components/stale-banner";
 
-/** 28 °C, 23.5 °C: whole degrees without a trailing zero. */
-const deg = (n: number) => (Number.isInteger(n) ? String(n) : one(n));
-const hhmm = (m: number | undefined) => `${String(Math.floor((m ?? 0) / 60)).padStart(2, "0")}:${String((m ?? 0) % 60).padStart(2, "0")}`;
+/** Savings, Audit and Explore still link to findings of the sample fixture; those open in their own view. */
+const SampleReview = lazy(async () => ({ default: (await import("@/views/review-sample")).SampleReview }));
 
-// ---------------------------------------------------------------- the fix, per finding
+const FACT_LABEL: Readonly<Record<CardEvidence["fact"], string>> = { finding: "The finding", reason: "The reasoning", value: "The figure" };
 
-interface DiffLine {
-  mark: "~" | "+" | "=";
-  field: string;
-  now: string;
-  after: string;
-}
-
-interface Fix {
-  id: string;
-  heading: string;
-  body: ReactNode;
-  diff: DiffLine[];
-  note: string;
-  approve: string;
-  approved: string;
-  applies: string;
-  /** The day the change takes effect: the store's recorded start (I2), or the next break day; null when it waits for the site team. */
-  appliesOn: string | null;
-  effect: "measure-after" | "estimate";
-  /** The fix drawn as a move on a temperature scale. */
-  shift: { from: number; to: number; where: string };
-}
-
-/** Undo withdraws the decision and the work order; Barid never changes equipment. */
-const UNDO_NOTE = "Barid keeps the old settings on record. Undo withdraws the decision and cancels the work order, until the site team applies it.";
-
-/** Each fix restates the recommendation the agent wrote (interventions.json); values come from the store. */
-function fixOf(cs: CampusState, finding: Finding): Fix | null {
-  const { data, names } = cs;
-  const c = data.campus;
-  const zones = c.zones.filter((z) => finding.zones.includes(z.id));
-  const ahus = [...new Set(zones.map((z) => z.ahu).filter((x): x is string => Boolean(x)))].sort();
-  const sched = activeSchedule(c, ahus, new Date(cs.asOf.getTime() + 3 * 3_600_000).toISOString().slice(0, 10));
-  const target = zones[0]?.setpoint_c ?? 23.5;
-  const bName = names.building(finding.building);
-  if (finding.id === "J-3b8f8a29288e") {
-    const after = c.schedules.find((s) => s.id === "QA-DOH-LH:SCHEDULE:teaching_break_setback") as (typeof sched & { break_setback_c?: number }) | undefined;
-    const setback = deg(after?.break_setback_c ?? 28);
-    return {
-      id: finding.intervention?.id ?? "I2",
-      heading: `Hold empty ${bName} rooms at ${setback}\u00a0°C on break days`,
-      body: (
-        <>
-          {names.ahus(ahus)} keep their break hours, {hhmm(sched?.break_start_min[0])} to {hhmm(sched?.break_end_min[0])}. On break days, room groups with no
-          class, no booking and nobody in them are held at {setback}&nbsp;°C instead of {one(target)}&nbsp;°C.
-        </>
-      ),
-      diff: [
-        {
-          mark: "~",
-          field: `Timetable for ${names.ahus(ahus).toLowerCase()}`,
-          now: scheduleWords(sched?.name),
-          after: scheduleWords("teaching_break_setback"),
-        },
-        { mark: "+", field: "Empty rooms on break days", now: "No rule", after: `Hold at ${setback}\u00a0°C` },
-        { mark: "=", field: "Break-day hours", now: `${hhmm(sched?.break_start_min[0])} to ${hhmm(sched?.break_end_min[0])}`, after: "Same" },
-        { mark: "=", field: "Term hours", now: `${hhmm(sched?.term_start_min[0])} to ${hhmm(sched?.term_end_min[0])}`, after: "Same" },
-        { mark: "=", field: "Ramadan hours", now: `${hhmm(sched?.ramadan_start_min[0])} to ${hhmm(sched?.ramadan_end_min[0])}`, after: "Same" },
-        { mark: "=", field: "Foyer and first-floor breakout", now: `${one(target)}\u00a0°C`, after: "Same" },
-      ],
-      note: UNDO_NOTE,
-      approve: "Approve",
-      approved: `Empty rooms at ${setback}\u00a0°C on break days approved for ${names.ahus(ahus).toLowerCase()}`,
-      applies: "from the next break day",
-      appliesOn: appliesOn(cs, finding),
-      effect: "measure-after",
-      shift: { from: target, to: after?.break_setback_c ?? 28, where: "Empty rooms on break days" },
-    };
-  }
-  if (finding.id === "J-e8ced5148a09") {
-    const i1 = data.interventions.find((i) => i.id === "I1") as { param_standby_setpoint_c?: number; start?: string } | undefined;
-    const sb = deg(i1?.param_standby_setpoint_c ?? 26);
-    const where = zones.map((z) => names.zone(z.id)).join(" and ");
-    return {
-      id: "INT-e8ced5148a09",
-      heading: `Hold the empty classrooms at ${sb}\u00a0°C again`,
-      body: (
-        <>
-          In January you approved holding these rooms at {sb}&nbsp;°C, with outdoor air closed, whenever they have no class. On 21 Dec that stopped. Barid asks
-          the site team to check the two air boxes for a manual override, set it back, and lock it.
-        </>
-      ),
-      diff: [
-        { mark: "~", field: `${where}, when empty`, now: "Cooled as if in use", after: `${sb}\u00a0°C, outdoor air closed` },
-        { mark: "+", field: "Lock the setting", now: "No lock", after: "A timetable change or a reset cannot undo it" },
-        { mark: "=", field: "Rooms with a class", now: `${one(target)}\u00a0°C`, after: "Same" },
-      ],
-      note: UNDO_NOTE,
-      approve: "Approve",
-      approved: `${sb}\u00a0°C for empty classrooms approved for ${where}`,
-      applies: "when the site team confirms",
-      appliesOn: null,
-      effect: "estimate",
-      shift: { from: target, to: i1?.param_standby_setpoint_c ?? 26, where: "Empty classrooms" },
-    };
-  }
-  if (finding.id === "J-32793b7bbe65") {
-    const lhFinding = cs.findings.find((f) => f.id === "J-3b8f8a29288e");
-    const lhStart = lhFinding ? appliesOn(cs, lhFinding) : null;
-    return {
-      id: "INT-32793b7bbe65",
-      heading: `Hold empty ${bName} rooms at 28\u00a0°C on break days`,
-      body: (
-        <>
-          The same break-day change as the Lecture Hall, for {names.building(finding.building)} {names.ahus(ahus).toLowerCase()} and its room groups. Barid
-          suggests doing this after the Lecture Hall, so it applies on {onDay(appliesOn(cs, finding))}, the first break day after the Lecture Hall&rsquo;s
-          change on {onDay(lhStart)}.
-        </>
-      ),
-      diff: [
-        {
-          mark: "~",
-          field: `Timetable for ${names.ahus(ahus).toLowerCase()}`,
-          now: scheduleWords(sched?.name),
-          after: scheduleWords("teaching_break_setback"),
-        },
-        { mark: "+", field: "Empty rooms on break days", now: "No rule", after: "Hold at 28\u00a0°C" },
-        { mark: "=", field: "Break-day hours", now: `${hhmm(sched?.break_start_min[0])} to ${hhmm(sched?.break_end_min[0])}`, after: "Same" },
-      ],
-      note: UNDO_NOTE,
-      approve: "Approve",
-      approved: `Empty rooms at 28\u00a0°C on break days approved for ${names.building(finding.building)} ${names.ahus(ahus).toLowerCase()}`,
-      applies: "from the next break day",
-      appliesOn: appliesOn(cs, finding),
-      effect: "measure-after",
-      shift: { from: target, to: 28, where: "Empty rooms on break days" },
-    };
-  }
-  return null;
-}
+const reviewPath = (card: string, all: boolean) => `/findings/${encodeURIComponent(card)}/review${all ? "?from=all" : ""}`;
 
 // ---------------------------------------------------------------- pieces
 
-function Step({
-  n,
-  label,
-  date,
-  state,
-  planned = false,
-}: {
-  n: number;
-  label: string;
-  date?: string | undefined;
-  state: "done" | "current" | "next";
-  planned?: boolean;
-}) {
+type StepState = "done" | "current" | "next";
+
+function Step({ n, label, date, state }: { n: number; label: string; date?: string | undefined; state: StepState }) {
   return (
-    // A done step drops its date (it stays in the accessible name), so the stepper fits one row in every state.
     <span className="flex items-center gap-1.5" aria-current={state === "current" ? "step" : undefined}>
       <span
         className={cn(
@@ -204,823 +73,396 @@ function Step({
         {state === "done" ? <Check aria-hidden className="size-(--icon-sm)" /> : n}
       </span>
       <span className={cn("type-label-13 whitespace-nowrap", state === "next" ? "text-text-3" : "text-text")}>{label}</span>
-      {date && state !== "done" ? (
-        <span data-planned={planned ? "" : undefined} className="type-copy-12 whitespace-nowrap tabular text-text-2">
-          {date}
-        </span>
-      ) : null}
-      {date && state === "done" ? <span className="sr-only">{date}</span> : null}
+      {date ? <span className="type-copy-12 whitespace-nowrap tabular text-text-2">{date}</span> : null}
     </span>
   );
 }
 
-interface StepDef {
-  label: string;
-  date?: string | undefined;
-  state: "done" | "current" | "next";
-  planned?: boolean;
-}
-
-function Lifecycle({ cs, finding, decision, appliesOn: on }: { cs: CampusState; finding: Finding; decision: Decision | undefined; appliesOn: string | null }) {
-  const found: StepDef = { label: "Found", date: finding.firstSeen ? day(finding.firstSeen) : undefined, state: "done" };
-  // After Approve the last step is being measured, dated by the first result the calendar allows.
-  const first = firstResultOn(cs, finding);
-  const items: StepDef[] =
-    decision?.kind === "approved"
-      ? [
-          found,
-          // Ruling 3: approved is the current step; nothing is applied or measured yet.
-          { label: "Approved", date: "", state: "current" },
-          { label: "Applies", date: on ? onDay(on) : "on confirmation", state: "next", planned: true },
-          { label: "Being measured", date: first ? `result ${day(new Date(`${first}T12:00:00+03:00`))}` : undefined, state: "next", planned: true },
-        ]
-      : decision?.kind === "dismissed"
-        ? [found, { label: "Dismissed", date: time(decision.at), state: "done" }]
-        : [found, { label: "Review", date: "now", state: "current" }, { label: "Applies", state: "next" }, { label: "Being measured", state: "next" }];
+/** Where the card is, from its state on the copy: found, decided, applied, measured. */
+function Lifecycle({ card }: { card: InboxCard }) {
+  const first = storeTime(card.finding.first_seen);
+  const at = storeTime(card.decision?.at);
+  const found = { label: "Found", date: first ? dayYear(first) : undefined, state: "done" as StepState };
+  const steps: { label: string; date?: string | undefined; state: StepState }[] =
+    card.state === "approved"
+      ? [found, { label: "Approved", date: at ? dayYear(at) : undefined, state: "current" }, { label: "Applied", state: "next" }, { label: "Measured", state: "next" }]
+      : card.state === "verified"
+        ? [found, { label: "Approved", state: "done" }, { label: "Applied", state: "done" }, { label: "Measured", state: "current" }]
+        : card.state === "dismissed"
+          ? [found, { label: "Dismissed", date: at ? dayYear(at) : undefined, state: "current" }]
+          : card.state === "withdrawn"
+            ? [found, { label: "Approved", state: "done" }, { label: "Withdrawn", date: at ? dayYear(at) : undefined, state: "current" }]
+            : [found, { label: "Review", date: "now", state: "current" }, { label: "Applied", state: "next" }, { label: "Measured", state: "next" }];
   return (
     <ol aria-label="Progress" className="flex items-center gap-1.5 max-tablet:flex-wrap max-tablet:gap-y-1">
-      {items.map((s, i) => (
+      {steps.map((s, i) => (
         <li key={s.label} className="flex items-center gap-1.5">
           {i > 0 ? <span aria-hidden className="h-px w-4 bg-border" /> : null}
-          <Step n={i + 1} label={s.label} date={s.date} state={s.state} planned={s.planned ?? false} />
+          <Step n={i + 1} label={s.label} date={s.date} state={s.state} />
         </li>
       ))}
     </ol>
   );
 }
 
-/**
- * "Why Barid thinks so": numbered hops, each a name and one short fact. Hover highlights the hop in 3D;
- * focus or Play opens the rest: the ids, the full fact and the query.
- */
-function Hops({
-  cs,
-  hops,
-  active,
-  playing,
-  onHover,
-}: {
-  cs: CampusState;
-  hops: Hop[];
-  active: number | null;
-  playing: number | null;
-  onHover: (n: number | null) => void;
-}) {
-  const list = useRef<HTMLOListElement>(null);
-  const [focused, setFocused] = useState<number | null>(null);
-  const open = playing ?? focused;
-  // While playing, the hop list follows the model (the caption on the canvas is compact here).
-  useEffect(() => {
-    if (playing === null) return;
-    list.current
-      ?.querySelector(`[data-hop="${String(playing)}"]`)
-      ?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [playing]);
+function BackLink({ to }: { to: string }) {
   return (
-    <ol ref={list} className="flex flex-col" aria-label="Why: the path from plant to timetable">
-      {hops.map((h, i) => (
-        <li
-          key={h.n}
-          onMouseEnter={() => {
-            onHover(h.n);
-          }}
-          onMouseLeave={() => {
-            onHover(null);
-          }}
-          onFocus={() => {
-            onHover(h.n);
-            setFocused(h.n);
-          }}
-          onBlur={(e) => {
-            if (e.currentTarget.contains(e.relatedTarget)) return;
-            onHover(null);
-            setFocused(null);
-          }}
-          tabIndex={0}
-          data-hop={h.n}
-          aria-current={active === h.n ? "step" : undefined}
-          className={cn("relative flex gap-3 rounded-(--radius-md) px-2 py-2", active === h.n ? "bg-accent-subtle" : "hover:bg-hover")}
-        >
-          {i < hops.length - 1 ? <span aria-hidden className="absolute top-8 -bottom-2 left-[calc(var(--space-unit)*2+var(--hop)/2)] w-px bg-accent" /> : null}
-          <span className="relative z-10 inline-flex size-(--hop) shrink-0 items-center justify-center rounded-(--radius-full) border-2 border-accent bg-bg type-label-12 tabular text-text">
-            {h.n}
-          </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="type-label-13 text-text">
-              {h.role === "zones" ? (
-                <Term k="room group" className="text-text">
-                  {h.title}
-                </Term>
-              ) : (
-                h.title
-              )}
-            </p>
-            <p className="type-copy-12 text-text-2">{open === h.n ? h.fact : h.short}</p>
-            {open === h.n ? (
-              <div className="mt-1 flex flex-col items-start gap-1.5">
-                {h.run ? (
-                  <QueryChip run={h.run} def={cs.data.evidence.queries[h.run.query]} />
-                ) : (
-                  <span className="type-copy-12 text-text-2">From the building graph</span>
-                )}
-              </div>
-            ) : null}
-          </div>
-        </li>
-      ))}
-    </ol>
+    <Link
+      to={to}
+      className="inline-flex h-(--control-sm) items-center gap-1.5 rounded-(--radius-md) pr-2 pl-1 type-label-13 text-text-2 hover:bg-hover hover:text-text"
+    >
+      <ArrowLeft aria-hidden className="size-(--icon)" />
+      Today
+    </Link>
   );
 }
 
-function SheetSection({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+function SheetSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5 px-5 py-4">
-      <div className="flex items-center gap-1.5">
-        <h3 className="type-label-13 text-text-2">{title}</h3>
-        {aside}
-      </div>
+    <section className="flex flex-col gap-2 px-5 py-4">
+      <h3 className="type-label-13 text-text-2">{title}</h3>
       {children}
     </section>
   );
 }
 
-/** Only what changes; the settings that stay the same fold away. Neutral glyphs, never status colours. */
-function Diff({ lines, after = "After" }: { lines: DiffLine[]; after?: string }) {
-  const word = { "~": "Changes", "+": "Added", "=": "Unchanged" } as const;
-  const changed = lines.filter((l) => l.mark !== "=");
-  const same = lines.filter((l) => l.mark === "=");
-  const row = (l: DiffLine) => (
-    <tr key={l.field} className="border-t border-border-subtle align-top">
-      {/* The "~" and "+" glyphs read as riddles; the Now and After columns show the change, screen readers hear the word. */}
-      <td className={cn("py-2 pr-3 type-copy-13", l.mark === "=" ? "text-text-2" : "text-text")}>
-        <span className="sr-only">{word[l.mark]}: </span>
-        {l.field}
-      </td>
-      <td className={cn("py-2 pr-3 type-copy-13", l.mark === "=" ? "text-text-3" : "text-text-2")}>{l.now}</td>
-      <td className={cn("py-2 type-copy-13", l.mark === "=" ? "text-text-3" : "text-text")}>{l.after}</td>
-    </tr>
-  );
-  const head = (
-    <thead>
-      <tr className="type-copy-12 text-text-2">
-        <th className="pb-1.5 text-left font-normal">Setting</th>
-        <th className="pb-1.5 text-left font-normal">Now</th>
-        <th className="pb-1.5 text-left font-normal">{after}</th>
-      </tr>
-    </thead>
-  );
-  return (
-    <div className="flex flex-col gap-1">
-      <table className="w-full table-fixed border-collapse">
-        {head}
-        <tbody>{changed.map(row)}</tbody>
-      </table>
-      {same.length ? (
-        <Disclosure summary={`${String(same.length)} ${same.length === 1 ? "setting stays" : "settings stay"} the same`} buttonClassName="type-copy-12">
-          <table className="w-full table-fixed border-collapse">
-            <tbody>{same.map(row)}</tbody>
-          </table>
-        </Disclosure>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * What approving targets, in one line: the same yearly figure as the headline, as a
- * ceiling. The fix that stopped working targets its own measured saving.
- */
-function ExpectedEffect({ cs, finding }: { cs: CampusState; finding: Finding }) {
-  const m = moneyOf(finding, cs.facts);
-  if (m.kind === "none") return null;
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-1.5 type-copy-13 text-text-2">
-      <span className="type-label-14 text-text tabular">
-        {m.soFar ? "Up to " : null}
-        <Fact f={m.kwh} />
-        &nbsp;kWh
-      </span>
-      {m.soFar ? "a year, measured once it applies" : "a year back, as measured this year"}
-    </p>
-  );
-}
-
-function ReviewSheet({
-  cs,
-  finding,
-  fix,
-  decision,
-  onDismiss,
-  next,
+/** The model with the path drawn on it; the step being played or hovered lights. */
+function WhyModel({
+  items,
+  item,
+  steps,
+  play,
+  hover,
 }: {
-  cs: CampusState;
-  finding: Finding;
-  fix: Fix;
-  decision: Decision | undefined;
-  onDismiss: () => void;
-  next: Finding | undefined;
+  items: readonly TodayItem[];
+  item: TodayItem;
+  steps: readonly PathStep[];
+  play: ReturnType<typeof usePlay>;
+  hover: number | null;
 }) {
-  const [note, setNote] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
-  const target = cs.data.campus.zones.find((z) => finding.zones.includes(z.id))?.setpoint_c ?? 23.5;
-  const approve = () => {
-    decide(finding.id, { kind: "approved", at: cs.asOf });
-    toast(fix.approved, () => {
-      undo(finding.id);
-    });
-  };
-  const when = fix.appliesOn ? `Applies ${onDay(fix.appliesOn)}` : "Applies when the site team confirms";
+  const { campus } = useData(["campus"]);
+  const flags = useFlags();
+  const tour = useTourState();
+  const { card, place } = item;
+  const latest = useMemo(() => new Date(Math.max(0, ...items.map((i) => storeTime(i.card.finding.last_seen)?.getTime() ?? 0))), [items]);
+  const site = useMemo(() => buildSite(campus, twinOf(items, latest)), [campus, items, latest]);
+  const hops = useMemo(() => hopsOf(steps, item), [steps, item]);
+  const building = place?.building?.id ?? card.where.building ?? "";
+  const ahus = steps.filter((s) => s.kind === "AHU").flatMap((s) => s.ids);
+  const focus: Focus = { id: card.id, status: statusOf(card), building, floors: place?.floors.map((f) => f.id) ?? [], zones: card.where.zones, ahus };
   return (
-    <aside aria-label="Review the fix" className="flex w-(--sheet-w) shrink-0 flex-col border-l border-border bg-surface max-tablet:w-full max-tablet:border-t max-tablet:border-l-0">
-      <header className="flex flex-col gap-4 px-5 pt-5 pb-4">
-        <div className="flex flex-col gap-1">
-          <span className="type-copy-12 text-text-2">{decision?.kind === "approved" ? "Approved fix" : "Proposed fix"}</span>
-          <h2 className="type-heading-20 text-text">{fix.heading}</h2>
+    <TwinView
+      className="h-full min-h-(--why-model-h)"
+      site={site}
+      selection={{ building, floor: null }}
+      camera={flags.camera}
+      level="building"
+      mode="path"
+      focus={focus}
+      hops={hops}
+      activeHop={play.active}
+      hoverHop={hover}
+      followHop={play.active !== null}
+      // The compact play caption sits top left: frame each step below it. While tour step 3 sits on the model, frame below it.
+      insets={{
+        top: play.active !== null ? tokenNumber("control-sm") + tokenNumber("space-unit") * 8 : tour.step === 2 ? tokenNumber("space-unit") * 44 : 0,
+        right: 0,
+        bottom: 0,
+        left: 0,
+      }}
+      chrome={false}
+      label={`${place?.building?.name ?? building} with its floors separated. The path runs from the cooling plant to ${String(card.where.zones.length)} room groups.`}
+    >
+      {play.active !== null ? <PlayCaption hops={hops} play={play} compact /> : null}
+    </TwinView>
+  );
+}
+
+/** "Why": the model beside the numbered path; "Show why" plays it and opens the query, its rows and its time. */
+function Why({ items, item, detail }: { items: readonly TodayItem[]; item: TodayItem; detail: CardDetail }) {
+  const statements = useStatements();
+  const play = usePlay(detail.path.length);
+  const [hover, setHover] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  const statement = statements.phase === "ready" ? statements.value.get(SCREEN_READS.path.query)?.statement : undefined;
+  const frame = <Skeleton className="h-full min-h-(--why-model-h) w-full rounded-none" />;
+  return (
+    <section aria-labelledby="why" className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="why" className="flex items-center gap-1.5 type-label-14 text-text">
+          From the plant to the rooms
+          <InfoMark label="About this view">Schematic, not to scale. Hover or focus a step to find it in the model.</InfoMark>
+        </h2>
+        <span className="flex items-center gap-2">
+          <StoreQueryChip query={SCREEN_READS.path.query} params={{ card: item.card.id }} label="The path" run={detail.runs.path} />
+          <Button
+            data-tour="play"
+            variant="secondary"
+            size="sm"
+            aria-expanded={open}
+            onClick={() => {
+              if (open) play.stop();
+              else play.start();
+              setOpen(!open);
+            }}
+          >
+            {open ? "Hide why" : "Show why"}
+          </Button>
+        </span>
+      </div>
+      <div className="grid grid-cols-[1fr_var(--hop-list-w)] overflow-hidden rounded-(--radius-md) border border-border bg-surface max-tablet:grid-cols-1">
+        <div data-tour="why-model" className="min-w-0">
+          {/* The model's read of the campus is not Review's figures: it never marks the screen ready. */}
+          <ScreenContext value={false}>
+            <ErrorBoundary fallback={() => <p className="p-4 type-copy-13 text-text-2">The 3D model could not load. The path is on the right.</p>}>
+              <Suspense fallback={frame}>
+                <WhyModel items={items} item={item} steps={detail.path} play={play} hover={hover} />
+              </Suspense>
+            </ErrorBoundary>
+          </ScreenContext>
         </div>
-        <SetpointShift from={fix.shift.from} to={fix.shift.to} where={fix.shift.where} />
-        <p className="flex items-center gap-1.5 type-copy-13 text-text-2">
-          <Clock aria-hidden className="size-(--icon-sm) text-text-3" />
-          <span data-planned="">{when}</span> · Undo until then
-          <InfoMark label="About this fix" keep>
-            <p className="type-copy-13 text-text">{fix.body}</p>
-            <p>{fix.note}</p>
-            <p className="type-copy-12 text-text-2">
-              In this demo the simulated building applies the change {fix.appliesOn ? `on ${onDay(fix.appliesOn)}` : "when the site team confirms"}.
-            </p>
-          </InfoMark>
-        </p>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible" tabIndex={0} aria-label="Sheet content">
-        <SheetSection title="What changes">
-          <Diff lines={fix.diff} after={decision?.kind === "approved" ? "After it applies" : "After"} />
-        </SheetSection>
+        <div className="border-l border-border-subtle p-2 max-tablet:border-t max-tablet:border-l-0">
+          <EvidencePath steps={detail.path} active={play.active ?? hover} playing={play.active} onHover={setHover} />
+        </div>
+      </div>
+      {open ? <ShowWhy run={detail.runs.path} statement={statement ?? ""} params={{ card: item.card.id }} /> : null}
+    </section>
+  );
+}
 
-        <SheetSection
-          title="Expected effect"
-          aside={
-            <InfoMark label="How Barid measures the effect" keep>
-              <FigureDetail cs={cs} finding={finding} />
-            </InfoMark>
-          }
-        >
-          <ExpectedEffect cs={cs} finding={finding} />
-        </SheetSection>
+/** The decision record as the copy's ledger holds it. */
+function DecisionRecord({ card }: { card: InboxCard }) {
+  const d = card.decision;
+  const at = storeTime(d?.at);
+  const lines = [
+    `card           ${card.id}`,
+    `finding        ${card.finding.id}`,
+    `rule           ${card.finding.rule ?? "none"}`,
+    `work order     ${card.work_order}`,
+    ...(d
+      ? [`decision       ${d.id} (${d.kind})`, `decided by     ${d.role}`, `decided at     ${at ? `${dayYear(at)} ${time(at)} +03` : d.at}`]
+      : ["decision       none yet"]),
+    ...card.evidence.map((e, k) => `${k === 0 ? "evidence" : "        "}       ${e.query}`),
+  ];
+  return <pre className="mt-2 overflow-x-auto rounded-(--radius-md) bg-bg p-3 type-mono-12 text-text-2">{lines.join("\n")}</pre>;
+}
 
-        <SheetSection
-          title="Comfort"
-          aside={
-            <InfoMark label="About comfort">
-              Rooms with a class, a booking or people keep {one(target)}&nbsp;°C.
-              {finding.comfort.kind === "cold-empty" ? " Today the empty rooms are below target with nobody in them." : ""}
-            </InfoMark>
-          }
-        >
-          <p className="flex items-center gap-2 type-copy-13 text-text">
-            <StatusIcon status="ok" size="sm" />
-            No occupied room changes
+/** The decision, or what was decided: Approve and Dismiss on a new card; the receipt with Undo after an approval. */
+function DecideFooter({
+  card,
+  busy,
+  refused,
+  onApprove,
+  onDismiss,
+  onMeasured,
+}: {
+  card: InboxCard;
+  busy: boolean;
+  refused: string | null;
+  onApprove: () => void;
+  onDismiss: () => void;
+  onMeasured: () => void;
+}) {
+  const at = storeTime(card.decision?.at);
+  if (card.state === "new" || card.state === "suppressed")
+    return (
+      <footer className="flex flex-col gap-2.5 border-t border-border px-5 py-3">
+        {refused ? (
+          <p role="alert" className="flex items-start gap-1.5 type-copy-12 text-text">
+            <CircleAlert aria-hidden className="mt-px size-(--icon-sm) shrink-0 text-text-2" />
+            {refused}
           </p>
-        </SheetSection>
-
-        <section className="px-5 py-3">
-          <Disclosure summary="Decision record">
-            <pre className="mt-2 overflow-x-auto rounded-(--radius-md) bg-bg p-3 type-mono-12 text-text-2">
-              {[
-                `fix            ${fix.id}`,
-                `decided by     ${decision ? roleOf(decision.by ?? currentRole()).name : roleOf(currentRole()).name}`,
-                `decided at     ${decision ? `${dayYear(decision.at)} ${time(decision.at)} +03` : "on approval"}`,
-                `finding        ${finding.id}`,
-                ...finding.runs.map((r, k) => `${k === 0 ? "evidence" : "        "}       ${r.rows_hash.slice(0, 19)}…  ${r.query}`),
-              ].join("\n")}
-            </pre>
-          </Disclosure>
-        </section>
-
-        {!decision && !noteOpen ? (
-          <section className="px-5 pt-1 pb-4">
-            <button
-              type="button"
-              onClick={() => {
-                setNoteOpen(true);
-              }}
-              className="rounded-(--radius-sm) type-label-13 text-accent hover:underline"
-            >
-              Add a note
-            </button>
-          </section>
         ) : null}
-        {!decision && noteOpen ? (
-          <section className="flex flex-col gap-2 px-5 pt-2 pb-4">
-            <label htmlFor="note" className="type-label-13 text-text-2">
-              Note
-            </label>
-            <textarea
-              autoFocus
-              id="note"
-              rows={2}
-              value={note}
-              onChange={(e) => {
-                setNote(e.target.value);
-              }}
-              placeholder="Optional, for the audit trail"
-              className="resize-none rounded-(--radius-md) border border-border-strong bg-bg px-3 py-2 type-copy-13 text-text outline-none placeholder:text-text-3 focus:border-accent"
-            />
-          </section>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" disabled={busy} onClick={onDismiss} aria-keyshortcuts="d">
+            Dismiss…
+          </Button>
+          <span className="flex-1" />
+          <Button data-tour="approve" variant="primary" disabled={busy} onClick={onApprove} aria-keyshortcuts="a">
+            Approve
+            <kbd aria-hidden className="type-mono-12 opacity-70">
+              A
+            </kbd>
+          </Button>
+        </div>
+      </footer>
+    );
+  return (
+    <footer className="flex flex-col gap-2 border-t border-border px-5 py-3">
+      <div role="status" className="flex flex-col gap-1.5">
+        <p className="flex items-center gap-2 type-label-14 text-text">
+          {card.state === "approved" ? <Clock aria-hidden className="size-(--icon) text-text-2" /> : <Check aria-hidden className="size-(--icon) text-text-2" />}
+          {card.state === "approved"
+            ? `Approved${at ? ` ${time(at)}` : ""}`
+            : card.state === "dismissed"
+              ? `Dismissed: ${reasonWord(card.decision?.reason_code ?? null)}`
+              : card.state === "withdrawn"
+                ? "Approval withdrawn"
+                : "Saving measured"}
+        </p>
+        <p className="type-copy-12 text-text-2">
+          {card.state === "approved"
+            ? `Work order ${card.work_order} waits for the site team. Nothing changes in the building until they apply it.`
+            : card.state === "dismissed"
+              ? `Final: a dismissal has no undo.${card.decision?.reason ? ` “${card.decision.reason}”` : ""}`
+              : card.state === "withdrawn"
+                ? "The approval stays on record, superseded."
+                : `Work order ${card.work_order} was applied and measured.`}
+        </p>
+      </div>
+      <div className="flex items-center gap-2">
+        {card.state === "approved" ? (
+          <Button
+            variant="ghost"
+            disabled={busy}
+            icon={<Undo2 aria-hidden className="size-(--icon-sm)" />}
+            onClick={() => {
+              void withdrawCard(card);
+            }}
+          >
+            Undo
+          </Button>
+        ) : null}
+        <span className="flex-1" />
+        {card.state === "approved" || card.state === "verified" ? (
+          <Button variant="secondary" onClick={onMeasured}>
+            See what is measured
+          </Button>
         ) : null}
       </div>
-      {decision ? (
-        <footer className="flex flex-col gap-2 border-t border-border px-5 py-3">
-          <div role="status" className="contents">
-            <div className="flex items-center gap-2">
-              <Check aria-hidden className="size-(--icon) text-text-2" />
-              <span className="flex-1 type-label-14 text-text">
-                {decision.kind === "approved" ? (
-                  <>
-                    Approved {time(decision.at)} · <span data-planned="">{fix.appliesOn ? `applies ${onDay(fix.appliesOn)}` : "applies on confirmation"}</span>
-                  </>
-                ) : (
-                  <span data-planned="">Dismissed until {decision.until ?? "the break ends"}</span>
-                )}
-              </span>
-              <Button
-                variant="ghost"
-                icon={<Undo2 aria-hidden className="size-(--icon-sm)" />}
-                onClick={() => {
-                  undo(finding.id);
-                  toast(decision.kind === "approved" ? "Approval undone. Nothing was changed in the building." : "Dismissal undone.");
-                }}
-              >
-                Undo
-              </Button>
-            </div>
-            <p className="type-copy-12 text-text-2">
-              {decision.kind === "approved" ? (
-                <>
-                  The site team has a work order. {/* While this one is measured, the proof is a measurement that already finished. */}
-                  <Link to={`/findings/${HOLD_FIX}/review`} className="text-accent underline underline-offset-2">
-                    See a finished measurement
-                  </Link>
-                </>
-              ) : (
-                `Reason saved: ${decision.reason ?? ""}.`
-              )}
-            </p>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Link
-              to="/today"
-              className="inline-flex h-(--control) items-center rounded-(--radius-md) px-3 type-label-14 text-text-2 hover:bg-hover hover:text-text"
-            >
-              Today
-            </Link>
-            {next ? (
-              <Link
-                to={`/findings/${next.id}/review`}
-                className="inline-flex h-(--control) items-center gap-1.5 rounded-(--radius-md) bg-accent-solid px-3 type-label-14 text-on-solid hover:bg-accent-solid-hover"
-              >
-                Next
-                <ChevronRight aria-hidden className="size-(--icon)" />
-              </Link>
-            ) : null}
-          </div>
-        </footer>
-      ) : (
-        <footer className="flex flex-col gap-2.5 border-t border-border px-5 py-3">
-          {/* The one sentence on what approving does. */}
-          <p className="type-copy-12 text-text-2">Approving sends the site team a work order. Barid never changes equipment itself.</p>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={onDismiss}>
-              Dismiss
-            </Button>
-            <span className="flex-1" />
-            <Button data-tour="approve" variant="primary" onClick={approve}>
-              {fix.approve}
-            </Button>
-          </div>
-        </footer>
-      )}
-    </aside>
+    </footer>
   );
 }
 
-// ---------------------------------------------------------------- page
-
-function ReviewReady() {
-  const cs = useCampus();
-  const { data, facts, names } = cs;
-  const flags = useFlags();
-  const navigate = useNavigate();
-  const { id = "J-3b8f8a29288e" } = useParams();
+/** The right sheet: the Review stage (what approving does, the change, the record) and the Measured stage. */
+function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | null; copy: CopyState }) {
+  const { card } = item;
   const [params, setParams] = useSearchParams();
-  const decisions = useDecisions();
-  const now = useNow(data);
-  const site = useMemo(() => buildSite(data.campus, cs.twin), [data, cs.twin]);
-  const finding = cs.findings.find((f) => f.id === id);
-  const hops = useMemo(() => (finding ? pathOf(data, finding, names, facts) : []), [data, finding, names, facts]);
-  const lanes = useMemo(() => (finding ? findingLanes(data, facts, names, finding, null) : null), [data, facts, names, finding]);
-  const fix = useMemo(() => (finding ? fixOf(cs, finding) : null), [cs, finding]);
-  const play = usePlay(hops.length);
-  const playRole = play.active !== null ? hops.find((h) => h.n === play.active)?.role : undefined;
-  const lanesHighlight = playRole === "zones" || playRole === "rooms" ? "waste" : playRole === "timetable" ? "calendar" : null;
-  const [hoverHop, setHoverHop] = useState<number | null>(null);
-  const tour = useTourState();
-  const needs = cs.needs;
-  const pos = needs.findIndex((f) => f.id === id);
-  // The count matches the Inbox badge: a finding you approved or dismissed no longer needs you.
-  const open = needs.filter((f) => !decisions.has(f.id));
-  const openPos = open.findIndex((f) => f.id === id);
-  const prev = pos > 0 ? needs[pos - 1] : undefined;
-  const next = pos >= 0 && pos < needs.length - 1 ? needs[pos + 1] : undefined;
-  const decision = finding ? decisions.get(finding.id) : undefined;
-  // Review goes back to Today, to the view it was opened from ("Needs you" or "All").
-  // The back link returns to where the record was opened (Today, Savings or Audit), never a dead end.
-  const from = params.get("from");
-  const back =
-    from === "all"
-      ? { to: "/today?list=all", label: "Today" }
-      : from === "savings"
-        ? { to: "/savings", label: "Savings" }
-        : from === "audit"
-          ? { to: `/audit?finding=${id}`, label: "Audit" }
-          : { to: "/today", label: "Today" };
-  const setDismiss = (o: boolean) => {
+  const proofs = useProofs();
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [dismissing, setDismissing] = useState(false);
+  const stage = params.get("stage") === "measured" ? "measured" : "review";
+  const setStage = (s: string) => {
     const n = new URLSearchParams(params);
-    if (o) n.set("dialog", "dismiss");
-    else n.delete("dialog");
+    if (s === "measured") n.set("stage", "measured");
+    else n.delete("stage");
     setParams(n, { replace: true });
   };
-
-  // A photograph of the approved state (?decided=approved) without clicking.
-  const seeded = params.get("decided");
-  useEffect(() => {
-    if (finding && seeded === "approved" && !decisions.has(finding.id)) decide(finding.id, { kind: "approved", at: cs.asOf });
-  }, [finding, seeded, decisions, cs.asOf]);
-
+  const open = card.state === "new" || card.state === "suppressed";
+  const approve = () => {
+    if (busy || !open) return;
+    setBusy(true);
+    setRefused(null);
+    void approveCard(card)
+      .then((result) => {
+        if (result.status === "refused") setRefused(`Not approved: ${result.reason}`);
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
+  // A approves, D opens Dismiss; never while typing or inside a dialog.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [role=dialog]")) return;
-      if (e.key === "j" && next) void navigate(`/findings/${next.id}/review`);
-      else if (e.key === "k" && prev) void navigate(`/findings/${prev.id}/review`);
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [role=dialog], [role=menu]")) return;
+      if (!open || busy) return;
+      if (e.key === "a") approve();
+      else if (e.key === "d") setDismissing(true);
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [next, prev, navigate]);
-
-  if (!finding) {
-    return (
-      <EmptyState
-        className="flex-1"
-        icon={CircleAlert}
-        title="Finding not found"
-        level={1}
-        body="It may have been resolved or dismissed. Open Today to see what needs you."
-      />
-    );
-  }
-  if (!fix) return <RecordView cs={cs} finding={finding} back={back} openChip={flags.dialog === "query"} />;
-
-  const j = finding.judgment;
-  const ahus = [...new Set(data.campus.zones.filter((z) => finding.zones.includes(z.id)).map((z) => z.ahu ?? ""))].filter(Boolean);
-  const focus: Focus = { id: finding.id, status: finding.status, building: finding.building, floors: finding.floors, zones: finding.zones, ahus };
-
+  });
+  const figure = figureOf(card.value);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <StaleBanner asOf={cs.asOf} />
-      <div className="flex min-h-0 flex-1 max-tablet:flex-col max-tablet:overflow-y-auto">
-        <div className="min-w-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
-          <div className="flex flex-col gap-5 px-6 pt-4 pb-10 max-tablet:px-4">
-            <div className="flex min-h-8 items-center gap-x-2 max-tablet:flex-wrap max-tablet:gap-y-2">
-              <BackLink back={back} />
-              {pos >= 0 ? (
-                <>
-                  <span className="type-copy-12 whitespace-nowrap tabular text-text-2">
-                    {openPos >= 0 ? `${String(openPos + 1)} of ${String(open.length)}` : open.length > 0 ? `${String(open.length)} left` : "None left"}
-                  </span>
-                  <IconButton
-                    label="Previous finding"
-                    shortcut="K"
-                    size="sm"
-                    disabled={!prev}
-                    onClick={() => {
-                      if (prev) void navigate(`/findings/${prev.id}/review`);
-                    }}
-                  >
-                    <ChevronUp className="size-(--icon)" />
-                  </IconButton>
-                  <IconButton
-                    label="Next finding"
-                    shortcut="J"
-                    size="sm"
-                    disabled={!next}
-                    onClick={() => {
-                      if (next) void navigate(`/findings/${next.id}/review`);
-                    }}
-                  >
-                    <ChevronDown className="size-(--icon)" />
-                  </IconButton>
-                </>
-              ) : null}
-              <span className="ml-auto max-tablet:ml-0 max-tablet:w-full">
-                <Lifecycle cs={cs} finding={finding} decision={decision} appliesOn={fix.appliesOn} />
-              </span>
-            </div>
-
-            <header className="flex flex-col gap-3">
-              <div className="flex items-start gap-3">
-                {decision?.kind === "approved" ? (
-                  <Clock aria-hidden className="mt-1 size-(--icon-lg) shrink-0 text-text-2" />
-                ) : (
-                  <StatusIcon status={!decision ? finding.status : "verify"} size="lg" className="mt-1" />
-                )}
-                <div className="flex min-w-0 flex-col gap-1">
-                  <h1 className="type-heading-24 text-balance text-text">{finding.title}</h1>
-                  <PlacePath finding={finding} cs={cs} />
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-8">
-                {decision?.kind === "approved" ? (
-                  <span className="inline-flex h-5 items-center gap-1 rounded-(--radius-full) bg-overlay px-2 type-label-12 text-text">
-                    <Clock aria-hidden className="size-(--icon-sm) text-text-2" />
-                    Approved · <span data-planned="">{fix.appliesOn ? `applies ${onDay(fix.appliesOn)}` : "waits for the site team"}</span>
-                  </span>
-                ) : (
-                  <StatusPill status={finding.status} />
-                )}
-                <ReviewMarks finding={finding} cs={cs} openChip={flags.dialog === "query"} />
-                <span className="type-copy-12 text-text-2 tabular">since {finding.firstSeen ? day(finding.firstSeen) : ""}</span>
-              </div>
-              <div className="flex flex-col gap-2 pl-8">
-                <Headline finding={finding} cs={cs} size="lg" where="review" />
-                {/* The fix that stopped working links to its own record, a measurement that finished. */}
-                {finding.id === STOPPED ? (
-                  <Link to={`/findings/${HOLD_FIX}/review`} className="w-fit type-copy-13 text-accent underline underline-offset-2">
-                    See the fix&rsquo;s measured saving
-                  </Link>
-                ) : null}
-                {cs.data.annotations.notes[finding.id] ? <NotesRow notes={cs.data.annotations.notes[finding.id] ?? []} /> : null}
-              </div>
-            </header>
-
-            <section aria-labelledby="why" className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-4">
-                <h2 id="why" className="flex items-center gap-1.5 type-label-14 text-text">
-                  From the plant to empty rooms
-                  <InfoMark label="About this view">
-                    Schematic, not to scale: the plant&rsquo;s position is not in Barid&rsquo;s data. Hover or focus a step to find it.
-                  </InfoMark>
-                </h2>
-                <Button data-tour="play" variant="secondary" size="sm" onClick={play.active === null ? play.start : play.stop}>
-                  {play.active === null ? "Show why" : "Stop"}
-                </Button>
-              </div>
-              <div className="grid grid-cols-[1fr_var(--hop-list-w)] overflow-hidden rounded-(--radius-md) border border-border bg-surface max-tablet:grid-cols-1">
-                <div data-tour="why-model" className="min-w-0">
-                  <TwinView
-                    className="h-full min-h-(--why-model-h)"
-                    site={site}
-                    selection={{ building: finding.building, floor: null }}
-                    camera={flags.camera}
-                    level="building"
-                    mode="path"
-                    focus={focus}
-                    hops={hops}
-                    activeHop={play.active}
-                    hoverHop={hoverHop}
-                    followHop={play.active !== null}
-                    // The compact play caption sits top-left: frame each hop below it.
-                    // While tour step 3 sits on the model's upper half, the model frames below it.
-                    insets={{
-                      top:
-                        play.active !== null ? tokenNumber("control-sm") + tokenNumber("space-unit") * 8 : tour.step === 2 ? tokenNumber("space-unit") * 44 : 0,
-                      right: 0,
-                      bottom: 0,
-                      left: 0,
-                    }}
-                    chrome={false}
-                    label={`${names.building(finding.building)} with its floors separated. The path runs from the cooling plant to the building's cooling station, to ${names.ahus(ahus).toLowerCase()} and into ${String(finding.zones.length)} room groups.`}
-                  >
-                    {play.active !== null ? <PlayCaption hops={hops} play={play} compact /> : null}
-                  </TwinView>
-                </div>
-                {/* The card grows with its hops (no clipped last hop); the model stretches to match. */}
-                <div className="border-l border-border-subtle p-2">
-                  <Hops cs={cs} hops={hops} active={play.active ?? hoverHop} playing={play.active} onHover={setHoverHop} />
-                </div>
-              </div>
-            </section>
-
-            <section aria-labelledby="evidence" className="flex flex-col gap-2">
-              <h2 id="evidence" className="flex items-center gap-1.5 type-label-14 text-text">
-                {lanes ? lanes.takeaway : "Evidence"}
-                {lanes ? (
-                  <InfoMark label="About this evidence">
-                    <span className="type-copy-13 text-text">{lanes.headline}</span> Hourly · {lanes.place}.
-                  </InfoMark>
-                ) : null}
-              </h2>
-              {lanes ? (
-                <>
-                  <div className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
-                    <EvidenceLanes set={lanes} now={now.t.getTime()} onTime={setViewTime} highlight={lanesHighlight} />
-                  </div>
-                </>
-              ) : (
-                <p className="type-copy-13 text-text-2">This finding has no hourly lanes yet. Its query chips hold the evidence.</p>
-              )}
-            </section>
-
-            <section aria-label="What the agent wrote">
-              <Disclosure summary="What the agent wrote" buttonClassName="type-label-14">
-                <AgentText cs={cs} text={j.claim} className="mt-2 max-w-(--measure)" />
-              </Disclosure>
-            </section>
-          </div>
+    <aside aria-label="Decide" className="flex w-(--sheet-w) shrink-0 flex-col border-l border-border bg-surface max-tablet:w-full max-tablet:border-t max-tablet:border-l-0">
+      <Tabs.Root value={stage} onValueChange={setStage} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex flex-col gap-2 border-b border-border-subtle px-5 pt-4 pb-3">
+          <Tabs.List aria-label="Stage" className="inline-flex h-(--control-sm) w-fit items-center gap-0.5 rounded-(--radius-md) bg-overlay p-0.5">
+            {[
+              { v: "review", label: "Review" },
+              { v: "measured", label: "Measured" },
+            ].map((t) => (
+              <Tabs.Trigger
+                key={t.v}
+                value={t.v}
+                className="inline-flex h-full items-center rounded-(--radius-sm) px-3 type-label-13 text-text-2 hover:text-text data-[state=active]:bg-raised data-[state=active]:text-text data-[state=active]:shadow-e2"
+              >
+                {t.label}
+              </Tabs.Trigger>
+            ))}
+          </Tabs.List>
+          <CopyStrip copy={copy} />
         </div>
-        <ReviewSheet
-          cs={cs}
-          finding={finding}
-          fix={fix}
-          decision={decision}
-          next={next}
-          onDismiss={() => {
-            setDismiss(true);
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function BackLink({ back }: { back: { to: string; label: string } }) {
-  return (
-    <Link
-      to={back.to}
-      className="inline-flex h-(--control-sm) items-center gap-1.5 rounded-(--radius-md) pr-2 pl-1 type-label-13 text-text-2 hover:bg-hover hover:text-text"
-    >
-      <ArrowLeft aria-hidden className="size-(--icon)" />
-      {back.label}
-    </Link>
-  );
-}
-
-/**
- * A fixed, verified or dismissed finding opens as a record in Review's shape: the figure, a picture
- * of what happened (the days the fault ran, or the fix's expected against metered use), and the outcome in a side sheet
- * with its dates. What the agent wrote is one click away, not a wall of text.
- */
-function RecordView({ cs, finding, back, openChip }: { cs: CampusState; finding: Finding; back: { to: string; label: string }; openChip: boolean }) {
-  const decisions = useDecisions();
-  const row = registerOf(cs, decisions).find((r) => r.finding.id === finding.id);
-  const standing = row?.standing ?? "fixed";
-  const sample = finding.group === "dismissed" && !decisions.has(finding.id);
-  const mine = decisions.get(finding.id);
-  const w = cs.facts.windows.get(finding.id);
-  const verified = finding.group === "saved";
-  const i1 = cs.facts.i1;
-  const tone = finding.status === "fault" ? "fault" : "waste";
-  const stopped = verified ? stoppedOf(cs) : null;
-  const steps: { label: string; date: string; note?: ReactNode }[] = [
-    ...(finding.firstSeen ? [{ label: "Found", date: dayYear(finding.firstSeen) }] : []),
-    ...(verified && i1
-      ? [
-          { label: "Fix applied", date: dayYear(new Date(i1.start.text)) },
-          // "verified" is the fix's state, a dated step, never a word beside a range.
-          { label: "Saving verified", date: dayYear(new Date(i1.end.text)) },
-          ...(stopped
-            ? [
-                {
-                  label: "Stopped working",
-                  date: dayYear(cs.findings.find((x) => x.id === stopped.id)?.firstSeen ?? cs.asOf),
-                  note: (
-                    <Link to={`/findings/${stopped.id}/review`} className="text-accent underline underline-offset-2">
-                      Review
-                    </Link>
-                  ),
-                },
-              ]
-            : []),
-        ]
-      : standing === "fixed"
-        ? [{ label: "Fault stopped", date: row?.date ? dayYear(row.date) : "" }]
-        : standing === "dismissed"
-          ? [
-              {
-                label: `Dismissed by ${sample ? cs.data.annotations.dismissed.by.toLowerCase() : roleName(mine?.by)}`,
-                date: sample ? cs.data.annotations.dismissed.at : mine ? `${dayYear(mine.at)}, ${time(mine.at)}` : "",
-                note: (
-                  <>
-                    <span className="text-text">{sample ? cs.data.annotations.dismissed.reason : (mine?.reason ?? "")}</span> · until{" "}
-                    <span className="tabular">{sample ? cs.data.annotations.dismissed.until : (mine?.until ?? "")}</span>
-                  </>
-                ),
-              },
-            ]
-          : []),
-  ];
-  return (
-    <div className="flex min-h-0 flex-1 max-tablet:flex-col max-tablet:overflow-y-auto">
-      <div className="min-w-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
-        <div className="flex max-w-(--content-max) flex-col gap-6 px-6 pt-4 pb-10 max-tablet:px-4">
-          <div className="flex min-h-8 items-center">
-            <BackLink back={back} />
-          </div>
-          <header className="flex flex-col gap-3">
-            <div className="flex items-start gap-3">
-              {standing === "dismissed" ? (
-                <EyeOff aria-hidden className="mt-1 size-(--icon-lg) shrink-0 text-text-3" />
-              ) : (
-                <Check aria-hidden className="mt-1 size-(--icon-lg) shrink-0 text-text-2" />
-              )}
-              <div className="flex min-w-0 flex-col gap-1">
-                <h1 className="type-heading-24 text-balance text-text">{finding.title}</h1>
-                <PlacePath finding={finding} cs={cs} />
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-8">
-              <span className="inline-flex h-5 items-center rounded-(--radius-full) bg-overlay px-2 type-label-12 text-text">{row?.dateText}</span>
-              <ReviewMarks finding={finding} cs={cs} openChip={openChip} cold={false} />
-            </div>
-            <div className="pl-8">
-              <Headline finding={finding} cs={cs} size="lg" where="review" />
-            </div>
-          </header>
-          {w ? (
-            <section aria-label="What happened" className="rounded-(--radius-md) border border-border bg-surface p-4">
-              <WindowChart
-                cs={cs}
-                code={w.code}
-                from={w.from}
-                to={w.to}
-                dayTypes={/ramadan/i.test(w.dayWord) ? ["ramadan"] : ["closed", "saturday"]}
-                dayWord={w.dayWord}
-                tone={tone}
-              />
-            </section>
-          ) : verified ? (
-            <section aria-labelledby="before-after" className="flex flex-col gap-2">
-              <h2 id="before-after" className="type-label-14 text-text">
-                Metered use fell below what the Lecture Hall would have used without the fix
-              </h2>
-              <div className="rounded-(--radius-md) border border-border bg-surface p-4">
-                <MvChart cs={cs} mv={cs.data.mv.I1} expected="Expected without the fix" />
-              </div>
-            </section>
-          ) : null}
-          <section className="max-w-(--measure)">
-            <Disclosure summary="What the agent wrote">
-              <AgentText cs={cs} text={finding.judgment.claim} className="mt-2" />
+        <Tabs.Content value="review" className="min-h-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
+          <SheetSection title="What approving does">
+            {/* `data-agent-text`: the store's own words, quoted as written, not product copy. */}
+            <ul data-agent-text="" className="flex flex-col gap-1" aria-label="What approving does">
+              {effectLines(card).map((line) => (
+                <li key={line} className="type-copy-13 text-pretty text-text">
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <Disclosure summary="Show the graph change" buttonClassName="type-copy-12">
+              <GraphChangeBlock item={item} />
+            </Disclosure>
+          </SheetSection>
+          <SheetSection title="Expected effect">
+            {figure.kind === "none" ? (
+              <p className="type-copy-13 text-text-2">{figure.note ?? "Barid has no way to estimate a saving for this finding."}</p>
+            ) : (
+              <p className="type-copy-13 text-text-2">
+                <span className="type-label-14 tabular text-text">{int(figure.kwh)}</span>&nbsp;kWh{figure.frame ? ` ${figure.frame}` : ""}, {figure.basis}
+                {figure.low !== null && figure.high !== null ? `, range ${int(figure.low)} to ${int(figure.high)}\u00a0kWh` : ""}. Measured on the building
+                meter once the site team applies it.
+              </p>
+            )}
+          </SheetSection>
+          <section className="px-5 py-3">
+            <Disclosure summary="Decision record">
+              <DecisionRecord card={card} />
             </Disclosure>
           </section>
-        </div>
-      </div>
-      <aside aria-label="Outcome" className="flex w-(--sheet-w) shrink-0 flex-col gap-4 border-l border-border bg-surface px-5 py-5 max-tablet:w-full max-tablet:border-t max-tablet:border-l-0">
-        <div className="flex flex-col gap-1">
-          <span className="type-copy-12 text-text-2">Outcome</span>
-          <h2 className="type-heading-20 text-text">
-            {verified ? (stopped ? `Saved this year, stopped on ${stopped.since}` : "Fixed, saving verified") : STANDING_WORD[standing]}
-          </h2>
-        </div>
-        <ol className="flex flex-col">
-          {steps.map((st, k) => (
-            <li key={st.label} className="relative flex gap-3 pb-4">
-              {k < steps.length - 1 ? <span aria-hidden className="absolute top-3 bottom-0 left-1 w-px bg-border" /> : null}
-              <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-(--radius-full)", k === steps.length - 1 ? "bg-text" : "bg-text-3")} />
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="type-label-13 text-text">{st.label}</span>
-                <span className="type-copy-12 text-text-2 tabular">{st.date}</span>
-                {st.note ? <span className="type-copy-12 text-text-2">{st.note}</span> : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-        <p className="type-copy-12 text-text-2">
-          {standing === "fixed" && !verified
-            ? "Who fixed it, and how, is not recorded. Barid saw the fault stop in the meter data."
-            : verified
-              ? "Barid keeps measuring it; the saving counts in Savings."
-              : sample
-                ? cs.data.annotations.dismissed.note
-                : "It comes back to Needs you when the date passes, or when you reopen it on Today."}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            to={`/audit?finding=${finding.id}`}
-            className="inline-flex h-(--control) items-center rounded-(--radius-md) border border-border px-3 type-label-13 text-text-2 hover:bg-hover hover:text-text"
-          >
-            See it in Audit
-          </Link>
-          {verified ? (
-            <Link
-              to="/savings"
-              className="inline-flex h-(--control) items-center rounded-(--radius-md) border border-border px-3 type-label-13 text-text-2 hover:bg-hover hover:text-text"
-            >
-              See it in Savings
-            </Link>
-          ) : null}
-        </div>
-      </aside>
-    </div>
+        </Tabs.Content>
+        <Tabs.Content value="measured" className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-tablet:flex-none max-tablet:overflow-visible">
+          {detail ? (
+            <MeasuredPanel card={card.id} measured={detail.measured} run={detail.runs.measured} proofs={proofs} workOrder={card.work_order} />
+          ) : (
+            <div role="status" aria-busy="true" aria-label="Reading what is measured" className="flex flex-col gap-3">
+              <Skeleton className="w-2/3" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          )}
+        </Tabs.Content>
+      </Tabs.Root>
+      <DecideFooter
+        card={card}
+        busy={busy}
+        refused={refused}
+        onApprove={approve}
+        onDismiss={() => {
+          setDismissing(true);
+        }}
+        onMeasured={() => {
+          setStage("measured");
+        }}
+      />
+      {dismissing ? (
+        <DismissDialog
+          card={card}
+          open
+          onOpenChange={(o) => {
+            if (!o) setDismissing(false);
+          }}
+          onDismiss={(code, note) => dismissCard(card, code, note, reasonWord(code))}
+          onExpect={(fields) => expectCard(card, fields)}
+        />
+      ) : null}
+    </aside>
   );
 }
 
@@ -1033,7 +475,6 @@ function ReviewLoading() {
         <Skeleton className="h-6 w-2/3" />
         <Skeleton className="w-1/2" />
         <Skeleton className="h-(--why-model-h) w-full" />
-        <Skeleton className="h-52 w-full" />
       </div>
       <div className="flex w-(--sheet-w) flex-col gap-4 border-l border-border bg-surface p-5 max-tablet:w-full">
         <Skeleton className="w-2/3" />
@@ -1044,6 +485,174 @@ function ReviewLoading() {
   );
 }
 
+// ---------------------------------------------------------------- page
+
+function ReviewScreen() {
+  const { id = "" } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const { copy, inbox, retry } = useInbox();
+  const items = useMemo(() => (inbox.phase === "ready" ? inbox.value.items : []), [inbox]);
+  const item = items.find((i) => i.card.id === id) ?? items.find((i) => i.card.judgment === id) ?? null;
+  const detail = useCardDetail(item?.card.id ?? null);
+  const all = params.get("from") === "all";
+  // A card that is decided stays in the queue while it is open, so J and K keep their place.
+  const queue = items.filter((i) => needsYou(i.card) || i.card.id === item?.card.id);
+  const pos = item ? queue.indexOf(item) : -1;
+  const prev = pos > 0 ? queue[pos - 1] : undefined;
+  const next = pos >= 0 ? queue[pos + 1] : undefined;
+  const left = items.filter((i) => needsYou(i.card)).length;
+  const sample = inbox.phase === "ready" && !item && !id.startsWith("C-");
+  useScreenReady(inbox.phase === "ready" && !sample && (item === null || detail.phase !== "loading"));
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [role=dialog], [role=menu]")) return;
+      if (e.key === "j" && next) void navigate(reviewPath(next.card.id, all));
+      else if (e.key === "k" && prev) void navigate(reviewPath(prev.card.id, all));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [next, prev, navigate, all]);
+
+  if (sample)
+    return (
+      <Suspense fallback={<ReviewLoading />}>
+        <SampleReview />
+      </Suspense>
+    );
+  if (inbox.phase === "loading") return <ReviewLoading />;
+  if (inbox.phase === "error")
+    return (
+      <EmptyState
+        className="flex-1"
+        icon={CircleAlert}
+        title="Barid could not load this finding"
+        level={1}
+        body={`${inbox.error.message} Nothing was approved or changed.`}
+        action={
+          <Button variant="secondary" onClick={retry}>
+            Try again
+          </Button>
+        }
+      />
+    );
+  if (!item)
+    return (
+      <EmptyState className="flex-1" icon={CircleAlert} title="Finding not found" level={1} body="Your copy has no finding with this id. Open Today to see what needs you." />
+    );
+
+  const { card } = item;
+  const since = storeTime(card.finding.first_seen);
+  const valueChip = card.evidence.find((e) => e.fact === "value");
+  const ready = detail.phase === "ready" ? detail.value : null;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <StaleBanner asOf={new Date(performance.timeOrigin + inbox.value.at)} />
+      <OutdatedCopyBanner copy={copy} />
+      <div className="flex min-h-0 flex-1 max-tablet:flex-col max-tablet:overflow-y-auto">
+        <div className="min-w-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
+          <div className="flex flex-col gap-5 px-6 pt-4 pb-10 max-tablet:px-4">
+            <div className="flex min-h-8 items-center gap-x-2 max-tablet:flex-wrap max-tablet:gap-y-2">
+              <BackLink to={all ? "/today?list=all" : "/today"} />
+              <span className="type-copy-12 whitespace-nowrap tabular text-text-2">
+                {needsYou(card) ? `${String(queue.filter((i) => needsYou(i.card)).indexOf(item) + 1)} of ${String(left)}` : left ? `${String(left)} left` : "None left"}
+              </span>
+              <IconButton
+                label="Previous finding"
+                shortcut="K"
+                size="sm"
+                disabled={!prev}
+                onClick={() => {
+                  if (prev) void navigate(reviewPath(prev.card.id, all));
+                }}
+              >
+                <ChevronUp className="size-(--icon)" />
+              </IconButton>
+              <IconButton
+                label="Next finding"
+                shortcut="J"
+                size="sm"
+                disabled={!next}
+                onClick={() => {
+                  if (next) void navigate(reviewPath(next.card.id, all));
+                }}
+              >
+                <ChevronDown className="size-(--icon)" />
+              </IconButton>
+              <span className="ml-auto max-tablet:ml-0 max-tablet:w-full">
+                <Lifecycle card={card} />
+              </span>
+            </div>
+
+            <header className="flex flex-col gap-3">
+              <div className="flex items-start gap-3">
+                {card.state === "approved" ? (
+                  <Clock aria-hidden className="mt-1 size-(--icon-lg) shrink-0 text-text-2" />
+                ) : (
+                  <StatusIcon status={needsYou(card) ? statusOf(card) : "verify"} size="lg" className="mt-1" />
+                )}
+                <div className="flex min-w-0 flex-col gap-1">
+                  <h1 className="type-heading-24 text-balance text-text">{card.title}</h1>
+                  <StorePlace item={item} />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-8">
+                {card.evidence
+                  .filter((e) => e.fact !== "value")
+                  .map((e) => (
+                    <StoreQueryChip key={`${e.fact}:${e.query}`} query={e.query} params={e.params} label={FACT_LABEL[e.fact]} />
+                  ))}
+                {since ? <span className="type-copy-12 text-text-2 tabular">since {dayYear(since)}</span> : null}
+              </div>
+              <div className="pl-8">
+                <StoreFigure
+                  card={card.id}
+                  figure={figureOf(card.value)}
+                  size="lg"
+                  chip={valueChip ? <StoreQueryChip query={valueChip.query} params={valueChip.params} label={FACT_LABEL.value} /> : undefined}
+                />
+              </div>
+            </header>
+
+            {ready ? (
+              <Why items={items} item={item} detail={ready} />
+            ) : detail.phase === "error" ? (
+              <div className="rounded-(--radius-md) border border-border bg-surface">
+                <EmptyState icon={CircleAlert} title="Barid could not read the path" alert body={`${detail.error.message} Nothing was changed.`} />
+              </div>
+            ) : (
+              <div role="status" aria-busy="true" aria-label="Reading the path" className="flex flex-col gap-3">
+                <Skeleton className="h-6 w-1/3" />
+                <Skeleton className="h-(--why-model-h) w-full" />
+              </div>
+            )}
+
+            <section aria-label="What the agent wrote">
+              <Disclosure summary="What the agent wrote" buttonClassName="type-label-14">
+                <div className="mt-2 flex max-w-(--measure) flex-col gap-2">
+                  <div data-agent-text="" className="flex flex-col gap-2">
+                    <p className="type-copy-14 text-text">{card.summary}</p>
+                    <p className="type-copy-14 text-text">{card.recommended_action}</p>
+                  </div>
+                  <p className="type-copy-12 text-text-3">
+                    {card.text_source === "model" ? "Worded by the model from the evidence above." : "Barid's fixed wording: the model did not word this card."}
+                  </p>
+                </div>
+              </Disclosure>
+            </section>
+          </div>
+        </div>
+        <Sheet item={item} detail={ready} copy={copy} />
+      </div>
+    </div>
+  );
+}
+
+/** Review: one finding on the visitor's copy, why Barid thinks so, the decision, and what has been measured. */
 export function Review() {
   return (
     <ErrorBoundary
@@ -1062,9 +671,7 @@ export function Review() {
         />
       )}
     >
-      <Suspense fallback={<ReviewLoading />}>
-        <ReviewReady />
-      </Suspense>
+      <ReviewScreen />
     </ErrorBoundary>
   );
 }

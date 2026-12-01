@@ -18,6 +18,9 @@ interface Step {
   place: Place;
 }
 
+/** The classroom card on the visitor's copy: the standby on first-floor Lecture Hall room groups. */
+const CLASSROOMS = `/findings/${encodeURIComponent("C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700")}/review`;
+
 /** Four steps, a first-time reader's first minute. Titles of five words or fewer, one sentence of fifteen or fewer. */
 const STEPS: Step[] = [
   {
@@ -35,7 +38,7 @@ const STEPS: Step[] = [
     place: "inside-bottom-end",
   },
   {
-    route: "/findings/J-3b8f8a29288e/review",
+    route: CLASSROOMS,
     anchor: "play",
     // Over the model's empty upper half, never over the step list it describes.
     at: "why-model",
@@ -44,7 +47,7 @@ const STEPS: Step[] = [
     place: "inside-top-end",
   },
   {
-    route: "/findings/J-3b8f8a29288e/review",
+    route: CLASSROOMS,
     anchor: "approve",
     title: "Approving is safe to try",
     body: "Press Approve: the campus is simulated, and Undo works until it applies.",

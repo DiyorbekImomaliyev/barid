@@ -16,6 +16,9 @@ const ASSETS = fileURLToPath(new URL("../dist/assets/", import.meta.url));
 const CLIENT = readdirSync(ASSETS).find((f) => f.endsWith(".js") && readFileSync(join(ASSETS, f), "utf8").includes(" as RelateClient}"));
 const MANIFEST = "**/data/qa-doh-campus/manifest.json";
 
+/** A screen that does not open the copy itself (Today and Review do), so each visit's client holds it alone. */
+const PAGE = "/settings";
+
 type Step = { do: "apply"; command: Record<string, unknown> } | { do: "reset" };
 
 interface Visit {
@@ -65,7 +68,7 @@ const approve = (target: string, id: string) => ({ do: "apply" as const, command
 const card = (v: Visit, id: string) => v.cards.find((c) => c.id === id);
 
 test("a decision on your copy survives a reload, and a reset takes it away", async ({ page }) => {
-  await open(page, "/today");
+  await open(page, PAGE);
   const first = await visit(page);
   expect(first.status).toMatchObject({ persistent: true, opened: "created", applied: [], fallbackReason: null });
   const target = first.cards.find((c) => c.state === "new")?.id ?? "";
@@ -90,7 +93,7 @@ test("a decision on your copy survives a reload, and a reset takes it away", asy
 });
 
 test("a new bundle version keeps a copy that holds a decision, and says so until reset", async ({ page }) => {
-  await open(page, "/today");
+  await open(page, PAGE);
   const first = await visit(page);
   const target = first.cards.find((c) => c.state === "new")?.id ?? "";
   await visit(page, [approve(target, "e2e-approve-2")]);

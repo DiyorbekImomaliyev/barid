@@ -1,6 +1,6 @@
 import { ArrowDownWideNarrow, ArrowRight, CircleAlert, CircleCheck, Clock, EyeOff, MoreHorizontal, Undo2 } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { Suspense, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
@@ -14,23 +14,15 @@ import { Button } from "@/components/ui/button";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { needsYou, reasonWord, storeTime, twinOf, useInbox, type TodayItem } from "@/data/fields/today";
+import { needsYou, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
 import type { CopyState } from "@/data/commands";
-import { ScreenContext, setReady, useData } from "@/data/use-data";
+import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
 import { dayYear, time } from "@/lib/format";
 import { tokenNumber } from "@/lib/tokens";
 import type { Focus } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import { TwinView } from "@/scene/twin-view";
-
-/** Marks the screen ready for the browser tests once its figures are drawn, and unready while they load. */
-function useScreenReady(ready: boolean) {
-  const onScreen = useContext(ScreenContext);
-  useLayoutEffect(() => {
-    if (onScreen) setReady(ready);
-  }, [onScreen, ready]);
-}
 
 function Card({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -107,7 +99,6 @@ function ListSection({ title, count, rows, limit = 3 }: { title: string; count: 
     </section>
   );
 }
-
 
 /** A decided card as one row: what was decided, by whom and when; an approval can be undone until it applies. */
 function DecidedRow({ item }: { item: TodayItem }) {

@@ -5,15 +5,6 @@ import { expect, open, test } from "./fixtures";
 /** The fields Explore reads from the store through catalogue queries, never from a fixture. */
 const FROM_STORE = ["campus", "faults", "rules"];
 
-/** The first finding Today lists, by id. */
-async function firstFinding(page: Page): Promise<string> {
-  await open(page, "/today");
-  const href = (await page.locator('a[href*="/explore?finding="]').first().getAttribute("href")) ?? "";
-  const id = new URLSearchParams(href.split("?")[1] ?? "").get("finding");
-  expect(id, "a finding on Today links to Explore").toBeTruthy();
-  return id ?? "";
-}
-
 /** The fields the "Sample" pill names on the open screen; none when it is not shown. */
 async function sampleFields(page: Page): Promise<string[]> {
   const pill = page.getByTestId("sample-pill");
@@ -37,8 +28,8 @@ test.describe("Explore on the store", () => {
   });
 
   test("Connections lights a finding's path: plant, transfer station, air unit, room group and rooms", async ({ page }) => {
-    const finding = await firstFinding(page);
-    await open(page, `/explore?finding=${finding}&view=connections`);
+    // Explore still lists the sample fixture's findings (Today reads the copy): it opens on the first of them.
+    await open(page, "/explore?view=connections");
     for (const column of ["Cooling plant", "Cooling stations", "Air units", "Room groups", "Rooms"]) {
       await expect(page.getByRole("list", { name: column }).locator("button[data-lit]").first(), column).toBeVisible();
     }
