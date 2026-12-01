@@ -1,0 +1,87 @@
+import type { FieldQueries } from "@/data/source-wasm";
+import type { Campus, Fault, Rule } from "@/data/types";
+import type { Row, RunResult } from "@/relate/types";
+
+/**
+ * The fields Explore draws from the store: the campus, its faults and the detection rules, each from one catalogue
+ * query (`queries/catalog/web_explore_*.cypher`) and shaped here into the Dataset field. The stores and the fixtures
+ * carry the same properties; a stored node's `primary_label` is the store's own bookkeeping and is dropped.
+ */
+
+type Props = Record<string, unknown>;
+
+function propsOf(value: unknown): Props {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Error("a row's properties are not a map");
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "primary_label"));
+}
+
+/** The lists of the campus, by the `part` the query gives each row. */
+const LISTS = {
+  building: "buildings",
+  floor: "floors",
+  zone: "zones",
+  room: "rooms",
+  ahu: "ahus",
+  follows: "follows",
+  schedule: "schedules",
+  ets: "ets",
+  event: "events",
+  meeting: "meetings",
+} as const satisfies Record<string, keyof Campus>;
+
+type ListPart = keyof typeof LISTS;
+const ONE = ["bundle", "site", "plant"] as const;
+type OnePart = (typeof ONE)[number];
+
+const isListPart = (part: string): part is ListPart => Object.hasOwn(LISTS, part);
+const isOnePart = (part: string): part is OnePart => (ONE as readonly string[]).includes(part);
+
+/** `web_explore_campus`: one row per part, each its properties and the ids it points at, grouped into the campus. */
+export function campusOf({ rows }: Pick<RunResult, "rows">): Campus {
+  const lists: Record<ListPart, Props[]> = {
+    building: [],
+    floor: [],
+    zone: [],
+    room: [],
+    ahu: [],
+    follows: [],
+    schedule: [],
+    ets: [],
+    event: [],
+    meeting: [],
+  };
+  const one: Partial<Record<OnePart, Props>> = {};
+  for (const row of rows) {
+    const part = typeof row.part === "string" ? row.part : "";
+    const item = { ...propsOf(row.props), ...propsOf(row.links) };
+    if (isListPart(part)) lists[part].push(item);
+    else if (isOnePart(part)) one[part] = item;
+    else throw new Error(`a campus row names an unknown part "${part}"`);
+  }
+  const { bundle, site, plant } = one;
+  if (!bundle || !site || !plant) throw new Error("the campus has no bundle, site or plant");
+  if (lists.building.length === 0) throw new Error("the campus has no buildings");
+  const campus = { bundle, site, plant } as Props;
+  for (const [part, key] of Object.entries(LISTS)) campus[key] = lists[part as ListPart];
+  return campus as unknown as Campus;
+}
+
+/** `web_explore_faults`: each fault's properties, the unit or zone it is on, and the zones its symptoms show in. */
+export function faultsOf({ rows }: Pick<RunResult, "rows">): Fault[] {
+  return rows.map((row: Row) => {
+    if (!Array.isArray(row.zones)) throw new Error("a fault's zones are not a list");
+    return { ...propsOf(row.props), equipment: row.equipment, equipment_kind: row.equipment_kind, zones: row.zones } as unknown as Fault;
+  });
+}
+
+/** `web_explore_rules`: each rule's properties. */
+export function rulesOf({ rows }: Pick<RunResult, "rows">): Rule[] {
+  return rows.map((row: Row) => propsOf(row.props) as unknown as Rule);
+}
+
+/** The Relate source's readers for Explore's fields. */
+export const EXPLORE_READ = {
+  campus: { query: "web_explore_campus", params: {}, shape: campusOf },
+  faults: { query: "web_explore_faults", params: {}, shape: faultsOf },
+  rules: { query: "web_explore_rules", params: {}, shape: rulesOf },
+} as const satisfies FieldQueries;

@@ -30,7 +30,7 @@ describe("field registry", () => {
 
   it("drops a field from the pill once it comes from a catalogue query", () => {
     const swapped: FieldRegistry = { ...FIELDS, meta: { origin: "relate", query: "web_meta", label: "the as-of time" } };
-    expect(fixtureFields(["meta", "faults"], swapped)).toEqual(["faults"]);
+    expect(fixtureFields(["meta", "judgments"], swapped)).toEqual(["judgments"]);
     expect(fixtureFields(["meta"], swapped)).toEqual([]);
   });
 });

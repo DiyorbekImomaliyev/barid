@@ -1,4 +1,5 @@
 import { composeSource, type FieldReader } from "@/data/fields/compose";
+import { ALL_FIXTURES } from "@/data/fields/registry";
 import { DataError, LOAD_TIMEOUT_MS, unreachableText, type DataSource, type Dataset, type DatasetField } from "@/data/source";
 import type { Fault, Rule } from "@/data/types";
 
@@ -79,6 +80,6 @@ export function fixtureReader(options: FixtureOptions = {}): FieldReader {
 export function fixtureSource(options: FixtureOptions = {}): DataSource {
   return {
     // A fresh reader per load: a retry after a failure fetches again instead of replaying the failure.
-    load: () => composeSource({ fixture: fixtureReader(options) }).load(),
+    load: () => composeSource({ fixture: fixtureReader(options) }, ALL_FIXTURES).load(),
   };
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fixtureFetch } from "@/test/fixtures";
 
 import { composeSource, once, type FieldReader } from "./fields/compose";
-import { DATASET_FIELDS, FIELDS, type FieldRegistry } from "./fields/registry";
+import { ALL_FIXTURES, DATASET_FIELDS, type FieldRegistry } from "./fields/registry";
 import { DataError, type DataSource, type Dataset } from "./source";
 import { fixtureSource } from "./source-fixture";
 import { forcedStateOf, forceState, healthOf, withoutFindings } from "./states";
@@ -60,14 +60,14 @@ describe("composeSource", () => {
       Promise.resolve(`${tag}:${field}` as never);
 
   it("reads each field from the reader its registry entry names", async () => {
-    const registry: FieldRegistry = { ...FIELDS, meta: { origin: "relate", query: "web_meta", label: "the as-of time" } };
+    const registry: FieldRegistry = { ...ALL_FIXTURES, meta: { origin: "relate", query: "web_meta", label: "the as-of time" } };
     const data = (await composeSource({ fixture: reader("fixture"), relate: reader("relate") }, registry).load()) as unknown as Record<string, string>;
     expect(data.meta).toBe("relate:meta");
     expect(data.campus).toBe("fixture:campus");
   });
 
   it("fails the load when an origin has no reader", async () => {
-    const registry: FieldRegistry = { ...FIELDS, series: { origin: "relate", query: "web_series", label: "hourly readings" } };
+    const registry: FieldRegistry = { ...ALL_FIXTURES, series: { origin: "relate", query: "web_series", label: "hourly readings" } };
     await expect(composeSource({ fixture: reader("fixture") }, registry).load()).rejects.toThrow(/"series"/);
   });
 });

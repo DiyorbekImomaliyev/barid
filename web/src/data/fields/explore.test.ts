@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { Campus, Fault, Rule } from "@/data/types";
+import { Catalogue } from "@/relate/catalogue";
+import { Engine, prepareStore } from "@/relate/engine";
+import type { CatalogQuery } from "@/relate/types";
+import { bundle, newDb } from "@/test/relate";
+
+import { campusOf, EXPLORE_READ, faultsOf, rulesOf } from "./explore";
+
+const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/${path}`, import.meta.url)), "utf8"));
+
+/** Drops the keys the store keeps that no screen reads (a fault's note, a rule's thresholds). */
+const without = (key: string) => (item: object) => Object.fromEntries(Object.entries(item).filter(([k]) => k !== key));
+
+const SITE = "qa-doh-campus";
+
+/**
+ * One spelling for what both sides mean alike: the engine writes a temporal with its seconds ("07:00:00+03:00"), the
+ * prototype fixture without ("07:00+03:00"); and the fixture kept a site's or building's spatial location as text,
+ * which the query leaves out (lat and lon carry it).
+ */
+function same(value: unknown): unknown {
+  if (typeof value === "string") return value.replace(/T(\d{2}:\d{2}):00([+-]\d{2}:\d{2})/, "T$1$2");
+  if (Array.isArray(value)) return value.map(same);
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value).filter(([k]) => k !== "location");
+    return Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, same(v)]));
+  }
+  return value;
+}
+
+/** Lists compared as sets: the store's order is its own (by id), the prototype fixture's was not. */
+const asSet = (items: readonly unknown[]) => new Set(items.map((x) => JSON.stringify(same(x))));
+
+describe("Explore's fields from the campus bundle", () => {
+  let catalogue: Catalogue;
+
+  beforeAll(() => {
+    const { manifest, graph } = bundle(SITE);
+    const db = newDb();
+    prepareStore(db, manifest.schema, graph, manifest.types);
+    catalogue = new Catalogue(new Engine(db, "memory"), (json(`data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries);
+  });
+
+  const read = async <K extends keyof typeof EXPLORE_READ>(field: K) => {
+    const spec = EXPLORE_READ[field];
+    return spec.shape(await catalogue.run(spec.query, spec.params)) as ReturnType<(typeof EXPLORE_READ)[K]["shape"]>;
+  };
+
+  it("draws the campus the fixture describes: every building, floor, zone, room, unit, schedule, event and class", async () => {
+    const campus = await read("campus");
+    const sample = json("fixtures/campus.json") as Campus;
+    for (const key of ["buildings", "floors", "zones", "rooms", "ahus", "follows", "schedules", "ets", "events", "meetings"] as const) {
+      expect(asSet(campus[key]), key).toEqual(asSet(sample[key]));
+    }
+    expect(same(campus.site)).toEqual(same(sample.site));
+    expect(same(campus.plant)).toEqual(same(sample.plant));
+    expect(campus.bundle.id).toBe(SITE);
+    expect(campus.zones.map((z) => z.id)).toEqual(campus.zones.map((z) => z.id).sort());
+  });
+
+  it("lists every fault the fixture lists, oldest first, with its unit and symptom zones", async () => {
+    const faults = await read("faults");
+    const sample = (json("fixtures/faults.json") as { faults: Fault[] }).faults;
+    // The store lists a fault's zones in id order.
+    const sorted = sample.map((f) => ({ ...f, zones: [...f.zones].sort() }));
+    expect(same(faults.map(without("note")))).toEqual(same(sorted));
+  });
+
+  it("lists the detection rules the fixture lists", async () => {
+    const rules = await read("rules");
+    const sample = (json("fixtures/faults.json") as { rules: Rule[] }).rules;
+    expect(rules.map(without("thresholds"))).toEqual(sample);
+  });
+
+  it("refuses rows that do not make the field", () => {
+    expect(() => campusOf({ rows: [{ part: "building", props: {}, links: {} }] })).toThrow(/bundle, site or plant/);
+    expect(() => campusOf({ rows: [{ part: "tower", props: {}, links: {} }] })).toThrow(/unknown part/);
+    expect(() => faultsOf({ rows: [{ props: {}, equipment: "X", equipment_kind: "AHU", zones: null }] })).toThrow(/zones/);
+    expect(() => rulesOf({ rows: [{ props: null }] })).toThrow(/not a map/);
+  });
+});

@@ -8,7 +8,7 @@
 //   schedules and which unit follows which, the calendar events and the timetabled classes in
 //   each room. A zone names its terminal unit, the air unit that feeds it and, for a fan-coil
 //   zone, the transfer station that supplies its coil. Properties are as stored, without the
-//   primary label.
+//   primary label; a site's or building's spatial location is left out (lat and lon carry it).
 // returns:
 //   part: Which list the row belongs to (bundle, site, building, floor, zone, room, ahu, follows,
 //     schedule, ets, plant, event or meeting).
@@ -18,9 +18,12 @@
 // ---
 MATCH (n:Bundle) RETURN 'bundle' AS part, properties(n) AS props, {} AS links ORDER BY n.id LIMIT 1
 UNION ALL
-MATCH (n:Site) RETURN 'site' AS part, properties(n) AS props, {} AS links ORDER BY n.id LIMIT 1
+MATCH (n:Site)
+RETURN 'site' AS part, {k IN keys(n) WHERE k <> 'location' | k: n[k]} AS props, {} AS links ORDER BY n.id LIMIT 1
 UNION ALL
-MATCH (n:Building) RETURN 'building' AS part, properties(n) AS props, {} AS links ORDER BY n.id LIMIT 1000
+MATCH (n:Building)
+RETURN 'building' AS part, {k IN keys(n) WHERE k <> 'location' | k: n[k]} AS props, {} AS links
+ORDER BY n.id LIMIT 1000
 UNION ALL
 MATCH (b:Building)-[:HAS_FLOOR]->(n:Floor)
 RETURN 'floor' AS part, properties(n) AS props, {building: b.id} AS links ORDER BY n.id LIMIT 1000

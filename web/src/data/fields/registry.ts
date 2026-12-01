@@ -14,9 +14,9 @@ export type FieldRegistry = Readonly<Record<DatasetField, FieldEntry>>;
 
 export const FIELDS: FieldRegistry = {
   meta: { origin: "fixture", label: "the as-of time" },
-  campus: { origin: "fixture", label: "the buildings and their equipment" },
-  faults: { origin: "fixture", label: "faults" },
-  rules: { origin: "fixture", label: "detection rules" },
+  campus: { origin: "relate", query: "web_explore_campus", label: "the buildings and their equipment" },
+  faults: { origin: "relate", query: "web_explore_faults", label: "faults" },
+  rules: { origin: "relate", query: "web_explore_rules", label: "detection rules" },
   judgments: { origin: "fixture", label: "findings" },
   interventions: { origin: "fixture", label: "fixes and their outcomes" },
   evidence: { origin: "fixture", label: "query evidence" },
@@ -29,6 +29,11 @@ export const FIELDS: FieldRegistry = {
 
 /** Every field, in registry order. */
 export const DATASET_FIELDS = Object.keys(FIELDS) as DatasetField[];
+
+/** Every field from its fixture, whatever `FIELDS` says: the whole sample, as the fixture source serves it. */
+export const ALL_FIXTURES: FieldRegistry = Object.fromEntries(
+  DATASET_FIELDS.map((field) => [field, { origin: "fixture", label: FIELDS[field].label }]),
+) as unknown as FieldRegistry;
 
 /** The fields among `fields` that a fixture serves, in registry order. */
 export function fixtureFields(fields: Iterable<DatasetField>, registry: FieldRegistry = FIELDS): DatasetField[] {

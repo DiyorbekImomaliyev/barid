@@ -32,9 +32,10 @@ function engineConnection(): Connection {
   return { alive: true, run: (query, params) => loaded.run(query, params) };
 }
 
-/** A registry and reader that serve `meta` from a catalogue query, to drive the seam end to end. */
+/** A registry and reader that also serve `meta` from a catalogue query, to drive the seam end to end. */
 const metaFromStore: FieldRegistry = { ...FIELDS, meta: { origin: "relate", query: "agent_store_horizon", label: "the as-of time" } };
 const metaReader: FieldQueries = {
+  ...READ,
   meta: {
     query: "agent_store_horizon",
     params: {},
@@ -59,8 +60,12 @@ describe("Relate source", () => {
     expect(data.faults.length).toBeGreaterThan(0);
   });
 
-  it("serves no field yet: no catalogue query returns a Dataset field whole", () => {
-    expect(READ).toEqual({});
+  it("serves Explore's fields from their catalogue queries", () => {
+    expect(Object.fromEntries(Object.entries(READ).map(([field, spec]) => [field, spec.query]))).toEqual({
+      campus: "web_explore_campus",
+      faults: "web_explore_faults",
+      rules: "web_explore_rules",
+    });
   });
 
   it("fails a field whose registry entry and reader name different queries", async () => {

@@ -1,4 +1,5 @@
 import type { FieldReader } from "@/data/fields/compose";
+import { EXPLORE_READ } from "@/data/fields/explore";
 import { FIELDS, type FieldRegistry } from "@/data/fields/registry";
 import { DataError, LOAD_TIMEOUT_MS, unreachableText, type Dataset, type DatasetField } from "@/data/source";
 import type { QueryId, QueryParams } from "@/relate/catalogue";
@@ -26,11 +27,8 @@ export type FieldQuery<K extends DatasetField> = {
 
 export type FieldQueries = { [K in DatasetField]?: FieldQuery<K> };
 
-/**
- * The fields the catalogue serves, each under the query its registry entry names. None yet: no catalogue query
- * returns any Dataset field whole, with its units and rounding, so every field waits for its own query.
- */
-export const READ: FieldQueries = {};
+/** The fields the catalogue serves, each under the query its registry entry names. */
+export const READ: FieldQueries = { ...EXPLORE_READ };
 
 /** A started engine, as the session uses it. `RelateClient` is one. */
 export interface Connection {
