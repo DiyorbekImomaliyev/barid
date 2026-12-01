@@ -223,7 +223,7 @@ MATCH (c:{Label.INBOX_ITEM} {{id: $card}})
 OPTIONAL MATCH (c)-[:{Rel.RAISED_FOR}]->(:{Label.FINDING})-[:{Rel.DETECTED_BY}]->(r:{Label.RULE})
 RETURN c.id AS id, c.state AS state, c.title AS title, c.site AS site, c.building AS building,
        c.zone AS zone, c.unit AS unit, c.work_order AS work_order, c.recommended_action AS action,
-       c.effect_text AS effect_text, c.value_kwh AS kwh, r.id AS rule,
+       c.effect_text AS effect_text, c.value_kwh AS kwh, c.metered AS metered, r.id AS rule,
        COLLECT {{ MATCH (w:{Label.INTERVENTION} {{id: c.work_order}}) RETURN w.status LIMIT 1 }}
          AS work_order_status,
        COLLECT {{ MATCH (a:{Label.DECISION} {{kind: 'approve'}})-[:{Rel.DECIDES}]->(c)
@@ -255,7 +255,12 @@ def approval_effect(db: relate.Connection, command: Command) -> str:
     work_order = command.work_order or str(card["work_order"])
     rows = db.execute(_WORK_ORDER, {"id": work_order}).fetchall()
     status = rows[0]["status"] if rows else None
-    return effect_text(work_order, sized=bool(card["kwh"]), opens=status in (None, "proposed"))
+    return effect_text(
+        work_order,
+        sized=bool(card["kwh"]),
+        opens=status in (None, "proposed"),
+        metered=card["metered"] is not False,
+    )
 
 
 _EXPLAINED = f"""

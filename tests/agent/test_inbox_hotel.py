@@ -21,7 +21,7 @@ from jsonschema import Draft202012Validator
 
 from barid.agent.audit import events, verify
 from barid.agent.build import write_hotel_inbox_cards
-from barid.agent.commands import apply, parse, preview, undo
+from barid.agent.commands import apply, approval_effect, parse, preview, undo
 from barid.agent.inbox import InboxCard, read_cards
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
@@ -173,6 +173,24 @@ def test_a_grouped_card_runs_from_its_episode_start_not_its_representative_findi
         if row["earlier"]:
             earlier.append(card["title"])
     assert earlier, "on a grouped card the episode starts before its representative finding"
+
+
+def test_a_room_card_promises_to_watch_its_finding_not_to_measure_a_meter(
+    shipped: relate.Connection, catalog: Catalog
+) -> None:
+    cards = read_cards(shipped, catalog)
+    rooms = [c for c in cards if c["where"].get("rooms")]
+    assert rooms
+    for card in rooms:
+        text = card["effect_text"]
+        assert "watches whether the finding stops" in text and "measuring" not in text, text
+    metered = [c for c in cards if c["where"]["unit"] and c["value"]["basis"] == "estimate"]
+    assert metered and all("measuring" in c["effect_text"] for c in metered)
+    for card in (rooms[0], metered[0]):
+        command = parse(
+            {"id": "cmd-h900", "kind": "approve", "target": card["id"], "role": "facility-manager", "at": AT}
+        )
+        assert approval_effect(shipped, command) == card["effect_text"], "the preview says what the card says"
 
 
 def test_a_grouped_card_reaches_every_room_through_its_edges(

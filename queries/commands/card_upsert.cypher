@@ -36,6 +36,8 @@
 //   meter: STRING or null. Meter id, when the finding is on a meter.
 //   zones: LIST<STRING>. Zones that show the symptoms.
 //   simulated: BOOLEAN. The site's data is simulated.
+//   metered: BOOLEAN or null. A meter sees the card's place (its own, or its serving unit's); false
+//     for a guest room, where approval watches whether the finding stops instead.
 //   value_what: STRING. saving or excess.
 //   value_basis: STRING. estimate or none (measured comes from an Outcome at read time).
 //   value_kwh: FLOAT or null. Electricity, kWh.
@@ -61,7 +63,7 @@ SET c.rank = $rank,
     c.title = $title, c.place = $place, c.summary = $summary, c.recommended_action = $recommended_action,
     c.work_order = $work_order, c.effect_text = $effect_text, c.severity_level = $severity,
     c.site = $site, c.building = $building, c.zone = $zone, c.unit = $unit, c.meter = $meter,
-    c.zones = $zones, c.simulated = $simulated,
+    c.zones = $zones, c.simulated = $simulated, c.metered = $metered,
     c.value_what = $value_what, c.value_basis = $value_basis, c.value_kwh = $value_kwh,
     c.value_low = $value_low, c.value_high = $value_high, c.value_qar = $value_qar,
     c.value_tco2 = $value_tco2, c.value_period = $value_period, c.value_source = $value_source,

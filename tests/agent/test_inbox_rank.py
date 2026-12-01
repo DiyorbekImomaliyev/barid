@@ -185,6 +185,10 @@ def test_the_effect_is_one_short_sentence(library: relate.Connection, catalog: C
     joined = effect_text("INT-1", sized=False, opens=False)
     assert joined.startswith("If you approve, this card joins open work order INT-1;")
     assert len(joined.split()) <= 20
+    for opens in (True, False):
+        unseen = effect_text("WO-1", sized=True, opens=opens, metered=False)
+        assert "measuring" not in unseen and "watches whether the finding stops" in unseen, unseen
+        assert "no meter sees it" in unseen and "WO-1" in unseen and len(unseen.split()) <= 20, unseen
 
 
 @pytest.mark.parametrize(

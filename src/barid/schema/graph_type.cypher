@@ -132,7 +132,7 @@ ALTER CURRENT GRAPH TYPE SET {
     effect_text :: STRING, cost_usd :: FLOAT,
     title :: STRING, place :: STRING, summary :: STRING, recommended_action :: STRING, work_order :: STRING,
     severity_level :: STRING, site :: STRING, building :: STRING, zone :: STRING, unit :: STRING, meter :: STRING,
-    zones :: LIST<STRING NOT NULL>, simulated :: BOOLEAN,
+    zones :: LIST<STRING NOT NULL>, simulated :: BOOLEAN, metered :: BOOLEAN,
     value_what :: STRING, value_basis :: STRING, value_kwh :: FLOAT, value_low :: FLOAT, value_high :: FLOAT,
     value_qar :: FLOAT, value_tco2 :: FLOAT, value_period :: STRING, value_source :: STRING,
     value_note :: STRING, value_query :: STRING, value_day_types :: LIST<STRING NOT NULL>,

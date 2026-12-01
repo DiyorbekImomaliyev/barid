@@ -158,6 +158,15 @@ RETURN f.id AS id,
          ORDER BY x.id LIMIT 1 }} AS metered,
        COLLECT {{
          MATCH (f)-[:{Rel.SYMPTOM_IN}]->(z:{Label.ZONE}) RETURN z.id ORDER BY z.id LIMIT 50 }} AS zones,
+       COLLECT {{ MATCH (u)<-[:{Rel.METERS}]-(seen:{Label.METER}) RETURN seen.id LIMIT 1 }}
+       + COLLECT {{
+         MATCH (u)<-[:{Rel.SERVES}]-()<-[:{Rel.METERS}]-(seen:{Label.METER}) RETURN seen.id LIMIT 1 }}
+       + COLLECT {{
+         MATCH (u)<-[:{Rel.SERVES}]-()<-[:{Rel.FEEDS}]-()<-[:{Rel.METERS}]-(seen:{Label.METER})
+         RETURN seen.id LIMIT 1 }}
+       + COLLECT {{
+         MATCH (u)-[:{Rel.SERVES_BUILDING}]->()<-[:{Rel.METERS}]-(seen:{Label.METER}) RETURN seen.id LIMIT 1 }}
+         AS seen_by,
        COLLECT {{
          MATCH (f)-[:{Rel.ON}|{Rel.SYMPTOM_IN}]->(:{Label.ZONE})<-[:{Rel.HAS_ZONE}]-(:{Label.FLOOR})
                <-[:{Rel.HAS_FLOOR}]-(b:{Label.BUILDING})
@@ -397,6 +406,8 @@ class CardDraft:
     """What the rooms share that the card is about (floors, building, riser, fresh-air unit)."""
     opens: bool = True
     """Approval opens the work order (a new or a proposed one) rather than joining an open one."""
+    metered: bool = True
+    """A meter sees the place (its own or its serving unit's); a guest room is seen by none."""
 
     @property
     def card_id(self) -> str:
@@ -439,6 +450,7 @@ class CardDraft:
             "meter": self.meter,
             "zones": self.zones,
             "simulated": self.simulated,
+            "metered": self.metered,
             "value_what": v.what,
             "value_basis": v.basis,
             "value_kwh": v.kwh,
@@ -454,15 +466,24 @@ class CardDraft:
         }
 
 
-def effect_text(work_order: str, action: str | None = None, *, sized: bool, opens: bool = True) -> str:
+def effect_text(
+    work_order: str, action: str | None = None, *, sized: bool, opens: bool = True, metered: bool = True
+) -> str:
     """One sentence, at most 20 words, on what approving does, the same on every surface.
 
     It names the work order the approval authorises (the card's, unless the command names
     another) and whether approval opens it (a new or a proposed one) or adds the card to one
     already open. The action is not repeated: the card shows it as its recommended action, and
     ``action`` is accepted only so that callers rendering a command's effect may pass it. That
-    Barid never touches equipment is said once by the page, not on every card.
+    Barid never touches equipment is said once by the page, not on every card. Where no meter
+    sees the place (``metered`` false: a guest room), Barid can only watch whether the finding
+    stops, and the sentence says so instead of promising a measurement.
     """
+    if not metered:
+        watch = "Barid watches whether the finding stops, as no meter sees it."
+        if opens:
+            return f"If you approve, work order {work_order} opens and {watch}"
+        return f"If you approve, this card joins work order {work_order}; {watch}"
     measuring = "the saving" if sized else "the effect on the meter"
     if opens:
         return f"If you approve, work order {work_order} opens and Barid starts measuring {measuring}."
@@ -659,6 +680,7 @@ def _draft(
     work_order = str(proposal) if proposal else "WO-" + hashlib.sha256(finding.encode()).hexdigest()[:12]
     action = fallback_action
     opens = judgment is None or judgment["status"] in (None, "proposed")
+    metered = bool(meter or row["screening_meter"] or row["cooling_meter"] or row["seen_by"])
     return CardDraft(
         finding=finding,
         status=str(row["status"]),
@@ -671,7 +693,7 @@ def _draft(
         summary=str(judgment["claim"]) if judgment else fallback,
         recommended_action=str(action),
         work_order=work_order,
-        effect_text=effect_text(work_order, sized=bool(value.kwh), opens=opens),
+        effect_text=effect_text(work_order, sized=bool(value.kwh), opens=opens, metered=metered),
         severity=None if row["severity"] is None else str(row["severity"]),
         site=place.site if place else None,
         building=buildings[0] if buildings else None,
@@ -682,6 +704,7 @@ def _draft(
         simulated=simulated,
         value=value,
         opens=opens,
+        metered=metered,
     )
 
 
@@ -786,6 +809,7 @@ def _room_draft(
         action = rule_action(lead, where if not where[:1].isdigit() else f"the {where}", noun)
     work_order = "WO-" + hashlib.sha256(group.first.id.encode()).hexdigest()[:12]
     severities = [str(r["severity"]) for r in rows if r["severity"] is not None]
+    value = _none(GUEST_ROOM_VALUE)
     return CardDraft(
         finding=group.lead.id,
         status=str(lead["status"]),
@@ -798,7 +822,7 @@ def _room_draft(
         summary=summary,
         recommended_action=action,
         work_order=work_order,
-        effect_text=effect_text(work_order, sized=False),
+        effect_text=effect_text(work_order, sized=bool(value.kwh), metered=False),
         severity=max(severities, key=lambda s: SEVERITY_ORDER.get(s, 0)) if severities else None,
         site=place.site if place else None,
         building=buildings[0] if buildings else None,
@@ -807,7 +831,7 @@ def _room_draft(
         meter=None,
         zones=list(dict.fromkeys([f.zone for f in still] + [f.zone for f in rooms]))[:50],
         simulated=bool(place and place.simulated),
-        value=_none(GUEST_ROOM_VALUE),
+        value=value,
         card=f"C-{group.first.id}",
         covers=tuple(sorted(f.id for f in group.findings if f.id != group.lead.id)),
         rooms=len(rooms),
@@ -815,6 +839,7 @@ def _room_draft(
         floors=group.floors,
         room_names=names[:ROOM_NAMES],
         shared=list(shared.ids) if shared else [],
+        metered=False,
     )
 
 
@@ -898,6 +923,7 @@ def _cause_draft(
         action = own[main.id].recommended_action
     work_order = voice.work_order if voice else first.work_order
     opens = voice.opens if voice else True
+    metered = any(d.metered for d in own.values())
     severities = [d.severity for d in own.values() if d.severity is not None]
     return replace(
         lead,
@@ -908,7 +934,7 @@ def _cause_draft(
         summary=voice.summary if voice else summary,
         recommended_action=action,
         work_order=work_order,
-        effect_text=effect_text(work_order, sized=bool(value.kwh), opens=opens),
+        effect_text=effect_text(work_order, sized=bool(value.kwh), opens=opens, metered=metered),
         severity=max(severities, key=lambda s: SEVERITY_ORDER.get(s, 0)) if severities else None,
         zone=None if unit is not None else lead.zone,
         unit=unit.ids[0] if unit is not None else lead.unit,
@@ -917,6 +943,7 @@ def _cause_draft(
         card=f"C-{group.first.id}",
         covers=tuple(sorted(f.id for f in group.findings if f.id != group.lead.id)),
         opens=opens,
+        metered=metered,
     )
 
 
