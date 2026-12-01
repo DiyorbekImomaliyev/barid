@@ -47,6 +47,10 @@ from barid.store import open_store, transaction
 __all__ = ["ledger_from_sessions", "record_chain", "write_agent_ledger", "write_inbox_cards"]
 
 
+CARD_CALLS = "cards"
+"""Where, under the sessions folder, the workflow's recorded card calls live."""
+
+
 def ledger_from_sessions(
     store: Path,
     sessions: Path,
@@ -60,8 +64,12 @@ def ledger_from_sessions(
     ``label`` is ``store`` as a session records it (``stores/<id>.rl``). A session recorded
     against ``label``, or every session when ``label`` is None, is verified against ``store``;
     any other against the bundle it names, under ``root``. Then ``approvals`` are applied.
+
+    The ambient workflow's recorded card calls (``sessions/cards/``, :mod:`barid.agent.workflow`)
+    are sessions too: one that verifies writes the judgment that explains its card.
     """
-    records = [load_session(path) for path in sorted(sessions.glob("*.json"))]
+    paths = [*sorted(sessions.glob("*.json")), *sorted((sessions / CARD_CALLS).glob("*.json"))]
+    records = [load_session(path) for path in paths]
     catalog = Catalog.load(QUERIES)
     plan = None if approvals is None else load_approvals(approvals)
     db = open_store(store)
