@@ -11,16 +11,20 @@ from typing import Any
 
 import pytest
 import relate
+import yaml
 
+from barid.agent.eval import load_questions
 from barid.agent.explore import NOTHING, REPAIRS, Explorer, explain, refusal, result_text
 from barid.agent.guard import ENHANCED_SCHEMA, READ_CYPHER, Guard
 from barid.agent.runner import run_session
-from barid.agent.settings import AgentSettings
-from barid.agent.tools import EXAMPLES, Toolbox
+from barid.agent.session import load_session
+from barid.agent.settings import SESSIONS, AgentSettings
+from barid.agent.tools import EXAMPLE_THRESHOLD, EXAMPLES, Toolbox, similar_queries
 from barid.catalog import Catalog
 
 AHU_IDS = "MATCH (a:AHU) RETURN a.id AS id ORDER BY id LIMIT 3"
 WRONG_DIRECTION = "MATCH (v:VAV)-[:FEEDS]->(a:AHU) RETURN a.id AS id LIMIT 5"
+GOLDEN_HOTEL = Path(__file__).resolve().parents[2] / "src" / "barid" / "agent" / "golden_hotel.yaml"
 
 
 def _plan(db: relate.Connection, statement: str, params: dict[str, Any] | None = None) -> str | None:
@@ -246,3 +250,28 @@ def test_the_enhanced_schema_gives_stored_values_and_similar_examples(
 def test_a_question_like_no_entry_gets_no_examples(bundle_db: relate.Connection, catalog: Catalog) -> None:
     box = Toolbox(db=bundle_db, guard=Guard(catalog, explore=True))
     assert box.enhanced_schema("zzz qqq xyzzy")["examples"] == []
+
+
+def _golden_questions() -> list[tuple[str, set[str]]]:
+    """The twelve golden questions and the catalogue entries that answer them: the six campus ones
+    with what their recorded sessions read, the six hotel ones with their expected calls."""
+    asked = {q.id: q.question for q in load_questions()}
+    golden: list[tuple[str, set[str]]] = []
+    for path in sorted(SESSIONS.glob("*.json")):
+        record = load_session(path)
+        used = {c.query_id for c in record.tool_calls if c.query_id and c.decision == "allow"}
+        golden.append((asked[str(record.question_id)], used))
+    for q in yaml.safe_load(GOLDEN_HOTEL.read_text()):
+        golden.append((q["question"], {c["query"] for c in q["calls"] if c["tool"] == "read_cypher"}))
+    return golden
+
+
+def test_the_example_threshold_is_set_on_the_golden_questions(catalog: Catalog) -> None:
+    """At 0.20, 9 of the 12 questions are shown an entry that answers them (12 of 31 examples shown);
+    from 0.15 to 0.22 that barely moves, and at 0.25 it falls to 6 of 12."""
+    golden = _golden_questions()
+    assert len(golden) == 12
+    queries = Guard(catalog).queries
+    hits = sum(bool({q.id for q, _ in similar_queries(queries, text)} & used) for text, used in golden)
+    assert EXAMPLE_THRESHOLD == 0.2
+    assert hits >= 9

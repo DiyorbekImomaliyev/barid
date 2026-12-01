@@ -1,0 +1,225 @@
+# The six hotel golden questions of the evaluation plan, each with the tool calls that answer it
+# and what the graph of stores/qa-doh-hotel.rl says. tests/agent/test_golden_hotel.py checks them
+# without a model: every call must pass the guard and return what `expect` states, and every id
+# in `entities` must come back from one of the calls. A question that says "last night" or "next
+# week" is pinned to dates inside the store's data, so its answer does not move; `asked` keeps
+# the plan's wording. Ground truth: scenarios H1, H3, H6 and H7 of
+# src/barid/twin/scenarios/doha_hotel.yaml.
+#
+# expect: rows (exact count), min_rows, every {column: value}, includes {column: [values]},
+#         first {column: value}, where [{match: {...}, has: {...}, count: n}].
+# A parameter written {rows_of: n, column: c} takes column c of every row of call n (from 0).
+- id: h1
+  asked: Which unrented rooms were cooled below 80 °F (26.7 °C) last night, and what did it cost?
+  question: >
+    Which unrented rooms were cooled below 80 °F (26.7 °C) on the night of 20 September 2026,
+    and what did it cost?
+  calls:
+    - tool: read_cypher
+      query: agent_faults
+      parameters:
+        building: QA-DOH-HTL
+        rule: guest_room_unrented_setback
+        status: null
+        since: '2026-09-20'
+        until: '2026-09-20'
+        limit: 500
+      expect:
+        rows: 172
+        every: {rule: guest_room_unrented_setback, equipment_label: Zone, status: resolved}
+        includes: {fault: ['guest_room_unrented_setback:HTL-Z1001:20260918T1400']}
+    - tool: read_cypher
+      query: fdd_room_findings
+      parameters: {card: 'C-guest_room_unrented_setback:HTL-Z1001:20260906T0000', limit: 500}
+      expect:
+        rows: 391
+        every: {rule: guest_room_unrented_setback, card: 'C-guest_room_unrented_setback:HTL-Z1001:20260906T0000'}
+        includes: {room: [Room 1001]}
+    - tool: estimate_saving
+      arguments: {fault_ids: ['guest_room_unrented_setback:HTL-Z1001:20260918T1400']}
+      expect:
+        first: {method: none, kwh: null}
+  answer: >
+    172 unrented guest rooms were held below the unrented set point on 20 September 2026
+    (rule guest_room_unrented_setback); they are part of one card of 391 findings from 6 to
+    24 September 2026, when every room looked rented. Barid has no deterministic estimator for
+    this rule, so the answer gives no cost.
+  entities:
+    - QA-DOH-HTL
+    - guest_room_unrented_setback
+    - 'C-guest_room_unrented_setback:HTL-Z1001:20260906T0000'
+
+- id: h2
+  asked: Why is the ballroom AHU running with no event booked?
+  question: Why is the ballroom AHU running with no event booked?
+  calls:
+    - tool: search
+      arguments: {text: ballroom air handler, kinds: [equipment], limit: 5}
+      expect:
+        first: {id: HTL-AHU-BALL}
+    - tool: read_cypher
+      query: agent_faults
+      parameters:
+        building: QA-DOH-HTL
+        rule: function_space_unbooked_cooling
+        status: null
+        since: null
+        until: null
+        limit: 50
+      expect:
+        rows: 1
+        first: {fault: 'function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800', equipment: HTL-AHU-BALL}
+    - tool: read_cypher
+      query: agent_fault_detail
+      parameters: {fault: 'function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800'}
+      expect:
+        first: {status: resolved, hours: 861.0, severity_level: high}
+    - tool: read_cypher
+      query: agent_affected
+      parameters: {id: HTL-AHU-BALL, since: '2026-05-10', until: '2026-05-16', limit: 50}
+      expect:
+        rows: 7
+        where:
+          - match: {id: HTL-BALLROOM}
+            has: {direction: downstream, bookings: [EV-BALLROOM-2026-05-10]}
+          - match: {id: HTL-PREFUNCTION}
+            has: {bookings: []}
+  answer: >
+    HTL-AHU-BALL cooled the ballroom and its pre-function area with no booking for 861 hours
+    between 3 May and 30 June 2026 (function_space_unbooked_cooling, high, now resolved): in
+    the week of 10 May only one event was booked. The rule's first cause is a fixed daily
+    schedule left in the controller after events.
+  entities: [HTL-AHU-BALL, HTL-BALLROOM, HTL-PREFUNCTION, 'function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800']
+
+- id: h3
+  asked: Which guest floors break the humidity guard, and is a setback too deep?
+  question: Which guest floors break the humidity guard, and is a setback too deep?
+  calls:
+    - tool: read_cypher
+      query: fdd_room_findings
+      parameters: {card: 'C-guest_room_humidity_high:HTL-Z906:20260925T0200', limit: 500}
+      expect:
+        rows: 49
+        every: {rule: guest_room_humidity_high, diagnosis: humidity}
+        includes: {floor: [HTL-L08, HTL-L09]}
+    - tool: read_cypher
+      query: fdd_shared_cause
+      parameters: {findings: {rows_of: 0, column: id}, scope: null, limit: 50}
+      expect:
+        where:
+          - match: {id: HTL-L08}
+            has: {alarmed: 12, judged: 12}
+          - match: {id: HTL-L09}
+            has: {alarmed: 11, judged: 12}
+          - match: {id: QA-DOH-HTL}
+            has: {alarmed: 23, judged: 300}
+  answer: >
+    Levels 8 and 9 break it: 12 of 12 judged rooms on level 8 and 11 of 12 on level 9 rose
+    above the humidity limit from 25 September 2026, 23 of the building's 300 guest rooms. The
+    findings are a humidity diagnosis, not a setback: nothing in the graph says a setback is
+    too deep.
+  entities: [HTL-L08, HTL-L09, 'C-guest_room_humidity_high:HTL-Z906:20260925T0200']
+
+- id: h4
+  asked: What would a setback of unrented rooms save next week, and is it large enough to prove?
+  question: >
+    What would a setback of unrented rooms save in the week of 25 October 2026, and is it large
+    enough to prove?
+  calls:
+    - tool: read_cypher
+      query: agent_faults
+      parameters:
+        building: QA-DOH-HTL
+        rule: guest_room_unrented_setback
+        status: open
+        since: null
+        until: null
+        limit: 500
+      expect:
+        rows: 0
+    - tool: estimate_saving
+      arguments: {fault_ids: ['guest_room_unrented_setback:HTL-Z1001:20260906T0000']}
+      expect:
+        first: {method: none, kwh: null, kwh_low: null, kwh_high: null}
+    - tool: read_cypher
+      query: agent_room_stays
+      parameters: {space: QA-DOH-HTL, since: '2026-10-25', until: '2026-10-31', limit: 500}
+      expect:
+        min_rows: 1
+        every: {status: rented}
+  answer: >
+    Barid cannot say: it has no deterministic estimator for an unrented-room setback, so it
+    states no saving and cannot judge whether one would be provable. No unrented-setback
+    finding is open; the stays of that week are known, so occupancy is not the gap.
+  entities: [guest_room_unrented_setback]
+
+- id: h5
+  asked: Is the ETS ΔT low, and which loads drive it?
+  question: Is the ETS ΔT low, and which loads drive it?
+  calls:
+    - tool: search
+      arguments: {text: low delta T at the energy transfer station, limit: 5}
+      expect:
+        includes: {id: ['ets_low_delta_t:HTL-ETS:20260614T0000', ets_low_delta_t]}
+    - tool: read_cypher
+      query: agent_fault_detail
+      parameters: {fault: 'ets_low_delta_t:HTL-ETS:20260614T0000'}
+      expect:
+        first: {status: resolved, magnitude: 1.45, peak: 1.98, unit: degC, hours: 2256.0}
+    - tool: read_cypher
+      query: agent_ets_capacity
+      parameters: {ets: HTL-ETS, since: '2026-06-14', until: '2026-09-15'}
+      expect:
+        first: {ets: HTL-ETS, contracted_tr: 1350.0, design_delta_t_c: 8.0, peak_day: '2026-09-06'}
+    - tool: read_cypher
+      query: agent_affected
+      parameters: {id: HTL-ETS, since: '2026-06-14', until: '2026-06-20', limit: 500}
+      expect:
+        first: {reached: 1016}
+        where:
+          - match: {direction: downstream, depth: 1, label: FCU}
+            count: 328
+          - match: {direction: downstream, depth: 1, label: AHU}
+            count: 5
+          - match: {direction: downstream, depth: 1, label: MAU}
+            count: 2
+  answer: >
+    It was low: from 14 June to 15 September 2026 the chilled water returned on average 1.45 °C
+    (peak 1.98 °C) too close to supply against a design ΔT of 8 °C (ets_low_delta_t, now
+    resolved). The ETS feeds 328 fan coils, most of them the guest rooms on the two risers, 5
+    AHUs and 2 fresh-air units; the graph holds no ΔT per load, so which of them drive it is an
+    open question. The rule's first cause is coil valves bypassing.
+  entities: [HTL-ETS, 'ets_low_delta_t:HTL-ETS:20260614T0000']
+
+- id: h6
+  asked: How did Ramadan change energy per occupied room-night?
+  question: How did Ramadan change energy per occupied room-night?
+  calls:
+    - tool: read_cypher
+      query: agent_calendar
+      parameters: {since: '2026-01-01', until: '2026-04-30'}
+      expect:
+        where:
+          - match: {event: EV-RAMADAN-1447}
+            has: {first_day: '2026-02-18', last_day: '2026-03-19'}
+    - tool: read_cypher
+      query: agent_energy_by_day_type
+      parameters: {building: QA-DOH-HTL, since: '2026-01-01', until: '2026-04-30'}
+      expect:
+        includes: {day_type: [ramadan, weekday, weekend]}
+    - tool: read_cypher
+      query: agent_room_stays
+      parameters: {space: QA-DOH-HTL, since: '2026-02-18', until: '2026-03-19', limit: 500}
+      expect:
+        rows: 0
+    - tool: read_cypher
+      query: agent_room_stays
+      parameters: {space: QA-DOH-HTL, since: '2026-08-02', until: '2026-08-08', limit: 500}
+      expect:
+        min_rows: 1
+  answer: >
+    Per occupied room-night it cannot be told: the store holds no stays in Ramadan 1447
+    (18 February to 19 March 2026); its stays begin in late July 2026. Per day, cooling in
+    Ramadan averaged about 17,800 kWh against about 18,900 kWh on other weekdays of January to
+    April 2026.
+  entities: [EV-RAMADAN-1447]

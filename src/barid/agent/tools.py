@@ -114,8 +114,9 @@ ENHANCED_SCHEMA_DESCRIPTION = (
 
 EXAMPLE_THRESHOLD = 0.2
 """Least hash-384 cosine similarity, over content words, between a question and a catalogue entry's title and
-description for the entry to be shown as an Explore example; set on the twelve golden questions
-(tests/agent/test_explore.py)."""
+description for the entry to be shown as an Explore example. Set on the twelve golden questions
+(tests/agent/test_explore.py): at 0.20, 9 of 12 are shown an entry that answers them; it barely moves
+from 0.15 to 0.22 and falls to 6 of 12 at 0.25."""
 EXAMPLES = 3
 
 CORPUS = "agent_search_corpus"
