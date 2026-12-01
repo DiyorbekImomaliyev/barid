@@ -31,6 +31,16 @@ def guard(catalog: Catalog) -> Guard:
     return Guard(catalog)
 
 
+def test_every_query_the_agent_may_call_types_every_parameter(catalog: Catalog) -> None:
+    """The guard checks each argument against its declared type, so no agent entry may leave one out."""
+    untyped = {
+        q.id: sorted(set(q.params) - set(q.types))
+        for q in agent_queries(catalog).values()
+        if set(q.params) - set(q.types)
+    }
+    assert untyped == {}
+
+
 def test_scope_is_twin_and_mv_queries_that_do_not_read_judgments(catalog: Catalog) -> None:
     scope = agent_queries(catalog)
     assert {

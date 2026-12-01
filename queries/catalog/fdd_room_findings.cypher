@@ -8,8 +8,14 @@
 //   edges. Given none, every finding on a guest room: what barid.fdd.groups splits into cards
 //   by rule, by episode and by what the rooms share (fdd_shared_cause).
 // params:
-//   card: Card id, or null for every finding on a guest room.
-//   limit: Maximum number of findings to return.
+//   card:
+//     type: string?
+//     example: 'C-guest_room_humidity_high:HTL-Z906:20260925T0200'
+//     description: Card id, or null for every finding on a guest room.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of findings to return.
 // returns:
 //   id: Finding id.
 //   rule: Id of the rule that found it.

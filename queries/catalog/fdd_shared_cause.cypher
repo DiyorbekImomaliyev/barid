@@ -11,9 +11,16 @@
 //   asks it about the findings of one rule in one episode of a hotel's guest rooms, or of one
 //   diagnosis in one episode of a campus, and puts the zones a cause explains on one card.
 // params:
-//   findings: List of finding ids on zones, the findings of one rule or diagnosis in one episode.
-//   scope: List of the zone ids the rules judge, or null for every guest-room zone.
-//   limit: Maximum number of rows to return.
+//   findings:
+//     type: strings
+//     description: List of finding ids on zones, the findings of one rule or diagnosis in one episode.
+//   scope:
+//     type: strings?
+//     description: List of the zone ids the rules judge, or null for every guest-room zone.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of rows to return.
 // returns:
 //   id: The floor, building, fresh-air unit, riser or air unit.
 //   kind: Its label (Floor, Building, MAU, Collection or AHU).
