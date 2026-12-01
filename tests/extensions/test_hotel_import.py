@@ -72,12 +72,26 @@ def _screened(path: Path, allowed: frozenset[str]) -> list[dict[str, str]]:
 # --------------------------------------------------------------------------- the allow-list
 
 
-def test_the_allow_lists_name_no_personal_field() -> None:
-    check = (REPO / "queries" / "checks" / "no_personal_data.cypher").read_text(encoding="utf-8")
-    for name in ext.ROOM_FIELDS | ext.EVENT_FIELDS:
-        assert not name.startswith(("guest", "booking", "name", "confirmation", "note")), name
-        assert not any(word in name for word in ("email", "phone", "passport", "nationality")), name
-    assert "'email', 'phone', 'passport', 'nationality'" in check  # the words above are the check's
+IDENTITY_COLUMNS = {
+    "guest_name", "confirmation_no", "email", "phone", "nationality", "passport_no", "date_of_birth",
+    "payment_method", "contact_name", "contact_email", "contact_phone",
+}  # fmt: skip
+"""The sample columns that name, reach or identify a person: the store check catches each by its name.
+The others (notes, a company, a rate code) are free text or harmless alone; only the allow-list stops them."""
+
+
+def test_the_store_check_and_the_allow_lists_agree() -> None:
+    db = relate.connect(":memory:")
+    allowed = sorted(ext.ROOM_FIELDS | ext.EVENT_FIELDS)
+    db.execute(
+        "CREATE (n:Event {id: 'allowed'}) SET n += $props", {"props": dict.fromkeys(allowed, 1)}
+    ).consume()
+    db.execute(
+        "CREATE (n:Event {id: 'leaked'}) SET n += $props", {"props": dict.fromkeys(IDENTITY_COLUMNS, 1)}
+    ).consume()
+    flagged = {(row["element"], row["property"]) for row in db.execute(_checks()["check_no_personal_data"])}
+    db.close()
+    assert flagged == {("leaked", column) for column in IDENTITY_COLUMNS}
 
 
 def test_screening_drops_every_field_off_the_list_and_keeps_no_value_of_one() -> None:
