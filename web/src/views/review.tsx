@@ -5,7 +5,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
-import { approveCard, dismissCard, expectCard, withdrawCard } from "@/components/decide";
+import { approveCard, dismissCard, expectCard, memoryActions, withdrawCard } from "@/components/decide";
+import { CardHistory, MemoryPanel, memoryOf } from "@/components/memory-note";
 import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EvidencePath, ShowWhy } from "@/components/evidence-path";
@@ -301,6 +302,7 @@ function DecideFooter({
                 ? "Approval withdrawn"
                 : "Saving measured"}
         </p>
+        {card.state === "withdrawn" ? <CardHistory card={card} /> : null}
         <p className="type-copy-12 text-text-2">
           {card.state === "approved"
             ? `Work order ${card.work_order} waits for the site team. Nothing changes in the building until they apply it.`
@@ -399,6 +401,11 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
           <CopyStrip copy={copy} />
         </div>
         <Tabs.Content value="review" className="min-h-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
+          {memoryOf(card) ? (
+            <section className="px-5 pt-4">
+              <MemoryPanel card={card} act={memoryActions(card)} />
+            </section>
+          ) : null}
           <SheetSection title="What approving does">
             {/* `data-agent-text`: the store's own words, quoted as written, not product copy. */}
             <ul data-agent-text="" className="flex flex-col gap-1" aria-label="What approving does">

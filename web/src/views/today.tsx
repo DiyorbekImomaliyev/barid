@@ -4,10 +4,11 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
-import { dismissCard, expectCard, withdrawCard } from "@/components/decide";
+import { dismissCard, expectCard, memoryActions, withdrawCard } from "@/components/decide";
 import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { StoreCard } from "@/components/finding-card";
+import { CardHistory, MemoryPanel, memoryOf } from "@/components/memory-note";
 import { StaleBanner } from "@/components/stale-banner";
 import { Button } from "@/components/ui/button";
 import { MoreMenu } from "@/components/more-menu";
@@ -89,35 +90,47 @@ function DecidedRow({ item }: { item: TodayItem }) {
         : card.state === "withdrawn"
           ? "Approval withdrawn, kept on record"
           : card.state === "suppressed"
-            ? `Kept quiet by note ${card.flags.suppressed_by ?? ""}`
+            ? "Kept quiet by a note"
             : "Saving measured";
   return (
-    <li className="flex items-center gap-2.5 px-4 py-2.5">
-      {card.state === "approved" ? (
-        <Clock aria-hidden className="size-(--icon) shrink-0 text-text-2" />
-      ) : (
-        <CircleCheck aria-hidden className="size-(--icon) shrink-0 text-text-3" />
-      )}
-      <span className="flex min-w-0 flex-1 flex-col">
-        <Link to={`/findings/${encodeURIComponent(card.id)}/review?from=all`} className="truncate type-label-14 text-text hover:underline">
-          {card.title}
-        </Link>
-        <span className="truncate type-copy-12 text-text-2">
-          {what}
-          {who ? ` · ${who}` : ""}
+    <li className="flex flex-col gap-2 px-4 py-2.5">
+      <div className="flex items-center gap-2.5">
+        {card.state === "approved" ? (
+          <Clock aria-hidden className="size-(--icon) shrink-0 text-text-2" />
+        ) : (
+          <CircleCheck aria-hidden className="size-(--icon) shrink-0 text-text-3" />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <Link to={`/findings/${encodeURIComponent(card.id)}/review?from=all`} className="truncate type-label-14 text-text hover:underline">
+            {card.title}
+          </Link>
+          <span className="truncate type-copy-12 text-text-2">
+            {what}
+            {who && card.state !== "withdrawn" ? ` · ${who}` : ""}
+          </span>
         </span>
-      </span>
-      {card.state === "approved" ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Undo2 aria-hidden className="size-(--icon-sm)" />}
-          onClick={() => {
-            void withdrawCard(card);
-          }}
-        >
-          Undo
-        </Button>
+        {card.state === "approved" ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Undo2 aria-hidden className="size-(--icon-sm)" />}
+            onClick={() => {
+              void withdrawCard(card);
+            }}
+          >
+            Undo
+          </Button>
+        ) : null}
+      </div>
+      {card.state === "withdrawn" ? (
+        <div className="pl-6.5">
+          <CardHistory card={card} />
+        </div>
+      ) : null}
+      {memoryOf(card) ? (
+        <div className="pl-6.5">
+          <MemoryPanel card={card} act={memoryActions(card)} />
+        </div>
       ) : null}
     </li>
   );
@@ -236,6 +249,7 @@ function TodayScreen() {
       onHover={(h) => {
         setHover(h ? item.card.id : null);
       }}
+      memory={<MemoryPanel card={item.card} act={memoryActions(item.card)} />}
       actions={
         <div className="flex items-center gap-1">
           <MoreMenu

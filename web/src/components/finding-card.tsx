@@ -558,6 +558,7 @@ export function StoreCard({
   actions,
   tour,
   place,
+  memory,
   children,
 }: {
   item: TodayItem;
@@ -567,6 +568,8 @@ export function StoreCard({
   tour?: string | undefined;
   /** Instead of the building, floors and unit: where the card is, when the screen says it in its own words. */
   place?: ReactNode;
+  /** What the product remembers about the card (`MemoryPanel`); it draws nothing when there is none. */
+  memory?: ReactNode;
   /** Under the title and place, above the figure: what the screen adds to the card. */
   children?: ReactNode;
 }) {
@@ -604,6 +607,7 @@ export function StoreCard({
         </div>
       </header>
       {children}
+      {memory ? <div className="pl-6.5 empty:hidden">{memory}</div> : null}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6.5">
         <StoreFigure figure={figureOf(card.value, running)} card={card.id} />
         {actions ? (

@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useState, useSyncE
 import { useSearchParams } from "react-router";
 
 import { newCommand, openYourCopy, useYourCopy, type ApplyResult, type CopyState, type YourCopy } from "@/data/commands";
-import { parseCard, type CardValue, type InboxCard, type NoteCommand, type ReasonCode, type Scope } from "@/data/contract";
+import { parseCard, type CardNote, type CardValue, type InboxCard, type NoteCommand, type ReasonCode, type Scope } from "@/data/contract";
 import { SCREEN_READS } from "@/data/fields/registry";
 import type { Status, Twin } from "@/data/model";
 import { DataError, unreachableText } from "@/data/source";
@@ -315,6 +315,27 @@ export function expectFrom(card: InboxCard, dismissal: { at: string; reason?: st
   };
 }
 
+/** The command that writes each stored kind of note again; a false alarm has no command of its own. */
+const NOTE_COMMAND: Readonly<Record<CardNote["kind"], NoteCommand["kind"] | null>> = { expected: "expect", confirm: "confirm", note: "note", false_alarm: null };
+
+/** A note's command kind, or null where no command writes it. */
+export const commandKindOf = (note: CardNote): NoteCommand["kind"] | null => NOTE_COMMAND[note.kind];
+
+/**
+ * A note said again, as the same person's command: its text, scope and end as stored. Writing it supersedes the note
+ * it repeats (same role, place and rule), so it puts a retracted note back or, with `renew`, asks again later.
+ */
+export function sayAgain(card: InboxCard, note: CardNote, renew?: Date): ExpectFields & Pick<NoteCommand, "valid_to"> {
+  const review = renew ? new Date(renew.getTime() + REVIEW_DAYS * 86_400_000).toISOString().slice(0, 10) : (note.review_at?.slice(0, 10) ?? null);
+  return {
+    reason: note.text,
+    scope: note.scope,
+    ...(review ? { review_at: review } : {}),
+    ...(!renew && !review && note.valid_to ? { valid_to: note.valid_to.replace(/\[[^\]]*\]$/, "") } : {}),
+    ...(card.finding.rule ? { rule_ids: [card.finding.rule] } : {}),
+  };
+}
+
 // --- The evidence path ------------------------------------------------------------------------------------------------
 
 export interface PathStep {
@@ -493,7 +514,10 @@ export const decideOn = (site: string = SITE) => ({
   dismiss: async (card: string, code: ReasonCode, note: string): Promise<ApplyResult> =>
     (await openYourCopy(site)).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) })),
   expect: async (card: string, fields: ExpectFields): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("expect", card, fields)),
-  retract: async (note: string): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("retract", note, { reason: "Note undone in Barid." })),
+  retract: async (note: string, reason = "Note undone in Barid."): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("retract", note, { reason })),
+  /** A note written (again) on a card: `kind` is its command's kind. */
+  say: async (card: string, kind: NoteCommand["kind"], fields: ReturnType<typeof sayAgain>): Promise<ApplyResult> =>
+    (await openYourCopy(site)).apply(newCommand(kind, card, fields)),
 });
 
 /** The campus's decisions, which Today and Review make. */

@@ -1,8 +1,8 @@
 import { toast } from "@/components/ui/toast-store";
 import type { ApplyResult } from "@/data/commands";
-import type { InboxCard, ReasonCode } from "@/data/contract";
+import type { CardNote, InboxCard, ReasonCode } from "@/data/contract";
 import { SITE } from "@/data/fields/bundle";
-import { decideOn, noteOf, type ExpectFields } from "@/data/fields/today";
+import { commandKindOf, decideOn, noteOf, sayAgain, type ExpectFields } from "@/data/fields/today";
 
 /** Words for a command that did not apply: the copy's own reason. */
 const refusedText = (what: string, result: ApplyResult) => (result.status === "refused" ? `Not ${what}: ${result.reason}` : "");
@@ -43,4 +43,58 @@ export async function expectCard(card: InboxCard, fields: ExpectFields, site: st
       });
     });
   return result;
+}
+
+// --- Memory: a note kept, reopened or asked about again -------------------------------------------------------------
+
+/** What a person can do with the notes on a card; each is commands on the copy. */
+export interface MemoryActions {
+  /** Retract the note that keeps the card quiet (or answers "Still true?" with no); Undo says it again. */
+  reopen: (note: CardNote) => Promise<ApplyResult>;
+  /** Keep one of two notes: the others are retracted; Undo says them again. */
+  keep: (others: readonly CardNote[]) => Promise<ApplyResult | null>;
+  /** "Still true?" yes: the note is said again, asking again in 30 days. Null where no command writes that kind of note. */
+  renew: (note: CardNote) => Promise<ApplyResult | null>;
+}
+
+/** Say a retracted note again, as the same kind; undefined when no command writes that kind. */
+function restore(card: InboxCard, notes: readonly CardNote[], site: string): (() => void) | undefined {
+  const again = notes.flatMap((note) => {
+    const kind = commandKindOf(note);
+    return kind ? [{ kind, fields: sayAgain(card, note) }] : [];
+  });
+  if (again.length !== notes.length) return undefined;
+  return () => {
+    void Promise.all(again.map(({ kind, fields }) => decideOn(site).say(card.id, kind, fields))).then((done) => {
+      const refused = done.find((r) => r.status === "refused");
+      toast(refused ? refusedText("restored", refused) : "Note restored.");
+    });
+  };
+}
+
+export function memoryActions(card: InboxCard, site: string = SITE): MemoryActions {
+  return {
+    reopen: async (note) => {
+      const result = await decideOn(site).retract(note.id, "Reopened in Barid.");
+      toast(result.status === "refused" ? refusedText("reopened", result) : "Reopened. It is back in Needs you.", result.status === "refused" ? undefined : restore(card, [note], site));
+      return result;
+    },
+    keep: async (others) => {
+      let last: ApplyResult | null = null;
+      for (const other of others) {
+        last = await decideOn(site).retract(other.id, "The other note was kept in Barid.");
+        if (last.status === "refused") break;
+      }
+      if (last?.status === "refused") toast(refusedText("kept", last));
+      else toast("Note kept. The other is retracted.", restore(card, others, site));
+      return last;
+    },
+    renew: async (note) => {
+      const kind = commandKindOf(note);
+      if (!kind) return null;
+      const result = await decideOn(site).say(card.id, kind, sayAgain(card, note, new Date()));
+      toast(result.status === "refused" ? refusedText("kept", result) : "Kept. Barid asks again in 30 days.");
+      return result;
+    },
+  };
 }
