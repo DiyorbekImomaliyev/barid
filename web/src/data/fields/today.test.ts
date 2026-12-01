@@ -27,6 +27,7 @@ import {
   twinOf,
   type TodayItem,
 } from "./today";
+import { hopsOf, stepFact } from "./today-path";
 
 const SITE = "qa-doh-campus";
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/${path}`, import.meta.url)), "utf8"));
@@ -128,6 +129,14 @@ describe("Today's and Review's fields from the campus bundle", () => {
     expect(path.map((s) => s.kind)).toEqual(["CoolingPlant", "ETS", "AHU", "VAV", "Zone", "Rooms", "Rule", "Finding"]);
     expect(path.map((s) => s.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(path[2]).toMatchObject({ ids: ["LH-AHU-2"], name: "First-floor classrooms" });
+    // Each step says one fact from the store, and points the model at its place.
+    const facts = path.map(stepFact);
+    expect(facts[0]).toBe("1,600\u00a0TR plant, supplies the campus");
+    expect(facts[4]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
+    expect(facts[5]).toBe("3 classrooms");
+    const hops = hopsOf(path, item(CLASSROOMS));
+    expect(hops.map((h) => h.at.kind)).toEqual(["plant", "ets", "ahu", "zones", "zones", "zones", "building", "zones"]);
+    expect(hops[1]).toMatchObject({ title: "Cooling station", ids: "ETS-LH" });
   });
 
   it("puts the card's own work order first, and reads each outcome's verdict as the store recorded it", async () => {

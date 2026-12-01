@@ -1,0 +1,98 @@
+/**
+ * The path a visitor walks first, on the store: Today lists the cards from their copy of the graph, Review shows the
+ * evidence path and the query behind it, Approve changes the copy, and the Measured stage says what the data says.
+ * No step reads a sample fixture, so no "Sample" pill shows.
+ */
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+
+import { expect, open, test } from "./fixtures";
+
+/** The fields the "Sample" pill names on the open screen; none when it is not shown. */
+async function sampleFields(page: Page): Promise<string[]> {
+  const pill = page.getByTestId("sample-pill");
+  if ((await pill.count()) === 0) return [];
+  return ((await pill.first().getAttribute("data-fields")) ?? "").split(" ").filter(Boolean);
+}
+
+/** The classroom card: the standby on two first-floor Lecture Hall room groups that stopped holding. */
+const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+
+test.describe("Today and Review on the store", () => {
+  test("Today lists the cards from the visitor's copy, with the store's two lines, and no Sample pill", async ({ page }) => {
+    await open(page, "/today");
+    const cards = page.locator("article[data-card]");
+    await expect(cards.first()).toBeVisible();
+    expect(await cards.count()).toBe(26);
+    const first = cards.first();
+    await expect(first.getByRole("list", { name: "What approving does" }).getByRole("listitem")).toHaveCount(2);
+    await expect(first.getByText(/^If you approve: work order /)).toBeVisible();
+    await first.getByRole("button", { name: "Show the graph change" }).click();
+    await expect(first.getByLabel("The graph change approving makes")).toContainText("+ Decision");
+    await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
+    expect(await sampleFields(page)).toEqual([]);
+  });
+
+  test("Today → Review → Show why → Approve → Measured, with no Sample pill on the way", async ({ page }) => {
+    await open(page, "/today");
+    await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("LH-L1-Z4");
+    await expect(page.getByRole("list", { name: /^Why/ }).getByRole("listitem").first()).toContainText("Cooling plant");
+    expect(await sampleFields(page)).toEqual([]);
+
+    await page.getByRole("button", { name: "Show why" }).click();
+    const why = page.getByRole("region", { name: "The query behind the path" });
+    await expect(why).toContainText("MATCH (c:InboxItem {id: $card})");
+    await expect(why.locator("[data-ms]")).toHaveText(/\d(\.\d)? ms/);
+    await expect(why.getByRole("row")).not.toHaveCount(0);
+
+    await page.getByRole("button", { name: /^Approve/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
+    await expect(page.getByText(/work order INT-e8ced5148a09/i).first()).toBeVisible();
+
+    await page.getByRole("tab", { name: "Measured" }).click();
+    const measured = page.getByRole("tabpanel", { name: "Measured" });
+    await expect(measured).toContainText("Not measured yet");
+    await expect(measured).toContainText(/I1-outcome|Put unscheduled classrooms into standby/);
+    await expect(measured).toContainText(/real chilled-water meters/);
+    expect(await sampleFields(page)).toEqual([]);
+
+    // The approval is on the copy: Today lists it under "To apply", with Undo.
+    await page.getByRole("link", { name: "Today", exact: true }).first().click();
+    await expect(page.getByRole("heading", { name: /To apply/ })).toBeVisible();
+  });
+
+  test("Dismiss asks for a reason, says it is final, and offers the scoped note for expected use", async ({ page }) => {
+    await open(page, "/today");
+    const card = page.locator(`article[data-card="${CLASSROOMS}"]`);
+    await card.getByRole("button", { name: /^More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Dismiss…" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("A dismissal is final");
+    await dialog.getByRole("radio", { name: /Expected use/ }).check();
+    await dialog.getByRole("button", { name: "Dismiss finding" }).click();
+    await expect(dialog.getByRole("heading", { name: "Expect this use?" })).toBeVisible();
+    await expect(dialog).toContainText("LH-L1-Z4");
+    await expect(dialog).toContainText("zone_overcooled_unscheduled");
+    await dialog.getByRole("button", { name: "Add the note" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(card).toHaveCount(0);
+  });
+
+  test("Review with Show why open, and its Measured stage, have no axe violations", async ({ page }) => {
+    await open(page, `/findings/${encodeURIComponent(CLASSROOMS)}/review`);
+    await page.getByRole("button", { name: "Show why" }).click();
+    await expect(page.getByRole("region", { name: "The query behind the path" })).toBeVisible();
+    const axe = async () => (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
+    expect(await axe()).toEqual([]);
+    await page.getByRole("tab", { name: "Measured" }).click();
+    await expect(page.getByRole("tabpanel", { name: "Measured" })).toContainText("real chilled-water meters");
+    expect(await axe()).toEqual([]);
+  });
+
+  test.fixme("the path ends on Explore 3D without the Sample pill", async ({ page }) => {
+    // Left: Explore still reads meta, series, daily and annotations (and its time window) from sample fixtures.
+    await open(page, "/explore");
+    expect(await sampleFields(page)).toEqual([]);
+  });
+});
