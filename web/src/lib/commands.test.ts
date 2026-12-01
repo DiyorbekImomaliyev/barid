@@ -84,6 +84,7 @@ describe("the ledger hash", () => {
 
 /** Each test below loads the campus graph (about 2 s alone), some twice; leave room for a busy machine. */
 const LOADS = { timeout: 120_000 };
+const HEAD = "MATCH (e:LedgerEvent) RETURN e.seq AS seq, e.hash AS hash ORDER BY seq DESC LIMIT 1";
 
 describe("applyCommand on your copy", LOADS, () => {
   let db: Database;
@@ -92,31 +93,44 @@ describe("applyCommand on your copy", LOADS, () => {
   }, LOADS.timeout);
 
   it("applies each scripted command with its statement and records it in the ledger", async () => {
+    // The copy starts with the ledger its bundle was built with; a command's event continues that chain.
+    const built = run(db, HEAD).rows[0] as { seq: number; hash: string };
     const results = [];
     for (const command of session.commands) results.push(await applyCommand(db, commands, command, context));
     expect(results.map((r) => r.status)).toEqual(session.commands.map(() => "applied"));
     expect(results.map((r) => r.card?.after ?? null)).toEqual(["approved", "approved", "dismissed", "new", "withdrawn", null]);
     expect(results[0]?.card).toEqual({ id: byId("cmd-0001").target, before: "new", after: "approved" });
 
-    const ledger = run(db, "MATCH (e:LedgerEvent) RETURN e.seq AS seq, e.kind AS kind, e.subject AS subject ORDER BY seq").rows;
+    const ledger = run(db, "MATCH (e:LedgerEvent) WHERE e.seq > $seq RETURN e.seq - $seq AS nth, e.kind AS kind, e.subject AS subject ORDER BY nth", { seq: built.seq }).rows;
     expect(ledger).toEqual([
-      { seq: 0, kind: "genesis", subject: "QA-DOH" },
-      { seq: 1, kind: "decided", subject: "D-cmd-0001" },
-      { seq: 2, kind: "decided", subject: "D-cmd-0002" },
-      { seq: 3, kind: "decided", subject: "D-cmd-0003" },
-      { seq: 4, kind: "feedback_added", subject: "F-cmd-0004" },
-      { seq: 5, kind: "decided", subject: "D-cmd-0005" },
-      { seq: 6, kind: "feedback_retracted", subject: "F-cmd-0004" },
+      { nth: 1, kind: "decided", subject: "D-cmd-0001" },
+      { nth: 2, kind: "decided", subject: "D-cmd-0002" },
+      { nth: 3, kind: "decided", subject: "D-cmd-0003" },
+      { nth: 4, kind: "feedback_added", subject: "F-cmd-0004" },
+      { nth: 5, kind: "decided", subject: "D-cmd-0005" },
+      { nth: 6, kind: "feedback_retracted", subject: "F-cmd-0004" },
     ]);
     // The hash chain holds: each event names the hash before it, and the hash is the event's own.
-    let prev = "sha256:" + "0".repeat(64);
+    let prev = built.hash;
     for (const result of results) {
       if (result.status !== "applied" || !result.event) throw new Error("not applied");
       const { hash, ...body } = result.event;
       expect(await eventHash(body)).toBe(hash);
-      if (result.event.seq > 1) expect(result.event.prev_hash).toBe(prev);
+      expect(result.event.prev_hash).toBe(prev);
       prev = hash;
     }
+  });
+
+  it("starts a chain with its genesis where the copy has no ledger", async () => {
+    run(db, "MATCH (e:LedgerEvent) DETACH DELETE e");
+    const first = await applyCommand(db, commands, byId("cmd-0001"), context);
+    expect(first.status).toBe("applied");
+    const ledger = run(db, "MATCH (e:LedgerEvent) RETURN e.seq AS seq, e.kind AS kind, e.subject AS subject, e.prev_hash AS prev ORDER BY seq").rows;
+    expect(ledger.map(({ seq, kind, subject }) => ({ seq, kind, subject }))).toEqual([
+      { seq: 0, kind: "genesis", subject: "QA-DOH" },
+      { seq: 1, kind: "decided", subject: "D-cmd-0001" },
+    ]);
+    expect(ledger[0]?.prev).toBe("sha256:" + "0".repeat(64));
   });
 
   it("replays a command without a second write or event", async () => {
@@ -172,6 +186,7 @@ describe("parity with Python", LOADS, () => {
   /** Written by scripts/command_parity.py from Python applying the same commands to a copy of the store. */
   const parity = read("tests/agent/fixtures/command_parity.json") as {
     commands: Command[];
+    head: { seq: number; hash: string };
     outcomes: string[];
     events: LedgerEvent[];
     added: { nodes: number; relationships: number };
@@ -181,11 +196,14 @@ describe("parity with Python", LOADS, () => {
 
   it("leaves the graph Python leaves: the same outcomes, events, additions and reads", async () => {
     const db = copy();
+    // The bundle carries the ledger the store was built with, so both sides append at the same head.
+    expect(run(db, HEAD).rows[0]).toEqual(parity.head);
     const [nodes, rels] = [graphCount(db, "nodes"), graphCount(db, "relationships")];
     const outcomes = [];
     for (const command of parity.commands) outcomes.push((await applyCommand(db, commands, command, context)).status);
     expect(outcomes).toEqual(parity.outcomes);
-    expect(run(db, LEDGER).rows.map((r) => r.e)).toEqual(parity.events);
+    const appended = run(db, LEDGER).rows.map((r) => r.e as unknown as LedgerEvent).filter((e) => e.seq > parity.head.seq);
+    expect(appended).toEqual(parity.events);
     expect({ nodes: graphCount(db, "nodes") - nodes, relationships: graphCount(db, "relationships") - rels }).toEqual(parity.added);
 
     const digests: Record<string, string> = {};

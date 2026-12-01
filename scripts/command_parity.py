@@ -1,11 +1,11 @@
 """Write the command parity fixture: what one fixed command sequence leaves in the campus graph.
 
-Python applies the sequence to a copy of the campus store as the build applies a command: the
-statement its kind names in ``queries/commands``, bound by the command's own keys (an absent key is
-null), then its ledger event through ``ledger_append`` (the genesis first on a new chain). It records
-each command's outcome, the events with their hashes, how many nodes and relationships the sequence
-added, and the digests of four reads after it: the inbox (``agent_inbox``), the decisions, the notes
-and the ledger.
+Python applies the sequence to a copy of the campus store as ``barid inbox`` does
+(``barid.agent.commands``): the statement its kind names in ``queries/commands``, then its ledger
+event at the head of the chain the store was built with. It records that head, each command's
+outcome, the events appended with their hashes, how many nodes and relationships the sequence added,
+and the digests of four reads after it: the inbox (``agent_inbox``), the decisions, the notes and
+the ledger.
 
 The browser applies the same sequence to its own copy of the campus bundle and must reproduce all of
 it (``web/src/lib/commands.test.ts``); ``tests/agent/test_command_parity.py`` checks this file
@@ -26,17 +26,17 @@ from typing import Any
 
 import relate
 
-from barid.agent.digest import canonical, digest, rows_digest
+from barid.agent import audit, commands
+from barid.agent.digest import rows_digest
 from barid.catalog import Catalog
-from barid.schema import SCHEMA_VERSION
 
 REPO = Path(__file__).resolve().parents[1]
 STORE = REPO / "stores" / "qa-doh-campus.rl"
 SESSION = REPO / "tests" / "agent" / "fixtures" / "inbox_campus.json"
 FIXTURE = REPO / "tests" / "agent" / "fixtures" / "command_parity.json"
-GENESIS_PREV_HASH = "sha256:" + "0" * 64
 
 INBOX_PARAMS: dict[str, Any] = {"building": None, "limit": 500}
+EVENT_FIELDS = ("id", "seq", "kind", "subject", "at", "payload_json", "prev_hash", "hash")
 
 DECISIONS = """\
 MATCH (d:Decision)
@@ -68,20 +68,6 @@ RETURN e.id AS id, e.seq AS seq, e.kind AS kind, e.subject AS subject, toString(
        p.id AS prev, s.id AS records
 ORDER BY seq"""
 
-# The reads the copy makes to apply a command; web/src/lib/commands.ts runs the same text.
-SITES = "MATCH (s:Site) RETURN s.id AS id ORDER BY id"
-HEAD = (
-    "MATCH (e:LedgerEvent) WHERE e.id = $stem + toString(e.seq) "
-    "RETURN e.seq AS seq, e.hash AS hash ORDER BY e.seq DESC LIMIT 1"
-)
-DONE = {
-    "decided": "OPTIONAL MATCH (d:Decision {id: $subject}) RETURN d IS NOT NULL AS done",
-    "feedback_added": "OPTIONAL MATCH (f:Feedback {id: $subject}) RETURN f IS NOT NULL AS done",
-    "feedback_retracted": (
-        "OPTIONAL MATCH (f:Feedback {id: $subject}) RETURN coalesce(f.closed_by = $id, false) AS done"
-    ),
-}
-
 
 def sequence() -> list[dict[str, Any]]:
     """The scripted session's commands, then one replayed and one the card's state refuses."""
@@ -91,66 +77,27 @@ def sequence() -> list[dict[str, Any]]:
     return [*commands, by_id["cmd-0001"], refused]
 
 
-def recorded(command: dict[str, Any]) -> tuple[str, str]:
-    """The ledger event kind for a command, and its subject."""
-    if command["kind"] in {"approve", "dismiss", "withdraw"}:
-        return "decided", "D-" + command["id"]
-    if command["kind"] == "retract":
-        return "feedback_retracted", command["target"]
-    return "feedback_added", "F-" + command["id"]
-
-
 def _rows(
     db: relate.Connection, statement: str, params: dict[str, Any] | None = None
 ) -> list[dict[str, Any]]:
     return [dict(r) for r in db.execute(statement, params or {}).fetchall()]
 
 
-def _append(db: relate.Connection, catalog: Catalog, body: dict[str, Any]) -> dict[str, Any]:
-    event = {**body, "hash": digest(body)}
-    if len(_rows(db, catalog.get("ledger_append").statement, event)) != 1:
-        msg = f"the ledger refused {event['id']}"
-        raise RuntimeError(msg)
-    return event
-
-
 def apply(
     db: relate.Connection, catalog: Catalog, command: dict[str, Any]
 ) -> tuple[str, list[dict[str, Any]]]:
-    """Apply one command and append its event; the outcome and the events appended (the genesis first)."""
-    query = next(q for q in catalog.of_kind("commands") if command["kind"] in q.meta.get("commands", []))
-    kind, subject = recorded(command)
-    done = _rows(db, DONE[kind], {"subject": subject, "id": command["id"]})[0]["done"]
-    if not _rows(db, query.statement, {name: command.get(name) for name in query.params}):
+    """Apply one command; its outcome and the events it appended (none for a replay or a refusal)."""
+    before = len(audit.events(db))
+    try:
+        commands.apply(db, catalog, commands.parse(command))
+    except commands.CommandRefusedError:
         return "refused", []
-    if done:
-        return "replayed", []
-    [site] = [r["id"] for r in _rows(db, SITES)]
-    appended: list[dict[str, Any]] = []
-    head = next(iter(_rows(db, HEAD, {"stem": f"E-{site}-"})), None)
-    if head is None:
-        genesis = {
-            "id": f"E-{site}-0",
-            "seq": 0,
-            "kind": "genesis",
-            "subject": site,
-            "at": command["at"],
-            "payload_json": canonical({"site": site, "schema_version": SCHEMA_VERSION}),
-            "prev_hash": GENESIS_PREV_HASH,
-        }
-        head = _append(db, catalog, genesis)
-        appended.append(head)
-    seq = int(head["seq"]) + 1
-    body = {
-        "id": f"E-{site}-{seq}",
-        "seq": seq,
-        "kind": kind,
-        "subject": subject,
-        "at": command["at"],
-        "payload_json": canonical(command),
-        "prev_hash": head["hash"],
-    }
-    return "applied", [*appended, _append(db, catalog, body)]
+    appended = [_event(e) for e in audit.events(db)[before:]]
+    return ("applied" if appended else "replayed"), appended
+
+
+def _event(event: audit.LedgerEvent) -> dict[str, Any]:
+    return {name: getattr(event, name) for name in EVENT_FIELDS}
 
 
 def _digest(db: relate.Connection, statement: str, params: dict[str, Any]) -> str:
@@ -174,6 +121,7 @@ def expectation(store: Path = STORE) -> dict[str, Any]:
         db = relate.connect(str(target))
         try:
             nodes, rels = _counts(db)
+            built = audit.head(db)
             outcomes: list[str] = []
             events: list[dict[str, Any]] = []
             for command in commands:
@@ -198,10 +146,12 @@ def expectation(store: Path = STORE) -> dict[str, Any]:
         "about": (
             "A fixed command sequence applied to the campus graph by Python (scripts/command_parity.py, "
             "on a copy of the store) and by the browser (web/src/lib/commands.ts, on a copy of the bundle): "
-            "each command's outcome, the ledger events with their hashes, what the sequence added, and the "
-            "digests of four reads after it. Both sides must reproduce every value."
+            "the head of the ledger the store was built with, each command's outcome, the events appended "
+            "with their hashes, what the sequence added, and the digests of four reads after it. Both sides "
+            "must reproduce every value."
         ),
         "commands": commands,
+        "head": None if built is None else {"seq": built.seq, "hash": built.hash},
         "outcomes": outcomes,
         "events": events,
         "added": {"nodes": after[0] - nodes, "relationships": after[1] - rels},

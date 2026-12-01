@@ -202,6 +202,13 @@ def build_order(store_ids: Iterable[str]) -> list[str]:
 
 
 _STAMP = f"MERGE (b:{Label.BUNDLE} {{id: $id}}) SET b += $props"
+_LEDGER_HEAD = f"""
+MATCH (b:{Label.BUNDLE} {{id: $id}})
+OPTIONAL MATCH (e:{Label.LEDGER_EVENT})
+WITH b, e ORDER BY e.seq DESC LIMIT 1
+SET b.ledger_head = e.hash
+"""
+"""The hash of the last ledger event, published with the store: a chain cut short no longer matches it."""
 
 
 def stamp_bundle(store: Path, spec: StoreSpec) -> None:
@@ -221,6 +228,7 @@ def stamp_bundle(store: Path, spec: StoreSpec) -> None:
     db = open_store(store)
     try:
         db.execute(_STAMP, {"id": spec.id, "props": props}).consume()
+        db.execute(_LEDGER_HEAD, {"id": spec.id}).consume()
         stamp_labels(db)
     finally:
         db.close()

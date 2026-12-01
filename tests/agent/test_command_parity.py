@@ -57,16 +57,19 @@ def test_the_sequence_covers_every_outcome_and_a_valid_chain(committed: dict[str
     assert {c["kind"] for c in commands} >= {"approve", "dismiss", "withdraw", "expect", "retract"}
 
     applied = [c for c, o in zip(commands, committed["outcomes"], strict=True) if o == "applied"]
-    assert [e["kind"] for e in events] == ["genesis"] + ["decided"] * 3 + [
+    assert [e["kind"] for e in events] == ["decided"] * 3 + [
         "feedback_added",
         "decided",
         "feedback_retracted",
     ]
-    prev = "sha256:" + "0" * 64
-    for event, payload in zip(events, [None, *applied], strict=True):
+    # The events continue the chain the store was built with: the first names that head.
+    head = committed["head"]
+    assert head is not None, "the campus store ships its build-time ledger"
+    seq, prev = head["seq"], head["hash"]
+    for event, payload in zip(events, applied, strict=True):
         assert not list(_validator("ledger_event").iter_errors(event)), event["id"]
         body = {k: v for k, v in event.items() if k != "hash"}
-        assert event["hash"] == digest(body) and event["prev_hash"] == prev
-        if payload is not None:
-            assert event["payload_json"] == canonical(payload) and event["at"] == payload["at"]
+        seq += 1
+        assert event["seq"] == seq and event["hash"] == digest(body) and event["prev_hash"] == prev
+        assert event["payload_json"] == canonical(payload) and event["at"] == payload["at"]
         prev = event["hash"]

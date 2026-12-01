@@ -57,6 +57,25 @@ def _mount_stages() -> None:
 _mount_stages()
 
 
+def _mount_everyday_groups() -> None:
+    """``barid inbox`` and ``barid audit``: the agent's two everyday groups, at the top level too."""
+    try:
+        agent_cli = importlib.import_module("barid.agent.cli")
+    except ModuleNotFoundError as err:
+        if err.name in {"barid.agent", "barid.agent.cli"}:
+            return
+        raise
+    app.add_typer(
+        agent_cli.inbox_app, name="inbox", help="The inbox: list the cards, preview and apply commands."
+    )
+    app.add_typer(
+        agent_cli.audit_app, name="audit", help="Verify the hash-chained ledger; refresh the decisions clone."
+    )
+
+
+_mount_everyday_groups()
+
+
 @app.command()
 def demo() -> None:
     """Replay the flagship agent session against the committed campus store (offline, no API key)."""

@@ -684,12 +684,12 @@ def inbox_apply_command(
 @audit_app.command("decisions")
 def audit_decisions_command(
     stores: Annotated[
-        list[Path] | None, typer.Argument(help="Stores to clone (default: both campus bundles).")
+        list[Path] | None, typer.Argument(help="Stores to clone (default: the campus bundle).")
     ] = None,
     out: Annotated[Path, typer.Option(help="Where the clones go, one folder per site.")] = DECISIONS,
 ) -> None:
     """Refresh the decisions clone: each store's decision subgraph in the json codec, for `git diff`."""
-    for store in stores or list(CAMPUS_STORES):
+    for store in stores or [CAMPUS_BUNDLE]:
         if not store.exists():
             _fail(
                 f"no store at {store}",

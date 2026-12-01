@@ -320,7 +320,9 @@ def test_nothing_but_the_commands_module_writes_a_decision(catalog: Catalog) -> 
         for path in (REPO / "src").rglob("*.py")
         if "schema" not in path.parts and any(name in path.read_text("utf-8") for name in runners)
     }
-    assert modules == {"barid/agent/commands.py", "barid/agent/audit.py"}
+    # commands.py applies the statements and audit.py reads decisions. export/bundle.py only copies the
+    # statements' text into the browser bundle: the browser applies them to a person's own copy.
+    assert modules == {"barid/agent/commands.py", "barid/agent/audit.py", "barid/export/bundle.py"}
     audit = (REPO / "src" / "barid" / "agent" / "audit.py").read_text("utf-8")
     clone = audit[audit.index("def clone_decisions(") :]
     assert "CREATE" not in audit.removesuffix(clone), "the audit module writes only through ledger_append"

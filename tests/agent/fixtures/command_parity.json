@@ -1,5 +1,5 @@
 {
-  "about": "A fixed command sequence applied to the campus graph by Python (scripts/command_parity.py, on a copy of the store) and by the browser (web/src/lib/commands.ts, on a copy of the bundle): each command's outcome, the ledger events with their hashes, what the sequence added, and the digests of four reads after it. Both sides must reproduce every value.",
+  "about": "A fixed command sequence applied to the campus graph by Python (scripts/command_parity.py, on a copy of the store) and by the browser (web/src/lib/commands.ts, on a copy of the bundle): the head of the ledger the store was built with, each command's outcome, the events appended with their hashes, what the sequence added, and the digests of four reads after it. Both sides must reproduce every value.",
   "commands": [
     {
       "id": "cmd-0001",
@@ -66,6 +66,10 @@
       "at": "2026-12-03T09:00:00+03:00"
     }
   ],
+  "head": {
+    "seq": 50,
+    "hash": "sha256:0848ea3ada5bc1570f183be11f942ee82d4ab21f26f49917d3680b4f8d380f2f"
+  },
   "outcomes": [
     "applied",
     "applied",
@@ -78,79 +82,69 @@
   ],
   "events": [
     {
-      "id": "E-QA-DOH-0",
-      "seq": 0,
-      "kind": "genesis",
-      "subject": "QA-DOH",
-      "at": "2026-12-03T09:00:00+03:00",
-      "payload_json": "{\"schema_version\":\"2.0.0\",\"site\":\"QA-DOH\"}",
-      "prev_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-      "hash": "sha256:ac8eac4a9d73254659b0ae93c661fc72f0c08339a644707a8790c31ef9dfc8a8"
-    },
-    {
-      "id": "E-QA-DOH-1",
-      "seq": 1,
+      "id": "E-QA-DOH-51",
+      "seq": 51,
       "kind": "decided",
       "subject": "D-cmd-0001",
       "at": "2026-12-03T09:00:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"cmd-0001\",\"kind\":\"approve\",\"role\":\"facility-manager\",\"target\":\"C-ets_low_delta_t:ETS-ADM:20250803T0600\"}",
-      "prev_hash": "sha256:ac8eac4a9d73254659b0ae93c661fc72f0c08339a644707a8790c31ef9dfc8a8",
-      "hash": "sha256:ab5691527f4cf3a9ac8e614c833c4dce21822b5e8e6a4529d8c0c35a01a2694c"
+      "prev_hash": "sha256:0848ea3ada5bc1570f183be11f942ee82d4ab21f26f49917d3680b4f8d380f2f",
+      "hash": "sha256:28134e90b6a508f83ebfad3736a5605debdfe21fd7306b0af8964acc01cb0889"
     },
     {
-      "id": "E-QA-DOH-2",
-      "seq": 2,
+      "id": "E-QA-DOH-52",
+      "seq": 52,
       "kind": "decided",
       "subject": "D-cmd-0002",
       "at": "2026-12-03T09:05:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100\"}",
-      "prev_hash": "sha256:ab5691527f4cf3a9ac8e614c833c4dce21822b5e8e6a4529d8c0c35a01a2694c",
-      "hash": "sha256:9e5bd303f17b5a280b85c23a92032e3c9a33746e7eb54e867e640d874f527f0f"
+      "prev_hash": "sha256:28134e90b6a508f83ebfad3736a5605debdfe21fd7306b0af8964acc01cb0889",
+      "hash": "sha256:d7c9f99228825eb00e9c2c3bcf49c6c09407c4334f0184f18aa09797c243e371"
     },
     {
-      "id": "E-QA-DOH-3",
-      "seq": 3,
+      "id": "E-QA-DOH-53",
+      "seq": 53,
       "kind": "decided",
       "subject": "D-cmd-0003",
       "at": "2026-12-03T09:10:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"cmd-0003\",\"kind\":\"dismiss\",\"reason\":\"Exam week: the hall was booked.\",\"reason_code\":\"expected_use\",\"role\":\"facility-manager\",\"target\":\"C-zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600\"}",
-      "prev_hash": "sha256:9e5bd303f17b5a280b85c23a92032e3c9a33746e7eb54e867e640d874f527f0f",
-      "hash": "sha256:5716efed34e4d2c8b8a5f6b2f59d50c93b3aac307a0a3293b6cb2f120daf0141"
+      "prev_hash": "sha256:d7c9f99228825eb00e9c2c3bcf49c6c09407c4334f0184f18aa09797c243e371",
+      "hash": "sha256:b2a48de733a320457382c2a606d655953bfbfc1aaa760ef91bf3ca5426fb0e77"
     },
     {
-      "id": "E-QA-DOH-4",
-      "seq": 4,
+      "id": "E-QA-DOH-54",
+      "seq": 54,
       "kind": "feedback_added",
       "subject": "F-cmd-0004",
       "at": "2026-12-03T09:15:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900\"}",
-      "prev_hash": "sha256:5716efed34e4d2c8b8a5f6b2f59d50c93b3aac307a0a3293b6cb2f120daf0141",
-      "hash": "sha256:86fb03e82302be681e7353b95b9a85d33a1e68196e70080fc433f27bf1a272e6"
+      "prev_hash": "sha256:b2a48de733a320457382c2a606d655953bfbfc1aaa760ef91bf3ca5426fb0e77",
+      "hash": "sha256:b61ee9c6bcca5c1bcd2bfa34305d44dc47c23fc0fe5ab2693c124421795b1fe4"
     },
     {
-      "id": "E-QA-DOH-5",
-      "seq": 5,
+      "id": "E-QA-DOH-55",
+      "seq": 55,
       "kind": "decided",
       "subject": "D-cmd-0005",
       "at": "2026-12-03T09:20:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100\"}",
-      "prev_hash": "sha256:86fb03e82302be681e7353b95b9a85d33a1e68196e70080fc433f27bf1a272e6",
-      "hash": "sha256:e56c3a2118c64936c8b5c8576b844de1284e505669a6031d1d56fd9736e1af8c"
+      "prev_hash": "sha256:b61ee9c6bcca5c1bcd2bfa34305d44dc47c23fc0fe5ab2693c124421795b1fe4",
+      "hash": "sha256:86ee5daaae7d3360be4559da8e78ce62a88f8d15b4ae5ae3064ab4f65ccfa887"
     },
     {
-      "id": "E-QA-DOH-6",
-      "seq": 6,
+      "id": "E-QA-DOH-56",
+      "seq": 56,
       "kind": "feedback_retracted",
       "subject": "F-cmd-0004",
       "at": "2026-12-03T09:25:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:25:00+03:00\",\"id\":\"cmd-0006\",\"kind\":\"retract\",\"reason\":\"Ramadan is over.\",\"role\":\"facility-manager\",\"target\":\"F-cmd-0004\"}",
-      "prev_hash": "sha256:e56c3a2118c64936c8b5c8576b844de1284e505669a6031d1d56fd9736e1af8c",
-      "hash": "sha256:a6572c90ce6e09863f1bb15d2f3445e03018fbff38d87cf3b500eeff29113661"
+      "prev_hash": "sha256:86ee5daaae7d3360be4559da8e78ce62a88f8d15b4ae5ae3064ab4f65ccfa887",
+      "hash": "sha256:36d1adde9f008b0489b40ab5a9ba2da536e86292dd75b68bdf34eb8337f1b67e"
     }
   ],
   "added": {
-    "nodes": 13,
-    "relationships": 22
+    "nodes": 12,
+    "relationships": 21
   },
   "reads": {
     "inbox": {
@@ -159,7 +153,7 @@
         "building": null,
         "limit": 500
       },
-      "digest": "sha256:51b443cd98e209ab577f5cc5ef512930c4eb6186988cf159dc12215110223ed7"
+      "digest": "sha256:b8455a4064bbafe6089bbd4d52e4133a2f72fd8690fa180bf69be0e518a2e40f"
     },
     "decisions": {
       "statement": "MATCH (d:Decision)\nOPTIONAL MATCH (d)-[:DECIDES]->(c:InboxItem)\nOPTIONAL MATCH (d)-[:SUPERSEDES]->(p:Decision)\nOPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)\nRETURN d.id AS id, d.kind AS kind, d.role AS role, toString(d.at) AS at, d.command_id AS command_id,\n       c.id AS card, c.state AS card_state, d.reason AS reason, d.reason_code AS reason_code,\n       d.work_order AS work_order, p.id AS supersedes, w.status AS work_order_status,\n       toString(w.plan_frozen_at) AS plan_frozen_at\nORDER BY id",
@@ -171,7 +165,7 @@
     },
     "ledger": {
       "statement": "MATCH (e:LedgerEvent)\nOPTIONAL MATCH (e)-[:PREV]->(p:LedgerEvent)\nOPTIONAL MATCH (e)-[:RECORDS]->(s)\nRETURN e.id AS id, e.seq AS seq, e.kind AS kind, e.subject AS subject, toString(e.at) AS at,\n       e.payload_json AS payload_json, e.prev_hash AS prev_hash, e.hash AS hash,\n       p.id AS prev, s.id AS records\nORDER BY seq",
-      "digest": "sha256:7e034b70c4d884851a1d54d7f4ee40df489b0dd0f06cb08d9340572243057db0"
+      "digest": "sha256:04b6009fb9a02e394ba623bfbbcd01f797f4fea293e7bd0c0e9deece7eff64b8"
     }
   }
 }
