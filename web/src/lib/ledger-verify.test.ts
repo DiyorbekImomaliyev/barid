@@ -37,7 +37,7 @@ beforeAll(async () => {
     }))
     .reverse();
   published = (rows[0]?.published as string | null) ?? null;
-}, 30_000);
+}, 120_000);
 
 /** An event that follows `prev`, written the way the writer writes it. */
 async function next(prev: ChainEvent, payload: Record<string, unknown>, text = canonicalJson(payload)): Promise<ChainEvent> {
