@@ -27,7 +27,7 @@ import {
   effectLines,
   figureOf,
   isRunning,
-  needsYou,
+  runningNew,
   reasonWord,
   statusOf,
   storeTime,
@@ -146,7 +146,7 @@ function WhyModel({
   const tour = useTourState();
   const { card, place } = item;
   const latest = useMemo(() => new Date(Math.max(0, ...items.map((i) => storeTime(i.card.finding.last_seen)?.getTime() ?? 0))), [items]);
-  const site = useMemo(() => buildSite(campus, twinOf(items, latest)), [campus, items, latest]);
+  const site = useMemo(() => buildSite(campus, twinOf(items.filter((i) => runningNew(i.card)), latest)), [campus, items, latest]);
   const hops = useMemo(() => hopsOf(steps, item), [steps, item]);
   const building = place?.building?.id ?? card.where.building ?? "";
   const ahus = steps.filter((s) => s.kind === "AHU").flatMap((s) => s.ids);
@@ -499,11 +499,11 @@ function ReviewScreen() {
   const detail = useCardDetail(item?.card.id ?? null);
   const all = params.get("from") === "all";
   // A card that is decided stays in the queue while it is open, so J and K keep their place.
-  const queue = items.filter((i) => needsYou(i.card) || i.card.id === item?.card.id);
+  const queue = items.filter((i) => runningNew(i.card) || i.card.id === item?.card.id);
   const pos = item ? queue.indexOf(item) : -1;
   const prev = pos > 0 ? queue[pos - 1] : undefined;
   const next = pos >= 0 ? queue[pos + 1] : undefined;
-  const left = items.filter((i) => needsYou(i.card)).length;
+  const left = items.filter((i) => runningNew(i.card)).length;
   const sample = inbox.phase === "ready" && !item && !id.startsWith("C-");
   useScreenReady(inbox.phase === "ready" && !sample && (item === null || detail.phase !== "loading"));
 
@@ -560,7 +560,7 @@ function ReviewScreen() {
             <div className="flex min-h-8 items-center gap-x-2 max-tablet:flex-wrap max-tablet:gap-y-2">
               <BackLink to={all ? "/today?list=all" : "/today"} />
               <span className="type-copy-12 whitespace-nowrap tabular text-text-2">
-                {needsYou(card) ? `${String(queue.filter((i) => needsYou(i.card)).indexOf(item) + 1)} of ${String(left)}` : left ? `${String(left)} left` : "None left"}
+                {runningNew(card) ? `${String(queue.filter((i) => runningNew(i.card)).indexOf(item) + 1)} of ${String(left)}` : left ? `${String(left)} left` : "None left"}
               </span>
               <IconButton
                 label="Previous finding"

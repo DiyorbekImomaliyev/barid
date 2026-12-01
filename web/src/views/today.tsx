@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { APPROVING_LINE, endedUndecided, needsYou, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
+import { APPROVING_LINE, endedUndecided, runningNew, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
 import type { CopyState } from "@/data/commands";
 import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
@@ -182,7 +182,7 @@ function CampusTwin({ items, hovered }: { items: readonly TodayItem[]; hovered: 
   const flags = useFlags();
   const navigate = useNavigate();
   const latest = useMemo(() => new Date(Math.max(0, ...items.map((i) => storeTime(i.card.finding.last_seen)?.getTime() ?? 0))), [items]);
-  const twin = useMemo(() => twinOf(items, latest), [items, latest]);
+  const twin = useMemo(() => twinOf(items.filter((i) => runningNew(i.card)), latest), [items, latest]);
   const site = useMemo(() => buildSite(campus, twin), [campus, twin]);
   const focus: Focus | null = hovered
     ? {
@@ -246,7 +246,7 @@ function TodayScreen() {
   useScreenReady(inbox.phase === "ready");
 
   const items = inbox.phase === "ready" ? inbox.value.items : [];
-  const needs = items.filter((i) => needsYou(i.card));
+  const needs = items.filter((i) => runningNew(i.card));
   const ended = items.filter((i) => endedUndecided(i.card));
   const decided = items.filter((i) => i.card.state !== "new");
   const toApply = decided.filter((i) => i.card.state === "approved");

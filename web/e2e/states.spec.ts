@@ -28,6 +28,6 @@ test.describe("forced states", () => {
 
   test("/today?state=empty says nothing needs attention", async ({ page }) => {
     await open(page, "/today?state=empty");
-    await expect(page.getByText("Nothing needs you this morning")).toBeVisible();
+    await expect(page.getByText("Nothing is running that needs you")).toBeVisible();
   });
 });

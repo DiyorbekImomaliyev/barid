@@ -23,7 +23,8 @@ test.describe("Today: running first, ended behind it", () => {
     expect(await cards.count()).toBe(needs);
     expect(await page.locator('article[data-card][data-running="false"]').count()).toBe(0);
     for (const text of await cards.locator("header").allTextContents()) expect(text).toMatch(/Running since \d{1,2} \w+ \d{4}/);
-    await expect(page.getByRole("navigation", { name: "Main" }).locator("[data-count]").first()).toHaveAttribute("data-count", String(needs));
+    // The rail is a menu on the phone; its badge is read where the rail shows.
+    if (test.info().project.name === "desktop") await expect(page.getByRole("navigation", { name: "Main" }).locator("[data-count]").first()).toHaveAttribute("data-count", String(needs));
   });
 
   test("All lists open cards first, then ended ones, each saying where it stands", async ({ page }) => {
@@ -55,17 +56,17 @@ test.describe("Today: running first, ended behind it", () => {
     const rows = await cards.evaluateAll((els) =>
       els.map((e) => ({
         running: e.getAttribute("data-running") === "true",
-        text: (e.querySelector("[data-headline], [data-card] span.type-label-14")?.textContent ?? e.textContent ?? "").replace(/\s+/g, " "),
-        all: (e.textContent ?? "").replace(/\s+/g, " "),
+        text: (e.querySelector("[data-headline]")?.textContent ?? "").replace(/\s+/g, " "),
+        all: e.textContent.replace(/\s+/g, " "),
       })),
     );
     for (const r of rows) {
       expect(r.all).not.toMatch(/(^|[^\d,.])0 kWh/);
-      if (/No saving estimated/.test(r.all)) continue;
+      if (r.all.includes("No saving estimated")) continue;
       expect(r.text).toMatch(r.running ? /kWh a year/ : /kWh while it ran/);
     }
-    expect(rows.some((r) => r.running && /kWh a year/.test(r.text))).toBe(true);
-    expect(rows.some((r) => !r.running && /kWh while it ran/.test(r.text))).toBe(true);
+    expect(rows.some((r) => r.running && r.text.includes("kWh a year"))).toBe(true);
+    expect(rows.some((r) => !r.running && r.text.includes("kWh while it ran"))).toBe(true);
     const none = cards.filter({ hasText: "No saving estimated" });
     if (await none.count()) {
       await none.first().getByRole("button", { name: "About this figure" }).click();
@@ -100,7 +101,7 @@ test.describe("Today: running first, ended behind it", () => {
     await ended.getByRole("link", { name: "Review" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByText(/Ended \d{1,2} \w+ \d{4}/).first()).toBeVisible();
-    if (!/No saving estimated/.test(figure)) await expect(page.locator("[data-headline]").first()).toContainText("while it ran");
+    if (!figure.includes("No saving estimated")) await expect(page.locator("[data-headline]").first()).toContainText("while it ran");
     await expect(page.getByText("Barid never touches equipment")).toHaveCount(1);
     await expect(page.getByRole("list", { name: "What approving does" }).getByRole("listitem")).toHaveCount(1);
   });

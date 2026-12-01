@@ -20,7 +20,7 @@ const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
 
 test.describe("Audit on the store", () => {
   test("approve on the store → Audit lists it first → Verify passes → undo → both rows show", async ({ page }) => {
-    await open(page, "/today");
+    await open(page, "/today?list=all");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
     await page.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();

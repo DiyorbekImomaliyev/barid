@@ -56,7 +56,7 @@ test.describe("Explore on the store", () => {
   });
 
   test("Today's place link opens Explore on that card", async ({ page }) => {
-    await open(page, "/today");
+    await open(page, "/today?list=all");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("navigation", { name: /^Where:/ }).getByRole("link").first().click();
     await expect(page).toHaveURL(new RegExp(`finding=${encodeURIComponent(CLASSROOMS)}`));
     await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toHaveAttribute("aria-label", /Open floor: Lecture Hall, /, { timeout: 25_000 });

@@ -21,7 +21,7 @@ import {
   frameOf,
   itemsOf,
   measuredOf,
-  needsYou,
+  runningNew,
   pathOf,
   placeParts,
   proofsOf,
@@ -108,11 +108,11 @@ describe("Today's and Review's fields from the campus bundle", () => {
   it("needs you is what is running and undecided; ended faults wait under All, open ones first", () => {
     const running = items.filter((i) => i.card.finding.status === "open");
     expect(running.length).toBeGreaterThan(0);
-    expect(items.filter((i) => needsYou(i.card)).map((i) => i.card.id)).toEqual(running.filter((i) => i.card.state === "new").map((i) => i.card.id));
+    expect(items.filter((i) => runningNew(i.card)).map((i) => i.card.id)).toEqual(running.filter((i) => i.card.state === "new").map((i) => i.card.id));
     const ended = items.filter((i) => i.card.finding.status !== "open");
     expect(ended.length).toBeGreaterThan(0);
     for (const { card } of ended) {
-      expect(needsYou(card), card.id).toBe(false);
+      expect(runningNew(card), card.id).toBe(false);
       expect(endedUndecided(card), card.id).toBe(card.state === "new");
     }
     const firstEnded = items.findIndex((i) => i.card.finding.status !== "open");
@@ -192,8 +192,8 @@ describe("Today's and Review's fields from the campus bundle", () => {
   });
 
   it("colours the twin by the cards that need someone", () => {
-    const twin = twinOf(items, new Date(0));
-    const needing = items.filter((i) => needsYou(i.card));
+    const twin = twinOf(items.filter((i) => runningNew(i.card)), new Date(0));
+    const needing = items.filter((i) => runningNew(i.card));
     expect(needing.length).toBeGreaterThan(0);
     // The ended classroom card is not running, so the twin leaves its room group alone.
     expect(twin.zoneStatus.has("LH-L1-Z4")).toBe(false);

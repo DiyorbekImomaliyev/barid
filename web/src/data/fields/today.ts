@@ -97,11 +97,14 @@ export function itemsOf(inbox: Pick<RunResult, "rows">, context: Pick<RunResult,
 /** A fault still running on the last day of data. */
 export const isRunning = (card: InboxCard): boolean => card.finding.status === "open";
 
-/** "Needs you": a fault still running that nobody has decided and no note has put aside. */
-export const needsYou = (card: InboxCard): boolean => card.state === "new" && isRunning(card);
+/** An undecided card: nobody has decided it and no note has put it aside. */
+export const needsYou = (card: InboxCard): boolean => card.state === "new";
+
+/** Today's "Needs you": a fault still running that nobody has decided. */
+export const runningNew = (card: InboxCard): boolean => needsYou(card) && isRunning(card);
 
 /** An undecided card whose fault has ended: listed under All, behind the running ones. */
-export const endedUndecided = (card: InboxCard): boolean => card.state === "new" && !isRunning(card);
+export const endedUndecided = (card: InboxCard): boolean => needsYou(card) && !isRunning(card);
 
 /** Where a card's fault stands, in a few words: "Running since 3 Oct 2026" or "Ended 8 Feb 2026". */
 export function standingOf(card: InboxCard): { running: boolean; text: string } {
@@ -617,7 +620,7 @@ export function useStoreHorizon(): Date | null {
 /** How many cards need the visitor, once Today or Review has read them; null before. Opens nothing. */
 export function useNeedsYouCount(): number | null {
   const current = useSyncExternalStore(subscribe, () => inbox);
-  return current.phase === "ready" ? current.value.items.filter((i) => needsYou(i.card)).length : null;
+  return current.phase === "ready" ? current.value.items.filter((i) => runningNew(i.card)).length : null;
 }
 
 export interface CardDetail {
