@@ -42,3 +42,45 @@ A finding on a unit with its own chilled-water meter carries a screening estimat
 | H8 | `guest_room_door_open_cooling` | - | 450 |
 
 Rules that bound to nothing in the hotel graph: ahu_sat_below_mat_valve_closed, ahu_sat_above_mat_coil_off, ahu_oa_fraction_off_minimum, ahu_mat_not_oat_full_economizer, ahu_mat_outside_oa_ra_range, ahu_fan_on_unoccupied, ahu_cooling_valve_not_closing, ahu_cooling_valve_not_tracking, ahu_oa_damper_feedback_mismatch, vav_damper_feedback_mismatch, zone_overcooled_unscheduled, ahu_cooling_on_weekend, ahu_cooling_ramadan_offhours.
+
+## Cards: one per cause
+
+The inbox the hotel store ships has **5 open and 13 ended cards**. Findings on guest rooms are grouped by rule, by episode (a week with no finding ends one) and by what the rooms share: their floors, the building, the corridor fresh-air unit or a chilled-water riser. When one of these holds most of the rooms the rule judges under it, the card is about it; otherwise the card is about the rooms. Every finding is on exactly one card. The aim is one card per planted fault, and one open card while the fault still runs. A finding is inside a fault when its rule, its entity and its dates are the fault's.
+
+| Fault | Rule | Cards | Open | Findings inside | On its main card | Cards |
+|---|---|---:|---:|---:|---:|---|
+| H1 | `guest_room_unrented_setback` | 1 | 0 | 391 | 1.00 | QA-DOH Hotel tower: 298 rooms no setback while unrented |
+| H2 | `guest_room_rented_setback` | 1 | 1 | 176 | 1.00 | Levels 18–23: 72 rooms no setback while guest is out |
+| H3 | `function_space_unbooked_cooling` | 1 | 0 | 1 | 1.00 | Ballroom AHU cooled with no booking |
+| H4 | `ahu_simultaneous_heating_cooling` | 1 | 0 | 1 | 1.00 | Restaurants AHU heating and cooling at once |
+| H5 | `mau_reduction_lost` | 1 | 0 | 1 | 1.00 | Corridor fresh-air unit fresh air no longer reduced |
+| H6 | `ets_low_delta_t` | 1 | 0 | 1 | 1.00 | QA-DOH Hotel tower cooling station chilled-water delta-T too low |
+| H7 | `guest_room_humidity_high` | 1 | 1 | 49 | 1.00 | Levels 8–9: 23 rooms too humid |
+| H8 | `guest_room_door_open_cooling` | 2 | 1 | 36 | 0.92 | Rooms 2211, 2302 and 2311 cooling with the balcony door open; Levels 21–24: 15 rooms cooling with the balcony door open |
+
+Open cards in rank order. An open card matches the planted fault that holds most of its findings; its cause is the planted one when what the card is about holds exactly the fault's rooms (or is the fault's unit).
+
+| Rank | Card | Safety floor | kWh electricity | Matches | Its findings inside | Cause is the planted one |
+|---:|---|---|---:|---|---:|---|
+| 1 | Levels 8–9: 23 rooms too humid | yes | none | H7 | 1.00 | yes |
+| 2 | 55 rooms too humid | yes | none | none | 0.00 | no |
+| 3 | Levels 18–23: 72 rooms no setback while guest is out | no | none | H2 | 1.00 | yes |
+| 4 | Rooms 2211, 2302 and 2311 cooling with the balcony door open | no | none | H8 | 1.00 | no |
+| 5 | Rooms 1407 and 1705 no setback while guest is out | no | none | none | 0.00 | no |
+
+Where the grouping falls short:
+
+- H8 became 2 cards (1 open), not one.
+- Open card "55 rooms too humid" matches no planted fault: against the ground truth every finding on it is a false alarm.
+- Open card "Rooms 1407 and 1705 no setback while guest is out" matches no planted fault: against the ground truth every finding on it is a false alarm.
+- Open card "Rooms 2211, 2302 and 2311 cooling with the balcony door open" matches H8 but names its rooms, not what they share.
+
+Estimates on the cards (electricity, kWh, simulated) and the hotel meter each one reads:
+
+| Card | kWh | Range | Period | Meter |
+|---|---:|---|---|---|
+| Corridor fresh-air unit fresh air no longer reduced | 1,292 | 1,121 to 1,465 | the finding's flagged hours, 6 Sep 2026 to 24 Sep 2026 | `HTL-MAU-CORR-M-CHW` |
+| Ballroom AHU cooled with no booking | 34,665 | 34,665 to 34,665 | the finding's flagged hours, 3 May 2026 to 30 Jun 2026 | `HTL-AHU-BALL-M-CHW` |
+| Restaurants AHU heating and cooling at once | 17,542 | 12,874 to 20,282 | the finding's flagged hours, 18 Jan 2026 to 16 Apr 2026 | `HTL-AHU-REST-M-CHW` |
+
+No meter sees a guest room: the riser meters (HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW) each carry a stack of 150 rooms and the corridor fresh-air unit's meter carries every corridor and room, so a room card has no kWh. Low delta-T at the ETS wastes plant efficiency, not metered chilled water. No meter measures electricity per unit either: a card's kWh is the unit's chilled-water meter converted to plant electricity at the plant's kW/TR.

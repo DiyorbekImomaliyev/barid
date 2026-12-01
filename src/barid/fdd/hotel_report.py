@@ -113,8 +113,83 @@ def hotel_markdown(summary: Mapping[str, Any]) -> str:
             )
     if summary["unbound"]:
         lines += ["", f"Rules that bound to nothing in the hotel graph: {', '.join(summary['unbound'])}."]
+    if summary.get("cards"):
+        lines += _cards_markdown(summary["cards"])
     lines.append("")
     return "\n".join(lines)
+
+
+def _cards_markdown(cards: Mapping[str, Any]) -> list[str]:
+    """The cards section: what each planted fault became in the inbox, and what each open card is."""
+    lines = [
+        "",
+        "## Cards: one per cause",
+        "",
+        f"The inbox the hotel store ships has **{cards['open']} open and {cards['ended']} ended cards**. "
+        "Findings on guest rooms are grouped by rule, by episode (a week with no finding ends one) and "
+        "by what the rooms share: their floors, the building, the corridor fresh-air unit or a "
+        "chilled-water riser. When one of these holds most of the rooms the rule judges under it, the "
+        "card is about it; otherwise the card is about the rooms. Every finding is on exactly one "
+        "card. The aim is one card per planted fault, and one open card while the fault still runs. A "
+        "finding is inside a fault when its rule, its entity and its dates are the fault's.",
+        "",
+        "| Fault | Rule | Cards | Open | Findings inside | On its main card | Cards |",
+        "|---|---|---:|---:|---:|---:|---|",
+    ]
+    for f in cards["faults"]:
+        lines.append(
+            f"| {f['id']} | `{f['rule']}` | {f['cards']} | {f['open_cards']} | {f['findings']} | "
+            f"{_num(f['on_its_main_card'])} | {'; '.join(f['titles']) or '-'} |"
+        )
+    lines += [
+        "",
+        "Open cards in rank order. An open card matches the planted fault that holds most of its "
+        "findings; its cause is the planted one when what the card is about holds exactly the "
+        "fault's rooms (or is the fault's unit).",
+        "",
+        "| Rank | Card | Safety floor | kWh electricity | Matches | Its findings inside | "
+        "Cause is the planted one |",
+        "|---:|---|---|---:|---|---:|---|",
+    ]
+    for c in cards["open_cards"]:
+        lines.append(
+            f"| {c['rank']} | {c['title']} | {'yes' if c['safety_floor'] else 'no'} | "
+            f"{_kwh(c['kwh']) if c['kwh'] is not None else 'none'} | {c['matches'] or 'none'} | "
+            f"{_num(c['inside'])} | {'yes' if c['cause_is_the_planted_one'] else 'no'} |"
+        )
+    weak = [
+        f"- {f['id']} became {f['cards']} cards ({f['open_cards']} open), not one."
+        for f in cards["faults"]
+        if f["cards"] > 1
+    ]
+    weak += [f"- {f['id']} is on no card." for f in cards["faults"] if f["cards"] == 0]
+    weak += [
+        f'- Open card "{c["title"]}" matches no planted fault: against the ground truth every '
+        "finding on it is a false alarm."
+        for c in cards["open_cards"]
+        if c["matches"] is None
+    ]
+    weak += [
+        f'- Open card "{c["title"]}" matches {c["matches"]} but names its rooms, not what they share.'
+        for c in cards["open_cards"]
+        if c["matches"] is not None and not c["cause_is_the_planted_one"]
+    ]
+    if weak:
+        lines += ["", "Where the grouping falls short:", "", *weak]
+    lines += [
+        "",
+        "Estimates on the cards (electricity, kWh, simulated) and the hotel meter each one reads:",
+        "",
+        "| Card | kWh | Range | Period | Meter |",
+        "|---|---:|---|---|---|",
+    ]
+    for e in cards["estimates"]:
+        lines.append(
+            f"| {e['title']} | {_kwh(e['kwh'])} | {_kwh(e['low'])} to {_kwh(e['high'])} | {e['period']} | "
+            f"`{e['meter']}` |"
+        )
+    lines += ["", cards["not_metered"]]
+    return lines
 
 
 def write_hotel_reports(

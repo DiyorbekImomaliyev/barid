@@ -303,5 +303,192 @@
       "gap_hours": 6.0
     },
     "case_gap_hours": 168.0
+  },
+  "cards": {
+    "open": 5,
+    "ended": 13,
+    "faults": [
+      {
+        "id": "H1",
+        "rule": "guest_room_unrented_setback",
+        "still_running": false,
+        "cards": 1,
+        "open_cards": 0,
+        "findings": 391,
+        "on_its_main_card": 1.0,
+        "titles": [
+          "QA-DOH Hotel tower: 298 rooms no setback while unrented"
+        ]
+      },
+      {
+        "id": "H2",
+        "rule": "guest_room_rented_setback",
+        "still_running": true,
+        "cards": 1,
+        "open_cards": 1,
+        "findings": 176,
+        "on_its_main_card": 1.0,
+        "titles": [
+          "Levels 18\u201323: 72 rooms no setback while guest is out"
+        ]
+      },
+      {
+        "id": "H3",
+        "rule": "function_space_unbooked_cooling",
+        "still_running": false,
+        "cards": 1,
+        "open_cards": 0,
+        "findings": 1,
+        "on_its_main_card": 1.0,
+        "titles": [
+          "Ballroom AHU cooled with no booking"
+        ]
+      },
+      {
+        "id": "H4",
+        "rule": "ahu_simultaneous_heating_cooling",
+        "still_running": false,
+        "cards": 1,
+        "open_cards": 0,
+        "findings": 1,
+        "on_its_main_card": 1.0,
+        "titles": [
+          "Restaurants AHU heating and cooling at once"
+        ]
+      },
+      {
+        "id": "H5",
+        "rule": "mau_reduction_lost",
+        "still_running": false,
+        "cards": 1,
+        "open_cards": 0,
+        "findings": 1,
+        "on_its_main_card": 1.0,
+        "titles": [
+          "Corridor fresh-air unit fresh air no longer reduced"
+        ]
+      },
+      {
+        "id": "H6",
+        "rule": "ets_low_delta_t",
+        "still_running": false,
+        "cards": 1,
+        "open_cards": 0,
+        "findings": 1,
+        "on_its_main_card": 1.0,
+        "titles": [
+          "QA-DOH Hotel tower cooling station chilled-water delta-T too low"
+        ]
+      },
+      {
+        "id": "H7",
+        "rule": "guest_room_humidity_high",
+        "still_running": true,
+        "cards": 1,
+        "open_cards": 1,
+        "findings": 49,
+        "on_its_main_card": 1.0,
+        "titles": [
+          "Levels 8\u20139: 23 rooms too humid"
+        ]
+      },
+      {
+        "id": "H8",
+        "rule": "guest_room_door_open_cooling",
+        "still_running": true,
+        "cards": 2,
+        "open_cards": 1,
+        "findings": 36,
+        "on_its_main_card": 0.917,
+        "titles": [
+          "Rooms 2211, 2302 and 2311 cooling with the balcony door open",
+          "Levels 21\u201324: 15 rooms cooling with the balcony door open"
+        ]
+      }
+    ],
+    "open_cards": [
+      {
+        "rank": 1,
+        "title": "Levels 8\u20139: 23 rooms too humid",
+        "rule": "guest_room_humidity_high",
+        "safety_floor": true,
+        "kwh": null,
+        "basis": "none",
+        "matches": "H7",
+        "inside": 1.0,
+        "cause_is_the_planted_one": true
+      },
+      {
+        "rank": 2,
+        "title": "55 rooms too humid",
+        "rule": "guest_room_humidity_high",
+        "safety_floor": true,
+        "kwh": null,
+        "basis": "none",
+        "matches": null,
+        "inside": 0.0,
+        "cause_is_the_planted_one": false
+      },
+      {
+        "rank": 3,
+        "title": "Levels 18\u201323: 72 rooms no setback while guest is out",
+        "rule": "guest_room_rented_setback",
+        "safety_floor": false,
+        "kwh": null,
+        "basis": "none",
+        "matches": "H2",
+        "inside": 1.0,
+        "cause_is_the_planted_one": true
+      },
+      {
+        "rank": 4,
+        "title": "Rooms 2211, 2302 and 2311 cooling with the balcony door open",
+        "rule": "guest_room_door_open_cooling",
+        "safety_floor": false,
+        "kwh": null,
+        "basis": "none",
+        "matches": "H8",
+        "inside": 1.0,
+        "cause_is_the_planted_one": false
+      },
+      {
+        "rank": 5,
+        "title": "Rooms 1407 and 1705 no setback while guest is out",
+        "rule": "guest_room_rented_setback",
+        "safety_floor": false,
+        "kwh": null,
+        "basis": "none",
+        "matches": null,
+        "inside": 0.0,
+        "cause_is_the_planted_one": false
+      }
+    ],
+    "estimates": [
+      {
+        "title": "Corridor fresh-air unit fresh air no longer reduced",
+        "kwh": 1291.5,
+        "low": 1121.3,
+        "high": 1464.9,
+        "period": "the finding's flagged hours, 6 Sep 2026 to 24 Sep 2026",
+        "meter": "HTL-MAU-CORR-M-CHW"
+      },
+      {
+        "title": "Ballroom AHU cooled with no booking",
+        "kwh": 34664.7,
+        "low": 34664.7,
+        "high": 34664.7,
+        "period": "the finding's flagged hours, 3 May 2026 to 30 Jun 2026",
+        "meter": "HTL-AHU-BALL-M-CHW"
+      },
+      {
+        "title": "Restaurants AHU heating and cooling at once",
+        "kwh": 17542.4,
+        "low": 12873.9,
+        "high": 20282.2,
+        "period": "the finding's flagged hours, 18 Jan 2026 to 16 Apr 2026",
+        "meter": "HTL-AHU-REST-M-CHW"
+      }
+    ],
+    "not_metered": "No meter sees a guest room: the riser meters (HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW) each carry a stack of 150 rooms and the corridor fresh-air unit's meter carries every corridor and room, so a room card has no kWh. Low delta-T at the ETS wastes plant efficiency, not metered chilled water. No meter measures electricity per unit either: a card's kWh is the unit's chilled-water meter converted to plant electricity at the plant's kW/TR."
   }
 }

@@ -19,6 +19,7 @@ from barid.fdd.estimate import with_estimates, with_unscheduled_cooling
 from barid.fdd.evaluate import evaluate_lbnl, summarise
 from barid.fdd.gaps import Gap, find_gaps, stream_refs
 from barid.fdd.hotel import evaluate_hotel, hotel_config, load_truth, run_hotel, summarise_hotel
+from barid.fdd.hotel_cards import score_cards
 from barid.fdd.hotel_report import write_hotel_reports
 from barid.fdd.lbnl import SDAHU_DIR
 from barid.fdd.lbnl_store import LBNL_STORE_ID, build_lbnl_store
@@ -217,9 +218,11 @@ def hotel(
     db = open_store(store, read_only=True)
     truths = load_truth(truth, db)
     result, records = run_hotel(db, source, config, tz=tz)
+    cards = score_cards(db, truths, tz=tz)
     db.close()
     evaluation = evaluate_hotel(result, truths, config, tz=tz, records=records)
     summary = summarise_hotel(evaluation, store=_shown(store), ground_truth=_shown(truth))
+    summary["cards"] = cards
     for path in write_hotel_reports(summary, out):
         console.print(f"wrote {path}")
     for fault in summary["faults"]:
@@ -227,6 +230,7 @@ def hotel(
             f"  {fault['id']} {fault['rule']:<34} {'found' if fault['found'] else 'MISSED':<6}"
             f"  detect {fault['hours_to_detect']} h  FA {fault['false_alarms']}  P {fault['precision']}"
         )
+    console.print(f"  cards: {cards['open']} open, {cards['ended']} ended")
 
 
 @app.command("brick-coverage")
