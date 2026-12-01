@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import pandas as pd
 import pytest
 import yaml
 
+from barid.export.proofs import placebo_proof, proofs_json
+from barid.export.wire import ExportError
 from barid.mv import calibrate as cal
 from barid.mv.calibrate import EVERY_HOUR, TwinScore
 from barid.mv.campus import EVERY_DAY, PlaceboWindow, score_twin_placebos
@@ -119,10 +122,29 @@ def test_the_committed_report_meets_its_target_and_reaches_the_proofs() -> None:
     for row in rows:
         assert abs(row["coverage_pct"] - target["coverage_pct"]) <= target["tolerance_pct"], row
     assert {p for w in summary["windows"] for p in w["plans"]} == {"I1", "I2"}
-    proof = cal.placebo_proof(summary)
+
+
+def test_proofs_carry_the_placebo_coverage_unchanged() -> None:
+    """``proofs.json`` holds every window's building, air-unit and pooled coverage, read, never typed."""
+    report = json.loads((cal.REPORT_DIR / cal.PLACEBO_JSON).read_text(encoding="utf-8"))
+    proof = json.loads(proofs_json())["placebo_interval"]
+    assert proof == placebo_proof(report)
     assert proof["source"] == cal.PLACEBO_REPORT and proof["simulated"] is True
-    assert [w["pooled"] for w in proof["windows"]] == [w["pooled"] for w in summary["windows"]]
-    assert proof["real_meters"]["units"] == 213
+    assert proof["target"] == {"coverage_pct": 90, "tolerance_pct": 5}
+    windows = {w["window"]: w for w in proof["windows"]}
+    assert len(windows) == 3 and EVERY_HOUR in windows
+    assert sorted(p for w in proof["windows"] for p in w["plans"]) == ["I1", "I2"]
+    for w in report["windows"]:
+        cells = windows[w["key"]]["coverage"]
+        assert cells == {
+            "building": w["by_role"]["building"],
+            "air_unit": w["by_role"]["air_unit"],
+            "pooled": w["pooled"],
+        }
+        for cell in cells.values():
+            assert cell["coverage_pct"] == pytest.approx(100 * cell["covered"] / cell["units"], abs=0.01)
+    with pytest.raises(ExportError, match="barid mv placebo"):
+        proofs_json(placebo=REPO / "missing.json")
 
 
 def test_a_held_out_pairs_units_never_calibrate_its_interval() -> None:

@@ -256,7 +256,9 @@
   "low_kwh": 17669.3,
   "high_kwh": 25813.0,
   "verdict": "verified",
-  "verdict_reason": "The 90 % calibrated interval excludes zero and the baseline meets Guideline 14."
+  "verdict_reason": "The 90 % calibrated interval excludes zero and the baseline meets Guideline 14.",
+  "real_low_kwh": -5358.7,
+  "real_high_kwh": 56495.3
  },
  "self_checks": {
   "truth_in_interval": true,
@@ -315,6 +317,11 @@
   "n_calibration": 36,
   "calibration_report": "reports/mv/calibration/placebo_calibration.json",
   "calibration_coverage_pct": 91.67,
+  "ci_low_real": -5358.7,
+  "ci_high_real": 56495.3,
+  "real_includes_zero": true,
+  "n_real_calibration": 93,
+  "real_calibration_report": "reports/mv/calibration/bdg2_calibration.json",
   "true_saved_kwh": 22499.7,
   "true_in_interval": true
  }

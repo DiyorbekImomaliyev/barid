@@ -195,6 +195,10 @@ def test_the_committed_campus_reports_follow_their_frozen_plans(
     assert head["verdict"] == o["verdict"] == expected
     assert (o["ci_low_cal"], o["ci_high_cal"]) == (head["low_kwh"], head["high_kwh"])
     assert o["calibration_coverage_pct"] is not None and o["n_calibration"] >= 19
+    assert (
+        o["real_includes_zero"] == (o["ci_low_real"] <= 0 <= o["ci_high_real"])
+        and o["n_real_calibration"] > 0
+    )
     assert report["self_checks"] == {"truth_in_interval": True, "sign": True, "window": True, "unit": True}
     assert report["simulated"] is True and o["simulated"] is True
     if beside is None:
@@ -202,6 +206,7 @@ def test_the_committed_campus_reports_follow_their_frozen_plans(
     else:
         assert report["beside"]["meter"] == o["whole_building_meter"] == beside
         assert report["beside"]["verdict"] == o["whole_building_verdict"]
+        assert o["whole_building_real_includes_zero"] is True  # on real meters the building shows nothing
     text = (REPORTS / f"campus_{intervention}.md").read_text()
     assert "QAR" not in text and "Simulated data" in text and f"`{head['verdict']}`" in text
 

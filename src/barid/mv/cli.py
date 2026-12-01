@@ -343,4 +343,5 @@ def _graph_verification(
         counterfactual=cf,
         true_saved_kwh=truth,
         plan_version=version,
+        real=calibrate.real_meter_bounds(),
     )

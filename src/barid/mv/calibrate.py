@@ -85,7 +85,6 @@ __all__ = [
     "markdown",
     "meters_csv",
     "min_units",
-    "placebo_proof",
     "placebo_unit",
     "placebo_units",
     "power_curve",
@@ -1117,26 +1116,6 @@ def twin_summary(
             "g14_baseline_only": real["sensitivity"]["pooled"],
         },
         **({} if hotel is None else {"hotel": dict(hotel)}),
-    }
-
-
-def placebo_proof(summary: Mapping[str, Any]) -> dict[str, Any]:
-    """The twin coverage figures a bundle's ``proofs.json`` carries, copied without changing a number."""
-    return {
-        "title": summary["title"],
-        "source": PLACEBO_REPORT,
-        "reproduce": summary["reproduce"],
-        "simulated": summary["data"]["simulated"],
-        "data": summary["data"]["source"],
-        "method": summary["method"],
-        "validation": summary["validation"],
-        "level_pct": summary["level_pct"],
-        "target": summary["target"],
-        "windows": [
-            {"key": w["key"], "plans": w["plans"], "by_role": w["by_role"], "pooled": w["pooled"]}
-            for w in summary["windows"]
-        ],
-        "real_meters": summary["real_meters"],
     }
 
 

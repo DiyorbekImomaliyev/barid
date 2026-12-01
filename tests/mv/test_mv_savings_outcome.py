@@ -219,6 +219,8 @@ def test_an_outcome_on_a_frozen_plan_carries_its_interval_and_evidence(scenario:
         "high_kwh": 2.0 * result.saved_kwh,
         "verdict": "inconclusive",
         "verdict_reason": "The 90 % calibrated interval includes zero.",
+        "real_low_kwh": -5.0 * result.saved_kwh,
+        "real_high_kwh": 3.0 * result.saved_kwh,
     }
     props = outcome_properties(
         result,
@@ -230,6 +232,7 @@ def test_an_outcome_on_a_frozen_plan_carries_its_interval_and_evidence(scenario:
         plan_version=2,
         calibration=cal,
         beside=beside,
+        real=Calibration(0.3 * result.saved_kwh, 2.0 * result.saved_kwh, 93, "BDG2", None, "r.json"),
     )
     assert props["verdict"] == calibrated_verdict(result, cal)[0]
     assert props["option"] == "B" and props["plan_version"] == 2 and props["plan_digest"] == plan.digest
@@ -241,6 +244,11 @@ def test_an_outcome_on_a_frozen_plan_carries_its_interval_and_evidence(scenario:
     assert props["calibration_coverage_pct"] == 92.1 and props["calibration_set"] == plan.calibration
     assert props["whole_building_verdict"] == "inconclusive" and props["whole_building_meter"] == "B1-M-CHW"
     assert props["true_in_interval"] is True  # against the calibrated interval, not the in-year one
+    assert props["real_includes_zero"] is False and props["n_real_calibration"] == 93
+    assert props["ci_low_real"] == round(0.3 * result.saved_kwh, 1)
+    assert props["whole_building_real_includes_zero"] is True
+    assert props["whole_building_ci_high_real"] == round(3.0 * result.saved_kwh, 1)
+    assert props["verdict"] == calibrated_verdict(result, cal)[0]  # the real-meter interval never decides
     assert not any(
         isinstance(v, str) and "QAR" in v for k, v in props.items() if k.startswith(("ci_", "whole"))
     )

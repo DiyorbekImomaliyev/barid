@@ -152,6 +152,19 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         "whole_building_ci_high_cal": _F("Upper bound of its calibrated interval.", "<unit>", True),
         "whole_building_verdict": _F("Its verdict, by the same rule.", "", True),
         "whole_building_verdict_reason": _F("Why, in one sentence.", "", True),
+        # the same saving with the interval calibrated on real meters, for scale (never the verdict)
+        "ci_low_real": _F("Lower bound with the interval calibrated on real meters (BDG2).", "<unit>", True),
+        "ci_high_real": _F("Upper bound with the interval calibrated on real meters (BDG2).", "<unit>", True),
+        "real_includes_zero": _F(
+            "That interval includes zero: on real meters this saving cannot be told from a normal year.",
+            "",
+            True,
+        ),
+        "n_real_calibration": _F("Real meters that interval rests on.", "", True),
+        "real_calibration_report": _F("The report holding the real-meter calibration.", "", True),
+        "whole_building_ci_low_real": _F("Lower bound of its real-meter interval.", "<unit>", True),
+        "whole_building_ci_high_real": _F("Upper bound of its real-meter interval.", "<unit>", True),
+        "whole_building_real_includes_zero": _F("Its real-meter interval includes zero.", "", True),
         # baseline fitness (ASHRAE Guideline 14)
         "cv_rmse": _F("Baseline CV(RMSE), in-sample with n - p.", "%"),
         "nmbe": _F("Baseline NMBE, in-sample with n - p.", "%"),
@@ -312,12 +325,14 @@ def outcome_properties(
     plan_version: int = 0,
     calibration: Calibration | None = None,
     beside: Mapping[str, Any] | None = None,
+    real: Calibration | None = None,
 ) -> dict[str, Any]:
     """Every Outcome property for one measured saving, checked against the contract.
 
     With ``plan`` (a plan frozen with the calibrated interval) the verdict is
     :func:`calibrated_verdict` and the Outcome carries the plan, the calibrated interval with its
-    evidence, and ``beside``: the same window on the building's meter.
+    evidence, and ``beside``: the same window on the building's meter. ``real`` is the same saving
+    with the interval calibrated on real meters, quoted for scale and never used for the verdict.
     """
     props = result.as_properties()
     decision, reason = verdict(result) if plan is None else calibrated_verdict(result, calibration)
@@ -350,6 +365,20 @@ def outcome_properties(
             "whole_building_ci_high_cal": round(beside["high_kwh"], 1),
             "whole_building_verdict": beside["verdict"],
             "whole_building_verdict_reason": beside["verdict_reason"],
+        }
+        if "real_low_kwh" in beside:
+            props |= {
+                "whole_building_ci_low_real": round(beside["real_low_kwh"], 1),
+                "whole_building_ci_high_real": round(beside["real_high_kwh"], 1),
+                "whole_building_real_includes_zero": beside["real_low_kwh"] <= 0 <= beside["real_high_kwh"],
+            }
+    if real is not None:
+        props |= {
+            "ci_low_real": round(real.low_kwh, 1),
+            "ci_high_real": round(real.high_kwh, 1),
+            "real_includes_zero": real.low_kwh <= 0 <= real.high_kwh,
+            "n_real_calibration": real.units,
+            "real_calibration_report": real.report,
         }
     if true_saved_kwh is not None:
         props["true_saved_kwh"] = round(true_saved_kwh, 1)

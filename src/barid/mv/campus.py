@@ -30,6 +30,7 @@ import pandas as pd
 
 from barid.mv.calibrate import (
     PLACEBO_REPORT,
+    REPORT_JSON,
     Bounds,
     CalibratedInterval,
     TwinScore,
@@ -162,6 +163,8 @@ class Verification:
     plan_version: int = 0
     """Version of the frozen plan measured on; 0 when the plan was never frozen in a store."""
     window_days: int = 0
+    real: Calibration | None = None
+    """The same saving with the interval calibrated on real meters: for scale, never the verdict."""
 
     @property
     def interval(self) -> tuple[float, float]:
@@ -195,6 +198,7 @@ class Verification:
             plan_version=self.plan_version,
             calibration=self.calibration,
             beside=None if self.beside is None else self.beside.headline(),
+            real=self.real,
         )
 
     def headline(self) -> dict[str, Any]:
@@ -205,7 +209,7 @@ class Verification:
             else verdict(self.result)
         )
         low, high = self.interval
-        return {
+        head: dict[str, Any] = {
             "meter": self.plan.meter,
             "saved_kwh": self.result.saved_kwh,
             "saved_pct": self.result.saved_pct,
@@ -214,6 +218,9 @@ class Verification:
             "verdict": str(decision),
             "verdict_reason": reason,
         }
+        if self.real is not None:
+            head |= {"real_low_kwh": self.real.low_kwh, "real_high_kwh": self.real.high_kwh}
+        return head
 
     def as_dict(self, *, simulated: bool) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -457,6 +464,13 @@ def calibration_for(
     return bounds, Calibration(0.0, 0.0, bounds.units, plan.calibration, evidence, PLACEBO_REPORT)
 
 
+def real_meter_interval(result: SavingsResult, real: Bounds) -> Calibration:
+    """A saving's interval with the quantiles calibrated on real meters (BDG2), for scale."""
+    i = calibrated_interval(result.saved_kwh, result.baseline_kwh, real)
+    report = f"reports/mv/calibration/{REPORT_JSON}"
+    return Calibration(i.low_kwh, i.high_kwh, real.units, "BDG2 real meters", None, report)
+
+
 def measure(
     series: pd.DataFrame,
     plan: MVPlan,
@@ -468,11 +482,14 @@ def measure(
     counterfactual: pd.DataFrame | None = None,
     true_saved_kwh: float | None = None,
     plan_version: int = 0,
+    real: Bounds | None = None,
 ) -> Verification:
     """Measure a frozen plan with its calibrated interval; a unit's plan also on its building's meter.
 
     The beside measurement keeps the plan's window, model and interval method and changes only the
     meter (and so the placebo role that calibrates it); it is quoted, never recorded on its own.
+    ``real`` (the quantiles calibrated on real meters) puts each saving's real-meter interval beside
+    it, for scale.
     """
 
     def modes(index: pd.DatetimeIndex) -> np.ndarray[Any, np.dtype[np.object_]]:
@@ -483,7 +500,7 @@ def measure(
 
     def one(p: MVPlan, chosen: Sequence[Candidate]) -> Verification:
         bounds, evidence = calibration_for(p, scores, summary)
-        return verify(
+        v = verify(
             series,
             p,
             modes=modes,
@@ -495,6 +512,7 @@ def measure(
             bounds=bounds,
             plan_version=plan_version,
         )
+        return v if real is None else replace(v, real=real_meter_interval(v.result, real))
 
     main = one(plan, candidates)
     if not plan.building_meter:
