@@ -73,5 +73,9 @@ uv run barid live publish --mqtt "$broker" --speed "$speed"
 
 echo "3. waiting for the live twin to go quiet (${idle} s)"
 wait "$consumer"
-grep '"card.posted"' "$log" | grep -F "$card" || true
-echo "4. the live store is exported to $work-bundle/$store"
+if ! grep '"card.posted"' "$log" | grep -qF "$card"; then
+  echo "the scene's card $card was not posted" >&2
+  tail -n 20 "$log" >&2
+  exit 1
+fi
+echo "4. $card is in the inbox; the live store is exported to $work-bundle/$store"
