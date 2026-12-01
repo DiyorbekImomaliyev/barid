@@ -514,7 +514,7 @@ function TonightScreen() {
   const stored = data?.rules.humidityLimit ?? 0;
   const limit = trial ?? stored;
   const at = data ? hourKey(data.tower.lastDay, hour) : "";
-  const states = useMemo(() => (data ? roomStates(data.tower, data.stays, data.findings, at) : new Map<string, RoomState | null>()), [data, at]);
+  const states = useMemo(() => (data ? roomStates(data.tower, data.stays, data.findings, at, data.readings) : new Map<string, RoomState | null>()), [data, at]);
   const counts = useMemo(() => countsOf(states), [states]);
   const over = useMemo(() => (data ? aboveLimit(data.tower, data.readings, at, limit) : new Set<string>()), [data, at, limit]);
   const byCard = useMemo(() => roomsOfCards(data?.findings ?? []), [data]);

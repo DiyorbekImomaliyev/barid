@@ -143,14 +143,28 @@ export const GUEST_OUT_RULE = "guest_room_rented_setback";
 /** A finding covers an instant while it runs: from its start to its end, or on while it is open. */
 export const covers = (f: Finding, at: string): boolean => f.from <= at && (f.open || at <= f.to);
 
-/** The state of every room at a local instant; a room with no interval has none (null). */
-export function roomStates(tower: Tower, stays: ReadonlyMap<string, Stay[]>, findings: readonly Finding[], at: string): Map<string, RoomState | null> {
-  const out = new Set(findings.filter((f) => f.rule === GUEST_OUT_RULE && covers(f, at)).map((f) => f.zone));
+/**
+ * The state of every room at a local instant; a room with no interval has none (null). A rented room's guest is out
+ * when its occupancy sensor read empty for the whole hour; where no sensor reading covers the hour, a running finding
+ * of the rented rule says so instead.
+ */
+export function roomStates(
+  tower: Tower,
+  stays: ReadonlyMap<string, Stay[]>,
+  findings: readonly Finding[],
+  at: string,
+  readings?: Readings,
+): Map<string, RoomState | null> {
+  const flagged = new Set(findings.filter((f) => f.rule === GUEST_OUT_RULE && covers(f, at)).map((f) => f.zone));
+  const isOut = (zone: string): boolean => {
+    const occupied = readings ? occupiedAt(readings, zone, at) : null;
+    return occupied === null ? flagged.has(zone) : !occupied;
+  };
   return new Map(
     tower.rooms.map((room): [string, RoomState | null] => {
       const stay = stayAt(stays.get(room.id), at);
       if (stay === null) return [room.id, null];
-      if (stay === "rented") return [room.id, out.has(room.zone) ? "out" : "rented"];
+      if (stay === "rented") return [room.id, isOut(room.zone) ? "out" : "rented"];
       if (stay === "vacant") return [room.id, "unrented"];
       if (stay === "arrival") return [room.id, "arrival"];
       return [room.id, "ooo"];
@@ -200,11 +214,13 @@ export interface Readings {
   hours: number;
   temp: ReadonlyMap<string, readonly (number | null)[]>;
   rh: ReadonlyMap<string, readonly (number | null)[]>;
+  /** The share of each hour the room's occupancy sensor read occupied (0 to 1); empty where none is recorded. */
+  occ: ReadonlyMap<string, readonly (number | null)[]>;
 }
 
 const isReading = (v: unknown): v is number | null => v === null || (typeof v === "number" && Number.isFinite(v));
 
-/** `rooms.json`: temperature (`ZN_T`) and humidity (`ZN_RH`) of every guest room, hour by hour, named after the zone. */
+/** `rooms.json`: temperature (`ZN_T`), humidity (`ZN_RH`) and occupancy (`OCC`) of every guest room, hour by hour, named after the zone. */
 export function readingsOf(json: unknown): Readings {
   const file = record(json, "rooms.json");
   const { start, hours, step } = file;
@@ -213,14 +229,16 @@ export function readingsOf(json: unknown): Readings {
   if (step !== "PT1H") throw new Error("rooms.json does not step by one hour");
   const temp = new Map<string, readonly (number | null)[]>();
   const rh = new Map<string, readonly (number | null)[]>();
+  const occ = new Map<string, readonly (number | null)[]>();
   for (const [id, values] of Object.entries(record(file.streams, "rooms.json streams"))) {
     if (!Array.isArray(values) || values.length !== hours || !values.every(isReading)) throw new Error(`stream ${id} does not have one reading per hour`);
     const [zone, kind] = id.split(".");
     if (!zone) continue;
     if (kind === "ZN_T") temp.set(zone, values);
     else if (kind === "ZN_RH") rh.set(zone, values);
+    else if (kind === "OCC") occ.set(zone, values);
   }
-  return { start: localOf(start), hours, temp, rh };
+  return { start: localOf(start), hours, temp, rh, occ };
 }
 
 /** The first and the last hour the readings cover, as local text. */
@@ -234,6 +252,13 @@ export function readingAt(r: Readings, zone: string, at: string): { temp: number
   const i = hoursBetween(r.start, at);
   if (!Number.isInteger(i) || i < 0 || i >= r.hours) return { temp: null, rh: null };
   return { temp: r.temp.get(zone)?.[i] ?? null, rh: r.rh.get(zone)?.[i] ?? null };
+}
+
+/** Was anyone in the room in the hour at `at`, by its occupancy sensor? Null where no reading covers the hour. */
+export function occupiedAt(r: Readings, zone: string, at: string): boolean | null {
+  const i = hoursBetween(r.start, at);
+  const share = Number.isInteger(i) && i >= 0 && i < r.hours ? (r.occ.get(zone)?.[i] ?? null) : null;
+  return share === null ? null : share > 0;
 }
 
 /** Rooms above a humidity limit at an hour (strictly above), by room id. */

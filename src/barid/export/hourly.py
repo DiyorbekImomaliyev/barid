@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 from pathlib import Path
+from typing import cast
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -23,7 +24,15 @@ import relate
 from barid.export.wire import ExportError, JsonValue
 from barid.schema import Label, Rel
 
-__all__ = ["HOURLY_DAYS", "POINT_SUFFIXES", "ROOM_DAYS", "ROOM_SUFFIXES", "hourly_readings", "room_readings"]
+__all__ = [
+    "HOURLY_DAYS",
+    "OCCUPANCY_SUFFIX",
+    "POINT_SUFFIXES",
+    "ROOM_DAYS",
+    "ROOM_SUFFIXES",
+    "hourly_readings",
+    "room_readings",
+]
 
 HOURLY_DAYS = 31
 """Days of hourly readings in the bundle, to the store's last day of data: a month view of them is whole."""
@@ -36,15 +45,19 @@ ROOM_DAYS = 3
 """Days of guest-room readings in a hotel's bundle: what its open cards' rooms showed last."""
 
 ROOM_SUFFIXES = (".ZN_T", ".ZN_RH")
+OCCUPANCY_SUFFIX = ".OCC"
+"""A guest room's occupancy sensor, written per room as change-of-value rows; the bundle carries the
+share of each hour it read occupied, named after the room's zone like the other room streams."""
 """A guest room's air temperature and relative humidity."""
 
 _FILES = ("points.parquet", "meters.parquet")
 _ROOMS = "rooms.parquet"
+_EVENTS = "room_events.parquet"
 
 _SITE_TZ = f"MATCH (s:`{Label.SITE}`) RETURN s.tz AS tz ORDER BY tz LIMIT 1"
-_GUEST_ZONES = (
-    f"MATCH (z:`{Label.ZONE}`)-[:`{Rel.HAS_ROOM}`]->(:`{Label.GUEST_ROOM}`) "
-    "RETURN DISTINCT z.id AS id ORDER BY id LIMIT 10000"
+_GUEST_ROOMS = (
+    f"MATCH (z:`{Label.ZONE}`)-[:`{Rel.HAS_ROOM}`]->(r:`{Label.GUEST_ROOM}`) "
+    "RETURN z.id AS zone, r.id AS room ORDER BY zone, room LIMIT 10000"
 )
 # Each building's own chilled-water meter (what its cooling station draws in the hour) and each air
 # unit's (what its coil draws): the cooling a finding on a building or a unit is read against.
@@ -84,15 +97,43 @@ def room_readings(
     db: relate.Connection, folder: Path, end: dt.date, days: int = ROOM_DAYS
 ) -> dict[str, JsonValue] | None:
     """Each guest room's air temperature and humidity, hour by hour, for the ``days`` local days
-    ending on ``end``, keyed ``<zone id>.ZN_T`` and ``<zone id>.ZN_RH``; None for a store without
-    guest-room streams beside it."""
-    zones = [str(row["id"]) for row in db.execute(_GUEST_ZONES).fetchall()]
-    if not zones or not (folder / _ROOMS).is_file():
+    ending on ``end``, keyed ``<zone id>.ZN_T`` and ``<zone id>.ZN_RH``, and where the room's
+    occupancy sensor is recorded the share of each hour it read occupied (``<zone id>.OCC``, 0 to
+    1); None for a store without guest-room streams beside it."""
+    zone_of = {str(row["room"]): str(row["zone"]) for row in db.execute(_GUEST_ROOMS).fetchall()}
+    if not zone_of or not (folder / _ROOMS).is_file():
         return None
     start, hours = _hours(db, end, days)
     frame = _read([folder / _ROOMS], hours)
-    streams = [zone + suffix for zone in zones for suffix in ROOM_SUFFIXES]
-    return _table(frame.loc[frame["stream_id"].isin(streams)], start, hours)
+    streams = [zone + suffix for zone in sorted(set(zone_of.values())) for suffix in ROOM_SUFFIXES]
+    table = _table(frame.loc[frame["stream_id"].isin(streams)], start, hours)
+    if (folder / _EVENTS).is_file():
+        cast("dict[str, JsonValue]", table["streams"]).update(_occupancy(folder / _EVENTS, zone_of, hours))
+    return table
+
+
+def _occupancy(path: Path, zone_of: dict[str, str], hours: pd.DatetimeIndex) -> dict[str, JsonValue]:
+    """The share of each hour every room's occupancy sensor read occupied, by ``<zone id>.OCC``.
+
+    The sensor is stored as change-of-value rows on a 10-minute clock, so each value is carried
+    forward to the next change; a room with no row before an hour has no value for it (None).
+    """
+    events = pd.read_parquet(path, filters=[("timestamp", "<", hours[-1] + pd.Timedelta(hours=1))])
+    events["stream_id"] = events["stream_id"].astype(str)
+    events = events.loc[events["stream_id"].str.endswith(OCCUPANCY_SUFFIX)]
+    if events.empty:
+        return {}
+    events["timestamp"] = events["timestamp"].dt.tz_convert(hours.tz)
+    states = events.pivot_table(index="timestamp", columns="stream_id", values="value", aggfunc="last")
+    grid = pd.date_range(hours[0], hours[-1] + pd.Timedelta(minutes=50), freq="10min")
+    carried = states.reindex(states.index.union(grid)).ffill().reindex(grid)
+    share = carried.groupby(carried.index.floor("h")).mean().reindex(hours)
+    out: dict[str, JsonValue] = {}
+    for stream in sorted(share.columns):
+        zone = zone_of.get(str(stream).removesuffix(OCCUPANCY_SUFFIX))
+        if zone is not None:
+            out[zone + OCCUPANCY_SUFFIX] = [_value(float(v)) for v in share[stream].tolist()]
+    return out
 
 
 def _hours(db: relate.Connection, end: dt.date, days: int) -> tuple[dt.datetime, pd.DatetimeIndex]:

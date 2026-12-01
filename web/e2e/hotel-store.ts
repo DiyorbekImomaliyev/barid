@@ -85,6 +85,15 @@ export function disk(): Disk {
     );
   };
 
+  const file = JSON.parse(readFileSync(new URL("rooms.json", dir), "utf8")) as { start: string; streams: Record<string, (number | null)[]> };
+  const startDay = file.start.slice(0, 10);
+  const index = (hour: number) => Math.round((Date.parse(`${lastDay}T${String(hour).padStart(2, "0")}:00:00Z`) - Date.parse(`${startDay}T00:00:00Z`)) / 3_600_000);
+  /** Was anyone in the room in that hour, by its occupancy sensor (the share of the hour it read occupied)? */
+  const occupiedAt = (zone: string, hour: number): boolean | null => {
+    const share = file.streams[`${zone}.OCC`]?.[index(hour)] ?? null;
+    return share === null ? null : share > 0;
+  };
+
   const statesAt = (hour: number) => {
     const now = nowMs(hour);
     const out = outAt(hour);
@@ -95,7 +104,9 @@ export function disk(): Disk {
       const ooo = mine.find((s) => s.status === "out_of_order" && at(s.arrive, 0) <= now && now < at(s.depart, 0));
       // A rented stay due today, not yet checked in: arriving (from midnight to check-in).
       const due = mine.find((s) => s.status === "rented" && s.arrive === lastDay && now < at(s.arrive, checkIn));
-      if (rented) map.set(room.id, out.has(room.zone) ? "out" : "rented");
+      // The sensor decides where it has a reading for the hour; a running finding of the rented rule otherwise.
+      const occupied = occupiedAt(room.zone, hour);
+      if (rented) map.set(room.id, (occupied === null ? out.has(room.zone) : !occupied) ? "out" : "rented");
       else if (ooo) map.set(room.id, "ooo");
       else if (due) map.set(room.id, "arrival");
       else map.set(room.id, "unrented");
@@ -133,9 +144,6 @@ export function disk(): Disk {
   const rule = nodes.find((n) => n.id === "guest_room_humidity_high");
   const g = (JSON.parse(String(rule?.props.thresholds)) as { guest_room: Record<string, number> }).guest_room;
 
-  const file = JSON.parse(readFileSync(new URL("rooms.json", dir), "utf8")) as { start: string; streams: Record<string, number[]> };
-  const startDay = file.start.slice(0, 10);
-  const index = (hour: number) => Math.round((Date.parse(`${lastDay}T${String(hour).padStart(2, "0")}:00:00Z`) - Date.parse(`${startDay}T00:00:00Z`)) / 3_600_000);
   const readingAt = (zone: string, hour: number) => ({ temp: file.streams[`${zone}.ZN_T`]?.[index(hour)] ?? NaN, rh: file.streams[`${zone}.ZN_RH`]?.[index(hour)] ?? NaN });
 
   cached = {

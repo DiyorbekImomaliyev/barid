@@ -17,6 +17,7 @@ import {
   readingsOf,
   readingsSpan,
   roomsOfCards,
+  occupiedAt,
   roomStates,
   rulesOf,
   sharedWords,
@@ -99,6 +100,22 @@ describe("stays and states", () => {
     const noon = roomStates(tower, stays, findings, hourKey("2026-10-31", 12));
     expect(noon.get("R501")).toBe("arrival");
     expect(roomStates(tower, stays, findings, hourKey("2026-10-31", 9)).get("R501")).toBe("rented");
+  });
+
+  it("reads guest out from the room's occupancy sensor where a reading covers the hour, whatever the findings say", () => {
+    const sensed = readingsOf({
+      start: "2026-10-31T19:00:00+03:00",
+      hours: 2,
+      step: "PT1H",
+      streams: { "Z501.OCC": [0.5, 0], "Z502.OCC": [0, 0] },
+    });
+    // 19:00: someone was in the room for half the hour, so the guest is in, even with the finding running.
+    expect(roomStates(tower, stays, findings, hourKey("2026-10-31", 19), sensed).get("R501")).toBe("rented");
+    // 20:00: empty all hour, so the guest is out.
+    expect(roomStates(tower, stays, findings, hourKey("2026-10-31", 20), sensed).get("R501")).toBe("out");
+    // An unrented room stays unrented whatever its sensor reads; an hour without a reading falls back to the finding.
+    expect(roomStates(tower, stays, findings, hourKey("2026-10-31", 20), sensed).get("R502")).toBe("unrented");
+    expect(occupiedAt(sensed, "Z501", hourKey("2026-10-31", 22))).toBeNull();
   });
 
   it("counts the states, the rooms without one, and the rented share from them", () => {

@@ -14,7 +14,13 @@ import relate
 
 from barid.export import ExportError, ExportOptions, export_connection
 from barid.export.graph import Budget, select_graph
-from barid.export.hourly import POINT_SUFFIXES, ROOM_SUFFIXES, hourly_readings, room_readings
+from barid.export.hourly import (
+    OCCUPANCY_SUFFIX,
+    POINT_SUFFIXES,
+    ROOM_SUFFIXES,
+    hourly_readings,
+    room_readings,
+)
 from barid.export.series import campus_calendar
 from barid.store import open_store
 
@@ -106,7 +112,20 @@ def test_a_hotel_bundle_carries_its_rooms_last_days_and_only_their_stays() -> No
         db.close()
     assert rooms is not None and (rooms["start"], rooms["hours"]) == ("2026-10-31T00:00:00+03:00", 24)
     streams = cast("dict[str, list[float | None]]", rooms["streams"])
-    assert len(streams) == 600 and all(s.endswith(ROOM_SUFFIXES) for s in streams), "300 rooms, two streams"
+    kinds = (*ROOM_SUFFIXES, OCCUPANCY_SUFFIX)
+    assert len(streams) == 900 and all(s.endswith(kinds) for s in streams), "300 rooms, three streams"
+    # Occupancy is the share of the hour the room's sensor read occupied, carried forward between changes.
+    occupied = [v for s, values in streams.items() if s.endswith(OCCUPANCY_SUFFIX) for v in values]
+    assert all(v is not None and 0 <= v <= 1 for v in occupied) and 0 < sum(v or 0 for v in occupied) < len(
+        occupied
+    )
+    events = pd.read_parquet(
+        _HOTEL_SERIES / "room_events.parquet", filters=[("stream_id", "==", "HTL-R1001.OCC")]
+    )
+    before = events[events["timestamp"] < pd.Timestamp("2026-10-31T23:00:00+03:00")]
+    in_hour = events[events["timestamp"] >= pd.Timestamp("2026-10-31T23:00:00+03:00")]
+    if in_hour.empty:
+        assert streams["HTL-Z1001.OCC"][-1] == pytest.approx(float(before["value"].to_numpy()[-1]))
     readings = pd.read_parquet(
         _HOTEL_SERIES / "rooms.parquet", filters=[("stream_id", "==", "HTL-Z1001.ZN_RH")]
     )
