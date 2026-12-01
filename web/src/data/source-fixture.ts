@@ -45,7 +45,6 @@ const READ: { [K in DatasetField]: (json: ReadJson) => Promise<Dataset[K]> } = {
   sampleMeta: (json) => json("meta.json"),
   sampleSeries: (json) => json("series-dec-2025.json"),
   sampleDaily: (json) => json("daily.json"),
-  hotel: async () => (await import("@/data/hotel-sample")).sampleHotel(),
 };
 
 export interface FixtureOptions {

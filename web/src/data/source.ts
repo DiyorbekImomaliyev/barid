@@ -1,4 +1,3 @@
-import type { Hotel } from "@/data/hotel";
 import type {
   Annotations,
   Campus,
@@ -49,8 +48,6 @@ export interface Dataset {
   sampleSeries: Series;
   /** The sample fixtures' daily cooling per meter with the day's type, 2024 to 2026. */
   sampleDaily: DayRow[];
-  /** The hotel tower tonight: rooms, their state and the findings on them. */
-  hotel: Hotel;
 }
 
 export type DatasetField = keyof Dataset;
@@ -104,7 +101,6 @@ export function sampleCampus(data: Pick<Dataset, (typeof CAMPUS_FIELDS)[number]>
   return sample;
 }
 
-export const HOTEL_FIELDS = ["hotel"] as const satisfies readonly DatasetField[];
 
 /** Where the screens get their data. One load serves every screen; a source decides how each field is read. */
 export interface DataSource {

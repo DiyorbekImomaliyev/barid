@@ -557,12 +557,18 @@ export function StoreCard({
   onHover,
   actions,
   tour,
+  place,
+  children,
 }: {
   item: TodayItem;
   selected?: boolean;
   onHover?: (hovering: boolean) => void;
   actions?: ReactNode;
   tour?: string | undefined;
+  /** Instead of the building, floors and unit: where the card is, when the screen says it in its own words. */
+  place?: ReactNode;
+  /** Under the title and place, above the figure: what the screen adds to the card. */
+  children?: ReactNode;
 }) {
   const { card } = item;
   const { running } = standingOf(card);
@@ -589,7 +595,7 @@ export function StoreCard({
             {card.title}
           </h3>
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
-            <StorePlace item={item} />
+            {place ?? <StorePlace item={item} />}
             <span aria-hidden className="text-text-3">
               ·
             </span>
@@ -597,6 +603,7 @@ export function StoreCard({
           </div>
         </div>
       </header>
+      {children}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6.5">
         <StoreFigure figure={figureOf(card.value, running)} card={card.id} />
         {actions ? (

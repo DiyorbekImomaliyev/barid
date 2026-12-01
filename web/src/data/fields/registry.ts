@@ -37,7 +37,6 @@ export const FIELDS: FieldRegistry = {
   sampleMeta: { origin: "fixture", label: "the sample's as-of time" },
   sampleSeries: { origin: "fixture", label: "the sample's hourly readings" },
   sampleDaily: { origin: "fixture", label: "the sample's daily energy" },
-  hotel: { origin: "fixture", label: "the hotel tower" },
 };
 
 /** What Today and Review read, none of it from the Dataset: the inbox and its context on the copy, and one file. */

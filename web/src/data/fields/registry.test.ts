@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { CAMPUS_FIELDS, EXPLORE_FIELDS, HOTEL_FIELDS } from "@/data/source";
+import { CAMPUS_FIELDS, EXPLORE_FIELDS } from "@/data/source";
 import { READ } from "@/data/source-wasm";
 
 import { FieldsInUse } from "./in-use";
 import { DATASET_FIELDS, FIELDS, fixtureFields, type FieldRegistry } from "./registry";
 
 describe("field registry", () => {
-  it("names every Dataset field once, and Explore, the sample campus and the hotel cover them all", () => {
+  it("names every Dataset field once, and Explore and the sample campus cover them all", () => {
     expect(new Set(DATASET_FIELDS).size).toBe(DATASET_FIELDS.length);
-    expect([...new Set([...EXPLORE_FIELDS, ...CAMPUS_FIELDS, ...HOTEL_FIELDS])].sort()).toEqual([...DATASET_FIELDS].sort());
+    expect([...new Set([...EXPLORE_FIELDS, ...CAMPUS_FIELDS])].sort()).toEqual([...DATASET_FIELDS].sort());
   });
 
   it("serves Explore from the store and its bundle only, never a fixture", () => {
@@ -60,9 +60,9 @@ describe("fields in use", () => {
     const stop = inUse.subscribe(() => {
       calls += 1;
     });
-    const release = inUse.hold(["hotel"]);
+    const release = inUse.hold(["judgments"]);
     const first = inUse.snapshot();
-    inUse.hold(["hotel"]);
+    inUse.hold(["judgments"]);
     expect(inUse.snapshot()).toBe(first);
     expect(calls).toBe(1);
     release();
@@ -73,12 +73,12 @@ describe("fields in use", () => {
   it("drives the pill: a screen shows Sample while it reads any fixture field", () => {
     const inUse = new FieldsInUse();
     const swapped: FieldRegistry = Object.fromEntries(
-      DATASET_FIELDS.map((f) => [f, f === "hotel" ? FIELDS[f] : { origin: "relate", query: `web_${f}`, label: FIELDS[f].label }]),
+      DATASET_FIELDS.map((f) => [f, f === "sampleMeta" ? FIELDS[f] : { origin: "relate", query: `web_${f}`, label: FIELDS[f].label }]),
     ) as FieldRegistry;
-    const release = inUse.hold(CAMPUS_FIELDS);
+    const release = inUse.hold(EXPLORE_FIELDS);
     expect(fixtureFields(inUse.snapshot(), swapped)).toEqual([]);
-    inUse.hold(HOTEL_FIELDS);
-    expect(fixtureFields(inUse.snapshot(), swapped)).toEqual(["hotel"]);
+    inUse.hold(["sampleMeta"]);
+    expect(fixtureFields(inUse.snapshot(), swapped)).toEqual(["sampleMeta"]);
     release();
   });
 });

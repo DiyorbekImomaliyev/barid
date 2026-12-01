@@ -1,133 +1,150 @@
-import { ArrowDownRight, Check, ShieldCheck, Undo2 } from "lucide-react";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDownRight, CircleAlert, CircleCheck, Clock, Droplets, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
-import { decide, undo as undoDecision, useDecisions } from "@/data/decisions";
-import { HOTEL_KEY } from "@/data/hotel";
-import { HOTEL_FIELDS } from "@/data/source";
-import { forcedStateOf } from "@/data/states";
-import { useData } from "@/data/use-data";
-
-import { StatusIcon } from "@/components/status";
-import { Disclosure } from "@/components/ui/popover";
-import { Stat } from "@/components/viz";
-import { NightPreview } from "@/components/night-preview";
-import { Tower3D } from "@/components/tower-3d";
+import { approveCard, dismissCard, expectCard, withdrawCard } from "@/components/decide";
+import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
+import { DismissDialog } from "@/components/dismiss-dialog";
+import { ErrorBoundary } from "@/components/error-boundary";
+import { StoreCard } from "@/components/finding-card";
+import { MoreMenu } from "@/components/more-menu";
 import { StaleBanner } from "@/components/stale-banner";
+import { StatusIcon } from "@/components/status";
+import { Tower3D } from "@/components/tower-3d";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/states";
-import { toast } from "@/components/ui/toast-store";
+import { Disclosure } from "@/components/ui/popover";
+import { Segmented } from "@/components/ui/segmented";
+import { EmptyState, Skeleton } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
-import { FLOORS, PER_FLOOR, type Hotel, type HotelFinding, type HotelRoom } from "@/data/hotel";
+import { Stat } from "@/components/viz";
+import { openYourCopy, useYourCopy } from "@/data/commands";
+import {
+  aboveLimit,
+  countsOf,
+  explainRules,
+  hourKey,
+  keepLimit,
+  keptLimit,
+  readingAt,
+  stayText,
+  roomsOfCards,
+  roomStates,
+  sharedWords,
+  useHotelNight,
+  useKinds,
+  whereLine,
+  type Counts,
+  type HotelNight,
+} from "@/data/fields/hotel";
+import {
+  APPROVING_LINE,
+  endedUndecided,
+  isRunning,
+  reasonWord,
+  runningNew,
+  statusOf,
+  storeTime,
+  useInbox,
+  useScreenReady,
+  type TodayItem,
+} from "@/data/fields/today";
+import { HOTEL_SITE, ROOM_STATES, STATE_WORD, type HotelRoom, type RoomState, type Tower } from "@/data/hotel";
+import type { Status } from "@/data/model";
 import { cn } from "@/lib/cn";
+import { dayYear, time } from "@/lib/format";
+import type { TowerLook } from "@/scene/tower-control";
 
-const STATE_WORD: Record<HotelRoom["state"], string> = {
-  occupied: "Guest in",
-  out: "Rented, guest out",
-  unrented: "Unrented",
-  arrival: "Arrival tonight",
-  ooo: "Out of order",
+/** The tower tile's colour token for each state. A room above the visitor's humidity limit takes `OVER_TONE`. */
+const TONES: Record<RoomState | "unknown", string> = {
+  rented: "text-3",
+  out: "border-strong",
+  arrival: "text-2",
+  unrented: "scene-slab-side-a",
+  ooo: "scene-edge",
+  unknown: "scene-slab-side-a",
 };
+const OVER_TONE = "fault-fill";
 
-function Glyph({ room, onFill }: { room: HotelRoom; onFill: boolean }) {
-  const tone = onFill ? "bg-text" : "bg-text-2";
-  const line = onFill ? "border-text" : "border-text-2";
-  if (room.state === "occupied") return <span aria-hidden className={cn("size-2 rounded-(--radius-sm)", tone)} />;
-  if (room.state === "out") return <span aria-hidden className={cn("size-2 rounded-(--radius-sm) border", line)} />;
-  if (room.state === "arrival") return <ArrowDownRight aria-hidden className="size-(--icon-sm) text-text-2" />;
+/** The hour the page opens on: the evening of the last day. */
+const EVENING = 20;
+
+function Glyph({ state }: { state: RoomState | null }) {
+  if (state === "rented") return <span aria-hidden className="size-2 rounded-(--radius-sm) bg-text-2" />;
+  if (state === "out") return <span aria-hidden className="size-2 rounded-(--radius-sm) border border-text-2" />;
+  if (state === "arrival") return <ArrowDownRight aria-hidden className="size-(--icon-sm) text-text-2" />;
   return null;
 }
 
-function Cell({ room, selected, onSelect }: { room: HotelRoom; selected: boolean; onSelect: () => void }) {
-  const fill = room.rule === "H7" ? "bg-fault-fill" : room.rule ? "bg-waste-fill" : room.state === "unrented" ? "bg-overlay" : "bg-surface";
-  const tip = `Room ${room.id} · ${room.since} · set ${room.setpoint.toFixed(1)}\u00a0°C · valve ${String(room.valve)}\u00a0% · ${String(room.rh)}\u00a0% RH`;
+function Cell({
+  room,
+  state,
+  over,
+  lit,
+  selected,
+  onSelect,
+}: {
+  room: HotelRoom;
+  state: RoomState | null;
+  over: boolean;
+  lit: boolean;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const fill = over ? "bg-fault-fill" : state === "unrented" ? "bg-overlay" : "bg-surface";
+  const words = `${room.name}, ${state ? STATE_WORD[state] : "no stay known"}${over ? ", above your humidity limit" : ""}${lit ? ", in the selected finding" : ""}`;
   return (
-    <Tooltip label={tip}>
+    <Tooltip label={words}>
       <button
         type="button"
         onClick={onSelect}
-        aria-label={`Room ${room.id}, ${STATE_WORD[room.state]}${room.rule ? ", needs you" : ""}`}
+        aria-label={words}
         aria-pressed={selected}
-        // For the facts check: the night preview's room count and humidity range must match the rack's rooms.
-        data-rule={room.rule ?? undefined}
-        data-rh={room.rh}
+        data-room={room.id}
+        data-state={state ?? "unknown"}
+        data-over={over || undefined}
+        data-lit={lit || undefined}
         className={cn(
           "relative flex h-6 items-center justify-center rounded-(--radius-sm) border",
-          // Unrented reads apart from the other neutral cells in dark too (dashed outline).
-          room.state === "unrented" && !room.rule ? "border-dashed border-border-strong" : "border-border-subtle",
+          state === "unrented" && !over ? "border-dashed border-border-strong" : lit ? "border-text" : "border-border-subtle",
           fill,
-          room.state === "ooo" && "hatch",
+          state === "ooo" && "hatch",
           selected && "outline-2 outline-offset-1 outline-accent",
         )}
       >
-        <Glyph room={room} onFill={Boolean(room.rule)} />
+        <Glyph state={state} />
       </button>
     </Tooltip>
   );
 }
 
-/** The legend draws the rack's own cells, so each swatch reads exactly like a room in it. */
-function Legend() {
-  const cell = (cls: string, glyph: ReactNode, word: string) => (
-    <span className="flex items-center gap-1.5">
-      <span aria-hidden className={cn("flex h-4 w-5 items-center justify-center rounded-(--radius-sm) border", cls)}>
-        {glyph}
-      </span>
-      {word}
-    </span>
-  );
-  const dot = <span className="size-2 rounded-(--radius-sm) bg-text-2" />;
-  const hollow = <span className="size-2 rounded-(--radius-sm) border border-text-2" />;
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 type-copy-12 text-text-2">
-      {cell("border-border-subtle bg-surface", dot, "Guest in")}
-      {cell("border-border-subtle bg-surface", hollow, "Guest out")}
-      {cell("border-border-subtle bg-surface", <ArrowDownRight className="size-(--icon-sm) text-text-2" />, "Arriving")}
-      {cell("border-dashed border-border-strong bg-overlay", null, "Unrented")}
-      {cell("hatch border-border-subtle", null, "Out of order")}
-      {cell("border-border-subtle bg-waste-fill", null, "Needs you")}
-      {cell("border-border-subtle bg-fault-fill", null, "Too humid")}
-    </div>
-  );
-}
-
+/** Every room, floor by floor: the tower as a grid, for the eye and for the keyboard. */
 function Rack({
-  hotel,
+  tower,
+  states,
+  over,
+  lit,
   floor,
   room,
   onFloor,
   onRoom,
 }: {
-  hotel: Hotel;
+  tower: Tower;
+  states: ReadonlyMap<string, RoomState | null>;
+  over: ReadonlySet<string>;
+  lit: ReadonlySet<string>;
   floor: number | null;
   room: string | null;
   onFloor: (f: number) => void;
   onRoom: (r: HotelRoom) => void;
 }) {
-  const byFloor = useMemo(() => new Map(FLOORS.map((f) => [f, hotel.rooms.filter((r) => r.floor === f).sort((a, b) => a.n - b.n)])), [hotel]);
-  const cols = "grid grid-cols-[var(--range-label-w)_repeat(20,minmax(0,1fr))] items-center gap-0.5";
+  const byFloor = useMemo(() => new Map(tower.floors.map((f) => [f, tower.rooms.filter((r) => r.floor === f)])), [tower]);
+  const cols = { gridTemplateColumns: `2.25rem repeat(${String(tower.perFloor)}, minmax(0, 1fr))` };
   return (
-    <div className="flex flex-col gap-1">
-      <div className={cn(cols, "type-copy-12 text-text-2")}>
-        <span className="pl-1">Floor</span>
-        <span className="col-span-10 border-b border-border-subtle pb-0.5 text-center">South</span>
-        <span className="col-span-10 border-b border-border-subtle pb-0.5 text-center">North</span>
-      </div>
-      <div className={cn(cols, "type-copy-12 text-text-2 tabular")}>
-        <span />
-        {/* The room numbers are an axis, labelled at each side's ends; every cell names its room. */}
-        {Array.from({ length: PER_FLOOR }, (_, i) => (
-          <span key={i} className="text-center">
-            {i % 10 === 0 || i % 10 === 9 ? String(i + 1).padStart(2, "0") : ""}
-          </span>
-        ))}
-      </div>
-      {FLOORS.map((f) => {
-        const rooms = byFloor.get(f) ?? [];
+    <div className="flex flex-col gap-0.5">
+      {tower.floors.map((f) => {
         const sel = floor === f;
         return (
-          <div key={f} className={cn(cols, "relative rounded-(--radius-sm) py-0.5", sel && "bg-accent-subtle")}>
-            {sel ? <span aria-hidden className="absolute inset-y-1 -left-1.5 w-0.5 rounded-(--radius-full) bg-accent" /> : null}
+          <div key={f} style={cols} className={cn("relative grid items-center gap-0.5 rounded-(--radius-sm) py-px", sel && "bg-accent-subtle")}>
             <button
               type="button"
               onClick={() => {
@@ -139,10 +156,13 @@ function Rack({
               <span className="sr-only">Floor </span>
               {f}
             </button>
-            {rooms.map((r) => (
+            {(byFloor.get(f) ?? []).map((r) => (
               <Cell
                 key={r.id}
                 room={r}
+                state={states.get(r.id) ?? null}
+                over={over.has(r.id)}
+                lit={lit.has(r.id)}
                 selected={room === r.id}
                 onSelect={() => {
                   onRoom(r);
@@ -156,160 +176,132 @@ function Rack({
   );
 }
 
-function FindingRow({
-  f,
-  done,
-  onAct,
-  onUndo,
-  onShow,
-  onPreview,
-  previewing,
-}: {
-  f: HotelFinding;
-  done: boolean;
-  onAct: () => void;
-  onUndo: () => void;
-  onShow: () => void;
-  /** Absent when the night would look the same with the action (H7: the rooms are still humid at 22:00). */
-  onPreview?: (() => void) | undefined;
-  previewing: boolean;
-}) {
-  // The previewed card is pinned first and scrolled into view, so its action sits under the preview.
-  const card = useRef<HTMLElement>(null);
-  const clicked = useRef(false);
-  useEffect(() => {
-    if (previewing) card.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [previewing]);
-  // Moving the card back to its place drops the focus; give it back to the button that was pressed.
-  useLayoutEffect(() => {
-    if (!clicked.current) return;
-    clicked.current = false;
-    const btn = card.current?.querySelector<HTMLButtonElement>("button[aria-pressed]");
-    if (btn && document.activeElement !== btn) btn.focus();
-  }, [previewing]);
+/** The legend draws the rack's own cells, each with the number of rooms in that state at the hour shown. */
+function Legend({ counts, over, limit }: { counts: Counts; over: number; limit: number }) {
+  const cell = (cls: string, glyph: ReactNode, word: string, n: number, key: string) => (
+    <li key={key} data-legend={key} data-count={n} className="flex items-center gap-1.5">
+      <span aria-hidden className={cn("flex h-4 w-5 items-center justify-center rounded-(--radius-sm) border", cls)}>
+        {glyph}
+      </span>
+      {word} <span className="tabular text-text">{n}</span>
+    </li>
+  );
+  const glyphs: Record<RoomState, [string, ReactNode]> = {
+    rented: ["border-border-subtle bg-surface", <Glyph key="g" state="rented" />],
+    out: ["border-border-subtle bg-surface", <Glyph key="g" state="out" />],
+    arrival: ["border-border-subtle bg-surface", <Glyph key="g" state="arrival" />],
+    unrented: ["border-dashed border-border-strong bg-overlay", null],
+    ooo: ["hatch border-border-subtle", null],
+  };
   return (
-    <article ref={card} aria-labelledby={`h-${f.id}`} className="flex flex-col gap-2 rounded-(--radius-md) border border-border bg-surface px-4 pt-3.5 pb-3">
-      <header className="flex items-start gap-2.5">
-        {done ? <Check aria-hidden className="mt-0.5 size-(--icon) text-text-2" /> : <StatusIcon status={f.status} className="mt-0.5" />}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 id={`h-${f.id}`} className={cn("type-label-14", done ? "text-text-2" : "text-text")}>
-            {f.title}
-          </h3>
-          {f.floors.length ? (
-            <button type="button" onClick={onShow} className="w-fit text-left type-copy-13 text-text-2 hover:text-accent hover:underline">
-              {f.place}
-            </button>
-          ) : (
-            <p className="type-copy-13 text-text-2">{f.place}</p>
-          )}
-          {/* The guard is visible before the click, not only under "Why"; it stays after, because it keeps holding. */}
-          <p className="flex items-center gap-1 type-copy-12 text-text-2">
-            <ShieldCheck aria-hidden className="size-(--icon-sm) shrink-0 text-text-3" />
-            {f.guardShort}
-          </p>
-        </div>
-      </header>
-      {done ? (
-        // After the click the card says what changed and keeps the way back, in place.
-        <div role="status" className="ml-6.5 flex items-center gap-2 rounded-(--radius-md) bg-ok-subtle px-3 py-2">
-          <Check aria-hidden className="size-(--icon-sm) shrink-0 text-ok-fg" />
-          <span className="min-w-0 flex-1 type-label-13 text-text">{f.done}</span>
-          <Button variant="ghost" size="sm" icon={<Undo2 aria-hidden className="size-(--icon-sm)" />} onClick={onUndo}>
-            Undo
-          </Button>
-        </div>
-      ) : (
-        <div className="flex items-start gap-2 pl-6.5">
-          <Disclosure summary="Why" className="min-w-0 flex-1" buttonClassName="type-copy-12">
-            <div className="mt-1 flex max-w-(--measure-narrow) flex-col gap-1.5">
-              <p className="type-copy-12 text-text-2">{f.why}</p>
-              <p className="flex items-start gap-1.5 type-copy-12 text-text-2">
-                <ShieldCheck aria-hidden className="mt-0.5 size-(--icon-sm) shrink-0 text-text-3" />
-                {f.guard}
-              </p>
-            </div>
-          </Disclosure>
-          {onPreview ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-pressed={previewing}
-              className="aria-pressed:bg-overlay aria-pressed:text-text"
-              onClick={() => {
-                clicked.current = true;
-                onPreview();
-              }}
-            >
-              Preview night
-            </Button>
-          ) : null}
-          <Button variant="primary" size="sm" onClick={onAct}>
-            {f.action}
-          </Button>
-        </div>
-      )}
-    </article>
+    <ul aria-label="Rooms by state" className="flex flex-wrap items-center gap-x-4 gap-y-1 type-copy-12 text-text-2">
+      {ROOM_STATES.map((s) => cell(glyphs[s][0], glyphs[s][1], STATE_WORD[s], counts.byState[s], s))}
+      {cell("border-border-subtle bg-fault-fill", null, `Above ${String(limit)} %`, over, "over")}
+    </ul>
   );
 }
 
-function RoomPanel({ hotel, floor, room }: { hotel: Hotel; floor: number | null; room: string | null }) {
-  const r = hotel.rooms.find((x) => x.id === room);
+/** One room's stay, read from the copy on demand: from check-in to check-out, with the head count. */
+function useStay(room: string | null, day: string) {
+  const { phase } = useYourCopy(HOTEL_SITE);
+  const [stay, setStay] = useState<{ room: string; text: string } | null>(null);
+  useEffect(() => {
+    if (phase !== "open" || !room) return;
+    let live = true;
+    openYourCopy(HOTEL_SITE)
+      .then((copy) => copy.run("agent_room_stays", { space: room, since: day, until: day, limit: 5 }))
+      .then(
+        ({ rows }) => {
+          if (live) setStay({ room, text: stayText(rows[0]) });
+        },
+        () => {
+          if (live) setStay({ room, text: "The stay could not be read." });
+        },
+      );
+    return () => {
+      live = false;
+    };
+  }, [phase, room, day]);
+  return stay?.room === room ? stay.text : null;
+}
+
+function Panel({
+  night,
+  at,
+  states,
+  over,
+  limit,
+  floor,
+  room,
+  cardsOfRoom,
+}: {
+  night: HotelNight;
+  at: string;
+  states: ReadonlyMap<string, RoomState | null>;
+  over: ReadonlySet<string>;
+  limit: number;
+  floor: number | null;
+  room: string | null;
+  cardsOfRoom: (zone: string) => string[];
+}) {
+  const r = night.tower.rooms.find((x) => x.id === room);
+  const stay = useStay(r?.id ?? null, night.tower.lastDay);
+  const hour = time(new Date(`${at}+03:00`));
   if (r) {
-    const f = hotel.findings.find((x) => x.rooms.includes(r.id));
+    const state = states.get(r.id) ?? null;
+    const reading = readingAt(night.readings, r.zone, at);
+    const titles = cardsOfRoom(r.zone);
     return (
-      <div className="flex flex-col gap-3 p-4">
-        <h3 className="type-heading-16 text-text">Room {r.id}</h3>
+      <div className="flex flex-col gap-3 p-4" data-panel="room">
+        <h3 className="type-heading-16 text-text">{r.name}</h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 type-copy-13">
-          <dt className="text-text-2">State</dt>
-          <dd className="text-text">
-            {STATE_WORD[r.state]} <span className="text-text-3">· {r.since}</span>
+          <dt className="text-text-2">At {hour}</dt>
+          <dd className="text-text" data-room-state={state ?? "unknown"}>
+            {state ? STATE_WORD[state] : "No stay known"}
           </dd>
-          <dt className="text-text-2">Setpoint</dt>
-          <dd className="tabular text-text">{r.setpoint.toFixed(1)}&nbsp;°C</dd>
-          <dt className="text-text-2">Room</dt>
-          <dd className="tabular text-text">{r.temp.toFixed(1)}&nbsp;°C</dd>
-          <dt className="text-text-2">Cooling valve</dt>
-          <dd className="tabular text-text">{r.valve}&nbsp;% open</dd>
+          <dt className="text-text-2">Stay</dt>
+          <dd className="text-text">{stay ?? "Reading the stay"}</dd>
+          <dt className="text-text-2">Temperature</dt>
+          <dd className="tabular text-text" data-temp={reading.temp ?? undefined}>
+            {reading.temp === null ? "No reading" : `${reading.temp.toFixed(1)}\u00a0°C`}
+          </dd>
           <dt className="text-text-2">Humidity</dt>
-          <dd className={cn("tabular", r.rh > 65 ? "text-fault-fg" : "text-text")}>{r.rh}&nbsp;%</dd>
+          <dd className={cn("tabular", over.has(r.id) ? "text-fault-fg" : "text-text")} data-rh={reading.rh ?? undefined}>
+            {reading.rh === null ? "No reading" : `${String(reading.rh)}\u00a0%`}
+            {over.has(r.id) ? ` · above ${String(limit)}\u00a0%` : ""}
+          </dd>
         </dl>
-        {f ? (
-          <p className="flex items-start gap-1.5 type-copy-13 text-text">
-            <StatusIcon status={f.status} size="sm" className="mt-1" />
-            {f.title}
-          </p>
+        {titles.length ? (
+          <ul className="flex flex-col gap-1">
+            {titles.map((t) => (
+              <li key={t} className="type-copy-13 text-text">
+                {t}
+              </li>
+            ))}
+          </ul>
         ) : (
-          <p className="type-copy-13 text-text-2">Nothing to do in this room.</p>
+          <p className="type-copy-13 text-text-2">No finding on this room.</p>
         )}
       </div>
     );
   }
   if (floor !== null) {
-    const rooms = hotel.rooms.filter((x) => x.floor === floor);
-    const count = (st: HotelRoom["state"]) => rooms.filter((x) => x.state === st).length;
-    // The floor's stats in words, zeros left out ("7 in · 1 out · 12 unrented").
-    const parts = (
-      [
-        ["occupied", "in"],
-        ["out", "out"],
-        ["arrival", "arriving"],
-        ["unrented", "unrented"],
-      ] as const
-    )
-      .map(([st, word]) => ({ n: count(st), word }))
-      .filter((x) => x.n > 0);
+    const rooms = night.tower.rooms.filter((x) => x.floor === floor);
+    const counts = countsOf(new Map(rooms.map((x) => [x.id, states.get(x.id) ?? null])));
+    const parts = ROOM_STATES.map((s) => ({ n: counts.byState[s], word: STATE_WORD[s].toLowerCase() })).filter((x) => x.n > 0);
+    const high = rooms.filter((x) => over.has(x.id)).length;
     return (
-      <div className="flex flex-col gap-3 p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="type-heading-16 text-text">Floor {floor}</h3>
-        </div>
+      <div className="flex flex-col gap-2 p-4" data-panel="floor">
+        <h3 className="type-heading-16 text-text">Floor {floor}</h3>
         <p className="type-copy-13 text-text-2 tabular">
+          At {hour}:{" "}
           {parts.map((x, i) => (
             <span key={x.word}>
               {i > 0 ? " · " : ""}
               <span className="type-label-13 text-text">{x.n}</span> {x.word}
             </span>
           ))}
+          {high ? ` · ${String(high)} above ${String(limit)}\u00a0%` : ""}
         </p>
       </div>
     );
@@ -317,179 +309,512 @@ function RoomPanel({ hotel, floor, room }: { hotel: Hotel; floor: number | null;
   return <p className="p-4 type-copy-13 text-text-2">Select a floor or a room.</p>;
 }
 
-/** Tonight: the hotel chief engineer's home. Sample data throughout. */
-function TonightReady() {
-  const [params] = useSearchParams();
-  const loaded = useData(HOTEL_FIELDS).hotel;
-  // Forced empty: the hotel with nothing to report, as the campus shows it.
-  const base = useMemo<Hotel>(
-    () => (forcedStateOf(params) === "empty" ? { ...loaded, findings: [], rooms: loaded.rooms.map((r) => ({ ...r, rule: null })) } : loaded),
-    [loaded, params],
+/** The humidity limit: the one the stored rule uses, and the one the visitor tries. Nothing here is a finding. */
+function LimitControl({ stored, limit, over, hour, onLimit }: { stored: number; limit: number; over: number; hour: string; onLimit: (v: number) => void }) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-border-subtle p-4" data-limit-box>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <label htmlFor="rh-limit" className="type-label-13 text-text">
+          Humidity limit, %
+        </label>
+        <input
+          id="rh-limit"
+          type="number"
+          inputMode="numeric"
+          min={30}
+          max={90}
+          step={1}
+          value={limit}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            if (Number.isFinite(v)) onLimit(Math.min(90, Math.max(30, Math.round(v))));
+          }}
+          className="h-(--control-sm) w-16 rounded-(--radius-md) border border-border bg-surface px-2 type-copy-13 text-text tabular"
+        />
+        {limit !== stored ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              onLimit(stored);
+            }}
+          >
+            Use the rule&rsquo;s {stored}&nbsp;%
+          </Button>
+        ) : (
+          <span className="type-copy-12 text-text-2">The rule&rsquo;s own limit</span>
+        )}
+      </div>
+      <p role="status" data-over-count={over} className="flex items-center gap-1.5 type-copy-13 text-text">
+        <Droplets aria-hidden className="size-(--icon-sm) text-text-2" />
+        {over} {over === 1 ? "room" : "rooms"} above {limit}&nbsp;% at {hour}
+      </p>
+      <p className="type-copy-12 text-text-2">Your limit marks rooms in the tower. It is not a finding: findings use the rule&rsquo;s {stored}&nbsp;%.</p>
+    </div>
   );
-  // Actions go in the shared decision store (keys "hotel:H1"…), so the Inbox badge counts the same "need you" as the strip.
-  const decisions = useDecisions();
-  const done = useMemo(() => new Set([...decisions.keys()].filter((k) => k.startsWith(HOTEL_KEY)).map((k) => k.slice(HOTEL_KEY.length))), [decisions]);
-  const hotel = useMemo<Hotel>(() => {
-    const off = new Set(base.findings.filter((f) => done.has(f.id)).flatMap((f) => f.rooms));
-    return {
-      ...base,
-      rooms: base.rooms.map((r) => (off.has(r.id) ? { ...r, rule: null, setpoint: r.rule === "H7" ? 25 : r.rule === "H2" ? r.setpoint + 2.5 : 26 } : r)),
-      findings: base.findings.filter((f) => !done.has(f.id)),
-    };
-  }, [base, done]);
-  const top = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const r of base.rooms) if (r.rule) counts.set(r.floor, (counts.get(r.floor) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-  }, [base]);
-  // Preview the night on the tower before approving (`?preview=H1` opens one from a link, on its floor).
-  // An approved finding leaves `hotel.findings`, so its preview closes.
-  const [preview, setPreview] = useState<string | null>(params.get("preview"));
-  const [floor, setFloor] = useState<number | null>(() => base.findings.find((f) => f.id === preview)?.floors[0] ?? top);
+}
+
+function RulesNote({ night }: { night: HotelNight }) {
+  const words = explainRules(night.rules);
+  return (
+    <Disclosure summary="The two room rules" buttonClassName="type-copy-12">
+      <div className="mt-1.5 flex max-w-(--measure-narrow) flex-col gap-1.5" data-rules>
+        <p className="type-copy-13 text-text">{words.reference}</p>
+        <p className="type-copy-13 text-text-2">{words.rented}</p>
+        <p className="type-copy-13 text-text-2">{words.unrented}</p>
+        <p className="type-copy-13 text-text-2">{words.back}</p>
+        <p className="type-copy-13 text-text-2">{words.dehumidify}</p>
+        <p className="type-copy-13 text-text-2">{words.limit}</p>
+      </div>
+    </Disclosure>
+  );
+}
+
+function ReviewedRow({ item }: { item: TodayItem }) {
+  const { card } = item;
+  const d = card.decision;
+  const at = storeTime(d?.at);
+  const what =
+    card.state === "approved"
+      ? `Approved · work order ${card.work_order}`
+      : card.state === "dismissed"
+        ? `Dismissed: ${reasonWord(d?.reason_code ?? null)}`
+        : card.state === "withdrawn"
+          ? "Approval withdrawn, kept on record"
+          : "Decided";
+  return (
+    <li className="flex items-center gap-2.5 px-4 py-2.5" data-decided={card.id}>
+      {card.state === "approved" ? (
+        <Clock aria-hidden className="size-(--icon) shrink-0 text-text-2" />
+      ) : (
+        <CircleCheck aria-hidden className="size-(--icon) shrink-0 text-text-3" />
+      )}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate type-label-14 text-text">{card.title}</span>
+        <span className="truncate type-copy-12 text-text-2">
+          {what}
+          {at ? ` · ${dayYear(at)} ${time(at)}` : ""}
+        </span>
+      </span>
+      {card.state === "approved" ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<Undo2 aria-hidden className="size-(--icon-sm)" />}
+          onClick={() => {
+            void withdrawCard(card, HOTEL_SITE);
+          }}
+        >
+          Undo
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+/** A card from the hotel's inbox: the store card, plus where it is in words, what its rooms share, and the action. */
+function HotelCard({
+  item,
+  tower,
+  selected,
+  onSelect,
+  onDismiss,
+}: {
+  item: TodayItem;
+  tower: Tower;
+  selected: boolean;
+  onSelect: () => void;
+  onDismiss: () => void;
+}) {
+  const { card } = item;
+  const where = whereLine(card);
+  const kinds = useKinds((card.where.shared ?? []).filter((id) => !tower.rooms.some((r) => r.floorId === id)));
+  const shared = sharedWords(card, tower, kinds);
+  return (
+    <StoreCard
+      item={item}
+      selected={selected}
+      place={<span className="type-copy-13 text-text-2">{where.place}</span>}
+      actions={
+        <div className="flex items-center gap-1">
+          <MoreMenu title={card.title} onDismiss={onDismiss} />
+          <Button
+            variant={isRunning(card) ? "primary" : "secondary"}
+            onClick={() => {
+              void approveCard(card, HOTEL_SITE);
+            }}
+          >
+            Approve
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-1 pl-6.5">
+        <p className="type-copy-13 text-text-2" data-where>
+          {where.rooms ? <span className="text-text">{where.rooms}</span> : null}
+          {where.names ? ` · ${where.names}` : ""}
+        </p>
+        {shared ? (
+          <p className="type-copy-13 text-text-2" data-shared>
+            What they share: <span className="text-text">{shared}</span>
+          </p>
+        ) : null}
+        <p data-agent-text="" className="type-copy-13 text-pretty text-text-2" data-action>
+          {card.recommended_action}
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={selected}
+          className="w-fit aria-pressed:bg-overlay aria-pressed:text-text"
+          onClick={onSelect}
+        >
+          {selected ? "Hide rooms in the tower" : "Show rooms in the tower"}
+        </Button>
+      </div>
+    </StoreCard>
+  );
+}
+
+function CardFrames() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading the findings" className="flex flex-col gap-3">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex flex-col gap-3 rounded-(--radius-md) border border-border bg-surface p-4">
+          <Skeleton className="w-3/5" />
+          <Skeleton className="w-2/5" />
+          <Skeleton className="w-4/5" />
+          <Skeleton className="h-6 w-1/3" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TonightScreen() {
+  const { copy, inbox, retry } = useInbox(HOTEL_SITE);
+  const night = useHotelNight();
+  const [params, setParams] = useSearchParams();
+  const all = params.get("list") === "all";
+  const [hour, setHour] = useState(EVENING);
+  const [floor, setFloor] = useState<number | null>(null);
   const [room, setRoom] = useState<string | null>(null);
-  const previewing = hotel.findings.find((f) => f.id === preview && f.rule !== "H7");
-  // The previewed card goes first, under the preview; after approval it stays there with its Undo.
-  const pinned = base.findings.find((f) => f.id === preview && f.rule !== "H7")?.id;
-  const ordered = pinned ? [...base.findings].sort((a, b) => Number(b.id === pinned) - Number(a.id === pinned)) : base.findings;
-  const n = (rule: string) => base.findings.find((f) => f.rule === rule && !done.has(f.id))?.rooms.length ?? 0;
-  const act = (f: HotelFinding) => {
-    decide(HOTEL_KEY + f.id, { kind: "approved", at: new Date(base.now) });
-    toast(f.done, () => {
-      undoDecision(HOTEL_KEY + f.id);
-    });
+  const [picked, setPicked] = useState<string | null>(null);
+  const [trial, setTrial] = useState<number | null>(keptLimit);
+  const [dismissing, setDismissing] = useState<TodayItem | null>(null);
+  useScreenReady(inbox.phase === "ready" && night.phase === "ready");
+
+  const items = useMemo(() => (inbox.phase === "ready" ? inbox.value.items : []), [inbox]);
+  const needs = items.filter((i) => runningNew(i.card));
+  const ended = items.filter((i) => endedUndecided(i.card));
+  const toApply = items.filter((i) => i.card.state === "approved");
+  const others = items.filter((i) => i.card.state !== "new" && i.card.state !== "approved");
+
+  const data = night.phase === "ready" ? night.value : null;
+  const stored = data?.rules.humidityLimit ?? 0;
+  const limit = trial ?? stored;
+  const at = data ? hourKey(data.tower.lastDay, hour) : "";
+  const states = useMemo(() => (data ? roomStates(data.tower, data.stays, data.findings, at) : new Map<string, RoomState | null>()), [data, at]);
+  const counts = useMemo(() => countsOf(states), [states]);
+  const over = useMemo(() => (data ? aboveLimit(data.tower, data.readings, at, limit) : new Set<string>()), [data, at, limit]);
+  const byCard = useMemo(() => roomsOfCards(data?.findings ?? []), [data]);
+  const zoneRoom = useMemo(() => new Map((data?.tower.rooms ?? []).map((r) => [r.zone, r])), [data]);
+  const lit = useMemo(() => new Set([...(byCard.get(picked ?? "")?.keys() ?? [])].flatMap((z) => zoneRoom.get(z)?.id ?? [])), [byCard, picked, zoneRoom]);
+  const titleOf = useMemo(() => new Map(items.map((i) => [i.card.id, i.card.title])), [items]);
+
+  // The floors that carry a running card nobody has decided: a band on the floor, as Today colours its twin.
+  const bands = useMemo(() => {
+    const out = new Map<number, Status>();
+    for (const { card } of needs) {
+      for (const [zone, open] of byCard.get(card.id) ?? []) {
+        const level = open ? zoneRoom.get(zone)?.floor : undefined;
+        if (level !== undefined && out.get(level) !== "fault") out.set(level, statusOf(card));
+      }
+    }
+    return out;
+  }, [needs, byCard, zoneRoom]);
+
+  const look = useMemo<TowerLook>(() => {
+    const rooms = new Map<string, string>();
+    for (const r of data?.tower.rooms ?? []) rooms.set(r.id, over.has(r.id) ? OVER_TONE : TONES[states.get(r.id) ?? "unknown"]);
+    return { rooms, floors: bands, changed: lit };
+  }, [data, states, over, bands, lit]);
+
+  const pick = (item: TodayItem) => {
+    const next = picked === item.card.id ? null : item.card.id;
+    setPicked(next);
+    if (next && data) {
+      const rooms = [...(byCard.get(next)?.keys() ?? [])].flatMap((z) => zoneRoom.get(z) ?? []);
+      const first = rooms.map((r) => r.floor).sort((a, b) => b - a)[0];
+      if (first !== undefined) setFloor(first);
+      setRoom(null);
+    }
   };
-  const undo = (f: HotelFinding) => {
-    undoDecision(HOTEL_KEY + f.id);
+  const setLimit = (v: number) => {
+    setTrial(v === stored ? null : v);
+    keepLimit(v === stored ? null : v);
   };
 
+  const hourText = data ? time(new Date(`${at}+03:00`)) : "";
+  const list = (item: TodayItem) => (
+    <HotelCard
+      key={item.card.id}
+      item={item}
+      tower={data?.tower ?? { floors: [], rooms: [], perFloor: 0, lastDay: "" }}
+      selected={picked === item.card.id}
+      onSelect={() => {
+        pick(item);
+      }}
+      onDismiss={() => {
+        setDismissing(item);
+      }}
+    />
+  );
+
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <StaleBanner asOf={new Date(base.now)} />
-      <div className="mx-auto flex max-w-(--content-max) flex-col gap-4 px-6 pt-5 pb-10">
-        <header className="flex flex-col gap-2">
-          <div className="flex items-baseline gap-3">
+    <div className="flex min-h-0 flex-1 flex-col" data-first-cards-ms={inbox.phase === "ready" ? Math.round(inbox.value.at) : undefined}>
+      {inbox.phase === "ready" ? <StaleBanner asOf={new Date(performance.timeOrigin + inbox.value.at)} /> : null}
+      <OutdatedCopyBanner copy={copy} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-(--content-max) flex-col gap-4 px-6 pt-5 pb-10 max-tablet:px-4">
+          <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h1 className="type-heading-24 text-text">Tonight</h1>
-          </div>
+            <CopyStrip copy={copy} />
+          </header>
+          <p className="-mt-2 type-copy-13 text-text-2">{APPROVING_LINE}</p>
           <div role="status" aria-label="Hotel status" className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <Stat icon={<StatusIcon status="waste" size="sm" />} value={hotel.findings.length} word="need you" />
-            <Stat icon={<StatusIcon status="fault" size="sm" />} value={n("H7")} word="humid" more="rooms above 65 % humidity" />
-            <Stat value={`${String(hotel.rented)}/${String(hotel.rooms.length)}`} word="rented" />
-          </div>
-        </header>
-
-        <div className="grid grid-cols-12 items-start gap-4">
-          <section aria-labelledby="rack" className="col-span-8 flex flex-col gap-3 rounded-(--radius-md) border border-border bg-surface p-4">
-            {/* The rack names itself (South, North, L17 to L3); the heading stays for the outline. */}
-            <h2 id="rack" className="sr-only">
-              Room rack
-            </h2>
-            <Rack
-              hotel={hotel}
-              floor={floor}
-              room={room}
-              onFloor={(f) => {
-                setFloor(f === floor ? null : f);
-                setRoom(null);
-              }}
-              onRoom={(r) => {
-                setFloor(r.floor);
-                setRoom(r.id);
-              }}
+            <Stat icon={<StatusIcon status="waste" size="sm" />} value={inbox.phase === "ready" ? needs.length : "–"} word="need you" />
+            <Stat
+              value={data ? `${String(counts.rented)}/${String(counts.total)}` : "–"}
+              word={data ? `rented, ${String(counts.share)} %` : "rented"}
+              more="Rented rooms over all guest rooms at the hour shown"
             />
-            <Legend />
-            {/* The picked floor or room reads right under the rack it was picked in. */}
-            <div className="-mx-4 -mb-4 border-t border-border-subtle">
-              <RoomPanel hotel={hotel} floor={floor} room={room} />
-            </div>
-          </section>
+          </div>
 
-          <div className="col-span-4 flex flex-col gap-4">
-            {/* The tower, the screen's own picture, sits above the fold again, shorter; the first action still shows. */}
-            <section aria-label="Tower" className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
-              <Tower3D
-                className="h-(--tower-h-side)"
-                hotel={hotel}
-                floor={floor}
-                room={room}
-                onFloor={(f) => {
-                  setFloor(f);
-                  setRoom(null);
-                }}
-                onRoom={(id) => {
-                  setRoom(id);
-                  setFloor(hotel.rooms.find((r) => r.id === id)?.floor ?? floor);
-                }}
-                label={`Hotel tower in 3D, sample data. ${floor !== null ? `Floor ${String(floor)} is open.` : "All floors closed."} Floors with a coloured band have rooms that need you.`}
-              >
-                {previewing ? <NightPreview hotel={hotel} finding={previewing} /> : null}
-              </Tower3D>
-            </section>
-            {/* The first action sits above the fold, beside the rack, not under it. */}
-            <section aria-labelledby="needs" className="flex flex-col gap-3">
-              <div className="flex h-6 items-center justify-between">
-                <h2 id="needs" className="flex items-center gap-2 type-label-14 text-text">
-                  Needs you <span className="type-label-13 tabular text-text-3">{hotel.findings.length}</span>
-                </h2>
-              </div>
-              <div className="flex flex-col gap-3">
-                {ordered.map((f) => (
-                  <FindingRow
-                    key={f.id}
-                    f={f}
-                    done={done.has(f.id)}
-                    onAct={() => {
-                      act(f);
+          <div className="grid grid-cols-12 items-start gap-4">
+            <section aria-labelledby="rack" className="col-span-7 flex flex-col gap-3 rounded-(--radius-md) border border-border bg-surface p-4 max-tablet:order-2 max-tablet:col-span-full">
+              <h2 id="rack" className="sr-only">
+                Room rack
+              </h2>
+              {data ? (
+                <>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <label htmlFor="hour" className="type-label-13 text-text">
+                      Hour shown
+                    </label>
+                    <input
+                      id="hour"
+                      type="range"
+                      min={0}
+                      max={23}
+                      step={1}
+                      value={hour}
+                      onChange={(e) => {
+                        setHour(Number(e.target.value));
+                      }}
+                      aria-valuetext={`${hourText}, ${dayYear(new Date(`${at}+03:00`))}`}
+                      className="w-48 accent-accent"
+                    />
+                    <span data-hour className="type-copy-13 text-text-2 tabular">
+                      {hourText}, {dayYear(new Date(`${at}+03:00`))}
+                    </span>
+                  </div>
+                  <Rack
+                    tower={data.tower}
+                    states={states}
+                    over={over}
+                    lit={lit}
+                    floor={floor}
+                    room={room}
+                    onFloor={(f) => {
+                      setFloor(f === floor ? null : f);
+                      setRoom(null);
                     }}
-                    onUndo={() => {
-                      undo(f);
+                    onRoom={(r) => {
+                      setFloor(r.floor);
+                      setRoom(r.id);
                     }}
-                    onShow={() => {
-                      setFloor(f.floors[0] ?? null);
-                      setRoom(f.rooms[0] ?? null);
-                    }}
-                    // H7's tower does not change with the action at 22:00, so a preview would show nothing.
-                    onPreview={
-                      f.rule === "H7"
-                        ? undefined
-                        : () => {
-                            setPreview(preview === f.id ? null : f.id);
-                            setFloor(f.floors[0] ?? floor);
-                          }
-                    }
-                    previewing={preview === f.id}
                   />
-                ))}
-              </div>
+                  <Legend counts={counts} over={over.size} limit={limit} />
+                  <div className="-mx-4 border-t border-border-subtle">
+                    <Panel
+                      night={data}
+                      at={at}
+                      states={states}
+                      over={over}
+                      limit={limit}
+                      floor={floor}
+                      room={room}
+                      cardsOfRoom={(zone) => [...byCard].filter(([, rooms]) => rooms.has(zone)).flatMap(([id]) => titleOf.get(id) ?? [])}
+                    />
+                    <LimitControl stored={stored} limit={limit} over={over.size} hour={hourText} onLimit={setLimit} />
+                  </div>
+                  <RulesNote night={data} />
+                </>
+              ) : night.phase === "error" ? (
+                <EmptyState icon={CircleAlert} title="Barid could not load the rooms" alert body={`${night.error.message} Nothing was changed in the building.`} />
+              ) : (
+                <Skeleton className="h-96 w-full" />
+              )}
             </section>
+
+            <div className="col-span-5 flex flex-col gap-4 max-tablet:order-1 max-tablet:col-span-full">
+              {data ? (
+                <section aria-label="Tower" className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+                  <Tower3D
+                    className="h-(--tower-h-side)"
+                    tower={data.tower}
+                    look={look}
+                    floor={floor}
+                    room={room}
+                    onFloor={(f) => {
+                      setFloor(f);
+                      setRoom(null);
+                    }}
+                    onRoom={(id) => {
+                      setRoom(id);
+                      setFloor(data.tower.rooms.find((r) => r.id === id)?.floor ?? floor);
+                    }}
+                    label={`Hotel tower in 3D at ${hourText}. ${floor !== null ? `Floor ${String(floor)} is open.` : "All floors closed."} Floors with a coloured band have findings that need you.`}
+                  />
+                </section>
+              ) : (
+                <Skeleton className="h-(--tower-h-side) w-full" />
+              )}
+
+              <section aria-labelledby="needs" className="flex flex-col gap-3">
+                <div className="flex h-(--control-sm) items-center justify-between">
+                  <h2 id="needs" className="sr-only">
+                    {all ? "All findings" : "Needs you"}
+                  </h2>
+                  <Segmented
+                    label="Which findings"
+                    value={all ? "all" : "needs"}
+                    onChange={(v) => {
+                      const n = new URLSearchParams(params);
+                      if (v === "all") n.set("list", "all");
+                      else n.delete("list");
+                      setParams(n, { replace: true });
+                    }}
+                    items={[
+                      {
+                        value: "needs",
+                        label: (
+                          <>
+                            Needs you <span className="type-label-12 tabular text-text-2">{inbox.phase === "ready" ? needs.length : "–"}</span>
+                          </>
+                        ),
+                      },
+                      {
+                        value: "all",
+                        label: (
+                          <>
+                            All <span className="type-label-12 tabular text-text-2">{inbox.phase === "ready" ? items.length : "–"}</span>
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
+                </div>
+                {inbox.phase === "loading" ? (
+                  <CardFrames />
+                ) : inbox.phase === "error" ? (
+                  <div className="rounded-(--radius-md) border border-border bg-surface">
+                    <EmptyState
+                      icon={CircleAlert}
+                      title="Barid could not load tonight's findings"
+                      alert
+                      body={`${inbox.error.message} Nothing was changed in the building.`}
+                      action={
+                        <Button variant="secondary" onClick={retry}>
+                          Try again
+                        </Button>
+                      }
+                    />
+                  </div>
+                ) : needs.length || (all && ended.length) ? (
+                  <>
+                    {needs.map(list)}
+                    {all && ended.length ? (
+                      <h3 className="mt-2 flex h-8 items-center gap-2 type-label-14 text-text-2">
+                        Ended <span className="type-label-13 tabular text-text-3">{ended.length}</span>
+                      </h3>
+                    ) : null}
+                    {all ? ended.map(list) : null}
+                  </>
+                ) : (
+                  <div className="rounded-(--radius-md) border border-border bg-surface">
+                    <EmptyState
+                      icon={CircleCheck}
+                      title="Nothing is running that needs you"
+                      body={items.length ? "Faults that have ended are under All." : "Barid found nothing on your copy."}
+                    />
+                  </div>
+                )}
+                {toApply.length ? (
+                  <section className="flex flex-col gap-2">
+                    <h3 className="mt-2 flex h-8 items-center gap-2 type-label-14 text-text">
+                      To apply <span className="type-label-13 tabular text-text-3">{toApply.length}</span>
+                    </h3>
+                    <ul className="divide-y divide-border-subtle overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+                      {toApply.map((i) => (
+                        <ReviewedRow key={i.card.id} item={i} />
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+                {all && others.length ? (
+                  <section className="flex flex-col gap-2">
+                    <h3 className="mt-2 flex h-8 items-center gap-2 type-label-14 text-text">
+                      Decided <span className="type-label-13 tabular text-text-3">{others.length}</span>
+                    </h3>
+                    <ul className="divide-y divide-border-subtle overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+                      {others.map((i) => (
+                        <ReviewedRow key={i.card.id} item={i} />
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </section>
+            </div>
           </div>
         </div>
       </div>
+      {dismissing ? (
+        <DismissDialog
+          card={dismissing.card}
+          open
+          onOpenChange={(o) => {
+            if (!o) setDismissing(null);
+          }}
+          onDismiss={(code, note) => dismissCard(dismissing.card, code, note, reasonWord(code), HOTEL_SITE)}
+          onExpect={(fields) => expectCard(dismissing.card, fields, HOTEL_SITE)}
+        />
+      ) : null}
     </div>
   );
 }
 
-function TonightLoading() {
-  return (
-    <div className="min-h-0 flex-1 overflow-hidden" role="status" aria-busy="true" aria-label="Loading tonight">
-      <div className="mx-auto flex max-w-(--content-max) flex-col gap-4 px-6 pt-5">
-        <h1 className="type-heading-24 text-text">Tonight</h1>
-        <Skeleton className="h-6 w-1/2" />
-        <div className="grid grid-cols-12 gap-4">
-          <Skeleton className="col-span-8 h-96 w-full" />
-          <div className="col-span-4 flex flex-col gap-4">
-            <Skeleton className="h-(--tower-h-side) w-full" />
-            <Skeleton className="h-40 w-full" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/** Tonight: the hotel's rooms at the hour shown, and the findings that need the person, read from their copy of the hotel's graph. */
 export function Tonight() {
   return (
-    <Suspense fallback={<TonightLoading />}>
-      <TonightReady />
-    </Suspense>
+    <ErrorBoundary
+      fallback={(error, retry) => (
+        <EmptyState
+          className="flex-1"
+          icon={CircleAlert}
+          title="Barid could not load tonight's findings"
+          level={1}
+          body={`${error.message} Nothing was changed in the building.`}
+          action={
+            <Button variant="secondary" onClick={retry}>
+              Try again
+            </Button>
+          }
+        />
+      )}
+    >
+      <TonightScreen />
+    </ErrorBoundary>
   );
 }

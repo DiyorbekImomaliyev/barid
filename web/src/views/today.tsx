@@ -1,5 +1,4 @@
-import { ArrowDownWideNarrow, ArrowRight, CircleAlert, CircleCheck, Clock, EyeOff, MoreHorizontal, Undo2 } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
+import { ArrowDownWideNarrow, ArrowRight, CircleAlert, CircleCheck, Clock, Undo2 } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 
@@ -11,6 +10,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { StoreCard } from "@/components/finding-card";
 import { StaleBanner } from "@/components/stale-banner";
 import { Button } from "@/components/ui/button";
+import { MoreMenu } from "@/components/more-menu";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
@@ -19,7 +19,6 @@ import type { CopyState } from "@/data/commands";
 import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
 import { dayYear, time } from "@/lib/format";
-import { tokenNumber } from "@/lib/tokens";
 import type { Focus } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import { TwinView } from "@/scene/twin-view";
@@ -33,33 +32,6 @@ function Card({ title, action, children, className }: { title: string; action?: 
       </header>
       {children}
     </section>
-  );
-}
-
-/** One main action per card; Dismiss sits in the standard "more" menu beside it. */
-function MoreMenu({ title, onDismiss }: { title: string; onDismiss: () => void }) {
-  return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger
-        aria-label={`More actions: ${title}`}
-        className="inline-flex size-(--control) items-center justify-center rounded-(--radius-md) text-text-2 hover:bg-hover hover:text-text data-[state=open]:bg-overlay"
-      >
-        <MoreHorizontal aria-hidden className="size-(--icon)" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content
-        align="end"
-        sideOffset={tokenNumber("space-unit")}
-        className="z-(--z-popover) min-w-40 rounded-(--radius-md) border border-border bg-raised p-1 shadow-e2"
-      >
-        <DropdownMenu.Item
-          onSelect={onDismiss}
-          className="flex h-(--control) cursor-default items-center gap-2 rounded-(--radius-sm) px-2 type-copy-13 text-text outline-none select-none data-[highlighted]:bg-hover"
-        >
-          <EyeOff aria-hidden className="size-(--icon-sm) text-text-2" />
-          Dismiss…
-        </DropdownMenu.Item>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
   );
 }
 

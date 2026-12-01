@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { NightPreview } from "@/components/night-preview";
 import { StatusIcon } from "@/components/status";
-import { FLOORS, PER_FLOOR, type Hotel } from "@/data/hotel";
-import type { Status } from "@/data/model";
+import type { Tower } from "@/data/hotel";
 import { cn } from "@/lib/cn";
 import { bezier, duration, easing, token } from "@/lib/tokens";
 import { useThemeName } from "@/lib/use-theme";
 import { SCENE } from "@/scene/constants";
 import * as G from "@/scene/geometry";
-import { floorStatusOf, roomTone, TowerControlContext, type TowerControl, type TowerLook } from "@/scene/tower-control";
+import type { TowerLook } from "@/scene/tower-control";
 
 /**
  * Tonight: the hotel tower in the campus's lift-off language. Floors are slabs with a facade
@@ -19,8 +17,6 @@ import { floorStatusOf, roomTone, TowerControlContext, type TowerControl, type T
  */
 const T = SCENE.tower;
 const BASE = T.podium.reduce((s, h) => s + h, 0);
-const BOTTOM = Math.min(...FLOORS);
-const ROOF_Y = BASE + FLOORS.length * T.storey;
 const deg = THREE.MathUtils.degToRad;
 
 function hasWebGL() {
@@ -74,24 +70,22 @@ function edges(geo: THREE.BufferGeometry, tone: string) {
   return new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: color(tone) }));
 }
 
-/** A floor's status: humidity risk (H7) is a fault, any other rule is waste. */
-function floorStatus(hotel: Hotel, f: number): Status | null {
-  return floorStatusOf(hotel.rooms, f);
+/** What the tower's shape gives the scene: its floors, the roof's height, where a floor starts and rooms per side. */
+function shapeOf(tower: Tower) {
+  const bottom = Math.min(...tower.floors);
+  return {
+    floors: tower.floors,
+    roofY: BASE + tower.floors.length * T.storey,
+    baseOf: (f: number) => BASE + (f - bottom) * T.storey,
+    half: tower.perFloor / 2,
+  };
 }
-
-const baseOf = (f: number) => BASE + (f - BOTTOM) * T.storey;
 
 /** Corners of an axis-aligned box centred on x = z = 0. */
 function boxPoints(w: number, d: number, y0: number, y1: number): THREE.Vector3[] {
   const out: THREE.Vector3[] = [];
   for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) for (const y of [y0, y1]) out.push(new THREE.Vector3(x, y, z));
   return out;
-}
-
-/** `?night=H1` (or H2, H3, H7) shows the night preview for that finding, until the view passes it. */
-function nightFlag(): string | null {
-  const q = new URLSearchParams(window.location.hash.split("?")[1] ?? window.location.search);
-  return q.get("night");
 }
 
 /**
@@ -177,24 +171,24 @@ function place(cam: THREE.PerspectiveCamera, c: Cam) {
 }
 
 export function Tower3D({
-  hotel,
+  tower,
+  look,
   floor,
   onFloor,
   onRoom,
   room,
   label,
   className,
-  children,
 }: {
-  hotel: Hotel;
+  tower: Tower;
+  /** What each room tile and each floor band shows; the tower is rebuilt only when the tower or the view changes. */
+  look: TowerLook;
   floor: number | null;
   onFloor: (f: number | null) => void;
   onRoom: (id: string) => void;
   room: string | null;
   label: string;
   className?: string;
-  /** Overlays that may preview another state of the tower (TowerControl), e.g. NightPreview. */
-  children?: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const theme = useThemeName();
@@ -206,27 +200,24 @@ export function Tower3D({
   // The previous open floor and camera, so a rebuild continues from where the view was instead of jumping.
   const prev = useRef<{ floor: number | null; cam: Cam | null }>({ floor: null, cam: null });
   const labelEls = useRef(new Map<number, HTMLDivElement>());
-  // A child may show another state of the tower, a preview (TowerControl).
-  const [look, setLook] = useState<TowerLook | null>(null);
-  const lookRef = useRef<TowerLook | null>(null);
-  const applyLook = useRef<((l: TowerLook | null) => void) | null>(null);
-  const control = useMemo<TowerControl>(() => ({ setLook }), []);
+  // The look is applied to the scene already built: a new hour or limit recolours, it does not rebuild.
+  const lookRef = useRef<TowerLook>(look);
+  const applyLook = useRef<((l: TowerLook) => void) | null>(null);
   useEffect(() => {
     lookRef.current = look;
     applyLook.current?.(look);
   }, [look]);
-  const flag = useMemo(() => nightFlag(), []);
-  const flagged = flag ? hotel.findings.find((f) => f.id === flag) : undefined;
-  const statusOf = (f: number) => (look?.floors.has(f) ? (look.floors.get(f) ?? null) : floorStatus(hotel, f));
 
   // Floor label column: every 5th floor, each floor with a problem, and the selected floor.
-  const labels = FLOORS.map((f) => ({ f, status: statusOf(f), selected: f === floor })).filter(
-    (x) => x.f % T.labelEvery === 0 || x.status !== null || x.selected,
-  );
+  const labels = tower.floors
+    .map((f) => ({ f, status: look.floors.get(f) ?? null, selected: f === floor }))
+    .filter((x) => x.f % T.labelEvery === 0 || x.status !== null || x.selected);
 
   useEffect(() => {
     const el = host.current;
     if (!el || failed) return;
+    const { floors, roofY, baseOf, half } = shapeOf(tower);
+    const look0 = lookRef.current;
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -301,16 +292,6 @@ export function Tower3D({
     scene.add(rim);
     // Finding bands grow from their foot to stay 3 px tall; `bands` is sized on every draw.
     const bands: { mesh: THREE.Object3D; edge?: THREE.Object3D; h: number; y: number; on: boolean }[] = [];
-    const ballroomBad = hotel.findings.some((f) => f.rule === "H3");
-    let ballroom: THREE.Mesh | null = null;
-    if (ballroomBad) {
-      const bandGeo = new THREE.BoxGeometry(24, 0.5, PD + 0.2);
-      bandGeo.translate(0, 0.25, 0);
-      ballroom = new THREE.Mesh(bandGeo, new THREE.MeshBasicMaterial({ color: color("waste-fg") }));
-      ballroom.position.set(W / 2 - 14, T.podium[0] - 0.25, 0);
-      scene.add(ballroom);
-      bands.push({ mesh: ballroom, h: 0.5, y: ballroom.position.y, on: true });
-    }
     // What a preview recolours without a rebuild: each floor's band and each open room's tile.
     const slabs = new Map<number, { mats: THREE.MeshBasicMaterial[]; band: (typeof bands)[number] }>();
     const tiles = new Map<string, { mat: THREE.MeshBasicMaterial; edge: THREE.LineBasicMaterial }>();
@@ -318,7 +299,7 @@ export function Tower3D({
     // Tower floors, each a group that can lift and open.
     const meshes: THREE.Object3D[] = [];
     const groups = new Map<number, { g: THREE.Group; closed: THREE.Group; open: THREE.Group; base: number }>();
-    for (const f of FLOORS) {
+    for (const f of floors) {
       const base = baseOf(f);
       const closed = new THREE.Group();
       const geo = new THREE.BoxGeometry(W, T.storey - T.slab, D);
@@ -326,7 +307,7 @@ export function Tower3D({
       body.position.y = T.slab + (T.storey - T.slab) / 2;
       body.userData = { floor: f };
       const slabGeo = new THREE.BoxGeometry(W + 0.4, T.slab, D + 0.4);
-      const st = floorStatus(hotel, f);
+      const st = look0.floors.get(f) ?? null;
       const band = st === "fault" ? "fault-fg" : st === "waste" ? "waste-fg" : null;
       // Built from its foot, so a status band can grow upward over the glazing without moving.
       const bandGeo = slabGeo.clone().translate(0, T.slab / 2, 0);
@@ -351,13 +332,14 @@ export function Tower3D({
       e2.position.copy(plate.position);
       open.add(plate, e2);
       const R = T.room;
-      for (const r of hotel.rooms.filter((x) => x.floor === f)) {
-        const row = r.n <= PER_FLOOR / 2 ? 1 : -1;
-        const i = row === 1 ? r.n - 1 : r.n - 1 - PER_FLOOR / 2;
-        const tile = new THREE.BoxGeometry(R.w, R.h, R.d);
-        const mat = new THREE.MeshBasicMaterial({ color: color(roomTone(r)) });
+      for (const r of tower.rooms.filter((x) => x.floor === f)) {
+        const row = r.n <= half ? 1 : -1;
+        const i = row === 1 ? r.n - 1 : r.n - 1 - half;
+        const step = W / half;
+        const tile = new THREE.BoxGeometry(step * 0.9, R.h, R.d);
+        const mat = new THREE.MeshBasicMaterial({ color: color(look0.rooms.get(r.id) ?? "scene-slab-side-a") });
         const m = new THREE.Mesh(tile, mat);
-        m.position.set(-W / 2 + R.step / 2 + i * R.step, T.slab + R.h / 2, row * R.row);
+        m.position.set(-W / 2 + step / 2 + i * step, T.slab + R.h / 2, row * R.row);
         m.userData = { floor: f, room: r.id };
         const e = edges(tile, r.id === room ? "accent" : "scene-edge");
         e.position.copy(m.position);
@@ -396,22 +378,19 @@ export function Tower3D({
     );
     if (plantShadow) roof.add(plantShadow);
     roof.add(roofMesh, roofRim);
-    roof.position.y = ROOF_Y;
+    roof.position.y = roofY;
     scene.add(roof);
 
     // Camera: the closed tower fitted by its corners; an open floor framed alone at 35°.
-    let podium = Boolean(lookRef.current?.podium);
     const camFor = (w: number, h: number): Cam => {
       if (floor === null) {
-        const pts = [...boxPoints(PW, PD, 0, BASE), ...boxPoints(W, D, BASE, ROOF_Y + T.roof + A.h)];
+        const pts = [...boxPoints(PW, PD, 0, BASE), ...boxPoints(W, D, BASE, roofY + T.roof + A.h)];
         return fit(camera, pts, T.elevation.closed, T.margin.closed, w, h);
       }
       const b = baseOf(floor);
       // The lifted floors are framed whole, up to the
       // roof plant, so the lift reads as a lift and the roof keeps a margin; the podium may run off the bottom.
-      const pts = [...boxPoints(W, D, b, b + T.slab + T.room.h), ...boxPoints(W, D, ROOF_Y + T.lift, ROOF_Y + T.lift + T.roof + A.h)];
-      // A preview of the ballroom keeps the podium in view.
-      if (podium) pts.push(...boxPoints(PW, PD, 0, BASE));
+      const pts = [...boxPoints(W, D, b, b + T.slab + T.room.h), ...boxPoints(W, D, roofY + T.lift, roofY + T.lift + T.roof + A.h)];
       return fit(camera, pts, T.elevation.open, T.margin.open, w, h);
     };
     let size = { w: Math.max(1, el.clientWidth), h: Math.max(1, el.clientHeight) };
@@ -464,7 +443,7 @@ export function Tower3D({
     const sizeBands = () => {
       camera.updateMatrixWorld();
       let best = -1;
-      for (const v of boxPoints(PW, PD, 0, ROOF_Y)) {
+      for (const v of boxPoints(PW, PD, 0, roofY)) {
         const d = v.distanceToSquared(camera.position);
         if (d > best) {
           best = d;
@@ -492,7 +471,7 @@ export function Tower3D({
         g.closed.visible = floor !== f;
       }
       const ra = fromFloor !== null ? T.lift : 0;
-      roof.position.y = ROOF_Y + ra + ((floor !== null ? T.lift : 0) - ra) * p;
+      roof.position.y = roofY + ra + ((floor !== null ? T.lift : 0) - ra) * p;
       const c = bezier(ease, kc);
       const cur: Cam = { target: from.target.clone().lerp(to.target, c), dist: from.dist + (to.dist - from.dist) * c, el: from.el + (to.el - from.el) * c };
       place(camera, cur);
@@ -503,11 +482,10 @@ export function Tower3D({
       if (kl < 1 || kc < 1) raf = requestAnimationFrame(draw);
       else prev.current = { floor, cam: to };
     };
-    // A preview's look (or tonight's, for null): recolours bands and tiles, then draws one frame.
-    const roomsById = new Map(hotel.rooms.map((r) => [r.id, r]));
-    const paint = (l: TowerLook | null) => {
+    // The look (what each floor band and each open room's tile shows): recolours, then draws one frame.
+    const paint = (l: TowerLook) => {
       for (const [f, sl] of slabs) {
-        const st = l?.floors.has(f) ? (l.floors.get(f) ?? null) : floorStatus(hotel, f);
+        const st = l.floors.get(f) ?? null;
         const band = st === "fault" ? "fault-fg" : st === "waste" ? "waste-fg" : null;
         // Face order +x, -x, +y, -y, +z, -z: side a on +x and +z, side b on the others, the top untouched.
         sl.mats.forEach((m, i) => {
@@ -515,22 +493,15 @@ export function Tower3D({
         });
         sl.band.on = band !== null;
       }
-      if (ballroom) ballroom.visible = l?.ballroom === undefined ? true : l.ballroom !== null;
       for (const [id, t] of tiles) {
-        const r = roomsById.get(id);
-        if (!r) continue;
-        t.mat.color.copy(color(l?.rooms.get(id) ?? roomTone(r)));
-        t.edge.color.copy(color(id === room ? "accent" : l?.changed.has(id) ? "text" : "scene-edge"));
+        t.mat.color.copy(color(l.rooms.get(id) ?? "scene-slab-side-a"));
+        t.edge.color.copy(color(id === room ? "accent" : l.changed.has(id) ? "text" : "scene-edge"));
       }
     };
     paint(lookRef.current);
     draw();
     applyLook.current = (l) => {
       paint(l);
-      if (Boolean(l?.podium) !== podium) {
-        podium = Boolean(l?.podium);
-        to = camFor(size.w, size.h);
-      }
       cancelAnimationFrame(raf);
       draw();
     };
@@ -588,9 +559,8 @@ export function Tower3D({
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [hotel, floor, room, theme, failed]);
+  }, [tower, floor, room, theme, failed]);
 
-  // A child (the night preview) renders under the canvas, in the same card: the tower keeps its size.
   return (
     <>
       <div className={cn("relative isolate overflow-hidden bg-canvas", className)}>
@@ -622,9 +592,6 @@ export function Tower3D({
           </>
         )}
       </div>
-      {failed ? null : (
-        <TowerControlContext.Provider value={control}>{flagged ? <NightPreview hotel={hotel} finding={flagged} /> : children}</TowerControlContext.Provider>
-      )}
     </>
   );
 }

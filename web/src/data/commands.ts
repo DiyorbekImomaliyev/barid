@@ -80,8 +80,10 @@ const INBOX = { building: null, limit: 500 } as const;
 class OpenCopy implements YourCopy {
   status: CopyStatus;
   private readonly client: RelateClient;
+  private readonly host: Host;
 
-  constructor(client: RelateClient, status: CopyStatus) {
+  constructor(host: Host, client: RelateClient, status: CopyStatus) {
+    this.host = host;
     this.client = client;
     this.status = status;
   }
@@ -98,7 +100,7 @@ class OpenCopy implements YourCopy {
   async apply(command: Command): Promise<ApplyResult> {
     const { result, status } = await this.client.applyToCopy(command, QUERY_TIMEOUT_MS);
     this.status = status;
-    await publish(this);
+    await publish(this.host, this);
     return result;
   }
 
@@ -108,7 +110,7 @@ class OpenCopy implements YourCopy {
 
   async reset(): Promise<CopyStatus> {
     this.status = await this.client.resetCopy(() => undefined, ENGINE_TIMEOUT_MS);
-    await publish(this);
+    await publish(this.host, this);
     return this.status;
   }
 
@@ -117,7 +119,7 @@ class OpenCopy implements YourCopy {
   }
 }
 
-// --- One copy per page, and its state for the views ---------------------------------------------
+// --- One copy per site and page, and its state for the views --------------------------------------
 
 export interface CopyState {
   phase: "closed" | "opening" | "open" | "failed";
@@ -126,77 +128,95 @@ export interface CopyState {
   error: Error | null;
 }
 
-let state: CopyState = { phase: "closed", status: null, decisions: [], error: null };
-const listeners = new Set<() => void>();
-let opening: Promise<OpenCopy> | null = null;
-let client: RelateClient | null = null;
-
-function set(next: Partial<CopyState>) {
-  state = { ...state, ...next };
-  for (const listener of listeners) listener();
+/** What one site's copy keeps on the page: its state for the views, the opening in flight and its worker. */
+interface Host {
+  site: string;
+  state: CopyState;
+  listeners: Set<() => void>;
+  opening: Promise<OpenCopy> | null;
+  client: RelateClient | null;
 }
 
-async function publish(copy: OpenCopy) {
-  set({ phase: "open", status: copy.status, decisions: await copy.decisions(), error: null });
+const hosts = new Map<string, Host>();
+
+function hostOf(site: string): Host {
+  let host = hosts.get(site);
+  if (!host) {
+    host = { site, state: { phase: "closed", status: null, decisions: [], error: null }, listeners: new Set(), opening: null, client: null };
+    hosts.set(site, host);
+  }
+  return host;
 }
 
-async function connect(): Promise<OpenCopy> {
-  const base = new URL(`data/${SITE}/`, document.baseURI).href;
+function set(host: Host, next: Partial<CopyState>) {
+  host.state = { ...host.state, ...next };
+  for (const listener of host.listeners) listener();
+}
+
+async function publish(host: Host, copy: OpenCopy) {
+  set(host, { phase: "open", status: copy.status, decisions: await copy.decisions(), error: null });
+}
+
+async function connect(host: Host): Promise<OpenCopy> {
+  const base = new URL(`data/${host.site}/`, document.baseURI).href;
   const response = await fetch(new URL("manifest.json", base));
   if (!response.ok) throw new Error(`Barid could not load the building graph (HTTP ${String(response.status)}).`);
   const manifest = (await response.json()) as Manifest;
   const { RelateClient } = await import("@/relate/client");
-  client?.dispose();
-  client = new RelateClient();
-  const copy = new OpenCopy(client, await client.openCopy(manifest, base, () => undefined, ENGINE_TIMEOUT_MS));
-  await publish(copy);
+  host.client?.dispose();
+  host.client = new RelateClient();
+  const copy = new OpenCopy(host, host.client, await host.client.openCopy(manifest, base, () => undefined, ENGINE_TIMEOUT_MS));
+  await publish(host, copy);
   return copy;
 }
 
-/** The page's copy: opened on the first call, and again if its worker has stopped since. */
-export function openYourCopy(): Promise<YourCopy> {
-  if (opening && client && !client.alive) opening = null;
-  if (!opening) {
-    set({ phase: "opening", error: null });
-    const attempt = connect();
-    opening = attempt;
+/** The page's copy of a site's graph (the campus's unless told otherwise): opened on the first call, and again if its worker has stopped since. */
+export function openYourCopy(site: string = SITE): Promise<YourCopy> {
+  const host = hostOf(site);
+  if (host.opening && host.client && !host.client.alive) host.opening = null;
+  if (!host.opening) {
+    set(host, { phase: "opening", error: null });
+    const attempt = connect(host);
+    host.opening = attempt;
     attempt.catch((error: unknown) => {
-      if (opening === attempt) opening = null;
-      set({ phase: "failed", error: error instanceof Error ? error : new Error(String(error)) });
+      if (host.opening === attempt) host.opening = null;
+      set(host, { phase: "failed", error: error instanceof Error ? error : new Error(String(error)) });
     });
   }
-  return opening;
+  return host.opening;
 }
 
 /** Settings, "Your copy": forget the decisions made in this browser, if it holds a copy. A failure lands in `error`. */
-export async function forgetYourCopy(): Promise<void> {
+export async function forgetYourCopy(site: string = SITE): Promise<void> {
+  const host = hostOf(site);
   try {
-    if (opening || (await storedCopy())) await (await openYourCopy()).reset();
+    if (host.opening || (await storedCopy(site))) await (await openYourCopy(site)).reset();
   } catch (error) {
-    set({ error: error instanceof Error ? error : new Error(String(error)) });
+    set(host, { error: error instanceof Error ? error : new Error(String(error)) });
   }
 }
 
-async function storedCopy(): Promise<boolean> {
+async function storedCopy(site: string): Promise<boolean> {
   try {
-    await (await navigator.storage.getDirectory()).getFileHandle(copyNames(SITE).record);
+    await (await navigator.storage.getDirectory()).getFileHandle(copyNames(site).record);
     return true;
   } catch {
     return false;
   }
 }
 
-/** The copy as state: opened on first use. */
-export function useYourCopy(): CopyState {
+/** A site's copy as state (the campus's unless told otherwise): opened on first use. */
+export function useYourCopy(site: string = SITE): CopyState {
+  const host = hostOf(site);
   const snapshot = useSyncExternalStore(
     (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
+      host.listeners.add(listener);
+      return () => host.listeners.delete(listener);
     },
-    () => state,
+    () => host.state,
   );
   useEffect(() => {
-    if (state.phase === "closed") openYourCopy().catch(() => undefined);
-  }, []);
+    if (host.state.phase === "closed") openYourCopy(site).catch(() => undefined);
+  }, [host, site]);
   return snapshot;
 }

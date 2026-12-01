@@ -17,13 +17,12 @@ import { Pop } from "@/components/ui/popover";
 import { EmptyState } from "@/components/ui/states";
 import { Toaster } from "@/components/ui/toast";
 import { useCampus } from "@/data/campus";
-import { useDecisions } from "@/data/decisions";
+import { useHotelLastHour } from "@/data/fields/hotel";
 import { DEMO_STATEMENT } from "@/data/demo";
 import { useNeedsYouCount, useStoreHorizon } from "@/data/fields/today";
-import { HOTEL_KEY } from "@/data/hotel";
+import { HOTEL_SITE } from "@/data/hotel";
 import { roleOf, ROLES, setRole, setSite, useRole, useSite } from "@/data/prefs";
 import { toast } from "@/components/ui/toast-store";
-import { HOTEL_FIELDS } from "@/data/source";
 import { setViewTime, useNow } from "@/data/time";
 import { ScreenContext, setReady, useData, useDataHealth } from "@/data/use-data";
 import { cn } from "@/lib/cn";
@@ -42,15 +41,17 @@ function Mark() {
   );
 }
 
-/** Tonight's one "now": the hotel's own evening. */
+/** Tonight's one "now": the hotel's own last hour of data. */
 function HotelFreshness() {
-  const now = new Date(useData(HOTEL_FIELDS).hotel.now);
+  const last = useHotelLastHour();
   return (
     <span className="inline-flex h-(--control-sm) items-center gap-2 rounded-(--radius-md) px-2 type-copy-12 text-text-2">
       <DemoNote hotel />
-      <span className="whitespace-nowrap tabular">
-        {dayYear(now)}, {time(now)}
-      </span>
+      {last ? (
+        <span data-clock className="whitespace-nowrap tabular">
+          Data to {dayYear(last)}, {time(last)}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -192,10 +193,9 @@ function CampusHome({ home, active }: { home: NavItem; active: boolean }) {
   return <CountedItem home={home} active={active} count={useNeedsYouCount() ?? 0} />;
 }
 
+/** The hotel's cards that are open and undecided on the visitor's copy, once Tonight has read it. */
 function HotelHome({ home, active }: { home: NavItem; active: boolean }) {
-  const decided = useDecisions();
-  const open = useData(HOTEL_FIELDS).hotel.findings.filter((f) => !decided.has(HOTEL_KEY + f.id)).length;
-  return <CountedItem home={home} active={active} count={open} />;
+  return <CountedItem home={home} active={active} count={useNeedsYouCount(HOTEL_SITE) ?? 0} />;
 }
 
 function CountedItem({ home, active, count }: { home: NavItem; active: boolean; count: number }) {

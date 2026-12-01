@@ -108,8 +108,8 @@ test.describe("Explore on the store", () => {
     }
   });
 
-  test("the hotel stays on its sample, and says so", async ({ page }) => {
+  test("the hotel site no longer reads a sample: its top bar is the hotel's own", async ({ page }) => {
     await open(page, "/explore?site=hotel");
-    expect(await sampleFields(page)).toContain("hotel");
+    expect(await sampleFields(page)).toEqual([]);
   });
 });

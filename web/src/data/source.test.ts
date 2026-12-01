@@ -24,7 +24,6 @@ describe("fixture source", () => {
     expect(data.meta.as_of).toMatch(/^2025-12-31T08:00/);
     expect(data.faults.length).toBeGreaterThan(0);
     expect(data.rules.length).toBeGreaterThan(0);
-    expect(data.hotel.rooms.length).toBe(data.hotel.floors.length * 20);
     expect(Object.keys(data.annotations.notes).length).toBeGreaterThan(0);
   });
 

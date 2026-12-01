@@ -6,7 +6,7 @@ import { parseCard, type CardValue, type InboxCard, type NoteCommand, type Reaso
 import { SCREEN_READS } from "@/data/fields/registry";
 import type { Status, Twin } from "@/data/model";
 import { DataError, unreachableText } from "@/data/source";
-import { bundleFile } from "@/data/fields/bundle";
+import { bundleFile, SITE } from "@/data/fields/bundle";
 import { forcedStateOf, type ForcedState } from "@/data/states";
 import { ScreenContext, setReady } from "@/data/use-data";
 import { dayYear } from "@/lib/format";
@@ -487,14 +487,17 @@ export function twinOf(items: readonly TodayItem[], asOf: Date): Twin {
  * The decisions Today and Review make, each one command applied to the visitor's copy with the statement Python uses.
  * An approval can be undone (a withdrawal supersedes it); a dismissal is final; an expected-use note can be retracted.
  */
-export const decide = {
-  approve: async (card: string): Promise<ApplyResult> => (await openYourCopy()).apply(newCommand("approve", card, {})),
-  withdraw: async (card: string): Promise<ApplyResult> => (await openYourCopy()).undo(card, "Approval undone in Barid."),
+export const decideOn = (site: string = SITE) => ({
+  approve: async (card: string): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("approve", card, {})),
+  withdraw: async (card: string): Promise<ApplyResult> => (await openYourCopy(site)).undo(card, "Approval undone in Barid."),
   dismiss: async (card: string, code: ReasonCode, note: string): Promise<ApplyResult> =>
-    (await openYourCopy()).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) })),
-  expect: async (card: string, fields: ExpectFields): Promise<ApplyResult> => (await openYourCopy()).apply(newCommand("expect", card, fields)),
-  retract: async (note: string): Promise<ApplyResult> => (await openYourCopy()).apply(newCommand("retract", note, { reason: "Note undone in Barid." })),
-};
+    (await openYourCopy(site)).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) })),
+  expect: async (card: string, fields: ExpectFields): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("expect", card, fields)),
+  retract: async (note: string): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("retract", note, { reason: "Note undone in Barid." })),
+});
+
+/** The campus's decisions, which Today and Review make. */
+export const decide = decideOn();
 
 /** The note an applied note command made (`F-<command id>`), from its row. */
 export const noteOf = (result: ApplyResult): string | null =>
@@ -512,21 +515,39 @@ export interface Inbox {
   at: number;
 }
 
-/** The last inbox read on the copy, shared by Today, Review and the rail's count. */
-let inbox: Read<Inbox> = { phase: "loading" };
-const listeners = new Set<() => void>();
-
-function publish(next: Read<Inbox>) {
-  inbox = next;
-  for (const listener of listeners) listener();
+/** The last inbox read on a site's copy, shared by its screens and the rail's count. */
+interface InboxStore {
+  read: Read<Inbox>;
+  listeners: Set<() => void>;
+  subscribe: (listener: () => void) => () => void;
 }
 
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-};
+const stores = new Map<string, InboxStore>();
+
+function storeOf(site: string): InboxStore {
+  let store = stores.get(site);
+  if (!store) {
+    const listeners = new Set<() => void>();
+    store = {
+      read: { phase: "loading" },
+      listeners,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    };
+    stores.set(site, store);
+  }
+  return store;
+}
+
+function publish(site: string, next: Read<Inbox>) {
+  const store = storeOf(site);
+  store.read = next;
+  for (const listener of store.listeners) listener();
+}
 
 async function readInbox(copy: YourCopy): Promise<Inbox> {
   const [cards, places] = await Promise.all([
@@ -557,32 +578,33 @@ function forced<T>(state: ForcedState | null, read: Read<T>, empty: (value: T) =
  * The cards on the visitor's copy, read again after every decision and reset. Opens the copy on first use; the last
  * read stays on screen while the next one runs.
  */
-export function useInbox(): { copy: CopyState; inbox: Read<Inbox>; retry: () => void } {
-  const copy = useYourCopy();
-  const current = forced(useForcedState(), useSyncExternalStore(subscribe, () => inbox), (value) => ({ ...value, items: [] }));
+export function useInbox(site: string = SITE): { copy: CopyState; inbox: Read<Inbox>; retry: () => void } {
+  const copy = useYourCopy(site);
+  const store = storeOf(site);
+  const current = forced(useForcedState(), useSyncExternalStore(store.subscribe, () => store.read), (value) => ({ ...value, items: [] }));
   const { phase, decisions, error } = copy;
   useEffect(() => {
-    if (phase === "failed" && error) publish({ phase: "error", error });
+    if (phase === "failed" && error) publish(site, { phase: "error", error });
     if (phase !== "open") return;
     let live = true;
-    openYourCopy()
+    openYourCopy(site)
       .then(readInbox)
       .then(
         (value) => {
-          if (live) publish({ phase: "ready", value });
+          if (live) publish(site, { phase: "ready", value });
         },
         (failure: unknown) => {
-          if (live) publish({ phase: "error", error: asError(failure) });
+          if (live) publish(site, { phase: "error", error: asError(failure) });
         },
       );
     return () => {
       live = false;
     };
-  }, [phase, decisions, error]);
+  }, [site, phase, decisions, error]);
   const retry = useCallback(() => {
-    publish({ phase: "loading" });
-    openYourCopy().catch(() => undefined);
-  }, []);
+    publish(site, { phase: "loading" });
+    openYourCopy(site).catch(() => undefined);
+  }, [site]);
   return { copy, inbox: current, retry };
 }
 
@@ -618,8 +640,9 @@ export function useStoreHorizon(): Date | null {
 }
 
 /** How many cards need the visitor, once Today or Review has read them; null before. Opens nothing. */
-export function useNeedsYouCount(): number | null {
-  const current = useSyncExternalStore(subscribe, () => inbox);
+export function useNeedsYouCount(site: string = SITE): number | null {
+  const store = storeOf(site);
+  const current = useSyncExternalStore(store.subscribe, () => store.read);
   return current.phase === "ready" ? current.value.items.filter((i) => runningNew(i.card)).length : null;
 }
 

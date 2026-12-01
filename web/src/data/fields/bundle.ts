@@ -14,10 +14,10 @@ export const SITE = "qa-doh-campus";
 
 const files = new Map<string, Promise<unknown>>();
 
-async function fetchJson(name: string): Promise<unknown> {
+async function fetchJson(name: string, site: string): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(new URL(`data/${SITE}/${name}`, document.baseURI), { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
+    response = await fetch(new URL(`data/${site}/${name}`, document.baseURI), { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
   } catch (cause) {
     if (!navigator.onLine) throw new DataError("offline", "You are offline, and Barid has no building data saved yet.", { cause });
     throw new DataError("unreachable", unreachableText(), { cause });
@@ -30,13 +30,14 @@ async function fetchJson(name: string): Promise<unknown> {
   }
 }
 
-/** A file of the site's bundle, as JSON; a failed fetch is forgotten so the next read tries again. */
-export function bundleFile(name: string): Promise<unknown> {
-  let pending = files.get(name);
+/** A file of a site's bundle (the campus's unless told otherwise), as JSON; a failed fetch is forgotten so the next read tries again. */
+export function bundleFile(name: string, site: string = SITE): Promise<unknown> {
+  const key = `${site}/${name}`;
+  let pending = files.get(key);
   if (!pending) {
-    pending = fetchJson(name);
-    pending.catch(() => files.delete(name));
-    files.set(name, pending);
+    pending = fetchJson(name, site);
+    pending.catch(() => files.delete(key));
+    files.set(key, pending);
   }
   return pending;
 }
