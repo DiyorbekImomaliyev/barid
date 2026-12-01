@@ -73,9 +73,7 @@ export const PARAMS = {
   mv_outcomes: { limit: "int" },
   mv_unverified_interventions: { limit: "int" },
   web_explore_campus: {},
-  web_explore_daily: {},
   web_explore_faults: {},
-  web_explore_meta: {},
   web_explore_rules: {},
 } as const satisfies Record<string, Record<string, ParamKind>>;
 
