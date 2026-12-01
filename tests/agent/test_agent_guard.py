@@ -8,10 +8,12 @@ import pytest
 
 from barid.agent.guard import (
     BOUNDS,
+    ENHANCED_SCHEMA,
     ESTIMATE_SAVING,
     GET_SCHEMA,
     LIST_QUERIES,
     READ_CYPHER,
+    SEARCH,
     STRUCTURED_OUTPUT,
     Guard,
     agent_queries,
@@ -287,7 +289,7 @@ def test_parameters_must_be_an_object(guard: Guard) -> None:
 
 
 def test_barid_tools_schema_and_structured_output_are_allowed(guard: Guard) -> None:
-    for tool in (GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING, STRUCTURED_OUTPUT):
+    for tool in (GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING, SEARCH, ENHANCED_SCHEMA, STRUCTURED_OUTPUT):
         assert guard.decide(tool, {}).allow
 
 

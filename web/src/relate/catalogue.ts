@@ -61,6 +61,8 @@ export const PARAMS = {
   agent_room_stays: { limit: "int", since: "date", space: "string", until: "date" },
   agent_saving_days: { day_types: "strings", fault: "string" },
   agent_saving_zone_inputs: { fault: "string" },
+  agent_schema_examples: {},
+  agent_search_corpus: {},
   agent_similar_days: { day: "string", k: "int" },
   agent_store_horizon: {},
   agent_stream_health: { id: "string", limit: "int" },

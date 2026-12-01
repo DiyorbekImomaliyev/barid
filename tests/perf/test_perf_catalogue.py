@@ -88,6 +88,8 @@ PARAMS: dict[str, tuple[str, str]] = {
         CAMPUS,
         "MATCH (f:Fault)-[:ON]->(:Zone) WITH f LIMIT 1 RETURN {fault: f.id} AS p",
     ),
+    "agent_schema_examples": (HOTEL, "RETURN {} AS p"),
+    "agent_search_corpus": (HOTEL, "RETURN {} AS p"),
     "agent_similar_days": (CAMPUS, "MATCH (d:DayProfile) WITH d LIMIT 1 RETURN {day: d.id, k: 5} AS p"),
     "agent_store_horizon": (CAMPUS, "RETURN {} AS p"),
     "agent_stream_health": (

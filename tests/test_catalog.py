@@ -353,6 +353,8 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
         f"MATCH (f:Fault)-[:ON]->(:AHU) RETURN {{fault: f.id, day_types: {_DAY_TYPES}}} AS p",
     ),
     "agent_saving_zone_inputs": ((CAMPUS,), "MATCH (f:Fault)-[:ON]->(:Zone) RETURN {fault: f.id} AS p"),
+    "agent_schema_examples": ((CAMPUS, HOTEL), "RETURN {} AS p"),
+    "agent_search_corpus": ((CAMPUS, HOTEL), "RETURN {} AS p"),
     "agent_zone_occupancy": ((CAMPUS,), "MATCH (b:Building) RETURN {building: b.id, limit: 500} AS p"),
     "fdd_blast_radius": ((CAMPUS, LBNL), "RETURN {building: null, rules: null, limit: 500} AS p"),
     "fdd_fault_context": ((CAMPUS, LBNL), "MATCH (f:Fault) RETURN {fault: f.id} AS p"),

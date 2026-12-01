@@ -107,6 +107,8 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_room_stays: { limit: 500, space: building, ...window },
     agent_saving_days: { day_types: ["term", "break", "ramadan", "saturday", "closed"], fault: zoneFault },
     agent_saving_zone_inputs: { fault: zoneFault },
+    agent_schema_examples: {},
+    agent_search_corpus: {},
     agent_similar_days: { day: first("DayProfile"), k: 5 },
     agent_store_horizon: {},
     agent_stream_health: { id: first("AHU"), limit: 100 },

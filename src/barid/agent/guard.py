@@ -40,11 +40,14 @@ from barid.schema import Label, Rel
 __all__ = [
     "AGENT_PREFIXES",
     "ALLOWED_TOOLS",
+    "BARID_TOOLS",
+    "ENHANCED_SCHEMA",
     "ESTIMATE_SAVING",
     "GET_SCHEMA",
     "LIST_QUERIES",
     "QUERY_TIMEOUT_S",
     "READ_CYPHER",
+    "SEARCH",
     "STRUCTURED_OUTPUT",
     "Decision",
     "Guard",
@@ -57,10 +60,14 @@ READ_CYPHER = "mcp__relate__read_cypher"
 GET_SCHEMA = "mcp__relate__get_schema"
 LIST_QUERIES = "mcp__barid__list_queries"
 ESTIMATE_SAVING = "mcp__barid__estimate_saving"
+SEARCH = "mcp__barid__search"
+ENHANCED_SCHEMA = "mcp__barid__get_enhanced_schema"
 STRUCTURED_OUTPUT = "StructuredOutput"
 """The SDK's synthetic tool that carries the final structured answer."""
 
-ALLOWED_TOOLS = (READ_CYPHER, GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING)
+ALLOWED_TOOLS = (READ_CYPHER, GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING, SEARCH, ENHANCED_SCHEMA)
+BARID_TOOLS = (LIST_QUERIES, ESTIMATE_SAVING, SEARCH, ENHANCED_SCHEMA)
+"""Barid's in-process tools: read-only, and deterministic over the harness's own connection."""
 AGENT_PREFIXES = ("agent_", "fdd_", "mv_")
 BOUNDS = {"limit": 500, "k": 50}
 """Parameters that bound a result, with their largest accepted value."""
@@ -122,7 +129,7 @@ class Guard:
         self.queries = agent_queries(self.catalog)
 
     def decide(self, tool: str, tool_input: dict[str, Any]) -> Decision:
-        if tool in (GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING, STRUCTURED_OUTPUT):
+        if tool in (GET_SCHEMA, STRUCTURED_OUTPUT, *BARID_TOOLS):
             return Decision(tool, allow=True, reason="read-only tool")
         if tool != READ_CYPHER:
             return Decision(tool, allow=False, reason=f"{tool} is not available; only {_tool_list()} are.")

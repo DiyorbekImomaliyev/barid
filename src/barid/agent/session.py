@@ -34,7 +34,9 @@ __all__ = [
     "save_session",
 ]
 
-FORMAT = 1
+FORMAT = 2
+"""Version of the record. Format 2 sessions were shown the typed ``list_queries`` listing (see
+:mod:`barid.agent.tools`); format 1 recordings replay against the listing they saw."""
 
 
 class ToolCall(BaseModel):

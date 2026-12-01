@@ -7,7 +7,8 @@ Each recorded call is checked again:
   of columns and rows. If the catalogue text changed since recording (a different fingerprint)
   but the digest still matches, the call passes and is listed as "text changed";
 * ``get_schema`` must give the same schema (ledger excluded), and Barid's own tools the same
-  payload.
+  payload; ``list_queries`` is given in the shape of the session's format, the one it was shown;
+* an Explore session's free statements pass the explorer's guards again, in order.
 
 The model's recorded report is then resolved again against the store, and the resulting
 Diagnosis must equal the recorded one. Any difference means the graph, the catalogue or
@@ -24,6 +25,7 @@ import relate
 
 from barid.agent.diagnosis import Diagnosis
 from barid.agent.digest import canonical
+from barid.agent.explore import Explorer
 from barid.agent.guard import GET_SCHEMA, READ_CYPHER, Decision, Guard, short_name
 from barid.agent.resolve import resolve
 from barid.agent.session import SessionRecord, ToolCall, result_facts, shown_listing
@@ -99,8 +101,9 @@ async def replay(
 ) -> ReplayResult:
     """Re-run every call of ``record`` and re-resolve its Diagnosis."""
     guard = Guard(catalog, explore=record.explore)
-    toolbox = Toolbox(db=db, guard=guard)
-    checks = [await _check(call, guard, toolbox, executor) for call in record.tool_calls]
+    toolbox = Toolbox(db=db, guard=guard, listing=record.format)
+    explorer = Explorer(db) if record.explore else None
+    checks = [await _check(call, guard, explorer, toolbox, executor) for call in record.tool_calls]
     diagnosis = resolve(
         record.report,
         record.tool_calls,
@@ -114,8 +117,12 @@ async def replay(
     return ReplayResult(record=record, checks=checks, diagnosis=diagnosis)
 
 
-async def _check(call: ToolCall, guard: Guard, toolbox: Toolbox, executor: Executor) -> CallCheck:
+async def _check(
+    call: ToolCall, guard: Guard, explorer: Explorer | None, toolbox: Toolbox, executor: Executor
+) -> CallCheck:
     decision = guard.decide(call.tool, call.input)
+    if explorer is not None and call.tool == READ_CYPHER:
+        decision = explorer.vet(decision, call.input)
     tool = short_name(call.tool)
     if call.decision == "deny":
         if decision.allow:

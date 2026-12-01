@@ -1,16 +1,19 @@
 """Run one guarded agent session (ADR-006).
 
-The model gets four tools and nothing else: Relate's ``read_cypher`` and ``get_schema``
-(through the read-only MCP server the SDK spawns) and Barid's ``list_queries`` and
-``estimate_saving`` (in process). The session is locked down from every side:
+The model gets six tools and nothing else: Relate's ``read_cypher`` and ``get_schema``
+(through the read-only MCP server the SDK spawns) and Barid's ``list_queries``,
+``estimate_saving``, ``search`` and ``get_enhanced_schema`` (in process). The session is locked
+down from every side:
 
 * ``tools=[]`` removes Claude Code's built-in tools (no shell, files or web);
 * ``setting_sources=[]`` and ``strict_mcp_config`` ignore user and project settings, so no
   other MCP server, hook or memory file reaches the session;
 * ``permission_mode="dontAsk"`` with an explicit allow-list denies anything else;
-* a PreToolUse hook (fail-closed) applies the catalogue :class:`~barid.agent.guard.Guard`;
+* a PreToolUse hook (fail-closed) applies the catalogue :class:`~barid.agent.guard.Guard` and,
+  with ``--explore``, the guards and bounded repair of :class:`~barid.agent.explore.Explorer`;
 * a PostToolUse hook digests each result for the record and hands the model only its columns
-  and rows, without Relate's plan and timings.
+  and rows, without Relate's plan and timings; an Explore result is marked as Explore output,
+  and an empty one comes back as "returned nothing" with the statement asked.
 
 The harness never lets the model write: the MCP server is read-only and the ledger is
 written afterwards by Barid, from the Diagnosis.
@@ -42,14 +45,34 @@ from claude_agent_sdk import (
 from claude_agent_sdk.types import McpServerConfig, McpStdioServerConfig
 
 from barid.agent.diagnosis import AgentReport, output_schema
-from barid.agent.guard import ALLOWED_TOOLS, ESTIMATE_SAVING, LIST_QUERIES, STRUCTURED_OUTPUT, Guard
+from barid.agent.explore import Explorer, result_text
+from barid.agent.guard import (
+    ALLOWED_TOOLS,
+    ENHANCED_SCHEMA,
+    ESTIMATE_SAVING,
+    LIST_QUERIES,
+    READ_CYPHER,
+    SEARCH,
+    STRUCTURED_OUTPUT,
+    Guard,
+)
 from barid.agent.horizon import store_horizon
 from barid.agent.mcp import ENV, server_args
 from barid.agent.prompt import prompt_hash, system_prompt
 from barid.agent.resolve import resolve
 from barid.agent.session import SessionRecord, ToolCall, Usage, result_facts
 from barid.agent.settings import AgentSettings, store_label
-from barid.agent.tools import ESTIMATE_DESCRIPTION, ESTIMATE_INPUT, LIST_DESCRIPTION, LIST_INPUT, Toolbox
+from barid.agent.tools import (
+    ENHANCED_SCHEMA_DESCRIPTION,
+    ENHANCED_SCHEMA_INPUT,
+    ESTIMATE_DESCRIPTION,
+    ESTIMATE_INPUT,
+    LIST_DESCRIPTION,
+    LIST_INPUT,
+    SEARCH_DESCRIPTION,
+    SEARCH_INPUT,
+    Toolbox,
+)
 from barid.catalog import Catalog
 from barid.obs import TIMED_OUT, QueryTrace, emit, log, params_digest
 from barid.store import relate_cli
@@ -69,10 +92,11 @@ Backend = Callable[[str, Any], AsyncIterator[Any]]
 
 
 class Recorder:
-    """Applies the guard to each tool call and keeps the session's calls in order."""
+    """Applies the guard (and, in Explore, the explorer) to each tool call and keeps the calls in order."""
 
-    def __init__(self, guard: Guard) -> None:
+    def __init__(self, guard: Guard, explorer: Explorer | None = None) -> None:
         self.guard = guard
+        self.explorer = explorer
         self.calls: list[ToolCall] = []
         self.traces: list[QueryTrace] = []
         """One trace per catalogue query; outside the record, so timing never changes a digest."""
@@ -82,6 +106,8 @@ class Recorder:
     def before(self, tool_use_id: str, tool: str, tool_input: dict[str, Any]) -> dict[str, Any]:
         """PreToolUse: decide, record, and return the hook output."""
         decision = self.guard.decide(tool, tool_input)
+        if self.explorer is not None and tool == READ_CYPHER:
+            decision = self.explorer.vet(decision, tool_input)
         if tool != STRUCTURED_OUTPUT:
             call = ToolCall(
                 n=len(self.calls) + 1,
@@ -116,12 +142,16 @@ class Recorder:
         call.row_count, call.digest, call.error = facts.row_count, facts.digest, facts.error
         call.listing = facts.listing
         self._trace(tool_use_id, call, rows=facts.row_count or 0, error=facts.error)
-        if facts.model_text is None:
+        text = facts.model_text
+        if call.explore and call.statement is not None:
+            params = call.input.get("parameters")
+            text = result_text(call.statement, params if isinstance(params, dict) else {}, response)
+        if text is None:
             return {}
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PostToolUse",
-                "updatedMCPToolOutput": [{"type": "text", "text": facts.model_text}],
+                "updatedMCPToolOutput": [{"type": "text", "text": text}],
             }
         }
 
@@ -184,7 +214,17 @@ def _barid_server(toolbox: Toolbox) -> Any:
     async def estimate_saving(args: dict[str, Any]) -> dict[str, Any]:
         return reply(ESTIMATE_SAVING, args)
 
-    return create_sdk_mcp_server("barid", "1.0.0", [list_queries, estimate_saving])
+    @tool("search", SEARCH_DESCRIPTION, SEARCH_INPUT, annotations=read_only)
+    async def search(args: dict[str, Any]) -> dict[str, Any]:
+        return reply(SEARCH, args)
+
+    @tool("get_enhanced_schema", ENHANCED_SCHEMA_DESCRIPTION, ENHANCED_SCHEMA_INPUT, annotations=read_only)
+    async def get_enhanced_schema(args: dict[str, Any]) -> dict[str, Any]:
+        return reply(ENHANCED_SCHEMA, args)
+
+    return create_sdk_mcp_server(
+        "barid", "2.0.0", [list_queries, estimate_saving, search, get_enhanced_schema]
+    )
 
 
 def build_options(
@@ -227,7 +267,7 @@ async def run_session(
 ) -> SessionRecord:
     """Ask one question and return the full record; ``db`` is the harness's own connection."""
     guard = Guard(catalog, explore=settings.explore)
-    recorder = Recorder(guard)
+    recorder = Recorder(guard, Explorer(db) if settings.explore else None)
     toolbox = Toolbox(db=db, guard=guard)
     created = datetime.now(UTC)
     horizon = store_horizon(db, catalog)
