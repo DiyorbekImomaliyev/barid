@@ -44,6 +44,7 @@ PARAMS: dict[str, tuple[str, str]] = {
         CAMPUS,
         "RETURN {building: null, rule: null, status: null, since: null, until: null, limit: 500} AS p",
     ),
+    "agent_inbox": (CAMPUS, "RETURN {building: null, limit: 500} AS p"),
     "agent_hourly_profile": (
         CAMPUS,
         f"{_BUILDING} RETURN {{building: b.id, {_WINDOW}, day_type: null}} AS p",

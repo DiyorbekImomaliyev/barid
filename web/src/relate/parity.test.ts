@@ -92,6 +92,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_fault_severity: { ids: ids("Fault").slice(0, 10) },
     agent_faults: { building: null, limit: 1000, rule: null, since: null, status: null, until: null },
     agent_hourly_profile: { building, day_type: null, ...window },
+    agent_inbox: { building: null, limit: 500 },
     agent_judgment_trace: { judgment: first("Judgment") },
     agent_ledger_accuracy: { model: null },
     agent_observability: { ids: [building, first("Zone"), first("AHU")] },
