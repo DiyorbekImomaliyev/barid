@@ -244,6 +244,38 @@ def test_the_listing_digest_ignores_statements_but_not_entries(catalog: Catalog)
     assert listing_digest([{**listing[0], "title": "other"}, *listing[1:]]) != base
 
 
+def test_a_listing_matches_while_the_entries_shown_are_unchanged(catalog: Catalog) -> None:
+    listing = Toolbox(db=None, guard=Guard(catalog)).list_queries()  # type: ignore[arg-type]
+    shown = [str(e["id"]) for e in listing[:-1]]
+    recorded = listing_digest(listing[:-1])
+    assert listing_digest(listing, only=shown) == recorded  # one entry added since
+    assert listing_digest(listing[1:], only=shown) != recorded  # one the model saw is gone
+    assert listing_digest([{**listing[0], "title": "other"}, *listing[1:]], only=shown) != recorded
+
+
+def test_a_grown_listing_replays_and_a_changed_one_fails(
+    session: tuple[SessionRecord, Any], bundle_db: relate.Connection, catalog: Catalog, direct: Any
+) -> None:
+    record, _ = session
+    listing = Toolbox(db=None, guard=Guard(catalog)).list_queries()  # type: ignore[arg-type]
+    n = next(i for i, c in enumerate(record.tool_calls) if c.tool == LIST_QUERIES)
+    assert record.tool_calls[n].listing == [str(e["id"]) for e in listing]
+
+    def replayed(shown: list[dict[str, Any]]) -> Any:
+        calls = [c.model_copy() for c in record.tool_calls]
+        calls[n].listing, calls[n].digest = [str(e["id"]) for e in shown], listing_digest(shown)
+        updated = record.model_copy(update={"tool_calls": calls})
+        return asyncio.run(replay(updated, db=bundle_db, catalog=catalog, executor=direct))
+
+    grown = replayed(listing[:-1])  # recorded before the last entry existed
+    assert grown.ok, grown.failures
+    assert grown.checks[n].note.endswith(f"({len(listing) - 1} shown when recorded, 1 added since)")
+    reworded = replayed([{**listing[0], "title": "what the model read then"}, *listing[1:]])
+    assert [c.n for c in reworded.failures] == [n + 1]
+    removed = replayed([*listing, {**listing[0], "id": "agent_zz_gone"}])
+    assert [c.n for c in removed.failures] == [n + 1]
+
+
 @pytest.mark.parametrize("path", sorted(SESSIONS.glob("*.json")), ids=lambda p: p.stem)
 def test_every_recorded_session_replays_green(path: Path, catalog: Catalog) -> None:
     """Through Relate's MCP server, as ``barid agent replay`` runs it."""

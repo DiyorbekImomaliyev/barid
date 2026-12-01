@@ -26,7 +26,7 @@ from barid.agent.diagnosis import Diagnosis
 from barid.agent.digest import canonical
 from barid.agent.guard import GET_SCHEMA, READ_CYPHER, Decision, Guard, short_name
 from barid.agent.resolve import resolve
-from barid.agent.session import SessionRecord, ToolCall, result_facts
+from barid.agent.session import SessionRecord, ToolCall, result_facts, shown_listing
 from barid.agent.settings import REPO_ROOT, SESSIONS
 from barid.agent.tools import Toolbox
 from barid.catalog import Catalog
@@ -130,6 +130,19 @@ async def _check(call: ToolCall, guard: Guard, toolbox: Toolbox, executor: Execu
         failed = is_error or facts.error is not None
         return CallCheck(
             call.n, tool, ok=failed, note="failed again" if failed else "failed when recorded, succeeds now"
+        )
+    if call.listing is not None and facts.listing is not None:
+        # The menu may have grown since the recording; the entries the model was shown must not have changed.
+        shown, added = shown_listing(content, call.listing)
+        same = shown == call.digest
+        return CallCheck(
+            call.n,
+            tool,
+            ok=same,
+            note=f"{tool}: {'same' if same else 'different'} entries ({len(call.listing)} shown when recorded"
+            + (f", {len(added)} added since)" if added else ")"),
+            expected=call.digest,
+            actual=shown,
         )
     ok = facts.digest == call.digest and facts.error is None
     label = call.query_id or tool

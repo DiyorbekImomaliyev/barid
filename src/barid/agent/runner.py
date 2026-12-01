@@ -114,6 +114,7 @@ class Recorder:
             return {}
         facts = result_facts(tool, response)
         call.row_count, call.digest, call.error = facts.row_count, facts.digest, facts.error
+        call.listing = facts.listing
         self._trace(tool_use_id, call, rows=facts.row_count or 0, error=facts.error)
         if facts.model_text is None:
             return {}

@@ -24,6 +24,22 @@
    "explore": false,
    "row_count": 14,
    "digest": "sha256:e73ed6db3fa3ef508eacc8e1ff4989f951e869adbb1173f37bbb41caa2212d84",
+   "listing": [
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_hourly_profile",
+    "agent_similar_days",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "mv_outcomes"
+   ],
    "error": null
   },
   {
@@ -46,6 +62,7 @@
    "explore": false,
    "row_count": 4,
    "digest": "sha256:8327da5a02256b87aa7528b9f6c446c6dd623d13bd2197321e216f039832db81",
+   "listing": null,
    "error": null
   },
   {
@@ -70,6 +87,7 @@
    "explore": false,
    "row_count": 10,
    "digest": "sha256:d30eaa596adc0ed92ebfb845c0ef017c508f5694c4173ae5b7fc95ab9ad1d615",
+   "listing": null,
    "error": null
   },
   {
@@ -102,6 +120,7 @@
    "explore": false,
    "row_count": 11,
    "digest": "sha256:0d5137de046c22ca3f88920a835f3a3edcf4dabf6a220827469db25dcd0c1133",
+   "listing": null,
    "error": null
   },
   {
@@ -124,6 +143,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:0dea5044384555b6fc14f503e2bf7c3cc09ef1b8b56a9c4f59abeb919782c61c",
+   "listing": null,
    "error": null
   },
   {
@@ -146,6 +166,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:f1f7fc44aa1b6a50f999df90d464dac10977c30480963119b77ccab3c1be430b",
+   "listing": null,
    "error": null
   },
   {
@@ -178,6 +199,7 @@
    "explore": false,
    "row_count": 25,
    "digest": "sha256:b8eca408d20e665a0594e7545914d2d93c9a81189b08ccbad88defa9d1368a94",
+   "listing": null,
    "error": null
   },
   {
@@ -200,6 +222,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342",
+   "listing": null,
    "error": null
   },
   {
@@ -222,6 +245,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:7e54b693d0711c88beefd74d82c0df7615cb8afa11d78c768297aab4ac6b35f9",
+   "listing": null,
    "error": null
   },
   {
@@ -245,6 +269,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:9b762ed3052b42b1bd4dc65a408712abd1e3fb0f7f3d772ae57252c10a4ac1dd",
+   "listing": null,
    "error": null
   },
   {
@@ -269,6 +294,7 @@
    "explore": false,
    "row_count": 3,
    "digest": "sha256:56e4941e5cab372bc454c1c3c0ff6bdc91befbf880ee595a1650ef42272a30ca",
+   "listing": null,
    "error": null
   },
   {
@@ -297,6 +323,7 @@
    "explore": false,
    "row_count": 22,
    "digest": "sha256:d7a54ba72cff84fe26fa13e638ce74c38d4b179f9cefe7bdeeee5f309cb6121f",
+   "listing": null,
    "error": null
   }
  ],

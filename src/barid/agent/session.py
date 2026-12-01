@@ -10,9 +10,10 @@ an API key.
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -53,6 +54,9 @@ class ToolCall(BaseModel):
     explore: bool = False
     row_count: int | None = None
     digest: str | None = None
+    listing: list[str] | None = Field(
+        default=None, description="For list_queries: the ids of the entries the model was shown."
+    )
     error: str | None = None
 
 
@@ -107,6 +111,8 @@ class ResultFacts:
     error: str | None
     model_text: str | None
     """A compact text for the model, or None to pass the result through unchanged."""
+    listing: list[str] | None = None
+    """For ``list_queries``: the ids listed, in order."""
 
 
 def content_text(content: Any) -> str:
@@ -120,17 +126,38 @@ def content_text(content: Any) -> str:
     return str(content)
 
 
-def listing_digest(entries: Any) -> str:
+def listing_digest(entries: Any, only: Collection[str] | None = None) -> str:
     """Digest of a ``list_queries`` payload without each entry's ``statement``.
 
-    Ids, titles, descriptions, parameters and order stay in, so a listing that gains, loses or
-    reorders an entry changes the digest, while an edit to a statement's text does not.
+    Ids, titles, descriptions, parameters and order stay in, so a listing that gains, loses,
+    rewords or reorders an entry changes the digest, while an edit to a statement's text does
+    not. With ``only``, the digest covers just the entries with those ids: the listing a session
+    was shown still matches after the catalogue has gained entries, and no longer matches once
+    one of its own entries is removed or reworded.
     """
     if isinstance(entries, list):
+        kept: list[Any] = [
+            e
+            for e in cast("list[Any]", entries)
+            if only is None or (isinstance(e, dict) and e.get("id") in only)
+        ]
         entries = [
-            {k: v for k, v in e.items() if k != "statement"} if isinstance(e, dict) else e for e in entries
+            {k: v for k, v in e.items() if k != "statement"} if isinstance(e, dict) else e for e in kept
         ]
     return digest(entries)
+
+
+def listing_ids(entries: Any) -> list[str] | None:
+    """The ids of a ``list_queries`` payload, in its order; None when it is not a listing."""
+    if not isinstance(entries, list):
+        return None
+    return [str(e["id"]) for e in cast("list[Any]", entries) if isinstance(e, dict) and "id" in e]
+
+
+def shown_listing(content: Any, shown: Collection[str]) -> tuple[str, list[str]]:
+    """Re-read a listing as a session saw it: the digest of the ``shown`` entries, and the ids added since."""
+    data: Any = json.loads(content_text(content))
+    return listing_digest(data, only=shown), [i for i in listing_ids(data) or [] if i not in shown]
 
 
 def result_facts(tool: str, content: Any) -> ResultFacts:
@@ -162,6 +189,7 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
         digest=listing_digest(data) if tool == LIST_QUERIES else digest(data),
         error=str(error) if error else None,
         model_text=None,
+        listing=listing_ids(data) if tool == LIST_QUERIES and not error else None,
     )
 
 

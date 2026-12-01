@@ -24,6 +24,22 @@
    "explore": false,
    "row_count": 14,
    "digest": "sha256:e73ed6db3fa3ef508eacc8e1ff4989f951e869adbb1173f37bbb41caa2212d84",
+   "listing": [
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_hourly_profile",
+    "agent_similar_days",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "mv_outcomes"
+   ],
    "error": null
   },
   {
@@ -46,6 +62,7 @@
    "explore": false,
    "row_count": 4,
    "digest": "sha256:8327da5a02256b87aa7528b9f6c446c6dd623d13bd2197321e216f039832db81",
+   "listing": null,
    "error": null
   },
   {
@@ -70,6 +87,7 @@
    "explore": false,
    "row_count": 6,
    "digest": "sha256:b4f590d3fdc786cdd0177f986e46c9bf1a14ef5b08714cfdc636f4086585ece9",
+   "listing": null,
    "error": null
   },
   {
@@ -102,6 +120,7 @@
    "explore": false,
    "row_count": 2,
    "digest": "sha256:34a51440867db1445fd3e286e77a4ea67295e96320b7c229d7f02cc084ec9a7e",
+   "listing": null,
    "error": null
   },
   {
@@ -130,6 +149,7 @@
    "explore": false,
    "row_count": 48,
    "digest": "sha256:6dd571155ad3309b864b0e5694dcf635ee329aea650a8c601e425bb7968624b1",
+   "listing": null,
    "error": null
   },
   {
@@ -156,6 +176,7 @@
    "explore": false,
    "row_count": 8,
    "digest": "sha256:a33c34308f1e938a5770920b533f939af08b9a226558b85612dce1da456c1dbd",
+   "listing": null,
    "error": null
   },
   {
@@ -178,6 +199,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32",
+   "listing": null,
    "error": null
   },
   {
@@ -197,6 +219,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:71aa93bc3231544b542263aac0c731736f8ee594f4174338a8b17779f6b227d8",
+   "listing": null,
    "error": null
   },
   {
@@ -219,6 +242,7 @@
    "explore": false,
    "row_count": 1,
    "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342",
+   "listing": null,
    "error": null
   }
  ],
