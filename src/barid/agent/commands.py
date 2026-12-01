@@ -36,6 +36,7 @@ import relate
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from barid.agent.audit import LedgerError, LedgerEvent, append, event_at, head
+from barid.agent.inbox import effect_text
 from barid.catalog import Catalog, Query
 from barid.schema import Label, Rel
 from barid.store import transaction
@@ -53,6 +54,7 @@ __all__ = [
     "CommandRefusedError",
     "Preview",
     "apply",
+    "approval_effect",
     "card_for",
     "diff",
     "expect_from",
@@ -236,6 +238,32 @@ RETURN f.id AS id, f.kind AS kind, f.scope AS scope, x.id AS about, f.closed_by 
 LIMIT 1
 """
 _EXISTS = f"MATCH (n:{Label.ADDRESSABLE} {{id: $id}}) RETURN n.primary_label AS label LIMIT 1"
+_WORK_ORDER = (
+    f"MATCH (w:{Label.INTERVENTION} {{id: $id}}) RETURN w.status AS status, w.action AS action LIMIT 1"
+)
+
+
+def approval_effect(db: relate.Connection, command: Command) -> str:
+    """The two effect lines of an approve command, from the command and the work order it names.
+
+    For the card's own work order and action they are the lines the card carries. A work order
+    that exists keeps its action; a new one carries the command's action, else the card's.
+    """
+    card = _card(db, command.target)
+    if command.kind != "approve" or card is None:
+        msg = f"only an approve command on a card has effect lines, not {command.kind} {command.target}"
+        raise CommandError(msg)
+    work_order = command.work_order or str(card["work_order"])
+    rows = db.execute(_WORK_ORDER, {"id": work_order}).fetchall()
+    status, action = (rows[0]["status"], rows[0]["action"]) if rows else (None, command.action)
+    return effect_text(
+        work_order,
+        str(action or card["action"]),
+        sized=bool(card["kwh"]),
+        opens=status in (None, "proposed"),
+    )
+
+
 _EXPLAINED = f"""
 MATCH (c:{Label.INBOX_ITEM})-[:{Rel.EXPLAINED_BY}]->(:{Label.JUDGMENT} {{id: $judgment}})
 RETURN c.id AS card ORDER BY c.rank LIMIT 2
@@ -486,7 +514,7 @@ def _words(
         lines = [
             f"{title} moves from {card['state']} to approved; work order {row['work_order']} is authorised."
         ]
-        return lines + str(card["effect_text"]).splitlines()
+        return lines + approval_effect(db, command).splitlines()
     if command.kind == "dismiss":
         lines = [f"{title} moves from {card['state']} to dismissed: {command.reason_code}."]
         if command.reason_code == "expected_use":

@@ -110,7 +110,7 @@ RETURN f.id AS id,
          MATCH (j:{Label.JUDGMENT})-[:{Rel.ABOUT}]->(f)
          OPTIONAL MATCH (j)-[:{Rel.RECOMMENDS}]->(i:{Label.INTERVENTION})
          RETURN {{id: j.id, claim: j.claim, action: coalesce(j.recommended_action, i.action),
-                 work_order: i.id}}
+                 work_order: i.id, status: i.status}}
          ORDER BY i IS NULL, j.created_at DESC, j.id LIMIT 1 }} AS judgments
 ORDER BY id
 LIMIT $limit
@@ -312,13 +312,32 @@ class CardDraft:
         }
 
 
-def effect_text(work_order: str, *, sized: bool) -> str:
-    """The two plain lines on what approval does and does not do, the same on every surface."""
+def effect_text(work_order: str, action: str, *, sized: bool, opens: bool = True) -> str:
+    """The two plain lines on what approval does and does not do, the same on every surface.
+
+    They are rendered from the approve command and its work order: the work order it authorises
+    (the card's, unless the command names another), whether approval opens it (a new or a
+    proposed one) or adds the card to one already open, and the action it carries out. The
+    card stores the lines for the default command; a preview renders them for the command given.
+    """
     measuring = "the saving" if sized else "the result on the meter"
-    return (
-        f"If you approve: work order {work_order} is opened for the recommended action, "
-        f"and Barid starts measuring {measuring}.\n{EFFECT_LINE_2}"
+    doing = _clause(action)
+    first = (
+        f"If you approve: work order {work_order} is opened to {doing}, "
+        f"and Barid starts measuring {measuring}."
+        if opens
+        else f"If you approve: this card joins open work order {work_order}, to {doing}, "
+        f"and Barid measures {measuring} with it."
     )
+    return f"{first}\n{EFFECT_LINE_2}"
+
+
+def _clause(action: str) -> str:
+    """An action sentence as a clause after "to": no closing stop; lower-case first word unless a name."""
+    text = " ".join(action.split()).rstrip(".")
+    if len(text) > 1 and text[0].isupper() and text[1].islower():
+        return text[0].lower() + text[1:]
+    return text
 
 
 def draft_cards(db: relate.Connection, catalog: Catalog) -> list[CardDraft]:
@@ -434,7 +453,12 @@ def _draft(
         summary=str(judgment["claim"]) if judgment else fallback,
         recommended_action=str(action),
         work_order=work_order,
-        effect_text=effect_text(work_order, sized=bool(value.kwh)),
+        effect_text=effect_text(
+            work_order,
+            str(action),
+            sized=bool(value.kwh),
+            opens=judgment is None or judgment["status"] in (None, "proposed"),
+        ),
         severity=None if row["severity"] is None else str(row["severity"]),
         site=place.site if place else None,
         building=buildings[0] if buildings else None,

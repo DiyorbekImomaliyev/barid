@@ -10,7 +10,7 @@
       "text_source": "model",
       "judgment": "J-b2490bdcdf25",
       "work_order": "WO-7f3e41f55964",
-      "effect_text": "If you approve: work order WO-7f3e41f55964 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order WO-7f3e41f55964 is opened to check ENG-L1-Z2; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-12-01T06:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -89,7 +89,7 @@
       "text_source": "model",
       "judgment": "J-77baf8bcb54f",
       "work_order": "INT-77baf8bcb54f",
-      "effect_text": "If you approve: work order INT-77baf8bcb54f is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-77baf8bcb54f is opened to ask the district cooling operator to check that delta-T at ETS-ADM held after the fix, and watch it when summer load returns, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-08-03T06:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -166,7 +166,7 @@
       "text_source": "model",
       "judgment": "J-8eacf1ddd190",
       "work_order": "INT-8eacf1ddd190",
-      "effect_text": "If you approve: work order INT-8eacf1ddd190 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-8eacf1ddd190 is opened to treat this as a comfort and capacity problem that is likely to return each summer, even though the fault is marked resolved. Use the fixes in the next two findings, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-06-11T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -240,7 +240,7 @@
       "text_source": "model",
       "judgment": "J-bbb76a3cc5d3",
       "work_order": "INT-bbb76a3cc5d3",
-      "effect_text": "If you approve: work order INT-bbb76a3cc5d3 is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-bbb76a3cc5d3 is opened to in the BMS, check that ENG-AHU-1's weekly time program has no Friday/Saturday occupied periods, that the campus holiday calendar is loaded, and that no manual override is left on. Make this part of the start-of-term commissioning checklist so it can't come back next autumn, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-09-06T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -326,7 +326,7 @@
       "text_source": "model",
       "judgment": "J-5d07059cdaca",
       "work_order": "INT-5d07059cdaca",
-      "effect_text": "If you approve: work order INT-5d07059cdaca is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-5d07059cdaca is opened to check in the building management system that Z3/Z4 are in unoccupied standby (26-28 degC setpoint, minimum airflow, outdoor air closed) whenever their rooms have no booking, including break days, and fix any override. If the rooms are truly unused, make the standby permanent, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-06-23T12:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -405,7 +405,7 @@
       "text_source": "model",
       "judgment": "J-5d07059cdaca",
       "work_order": "INT-5d07059cdaca",
-      "effect_text": "If you approve: work order INT-5d07059cdaca is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-5d07059cdaca is opened to check in the building management system that Z3/Z4 are in unoccupied standby (26-28 degC setpoint, minimum airflow, outdoor air closed) whenever their rooms have no booking, including break days, and fix any override. If the rooms are truly unused, make the standby permanent, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-06-23T12:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -484,7 +484,7 @@
       "text_source": "model",
       "judgment": "J-e8ced5148a09",
       "work_order": "INT-e8ced5148a09",
-      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened to fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -563,7 +563,7 @@
       "text_source": "model",
       "judgment": "J-e8ced5148a09",
       "work_order": "INT-e8ced5148a09",
-      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened to fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -642,7 +642,7 @@
       "text_source": "model",
       "judgment": "J-e8ced5148a09",
       "work_order": "INT-e8ced5148a09",
-      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened to fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -721,7 +721,7 @@
       "text_source": "model",
       "judgment": "J-e8ced5148a09",
       "work_order": "INT-e8ced5148a09",
-      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-e8ced5148a09 is opened to fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -800,7 +800,7 @@
       "text_source": "model",
       "judgment": "J-32793b7bbe65",
       "work_order": "INT-32793b7bbe65",
-      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened to apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -879,7 +879,7 @@
       "text_source": "model",
       "judgment": "J-9de99687037a",
       "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve: work order INT-9de99687037a is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-9de99687037a is opened to change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -958,7 +958,7 @@
       "text_source": "model",
       "judgment": "J-9de99687037a",
       "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve: work order INT-9de99687037a is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-9de99687037a is opened to change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1037,7 +1037,7 @@
       "text_source": "model",
       "judgment": "J-9de99687037a",
       "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve: work order INT-9de99687037a is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-9de99687037a is opened to change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-17T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1116,7 +1116,7 @@
       "text_source": "model",
       "judgment": "J-9de99687037a",
       "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve: work order INT-9de99687037a is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-9de99687037a is opened to change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1195,7 +1195,7 @@
       "text_source": "model",
       "judgment": "J-32793b7bbe65",
       "work_order": "INT-32793b7bbe65",
-      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened to apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1274,7 +1274,7 @@
       "text_source": "model",
       "judgment": "J-9de99687037a",
       "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve: work order INT-9de99687037a is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-9de99687037a is opened to change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1353,7 +1353,7 @@
       "text_source": "model",
       "judgment": "J-32793b7bbe65",
       "work_order": "INT-32793b7bbe65",
-      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened to apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1432,7 +1432,7 @@
       "text_source": "model",
       "judgment": "J-9de99687037a",
       "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve: work order INT-9de99687037a is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-9de99687037a is opened to change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1511,7 +1511,7 @@
       "text_source": "model",
       "judgment": "J-9de99687037a",
       "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve: work order INT-9de99687037a is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-9de99687037a is opened to change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1590,7 +1590,7 @@
       "text_source": "model",
       "judgment": "J-b2490bdcdf25",
       "work_order": "WO-ea54d171d36e",
-      "effect_text": "If you approve: work order WO-ea54d171d36e is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order WO-ea54d171d36e is opened to check ENG-L1-Z2; the likely causes are supply air too cold for the load; terminal damper stuck open; setpoint mis-set, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-12-19T08:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1669,7 +1669,7 @@
       "text_source": "model",
       "judgment": "J-a73c2f28719e",
       "work_order": "INT-a73c2f28719e",
-      "effect_text": "If you approve: work order INT-a73c2f28719e is opened for the recommended action, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-a73c2f28719e is opened to before Ramadan 2026, check that the BMS/controller for ADM-AHU-1 has the Ramadan day type (09:00–14:00, with at most a 30 min pre-cool) loaded and set to switch on automatically with the calendar. Then check the first few Ramadan days against the hourly profile, and Barid starts measuring the saving.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-03-03T14:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1753,7 +1753,7 @@
       "text_source": "model",
       "judgment": "J-32793b7bbe65",
       "work_order": "INT-32793b7bbe65",
-      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-32793b7bbe65 is opened to apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1832,7 +1832,7 @@
       "text_source": "model",
       "judgment": "J-b2490bdcdf25",
       "work_order": "WO-5843afb50ee6",
-      "effect_text": "If you approve: work order WO-5843afb50ee6 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order WO-5843afb50ee6 is opened to check ENG-L1-Z4; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-12-16T06:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1911,7 +1911,7 @@
       "text_source": "model",
       "judgment": "J-b2490bdcdf25",
       "work_order": "WO-744bc46fe0be",
-      "effect_text": "If you approve: work order WO-744bc46fe0be is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order WO-744bc46fe0be is opened to check ENG-L1-Z1; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-12-16T06:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -1990,7 +1990,7 @@
       "text_source": "model",
       "judgment": "J-df476fb8a48b",
       "work_order": "WO-357562aaf981",
-      "effect_text": "If you approve: work order WO-357562aaf981 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order WO-357562aaf981 is opened to check LIB-AHU-2; the likely causes are insufficient chilled-water flow or temperature; fouled or undersized cooling coil; cooling valve stuck part-closed, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-06-22T11:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -2168,7 +2168,7 @@
       "text_source": "model",
       "judgment": "J-b2490bdcdf25",
       "work_order": "WO-7f3e41f55964",
-      "effect_text": "If you approve: work order WO-7f3e41f55964 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order WO-7f3e41f55964 is opened to check ENG-L1-Z2; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-12-01T06:00:00+03:00[Asia/Qatar]",
       "updated_at": "2026-12-03T09:10:00+03:00",
       "finding": {
@@ -2258,7 +2258,7 @@
       "text_source": "model",
       "judgment": "J-77baf8bcb54f",
       "work_order": "INT-77baf8bcb54f",
-      "effect_text": "If you approve: work order INT-77baf8bcb54f is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-77baf8bcb54f is opened to ask the district cooling operator to check that delta-T at ETS-ADM held after the fix, and watch it when summer load returns, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-08-03T06:00:00+03:00[Asia/Qatar]",
       "updated_at": "2026-12-03T09:00:00+03:00",
       "finding": {
@@ -2346,7 +2346,7 @@
       "text_source": "model",
       "judgment": "J-8eacf1ddd190",
       "work_order": "INT-8eacf1ddd190",
-      "effect_text": "If you approve: work order INT-8eacf1ddd190 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order INT-8eacf1ddd190 is opened to treat this as a comfort and capacity problem that is likely to return each summer, even though the fault is marked resolved. Use the fixes in the next two findings, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2025-06-11T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -2420,7 +2420,7 @@
       "text_source": "model",
       "judgment": "J-df476fb8a48b",
       "work_order": "WO-357562aaf981",
-      "effect_text": "If you approve: work order WO-357562aaf981 is opened for the recommended action, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
+      "effect_text": "If you approve: work order WO-357562aaf981 is opened to check LIB-AHU-2; the likely causes are insufficient chilled-water flow or temperature; fouled or undersized cooling coil; cooling valve stuck part-closed, and Barid starts measuring the result on the meter.\nThis does not change the building by itself. Barid never touches equipment.",
       "opened_at": "2024-06-22T11:00:00+03:00[Asia/Qatar]",
       "updated_at": "2026-12-03T09:20:00+03:00",
       "finding": {
