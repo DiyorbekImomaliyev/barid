@@ -311,7 +311,6 @@
       {
         "id": "H1",
         "rule": "guest_room_unrented_setback",
-        "still_running": false,
         "cards": 1,
         "open_cards": 0,
         "findings": 391,
@@ -323,7 +322,6 @@
       {
         "id": "H2",
         "rule": "guest_room_rented_setback",
-        "still_running": true,
         "cards": 1,
         "open_cards": 1,
         "findings": 176,
@@ -335,7 +333,6 @@
       {
         "id": "H3",
         "rule": "function_space_unbooked_cooling",
-        "still_running": false,
         "cards": 1,
         "open_cards": 0,
         "findings": 1,
@@ -347,7 +344,6 @@
       {
         "id": "H4",
         "rule": "ahu_simultaneous_heating_cooling",
-        "still_running": false,
         "cards": 1,
         "open_cards": 0,
         "findings": 1,
@@ -359,7 +355,6 @@
       {
         "id": "H5",
         "rule": "mau_reduction_lost",
-        "still_running": false,
         "cards": 1,
         "open_cards": 0,
         "findings": 1,
@@ -371,7 +366,6 @@
       {
         "id": "H6",
         "rule": "ets_low_delta_t",
-        "still_running": false,
         "cards": 1,
         "open_cards": 0,
         "findings": 1,
@@ -383,7 +377,6 @@
       {
         "id": "H7",
         "rule": "guest_room_humidity_high",
-        "still_running": true,
         "cards": 1,
         "open_cards": 1,
         "findings": 49,
@@ -395,7 +388,6 @@
       {
         "id": "H8",
         "rule": "guest_room_door_open_cooling",
-        "still_running": true,
         "cards": 2,
         "open_cards": 1,
         "findings": 36,

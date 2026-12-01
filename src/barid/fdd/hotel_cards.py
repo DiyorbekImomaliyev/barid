@@ -108,7 +108,6 @@ def score_cards(db: relate.Connection, truths: Sequence[Truth], *, tz: str) -> d
             {
                 "id": truth.id,
                 "rule": TARGET_RULE.get(truth.kind),
-                "still_running": any(r["status"] == "open" for r in cards),
                 "cards": len(cards),
                 "open_cards": sum(1 for r in cards if r["status"] == "open"),
                 "findings": sum(counts.values()),
