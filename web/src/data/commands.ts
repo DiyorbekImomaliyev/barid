@@ -1,0 +1,200 @@
+/**
+ * "Your copy", for the views: a person's decisions, applied to the browser's own copy of the site's graph with the
+ * statements Python uses and recorded in its ledger (`lib/commands.ts`, `relate/opfs.ts`).
+ *
+ *   const copy = await openYourCopy();            // starts the copy's worker on first use; opens the copy or makes it
+ *   copy.status.persistent                        // false: in memory for this page only (`copyNote` says so, and why)
+ *   await copy.decisions()                        // the decision in force on each card; `here` when made in this browser
+ *   await copy.apply(newCommand("approve", card, {}))   // applied, replayed or refused (with the reason)
+ *   await copy.undo(card, "Wrong unit")           // withdraws the approval in force on the card
+ *   await copy.reset()                            // back to the bundle: every decision made here is gone
+ *   await copy.run("agent_inbox", { building: null, limit: 50 })   // any catalogue read, on the copy
+ *
+ * `useYourCopy()` gives a view the same as state, and opens the copy when first used. Label what is read from the
+ * copy with `COPY_LABEL`. This module and the copy load only when a view asks for them.
+ */
+import { useEffect, useSyncExternalStore } from "react";
+
+import type { CardState, Command, DecisionRecord } from "@/data/contract";
+import { currentRole, type Role } from "@/data/prefs";
+import { ENGINE_TIMEOUT_MS, QUERY_TIMEOUT_MS, SITE } from "@/data/source-wasm";
+import type { ApplyResult } from "@/lib/commands";
+import type { QueryId, QueryParams } from "@/relate/catalogue";
+import type { RelateClient } from "@/relate/client";
+import type { CopyStatus } from "@/relate/opfs";
+import { copyNames } from "@/relate/protocol";
+import type { Manifest, RunResult } from "@/relate/types";
+
+export type { ApplyResult, CopyStatus };
+
+/** The label on everything read from the copy: it is this browser's, not the site's committed ledger. */
+export const COPY_LABEL = "Your copy: not the committed ledger";
+
+/** One plain sentence on where the copy is kept, for under the label. */
+export function copyNote(status: CopyStatus): string {
+  if (status.outdated) {
+    const n = status.applied.length;
+    return `Made from an earlier version of Barid's data. It keeps the ${String(n)} ${n === 1 ? "change" : "changes"} you made here until you reset it to the new version.`;
+  }
+  if (!status.persistent) return "Kept in memory only, because this browser cannot store it for this page: it is gone when the page closes.";
+  return "Kept in this browser only. Reset returns it to Barid's data.";
+}
+
+/** The decision in force on a card (the head of its SUPERSEDES chain), and whether it was made in this browser. */
+export interface DecisionInForce {
+  card: string;
+  state: CardState;
+  decision: DecisionRecord;
+  here: boolean;
+}
+
+export interface YourCopy {
+  readonly status: CopyStatus;
+  decisions(): Promise<DecisionInForce[]>;
+  apply(command: Command): Promise<ApplyResult>;
+  /** Undo an approval: a withdraw command for the card, as the role being viewed as. */
+  undo(card: string, reason: string, role?: Role): Promise<ApplyResult>;
+  reset(): Promise<CopyStatus>;
+  run<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult>;
+}
+
+/** The contract's role for each "View as" role. */
+const ROLES: Record<Role, string> = { fm: "facility-manager", em: "energy-manager", ce: "chief-engineer", auditor: "auditor" };
+
+type Fields<K extends Command["kind"]> = Omit<Extract<Command, { kind: K }>, "id" | "kind" | "target" | "role" | "at">;
+
+/** An instant as the contract writes it: seconds, UTC. */
+export function instant(date: Date): string {
+  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/** A command with a new id, the role being viewed as and the time now; `fields` are what its kind adds. */
+export function newCommand<K extends Command["kind"]>(kind: K, target: string, fields: Fields<K>, role: Role = currentRole()): Extract<Command, { kind: K }> {
+  return { ...fields, id: `web-${crypto.randomUUID()}`, kind, target, role: ROLES[role], at: instant(new Date()) } as Extract<Command, { kind: K }>;
+}
+
+const INBOX = { building: null, limit: 500 } as const;
+
+class OpenCopy implements YourCopy {
+  status: CopyStatus;
+  private readonly client: RelateClient;
+
+  constructor(client: RelateClient, status: CopyStatus) {
+    this.client = client;
+    this.status = status;
+  }
+
+  async decisions(): Promise<DecisionInForce[]> {
+    const { rows } = await this.run("agent_inbox", INBOX);
+    const here = new Set(this.status.applied);
+    return rows.flatMap((row) => {
+      const decision = row.decision as DecisionRecord | null;
+      return decision ? [{ card: row.id as string, state: row.state as CardState, decision, here: here.has(decision.command_id) }] : [];
+    });
+  }
+
+  async apply(command: Command): Promise<ApplyResult> {
+    const { result, status } = await this.client.applyToCopy(command, QUERY_TIMEOUT_MS);
+    this.status = status;
+    await publish(this);
+    return result;
+  }
+
+  undo(card: string, reason: string, role?: Role): Promise<ApplyResult> {
+    return this.apply(newCommand("withdraw", card, { reason }, role));
+  }
+
+  async reset(): Promise<CopyStatus> {
+    this.status = await this.client.resetCopy(() => undefined, ENGINE_TIMEOUT_MS);
+    await publish(this);
+    return this.status;
+  }
+
+  run<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult> {
+    return this.client.runOnCopy(id, params, QUERY_TIMEOUT_MS);
+  }
+}
+
+// --- One copy per page, and its state for the views ---------------------------------------------
+
+export interface CopyState {
+  phase: "closed" | "opening" | "open" | "failed";
+  status: CopyStatus | null;
+  decisions: readonly DecisionInForce[];
+  error: Error | null;
+}
+
+let state: CopyState = { phase: "closed", status: null, decisions: [], error: null };
+const listeners = new Set<() => void>();
+let opening: Promise<OpenCopy> | null = null;
+let client: RelateClient | null = null;
+
+function set(next: Partial<CopyState>) {
+  state = { ...state, ...next };
+  for (const listener of listeners) listener();
+}
+
+async function publish(copy: OpenCopy) {
+  set({ phase: "open", status: copy.status, decisions: await copy.decisions(), error: null });
+}
+
+async function connect(): Promise<OpenCopy> {
+  const base = new URL(`data/${SITE}/`, document.baseURI).href;
+  const response = await fetch(new URL("manifest.json", base));
+  if (!response.ok) throw new Error(`Barid could not load the building graph (HTTP ${String(response.status)}).`);
+  const manifest = (await response.json()) as Manifest;
+  const { RelateClient } = await import("@/relate/client");
+  client?.dispose();
+  client = new RelateClient();
+  const copy = new OpenCopy(client, await client.openCopy(manifest, base, () => undefined, ENGINE_TIMEOUT_MS));
+  await publish(copy);
+  return copy;
+}
+
+/** The page's copy: opened on the first call, and again if its worker has stopped since. */
+export function openYourCopy(): Promise<YourCopy> {
+  if (opening && client && !client.alive) opening = null;
+  if (!opening) {
+    set({ phase: "opening", error: null });
+    const attempt = connect();
+    opening = attempt;
+    attempt.catch((error: unknown) => {
+      if (opening === attempt) opening = null;
+      set({ phase: "failed", error: error instanceof Error ? error : new Error(String(error)) });
+    });
+  }
+  return opening;
+}
+
+/** Settings, "Your copy": forget the decisions made in this browser, if it holds a copy. A failure lands in `error`. */
+export async function forgetYourCopy(): Promise<void> {
+  try {
+    if (opening || (await storedCopy())) await (await openYourCopy()).reset();
+  } catch (error) {
+    set({ error: error instanceof Error ? error : new Error(String(error)) });
+  }
+}
+
+async function storedCopy(): Promise<boolean> {
+  try {
+    await (await navigator.storage.getDirectory()).getFileHandle(copyNames(SITE).record);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The copy as state: opened on first use. */
+export function useYourCopy(): CopyState {
+  const snapshot = useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => state,
+  );
+  useEffect(() => {
+    if (state.phase === "closed") openYourCopy().catch(() => undefined);
+  }, []);
+  return snapshot;
+}

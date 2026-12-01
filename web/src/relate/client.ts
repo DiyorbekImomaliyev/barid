@@ -1,4 +1,7 @@
 /** Page-side handle on the Relate worker: promise-based requests with progress events. */
+import type { ApplyResult } from "@/lib/commands";
+
+import type { CopyStatus } from "./opfs";
 import type { WorkerFailure, WorkerRequest, WorkerResponse } from "./protocol";
 import type { EngineInfo, LoadProgress, Manifest, Params, QueryResult, RunResult } from "./types";
 
@@ -65,6 +68,26 @@ export class RelateClient {
     return this.send({ kind: "query", statement, params }, {});
   }
 
+  /** Open "your copy" of the bundle in this worker, or make it; progress reports the download and load when it is made. */
+  openCopy(manifest: Manifest, base: string, onProgress: (progress: LoadProgress) => void, timeoutMs?: number): Promise<CopyStatus> {
+    return this.send({ kind: "copy-open", manifest, base }, { onProgress, timeoutMs });
+  }
+
+  /** Run a catalogue query by id on the copy. */
+  runOnCopy(query: string, params: Params, timeoutMs?: number): Promise<RunResult> {
+    return this.send({ kind: "copy-run", query, params }, { timeoutMs });
+  }
+
+  /** Apply a person's command to the copy: the one way to write to it. */
+  applyToCopy(command: unknown, timeoutMs?: number): Promise<{ result: ApplyResult; status: CopyStatus }> {
+    return this.send({ kind: "copy-apply", command }, { timeoutMs });
+  }
+
+  /** Delete the copy and make it again from the bundle. */
+  resetCopy(onProgress: (progress: LoadProgress) => void, timeoutMs?: number): Promise<CopyStatus> {
+    return this.send({ kind: "copy-reset" }, { onProgress, timeoutMs });
+  }
+
   dispose() {
     this.stop(new WorkerStopped("The Relate worker was replaced."));
   }
@@ -105,6 +128,12 @@ export class RelateClient {
       case "ran":
       case "result":
         pending.resolve(message.result as never);
+        return;
+      case "copied":
+        pending.resolve(message.status as never);
+        return;
+      case "applied":
+        pending.resolve({ result: message.result, status: message.status } as never);
         return;
       case "error":
         pending.reject(new QueryError(message.error));

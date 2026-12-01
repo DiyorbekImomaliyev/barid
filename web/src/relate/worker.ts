@@ -12,14 +12,21 @@
  *
  * Screens read through the bundle's catalogue: a `run` names a query id and its typed
  * parameters (`catalogue.ts`), and gets rows, their digest and the time taken.
+ *
+ * "Your copy" (`opfs.ts`) is a second, writable store of the same graph, loaded with that module
+ * on the first `copy-*` request. A person's command is its only write (`lib/commands.ts`); text
+ * statements never reach it.
  */
 import init, { RelateDb } from "@relate/relate-wasm";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
 import wasmUrl from "@relate/relate-wasm/relate_bg.wasm?url";
 
+import type { CommandStatement } from "@/lib/commands";
+
 import { Catalogue } from "./catalogue";
 import { countGraph, Engine, prepareStore } from "./engine";
 import { CypherError, parseJsonl, run } from "./loader";
+import type { CopyStatus, Shelf, YourCopy } from "./opfs";
 import type { WorkerFailure, WorkerRequest, WorkerResponse } from "./protocol";
 import type { CatalogQuery, EngineInfo, Graph, GraphNode, GraphRel, LoadPhase, Manifest } from "./types";
 
@@ -200,9 +207,92 @@ async function open(id: number, manifest: Manifest, base: string): Promise<Engin
   };
 }
 
+// --- Your copy ----------------------------------------------------------------------------------
+
+let copy: YourCopy | null = null;
+/** The copy request being served, so a download while the copy is made reports to it. */
+let copyRequest = 0;
+let copyQueue: Promise<unknown> = Promise.resolve();
+
+/** Copy requests run one at a time: a command reads the ledger's head, then appends after it. */
+function serial<T>(id: number, task: () => Promise<T>): Promise<T> {
+  const next = copyQueue.then(() => {
+    copyRequest = id;
+    return task();
+  });
+  copyQueue = next.catch(() => undefined);
+  return next;
+}
+
+function requireCopy(): YourCopy {
+  if (!copy) throw new Error("Your copy is not open yet.");
+  return copy;
+}
+
+async function fetchCommands(manifest: Manifest, base: string): Promise<CommandStatement[]> {
+  const file = (manifest.files as Manifest["files"] & { commands?: string }).commands;
+  if (!file) throw new Error("This bundle carries no command statements (commands.json), so it cannot make your copy.");
+  return (JSON.parse(await fetchText(new URL(file, base))) as { commands: CommandStatement[] }).commands;
+}
+
+async function openCopy(id: number, manifest: Manifest, base: string): Promise<CopyStatus> {
+  progress(id, "engine");
+  ready ??= init({ module_or_path: wasmUrl });
+  const [{ YourCopy, opfsShelf, memoryShelf }, queries, commands] = await Promise.all([
+    import("./opfs"),
+    fetchCatalogue(manifest, base),
+    fetchCommands(manifest, base),
+    ready,
+  ]);
+  copy?.close();
+  copy = null;
+  const source = { manifest, catalogue: queries, commands, graph: () => fetchGraph(copyRequest, manifest, base) };
+  let shelf: Shelf | null = null;
+  try {
+    shelf = await opfsShelf(manifest.id);
+    copy = await YourCopy.open(shelf, source);
+  } catch (err) {
+    if (isWasmTrap(err) || err instanceof FetchError) throw err;
+    shelf?.close();
+    const reason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+    copy = await YourCopy.open(memoryShelf(reason), source);
+  }
+  progress(id, "ready", 1, 1);
+  return copy.status();
+}
+
+async function handleCopy(request: Extract<WorkerRequest, { kind: `copy-${string}` }>) {
+  const { id } = request;
+  switch (request.kind) {
+    case "copy-open":
+      post({ kind: "copied", id, status: await serial(id, () => openCopy(id, request.manifest, request.base)) });
+      return;
+    case "copy-run":
+      post({ kind: "ran", id, result: await serial(id, () => requireCopy().run(request.query, request.params)) });
+      return;
+    case "copy-apply": {
+      const applied = await serial(id, async () => {
+        const open = requireCopy();
+        const result = await open.apply(request.command);
+        return { result, status: open.status() };
+      });
+      post({ kind: "applied", id, ...applied });
+      return;
+    }
+    case "copy-reset":
+      post({ kind: "copied", id, status: await serial(id, () => requireCopy().reset()) });
+  }
+}
+
 async function handle(request: WorkerRequest) {
   try {
     switch (request.kind) {
+      case "copy-open":
+      case "copy-run":
+      case "copy-apply":
+      case "copy-reset":
+        await handleCopy(request);
+        return;
       case "open":
         post({ kind: "opened", id: request.id, info: await open(request.id, request.manifest, request.base) });
         return;

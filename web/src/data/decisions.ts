@@ -30,10 +30,12 @@ export function undo(id: string) {
   emit();
 }
 
-/** Settings, "Your copy": forget every decision made in this browser. */
+/** Settings, "Your copy": forget every decision made in this browser, including those in its copy of the graph. */
 export function resetDecisions() {
   decisions = new Map();
   emit();
+  // The copy's module loads only now; a reset that fails is reported through `useYourCopy`.
+  void import("@/data/commands").then((copy) => copy.forgetYourCopy(), () => undefined);
 }
 
 export function useDecisions(): Map<string, Decision> {

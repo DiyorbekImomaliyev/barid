@@ -6,6 +6,8 @@ import { ContractError, eventHash, parseCommand, type Command, type LedgerEvent 
 import { bundle, newDb } from "@/test/relate";
 import { Engine, prepareStore, ReadOnlyError } from "@/relate/engine";
 import { run, type Database } from "@/relate/loader";
+import { memoryShelf, YourCopy, type CopyRecord, type CopySource, type Shelf, type Store } from "@/relate/opfs";
+import type { CatalogQuery, Manifest } from "@/relate/types";
 
 import { applyCommand, COMMAND_KINDS, commandEvent, CommandSet, genesisEvent, LEDGER_APPEND, type CommandStatement } from "./commands";
 
@@ -152,5 +154,95 @@ describe("applyCommand on your copy", () => {
       expect(() => engine.query(statement)).toThrow(ReadOnlyError);
     }
     expect(counts(db)).toBe(graph);
+  });
+});
+
+describe("your copy", () => {
+  const catalogue = (read(`web/public/data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries;
+  const source = (manifest: Manifest = campus.manifest): CopySource => ({ manifest, catalogue, commands: statements, graph: () => Promise.resolve(campus.graph) });
+  const newer = { ...campus.manifest, digest: "sha256:" + "1".repeat(64) };
+
+  /** A shelf that keeps the store and its record from one visit to the next, as OPFS does. */
+  function disk(): Shelf {
+    let store: Store | null = null;
+    let record: CopyRecord | null = null;
+    return {
+      persistent: true,
+      fallbackReason: null,
+      read: () => Promise.resolve(record),
+      write: (next) => {
+        record = next;
+        return Promise.resolve();
+      },
+      open: () => Promise.resolve((store ??= newDb())),
+      clear: () => {
+        store?.free();
+        store = null;
+        record = null;
+        return Promise.resolve();
+      },
+      close: () => undefined,
+    };
+  }
+
+  const inbox = async (copy: YourCopy) => (await copy.run("agent_inbox", { building: null, limit: 500 })).digest;
+
+  it("is made from the bundle, then reopened as it was left", async () => {
+    const shelf = disk();
+    const first = await YourCopy.open(shelf, source());
+    expect(first.status()).toMatchObject({ opened: "created", persistent: true, outdated: false, applied: [], base: campus.manifest.digest });
+    expect(await first.apply(byId("cmd-0001"))).toMatchObject({ status: "applied" });
+    first.close();
+
+    const again = await YourCopy.open(shelf, source());
+    expect(again.status()).toMatchObject({ opened: "restored", applied: ["cmd-0001"] });
+    const { rows } = await again.run("agent_inbox", { building: null, limit: 500 });
+    expect(rows.find((r) => r.id === byId("cmd-0001").target)).toMatchObject({ state: "approved", decision: { id: "D-cmd-0001", command_id: "cmd-0001" } });
+  });
+
+  it("keeps a copy that holds decisions when a new bundle version arrives, and says so until reset", async () => {
+    const shelf = disk();
+    const first = await YourCopy.open(shelf, source());
+    const fresh = await inbox(first);
+    await first.apply(byId("cmd-0003"));
+    first.close();
+
+    const kept = await YourCopy.open(shelf, source(newer));
+    expect(kept.status()).toMatchObject({ opened: "kept", outdated: true, base: campus.manifest.digest, bundle: newer.digest, applied: ["cmd-0003"] });
+    expect(await inbox(kept)).not.toBe(fresh);
+
+    expect(await kept.reset()).toMatchObject({ opened: "reset", outdated: false, base: newer.digest, applied: [] });
+    expect(await inbox(kept)).toBe(fresh);
+  });
+
+  it("makes a copy that holds no decision again from a new bundle version", async () => {
+    const shelf = disk();
+    (await YourCopy.open(shelf, source())).close();
+    const replaced = await YourCopy.open(shelf, source(newer));
+    expect(replaced.status()).toMatchObject({ opened: "replaced", outdated: false, base: newer.digest, applied: [] });
+  });
+
+  it("returns to the bundle on reset", async () => {
+    const copy = await YourCopy.open(disk(), source());
+    const fresh = await inbox(copy);
+    for (const command of session.commands) await copy.apply(command);
+    expect(copy.status().applied).toEqual(session.commands.map((c) => c.id));
+    expect(await inbox(copy)).not.toBe(fresh);
+    await copy.reset();
+    expect(await inbox(copy)).toBe(fresh);
+    expect(copy.status().applied).toEqual([]);
+  });
+
+  it("falls back to memory and says why", async () => {
+    newDb().free();
+    const copy = await YourCopy.open(memoryShelf("SecurityError: no origin-private file system"), source());
+    expect(copy.status()).toMatchObject({ opened: "created", persistent: false, fallbackReason: "SecurityError: no origin-private file system" });
+    expect(await copy.apply(byId("cmd-0001"))).toMatchObject({ status: "applied" });
+    copy.close();
+  });
+
+  it("reads only through the catalogue, and refuses a statement outside it", async () => {
+    const copy = await YourCopy.open(disk(), source());
+    await expect(copy.run("CREATE (:Site {id: 'X'})", {})).rejects.toThrow(/not in this bundle's catalogue/);
   });
 });
