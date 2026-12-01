@@ -22,7 +22,7 @@
 //   diagnosis: Fault class the rule points to.
 //   equipment: Id of the equipment or zone the fault is on.
 //   equipment_label: Its label.
-//   buildings: Buildings where the fault's symptom zones are.
+//   buildings: Buildings where the fault's symptom zones are, at most 100.
 //   severity: Rule-derived severity score in [0, 1].
 //   severity_level: low, medium, high or critical.
 //   status: open or resolved.
@@ -31,7 +31,7 @@
 //   hours: Hours the condition held.
 //   episodes: Number of episodes.
 //   days: Number of local days touched.
-//   zones: Symptom zones.
+//   zones: Symptom zones, at most 1000 (a site's zones).
 // ---
 MATCH (f:Fault)-[:ON]->(eq)
 WHERE ($rule IS NULL OR f.rule_id = $rule)
@@ -40,7 +40,7 @@ WHERE ($rule IS NULL OR f.rule_id = $rule)
   AND ($until IS NULL OR date(f.first_seen) <= date($until))
 WITH f, eq, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)
-  RETURN DISTINCT b.id ORDER BY b.id
+  RETURN DISTINCT b.id ORDER BY b.id LIMIT 100
 } AS buildings
 WHERE $building IS NULL OR $building IN buildings
 RETURN f.id AS fault,
@@ -59,6 +59,6 @@ RETURN f.id AS fault,
        round(f.active_minutes / 60.0, 1) AS hours,
        f.episodes AS episodes,
        f.days AS days,
-       COLLECT { MATCH (f)-[:SYMPTOM_IN]->(z:Zone) RETURN z.id ORDER BY z.id } AS zones
+       COLLECT { MATCH (f)-[:SYMPTOM_IN]->(z:Zone) RETURN z.id ORDER BY z.id LIMIT 1000 } AS zones
 ORDER BY severity DESC, hours DESC, fault
 LIMIT $limit

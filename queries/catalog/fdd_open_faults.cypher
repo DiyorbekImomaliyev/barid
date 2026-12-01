@@ -23,11 +23,12 @@
 //   severity_level: low, medium or high.
 //   equipment: Id of the equipment or zone the fault is on.
 //   equipment_label: Its label, e.g. AHU, ETS or Zone.
-//   buildings: Buildings whose zones show the symptoms.
-//   zones: Zones showing symptoms (the fault's own zone, or zones downstream of its equipment).
-//   rooms: Rooms in those zones.
+//   buildings: Buildings whose zones show the symptoms, at most 100.
+//   zones: Zones showing symptoms (the fault's own zone, or zones downstream of its equipment),
+//     at most 1000 (a site's zones).
+//   rooms: Rooms in those zones, at most 1000.
 //   seats: Total capacity of those rooms.
-//   courses: Distinct courses timetabled in those rooms.
+//   courses: Distinct courses timetabled in those rooms, counted up to 1000.
 //   first_seen: First sample of the first episode (site local time).
 //   last_seen: Last sample of the latest episode.
 //   active_hours: Hours the condition held, over all episodes.
@@ -38,18 +39,18 @@ MATCH (f:Fault {status: 'open'})-[:ON]->(eq)
 WHERE $min_severity IS NULL OR f.severity >= $min_severity
 WITH f, eq, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)
-  RETURN DISTINCT b.id ORDER BY b.id
+  RETURN DISTINCT b.id ORDER BY b.id LIMIT 100
 } AS buildings
 WHERE $building IS NULL OR $building IN buildings
 WITH f, eq, buildings, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(z:Zone)
-  RETURN z.id ORDER BY z.id
+  RETURN z.id ORDER BY z.id LIMIT 1000
 } AS zones, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(:Zone)-[:HAS_ROOM]->(r:Room)
-  RETURN DISTINCT r {.id, .capacity}
+  RETURN DISTINCT r {.id, .capacity} LIMIT 1000
 } AS rooms, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(:Zone)-[:HAS_ROOM]->(:Room)<-[:SCHEDULED_IN]-(c:Course)
-  RETURN DISTINCT c.id
+  RETURN DISTINCT c.id LIMIT 1000
 } AS courses
 RETURN f.id AS fault,
        f.code AS code,

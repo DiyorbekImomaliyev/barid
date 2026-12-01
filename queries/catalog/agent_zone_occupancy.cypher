@@ -17,20 +17,22 @@
 //   area_m2: Zone floor area in m2.
 //   setpoint_c: Occupied cooling setpoint in degC.
 //   unoccupied_setpoint_c: Unoccupied setpoint in degC.
-//   rooms: Room ids.
+//   rooms: Room ids, at most 100.
 //   teaching_rooms: Rooms used for teaching (classroom, auditorium, laboratory).
 //   unscheduled_teaching_rooms: Teaching rooms with no class in the timetable.
-//   weekly_class_hours: Scheduled class-hours per regular teaching week, over all its rooms.
-//   overcooled_hours: Hours recorded by zone_overcooled_unscheduled.
-//   too_cold_hours: Hours recorded by zone_too_cold.
-//   open_zone_faults: Open faults on the zone.
+//   weekly_class_hours: Scheduled class-hours per regular teaching week, over all its rooms
+//     (at most 2000 meetings). Like the two fault totals below, it is summed in whole minutes
+//     and divided once, so it does not depend on the order the engine reads them in.
+//   overcooled_hours: Hours recorded by zone_overcooled_unscheduled (at most 1000 faults).
+//   too_cold_hours: Hours recorded by zone_too_cold (at most 1000 faults).
+//   open_zone_faults: Open faults on the zone, at most 1000.
 // ---
 MATCH (:Building {id: $building})-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(z:Zone)
 OPTIONAL MATCH (unit)-[:FEEDS|SERVES*1..2]->(z)
 WHERE unit:AHU OR unit:FCU
 WITH z, collect(DISTINCT unit.id) AS units, COLLECT {
   MATCH (z)-[:HAS_ROOM]->(r:Room)
-  RETURN r ORDER BY r.id
+  RETURN r ORDER BY r.id LIMIT 100
 } AS rooms
 WITH z, units, rooms,
      [r IN rooms WHERE r.use IN ['classroom', 'auditorium', 'lecture_hall', 'laboratory', 'computer_lab']] AS teaching
@@ -42,17 +44,19 @@ RETURN z.id AS zone,
        [r IN rooms | r.id] AS rooms,
        size(teaching) AS teaching_rooms,
        size([r IN teaching WHERE NOT EXISTS { (r)<-[:SCHEDULED_IN]-(:Course) }]) AS unscheduled_teaching_rooms,
-       round(reduce(total = 0.0, s IN COLLECT {
+       round(reduce(total = 0, minutes IN COLLECT {
          MATCH (z)-[:HAS_ROOM]->(:Room)<-[s:SCHEDULED_IN]-(:Course)
          WHERE s.regime = 'regular'
-         RETURN s
-       } | total + (s.end_min - s.start_min) / 60.0), 1) AS weekly_class_hours,
-       round(reduce(total = 0.0, f IN COLLECT {
-         MATCH (f:Fault {rule_id: 'zone_overcooled_unscheduled'})-[:ON]->(z) RETURN f
-       } | total + f.active_minutes / 60.0), 1) AS overcooled_hours,
-       round(reduce(total = 0.0, f IN COLLECT {
-         MATCH (f:Fault {rule_id: 'zone_too_cold'})-[:ON]->(z) RETURN f
-       } | total + f.active_minutes / 60.0), 1) AS too_cold_hours,
-       COLLECT { MATCH (f:Fault {status: 'open'})-[:ON]->(z) RETURN f.id ORDER BY f.id } AS open_zone_faults
+         RETURN s.end_min - s.start_min LIMIT 2000
+       } | total + minutes) / 60.0, 1) AS weekly_class_hours,
+       round(reduce(total = 0.0, minutes IN COLLECT {
+         MATCH (f:Fault {rule_id: 'zone_overcooled_unscheduled'})-[:ON]->(z)
+         RETURN f.active_minutes ORDER BY f.id LIMIT 1000
+       } | total + minutes) / 60.0, 1) AS overcooled_hours,
+       round(reduce(total = 0.0, minutes IN COLLECT {
+         MATCH (f:Fault {rule_id: 'zone_too_cold'})-[:ON]->(z)
+         RETURN f.active_minutes ORDER BY f.id LIMIT 1000
+       } | total + minutes) / 60.0, 1) AS too_cold_hours,
+       COLLECT { MATCH (f:Fault {status: 'open'})-[:ON]->(z) RETURN f.id ORDER BY f.id LIMIT 1000 } AS open_zone_faults
 ORDER BY overcooled_hours DESC, zone
 LIMIT $limit

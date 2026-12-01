@@ -19,10 +19,10 @@
 //   candidate: Id of the upstream unit.
 //   label: Its label (VAV, FCU, AHU, ETS or CoolingPlant).
 //   symptomatic_zones: How many symptomatic zones it serves.
-//   served_zones: How many zones it serves in all.
+//   served_zones: How many zones it serves in all, counted up to 1000 (a site's zones).
 //   share_symptomatic: symptomatic_zones / served_zones.
 //   zones: The symptomatic zones it serves.
-//   own_faults: Rule ids of the candidate's own open faults.
+//   own_faults: Rule ids of the candidate's own open faults, at most 100.
 //   total_symptomatic: Symptomatic zones in scope, the same on every row.
 // ---
 MATCH (zf:Fault {status: 'open'})-[:ON]->(z:Zone)
@@ -36,7 +36,7 @@ MATCH (up) (()-[:SERVES|FEEDS|CHW_SUPPLIES|SUPPLIES_ETS]->()){1,4} (z)
 WITH symptomatic, up, collect(DISTINCT z.id) AS explained
 WITH symptomatic, up, explained, COLLECT {
   MATCH (up) (()-[:SERVES|FEEDS|CHW_SUPPLIES|SUPPLIES_ETS]->()){1,4} (s:Zone)
-  RETURN DISTINCT s.id
+  RETURN DISTINCT s.id LIMIT 1000
 } AS served
 RETURN up.id AS candidate,
        labels(up)[0] AS label,
@@ -46,7 +46,7 @@ RETURN up.id AS candidate,
        explained AS zones,
        COLLECT {
          MATCH (own:Fault {status: 'open'})-[:ON]->(up)
-         RETURN DISTINCT own.rule_id
+         RETURN DISTINCT own.rule_id LIMIT 100
        } AS own_faults,
        size(symptomatic) AS total_symptomatic
 ORDER BY symptomatic_zones DESC, share_symptomatic DESC, candidate

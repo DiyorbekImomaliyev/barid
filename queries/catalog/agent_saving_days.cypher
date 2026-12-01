@@ -24,7 +24,7 @@
 //   schedules: The unit's FOLLOWS_SCHEDULE edges, each {from, until, schedule} with its inclusive
 //     dates (null when unbounded) and the OperatingSchedule's properties; empty without one.
 //   window: First and last local day of the fault.
-//   days: Day profiles [{day, dow, day_type, season, kwh, inside}].
+//   days: Day profiles [{day, dow, day_type, season, kwh, inside}], at most 4000 (ten years).
 //   simulated: True when the site's data is simulated.
 // ---
 MATCH (f:Fault {id: $fault})-[:ON]->(eq)
@@ -49,7 +49,7 @@ RETURN f.id AS fault,
          WHERE d.day_type IN $day_types
          RETURN {day: toString(d.day), dow: d.dow, day_type: d.day_type, season: d.season, kwh: d.kwh,
                  inside: d.day >= first AND d.day <= last}
-         ORDER BY d.day
+         ORDER BY d.day LIMIT 4000
        } AS days,
        coalesce(s.simulated, false) AS simulated
 LIMIT 1

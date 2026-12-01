@@ -27,9 +27,10 @@
 //   unit: Unit of magnitude and peak.
 //   note: Human-readable account of the fault.
 //   supply_path: Ids from the cooling plant down to the equipment.
-//   zones: Symptom zones, each with its rooms and their weekly scheduled meetings.
+//   zones: Symptom zones, each with its rooms and their weekly scheduled meetings; at most 1000
+//     zones (a site's zones) of at most 100 rooms.
 //   schedules: Operating schedules in force during the fault, each {unit, schedule, from, until,
-//     hours}. from and until are the inclusive dates the unit follows it, null when unbounded.
+//     hours}, at most 50. from and until are the inclusive dates the unit follows it, null when unbounded.
 //     hours lists every day type in the order that decides a date's type (closed, saturday,
 //     ramadan, term, break) with its local opening hours as HH:MM-HH:MM; an empty list means
 //     the unit should be off all day. Closed days are Fridays, Saturdays outside term, public
@@ -59,8 +60,8 @@ RETURN f.id AS fault,
            MATCH (z)-[:HAS_ROOM]->(room:Room)
            RETURN {room: room.id, name: room.name, use: room.use,
                    weekly_meetings: COUNT { MATCH (room)<-[s:SCHEDULED_IN]-(:Course) WHERE s.regime = 'regular' }}
-           ORDER BY room.id
-         }} ORDER BY z.id
+           ORDER BY room.id LIMIT 100
+         }} ORDER BY z.id LIMIT 1000
        } AS zones,
        COLLECT {
          MATCH (u)-[:FEEDS|SERVES*0..2]->(eq)
@@ -74,6 +75,6 @@ RETURN f.id AS fault,
            + right('0' + toString(s[k + '_start_min'][i] % 60), 2) + '-'
            + right('0' + toString(s[k + '_end_min'][i] / 60), 2) + ':'
            + right('0' + toString(s[k + '_end_min'][i] % 60), 2)
-         ]}]} AS unit ORDER BY unit.unit, coalesce(unit.from, '')
+         ]}]} AS unit ORDER BY unit.unit, coalesce(unit.from, '') LIMIT 50
        } AS schedules
 LIMIT 1

@@ -28,20 +28,20 @@
 //   rule: The rule {id, source, diagnosis, symptom, causes, thresholds}.
 //   equipment: Id of the equipment or zone the fault is on.
 //   equipment_label: Its label.
-//   points: Its points [{stream_id, brick_class, unit, quality}].
-//   upstream: Ids of units upstream of it.
-//   zones: Symptomatic zones [{id, setpoint_c}].
-//   rooms: Rooms in those zones [{id, use, capacity, courses}].
-//   events: Overlapping site events [{id, kind, name, start, end}].
-//   judgments: Ledger judgments about the fault [{id, model, claim, status}].
-//   interventions: Interventions on the same equipment or zones [{id, action, status}].
-//   other_faults: Other faults on the same equipment [{id, rule_id, status, severity}].
+//   points: Its points [{stream_id, brick_class, unit, quality}], at most 100.
+//   upstream: Ids of units upstream of it, at most 100.
+//   zones: Symptomatic zones [{id, setpoint_c}], at most 1000 (a site's zones).
+//   rooms: Rooms in those zones [{id, use, capacity, courses}], at most 1000.
+//   events: Overlapping site events [{id, kind, name, start, end}], the first 100.
+//   judgments: Ledger judgments about the fault [{id, model, claim, status}], at most 100.
+//   interventions: Interventions on the same equipment or zones [{id, action, status}], at most 100.
+//   other_faults: Other faults on the same equipment [{id, rule_id, status, severity}], the 20 latest.
 // ---
 MATCH (f:Fault {id: $fault})-[:ON]->(eq)
 OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
 WITH f, eq, r, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(:Building)-[:LOCATED_AT]->(s:Site)
-  RETURN DISTINCT s
+  RETURN DISTINCT s LIMIT 10
 } AS sites
 RETURN f.id AS fault,
        f.code AS code,
@@ -59,34 +59,35 @@ RETURN f.id AS fault,
        labels(eq)[0] AS equipment_label,
        COLLECT {
          MATCH (p:Point)-[:POINT_OF]->(eq)
-         RETURN p {.stream_id, .brick_class, .unit, quality: coalesce(p.quality, 'ok')} ORDER BY p.stream_id
+         RETURN p {.stream_id, .brick_class, .unit, quality: coalesce(p.quality, 'ok')} ORDER BY p.stream_id LIMIT 100
        } AS points,
        COLLECT {
          MATCH (up) (()-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]->()){1,4} (eq)
-         RETURN DISTINCT up.id
+         RETURN DISTINCT up.id LIMIT 100
        } AS upstream,
        COLLECT {
          MATCH (f)-[:SYMPTOM_IN]->(z:Zone)
-         RETURN z {.id, .setpoint_c} ORDER BY z.id
+         RETURN z {.id, .setpoint_c} ORDER BY z.id LIMIT 1000
        } AS zones,
        COLLECT {
          MATCH (f)-[:SYMPTOM_IN]->(:Zone)-[:HAS_ROOM]->(room:Room)
          RETURN DISTINCT room {.id, .use, .capacity,
-                               courses: COUNT { MATCH (room)<-[:SCHEDULED_IN]-(c:Course) RETURN DISTINCT c }}
+                               courses: size(COLLECT { MATCH (room)<-[:SCHEDULED_IN]-(c:Course) RETURN DISTINCT c.id LIMIT 1000 })}
+         LIMIT 1000
        } AS rooms,
        COLLECT {
          MATCH (e:Event)-[:AFFECTS]->(s:Site)
          WHERE s IN sites AND date(e.start) <= date(f.last_seen) AND date(e.end) >= date(f.first_seen)
-         RETURN DISTINCT e {.id, .kind, .name, .start, .end} ORDER BY e.start
+         RETURN DISTINCT e {.id, .kind, .name, .start, .end} ORDER BY e.start LIMIT 100
        } AS events,
        COLLECT {
          MATCH (j:Judgment)-[:ABOUT]->(f)
-         RETURN j {.id, .model, .claim, .status}
+         RETURN j {.id, .model, .claim, .status} LIMIT 100
        } AS judgments,
        COLLECT {
          MATCH (i:Intervention)-[:APPLIED_TO]->(target)
          WHERE target = eq OR EXISTS { MATCH (f)-[:SYMPTOM_IN]->(target) }
-         RETURN DISTINCT i {.id, .action, .status}
+         RETURN DISTINCT i {.id, .action, .status} LIMIT 100
        } AS interventions,
        COLLECT {
          MATCH (other:Fault)-[:ON]->(eq)

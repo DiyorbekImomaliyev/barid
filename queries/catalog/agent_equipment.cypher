@@ -14,12 +14,13 @@
 //   label: Its label.
 //   name: Its name, when it has one.
 //   properties: Its stored properties.
-//   upstream: Units upstream of it (and, for a room, its zone).
-//   downstream_zones: Zones downstream of it, each with its rooms.
-//   points: Its points [{id, brick_class, unit}].
+//   upstream: Units upstream of it (and, for a room, its zone), at most 100.
+//   downstream_zones: Zones downstream of it, each with its rooms; at most 1000 zones (a site's
+//     zones) of at most 100 rooms.
+//   points: Its points [{id, brick_class, unit}], at most 100.
 //   building: Building it belongs to.
 //   chw_meter: Chilled-water meter of that building.
-//   faults: Faults on it [{fault, rule, status, severity}].
+//   faults: Faults on it [{fault, rule, status, severity}], the 1000 most severe.
 // ---
 MATCH (e {id: $id})
 WHERE e:CoolingPlant OR e:ETS OR e:AHU OR e:VAV OR e:FCU OR e:Zone OR e:Room OR e:Building
@@ -33,25 +34,25 @@ RETURN e.id AS id,
        properties(e) AS properties,
        COLLECT {
          MATCH (up)-[:SUPPLIES_ETS|SERVES_BUILDING|CHW_SUPPLIES|FEEDS|SERVES|HAS_ROOM*1..5]->(e)
-         RETURN DISTINCT up.id ORDER BY up.id
+         RETURN DISTINCT up.id ORDER BY up.id LIMIT 100
        } AS upstream,
        COLLECT {
          MATCH (e)-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES*1..4]->(z:Zone)
-         RETURN DISTINCT {zone: z.id, rooms: COLLECT { MATCH (z)-[:HAS_ROOM]->(r:Room) RETURN r.id ORDER BY r.id }}
-         ORDER BY z.id
+         WITH DISTINCT z ORDER BY z.id LIMIT 1000
+         RETURN {zone: z.id, rooms: COLLECT { MATCH (z)-[:HAS_ROOM]->(r:Room) RETURN r.id ORDER BY r.id LIMIT 100 }}
        } AS downstream_zones,
        COLLECT {
          MATCH (p:Point)-[:POINT_OF]->(e)
-         RETURN p {.id, .brick_class, .unit} ORDER BY p.id
+         RETURN p {.id, .brick_class, .unit} ORDER BY p.id LIMIT 100
        } AS points,
        building.id AS building,
        COLLECT {
          MATCH (m:Meter {kind: 'chilledwater'})-[:METERS]->(building)
-         RETURN m.id
+         RETURN m.id ORDER BY m.id LIMIT 1
        }[0] AS chw_meter,
        COLLECT {
          MATCH (f:Fault)-[:ON]->(e)
          RETURN {fault: f.id, rule: f.rule_id, status: f.status, severity: f.severity}
-         ORDER BY f.severity DESC, f.id
+         ORDER BY f.severity DESC, f.id LIMIT 1000
        } AS faults
 LIMIT 1

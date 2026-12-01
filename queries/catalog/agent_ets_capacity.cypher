@@ -21,7 +21,8 @@
 //   peak_tr: Largest hourly load in the window, TR.
 //   peak_day: Day of that peak.
 //   peak_share: peak_tr / contracted_tr.
-//   delta_t_faults: Low delta-T faults on the station [{fault, status, severity, first_seen, last_seen, hours}].
+//   delta_t_faults: Low delta-T faults on the station [{fault, status, severity, first_seen, last_seen, hours}],
+//     the first 1000.
 // ---
 MATCH (e:ETS)-[:SERVES_BUILDING]->(b:Building)
 WHERE $ets IS NULL OR e.id = $ets
@@ -40,7 +41,7 @@ RETURN e.id AS ets,
          MATCH (f:Fault {rule_id: 'ets_low_delta_t'})-[:ON]->(e)
          RETURN {fault: f.id, status: f.status, severity: f.severity, first_seen: toString(f.first_seen),
                  last_seen: toString(f.last_seen), hours: round(f.active_minutes / 60.0, 1)}
-         ORDER BY f.first_seen
+         ORDER BY f.first_seen LIMIT 1000
        } AS delta_t_faults
 ORDER BY ets
 LIMIT 20

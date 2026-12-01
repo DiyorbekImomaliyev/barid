@@ -17,7 +17,7 @@ classifiers = [
   "Topic :: Scientific/Engineering",
 ]
 dependencies = [
-  "relate-db==1.2.0",
+  "relate-db==1.4.0",
   "numpy>=2.5",
   "pandas>=3.1",
   "pyarrow>=26.0",
@@ -33,7 +33,7 @@ dependencies = [
 
 [project.optional-dependencies]
 domain = ["pvlib>=0.16", "adhanpy>=1.0.5"]
-ml = ["lightgbm>=4.7", "scipy>=1.18", "scikit-learn>=1.7", "mapie>=1.6", "crepes>=0.9"]
+ml = ["lightgbm>=4.7", "scipy>=1.18", "scikit-learn>=1.7"]
 agent = ["claude-agent-sdk>=0.2"]
 all = ["barid[domain,ml,agent]"]
 
@@ -50,6 +50,7 @@ dev = [
   "ruff>=0.17",
   "pyright>=1.1.414",
   "pre-commit>=4.3",
+  "import-linter>=2.17",
 ]
 
 [build-system]

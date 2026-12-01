@@ -8,7 +8,7 @@
 # before both checks pass. Telemetry is disabled after install.
 set -euo pipefail
 
-VERSION="v1.2.0"
+VERSION="v1.4.0"
 RELEASE_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHgv/GHY5mtv/HopH/J/T7KrTT7eOVFEG2ueT4iRKwbK"
 BASE="https://github.com/relatedb/relate/releases/download/${VERSION}"
 DEST="${1:-$HOME/.local/bin}"

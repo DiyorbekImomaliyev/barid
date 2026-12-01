@@ -17,7 +17,7 @@
 //   strategy: Strategy that produced it.
 //   round: Its round (null for personalised models).
 //   contaminated_at: Id of the round where the client's update entered this lineage.
-//   deployed_by: Clients whose USES_MODEL points at this version.
+//   deployed_by: Clients whose USES_MODEL points at this version, at most 1000.
 // ---
 MATCH (:Client {id: $client})<-[:INCLUDED]-(bad:FedRound {round: $round})<-[:TRAINED_IN]-(origin:ModelVersion)
 MATCH (affected:ModelVersion)-[:DERIVED_FROM*0..300]->(origin)
@@ -28,6 +28,6 @@ RETURN affected.id AS model,
        affected.strategy AS strategy,
        r.round AS round,
        contaminated_at,
-       COLLECT { MATCH (u:Client)-[:USES_MODEL]->(affected) RETURN u.id } AS deployed_by
+       COLLECT { MATCH (u:Client)-[:USES_MODEL]->(affected) RETURN u.id LIMIT 1000 } AS deployed_by
 ORDER BY strategy, round, model
 LIMIT 2000

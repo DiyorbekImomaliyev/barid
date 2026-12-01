@@ -14,19 +14,27 @@
 //   day_type: Campus day type.
 //   dow: ISO day of week.
 //   days: Number of days.
-//   mean_kwh: Mean daily chilled-water energy, kWh thermal.
+//   mean_kwh: Mean daily chilled-water energy, kWh thermal. Like the total, it is summed in whole
+//     watt-hours and divided once, so it does not depend on the order the engine reads the days
+//     in (a float sum does, and can flip a rounding tie).
 //   min_kwh: Lowest daily energy.
 //   max_kwh: Highest daily energy.
 //   total_kwh: Sum over the days.
 // ---
 MATCH (:Building {id: $building})<-[:METERS]-(m:Meter {kind: 'chilledwater'})-[:HAS_DAY]->(d:DayProfile)
 WHERE d.day >= date($since) AND d.day <= date($until)
-RETURN d.day_type AS day_type,
-       d.dow AS dow,
-       count(*) AS days,
-       round(avg(d.kwh), 1) AS mean_kwh,
-       round(min(d.kwh), 1) AS min_kwh,
-       round(max(d.kwh), 1) AS max_kwh,
-       round(sum(d.kwh), 1) AS total_kwh
+WITH d.day_type AS day_type,
+     d.dow AS dow,
+     count(*) AS days,
+     sum(toInteger(round(d.kwh * 1000))) AS wh,
+     min(d.kwh) AS lowest,
+     max(d.kwh) AS highest
+RETURN day_type,
+       dow,
+       days,
+       round(toFloat(wh) / (1000 * days), 1) AS mean_kwh,
+       round(lowest, 1) AS min_kwh,
+       round(highest, 1) AS max_kwh,
+       round(wh / 1000.0, 1) AS total_kwh
 ORDER BY day_type, dow
 LIMIT 50

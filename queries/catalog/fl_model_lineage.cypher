@@ -15,7 +15,7 @@
 //   strategy: fedavg, fedprox or clustered_fedavg.
 //   round: Round number that produced it (null for a personalised model).
 //   train_loss: Sample-weighted mean local loss in that round.
-//   clients: Clients the round included, with their sample counts.
+//   clients: Clients the round included, with their sample counts, at most 1000.
 //   weights_sha256: Fingerprint of the exact weights.
 // ---
 MATCH path = (start:ModelVersion {id: $model})-[:DERIVED_FROM*0..300]->(ancestor:ModelVersion)
@@ -28,7 +28,7 @@ RETURN length(path) AS depth,
        r.train_loss AS train_loss,
        COLLECT {
          MATCH (r)-[inc:INCLUDED]->(c:Client)
-         RETURN {client: c.id, n_samples: inc.n_samples}
+         RETURN {client: c.id, n_samples: inc.n_samples} LIMIT 1000
        } AS clients,
        ancestor.weights_sha256 AS weights_sha256
 ORDER BY depth

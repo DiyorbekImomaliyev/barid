@@ -13,10 +13,10 @@
 //   judgment: Judgment id.
 // returns:
 //   judgment: The judgment's properties, including saving_status, saving_note and as_of.
-//   about: Entities it is about [{id, label}].
-//   evidence: Query runs [{id, query_id, params_json, row_count, rows_hash, at}].
+//   about: Entities it is about [{id, label}], at most 100.
+//   evidence: Query runs [{id, query_id, params_json, row_count, rows_hash, at}], at most 100.
 //   intervention: The recommended intervention, or null.
-//   applied_to: Ids the intervention is applied to.
+//   applied_to: Ids the intervention is applied to, at most 1000.
 //   outcome: The M&V Outcome of the intervention, or null.
 // ---
 MATCH (j:Judgment {id: $judgment})
@@ -28,14 +28,14 @@ RETURN j {.id, .model, .claim, .confidence, .status, .prompt_hash, .session, .qu
           .measured_kwh, .measured_unit, .outcome_verdict, .grade_basis, .approved_by, .simulated,
           as_of: toString(j.as_of), created_at: toString(j.created_at), approved_at: toString(j.approved_at),
           graded_at: toString(j.graded_at)} AS judgment,
-       COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, label: labels(x)[0]} ORDER BY x.id } AS about,
+       COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, label: labels(x)[0]} ORDER BY x.id LIMIT 100 } AS about,
        COLLECT {
          MATCH (j)-[:EVIDENCED_BY]->(q:QueryRun)
-         RETURN q {.id, .query_id, .params_json, .row_count, .rows_hash, at: toString(q.at)} ORDER BY q.id
+         RETURN q {.id, .query_id, .params_json, .row_count, .rows_hash, at: toString(q.at)} ORDER BY q.id LIMIT 100
        } AS evidence,
        CASE WHEN i IS NULL THEN null ELSE i {.id, .action, .status, .measure, .saving_status, .estimated_kwh, .approved_by,
          approved_at: toString(i.approved_at), applied_on: toString(i.applied_on), .proposal} END AS intervention,
-       COLLECT { MATCH (i)-[:APPLIED_TO]->(t) RETURN t.id ORDER BY t.id } AS applied_to,
+       COLLECT { MATCH (i)-[:APPLIED_TO]->(t) RETURN t.id ORDER BY t.id LIMIT 1000 } AS applied_to,
        CASE WHEN o IS NULL THEN null ELSE o {.id, .verdict, .verdict_reason, .unit, .saved_kwh, .saved_pct,
          .ci_low, .ci_high, .confidence, .baseline_meets_g14, .simulated, .saved_kwh_elec, .saved_tco2,
          .saved_qar, .impact_assumptions, .method} END AS outcome

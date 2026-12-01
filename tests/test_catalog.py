@@ -1,14 +1,37 @@
-"""The query catalogue: parsing, validation and statement matching."""
+"""The query catalogue: parsing, validation, statement matching, and the Relate 1.4 rules it keeps.
+
+Every ``COLLECT {}`` subquery carries a ``LIMIT`` of its own: Relate's ``--safe`` mode, which
+every agent server runs, refuses one without, even under an outer ``LIMIT``. Each bound sits
+above the largest list the domain can produce (a site's zones, a zone's rooms, ten years of
+days) and is stated in the entry's ``returns``; the store tests show that no bound cuts a list
+in the committed stores, so the bounded text returns exactly what the unbounded one did.
+"""
 
 from __future__ import annotations
 
+import itertools
+import json
+import re
+import tomllib
+from collections.abc import Iterator
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
+import relate
 
 from barid.catalog import Catalog, CatalogError, normalise
 
 REPO = Path(__file__).resolve().parents[1]
+STORES = REPO / "stores"
+CAMPUS, LBNL, FEDERATION = "qa-doh-campus", "lbnl-ahu", "federation"
+"""The 2026 campus (the longest data and the ledger), the LBNL AHU (the most faults and points on
+one unit) and the federation: between them the largest lists every catalogue entry can return."""
+
+_STRING = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
+_COLLECT = re.compile(r"\bCOLLECT\s*\{", re.IGNORECASE)
+_LIMIT = re.compile(r"\bLIMIT\s+\d+\b", re.IGNORECASE)
 
 GOOD = """// ---
 // id: zones_of_ahu
@@ -71,3 +94,264 @@ def test_repository_catalogue_is_valid() -> None:
     if not root.exists():
         pytest.skip("no queries committed yet")
     Catalog.load(root)
+
+
+# --- COLLECT subqueries and their inner LIMITs ------------------------------------------------------
+
+
+def _blank_strings(statement: str) -> str:
+    """The statement with its string literals blanked, so braces and keywords in them do not count."""
+    return _STRING.sub(lambda m: " " * len(m.group()), statement)
+
+
+def collect_subqueries(statement: str) -> list[tuple[int, int]]:
+    """(opening brace, closing brace) of every ``COLLECT {}`` body, nested ones included."""
+    text = _blank_strings(statement)
+    closing: dict[int, int] = {}
+    opened: list[int] = []
+    for i, char in enumerate(text):
+        if char == "{":
+            opened.append(i)
+        elif char == "}":
+            closing[opened.pop()] = i
+    return [(m.end() - 1, closing[m.end() - 1]) for m in _COLLECT.finditer(text)]
+
+
+def own_limits(statement: str, body: tuple[int, int]) -> list[tuple[int, int]]:
+    """Spans of the integer ``LIMIT`` clauses at the body's own level, outside any nested braces."""
+    text = _blank_strings(statement)
+    start, end = body
+    depth, level = 0, dict[int, int]()
+    for i in range(start + 1, end):
+        level[i] = depth
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+    return [m.span() for m in _LIMIT.finditer(text, start + 1, end) if level[m.start()] == 0]
+
+
+def without_inner_limits(statement: str, keep: frozenset[int] = frozenset()) -> str:
+    """The statement with each ``COLLECT {}``'s own ``LIMIT`` removed, unless its value is in ``keep``.
+
+    The outer ``LIMIT`` stays, and so does a kept one: a top-N the entry states (``the 20 latest``).
+    """
+    spans = sorted(
+        (s for body in collect_subqueries(statement) for s in own_limits(statement, body)), reverse=True
+    )
+    for start, end in spans:
+        if int(statement[start:end].rsplit(maxsplit=1)[-1]) not in keep:
+            statement = statement[:start] + statement[end:]
+    return statement
+
+
+def test_the_walker_sees_nested_bodies_and_ignores_strings() -> None:
+    statement = (
+        "RETURN COLLECT { MATCH (z:Zone) RETURN {zone: z.id, rooms: COLLECT { MATCH (z)-->(r) "
+        "RETURN r.id LIMIT 5 }} } AS zones, "
+        "COLLECT { MATCH (n) WHERE n.note = 'LIMIT 3 }' RETURN n LIMIT 2 } AS ns LIMIT 1"
+    )
+    bodies = collect_subqueries(statement)
+    assert [bool(own_limits(statement, body)) for body in bodies] == [False, True, True]
+    stripped = without_inner_limits(statement)
+    assert "LIMIT 5" not in stripped and "LIMIT 2" not in stripped
+    assert "'LIMIT 3 }'" in stripped and stripped.endswith("LIMIT 1")
+    assert "LIMIT 5" in without_inner_limits(statement, keep=frozenset({5}))
+
+
+@pytest.fixture(scope="module")
+def catalogue() -> Catalog:
+    return Catalog.load(REPO / "queries")
+
+
+def test_every_collect_subquery_has_its_own_limit(catalogue: Catalog) -> None:
+    """Relate's --safe refuses a COLLECT {} without an inner LIMIT, even under an outer one."""
+    unbounded = [
+        f"{query.id} (statement line {query.statement.count(chr(10), 0, start) + 1})"
+        for query in catalogue.of_kind("catalog")
+        for start, end in collect_subqueries(query.statement)
+        if not own_limits(query.statement, (start, end))
+    ]
+    assert not unbounded, f"COLLECT {{}} without an inner LIMIT: {unbounded}"
+
+
+# --- The engine and the committed stores ------------------------------------------------------------
+
+
+def test_engine_is_the_pinned_release() -> None:
+    """pyproject, the CLI installer and the installed driver name the same Relate release."""
+    dependencies = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "dependencies"
+    ]
+    installer = re.search(
+        r'^VERSION="v(?P<v>[\d.]+)"$',
+        (REPO / "scripts" / "install-relate.sh").read_text(encoding="utf-8"),
+        re.M,
+    )
+    assert f"relate-db=={relate.__version__}" in dependencies
+    assert installer is not None and installer["v"] == relate.__version__
+
+
+@pytest.fixture(scope="module")
+def stores() -> Iterator[dict[str, relate.Connection]]:
+    """The committed bundles the catalogue reads, opened read-only (a writable open rewrites one)."""
+    missing = [name for name in (CAMPUS, LBNL, FEDERATION) if not (STORES / f"{name}.rl").exists()]
+    if missing:
+        pytest.skip(f"committed stores not built: {missing}")
+    connections = {
+        name: relate.connect(str(STORES / f"{name}.rl"), read_only=True)
+        for name in (CAMPUS, LBNL, FEDERATION)
+    }
+    yield connections
+    for connection in connections.values():
+        connection.close()
+
+
+def _store_of(query_id: str) -> str:
+    return FEDERATION if query_id.startswith("fl_") else CAMPUS
+
+
+def test_every_entry_plans_on_the_pinned_engine(
+    catalogue: Catalog, stores: dict[str, relate.Connection]
+) -> None:
+    """EXPLAIN compiles every entry without running it; 1.4 rejects shapes 1.2 accepted (fix A)."""
+    failures: dict[str, str] = {}
+    for query in catalogue.of_kind("catalog"):
+        try:
+            stores[_store_of(query.id)].execute("EXPLAIN " + query.statement).consume()
+        except relate.Error as exc:
+            failures[query.id] = str(exc)
+    assert not failures
+
+
+def _rows(db: relate.Connection, statement: str, params: dict[str, Any]) -> str:
+    return json.dumps(
+        [dict(r) for r in db.execute(statement, params).fetchall()], default=str, sort_keys=True
+    )
+
+
+_UNITS = "e:CoolingPlant OR e:ETS OR e:AHU OR e:VAV OR e:FCU OR e:Zone OR e:Room OR e:Building"
+_DAY_TYPES = "['term', 'break', 'ramadan', 'saturday', 'closed']"
+CASES: dict[str, tuple[tuple[str, ...], str]] = {
+    "agent_equipment": ((CAMPUS, LBNL), f"MATCH (e) WHERE {_UNITS} RETURN {{id: e.id}} AS p"),
+    "agent_ets_capacity": (
+        (CAMPUS,),
+        "MATCH (e:ETS) RETURN {ets: e.id, since: '2024-01-01', until: '2026-12-31'} AS p",
+    ),
+    "agent_fault_detail": ((CAMPUS, LBNL), "MATCH (f:Fault) RETURN {fault: f.id} AS p"),
+    "agent_faults": (
+        (CAMPUS, LBNL),
+        "RETURN {building: null, rule: null, status: null, since: null, until: null, limit: 500} AS p",
+    ),
+    "agent_judgment_trace": ((CAMPUS,), "MATCH (j:Judgment) RETURN {judgment: j.id} AS p"),
+    "agent_saving_days": (
+        (CAMPUS,),
+        f"MATCH (f:Fault)-[:ON]->(:AHU) RETURN {{fault: f.id, day_types: {_DAY_TYPES}}} AS p",
+    ),
+    "agent_saving_zone_inputs": ((CAMPUS,), "MATCH (f:Fault)-[:ON]->(:Zone) RETURN {fault: f.id} AS p"),
+    "agent_zone_occupancy": ((CAMPUS,), "MATCH (b:Building) RETURN {building: b.id, limit: 500} AS p"),
+    "fdd_blast_radius": ((CAMPUS, LBNL), "RETURN {building: null, rules: null, limit: 500} AS p"),
+    "fdd_fault_context": ((CAMPUS, LBNL), "MATCH (f:Fault) RETURN {fault: f.id} AS p"),
+    "fdd_fault_search": (
+        (CAMPUS, LBNL),
+        "RETURN {text: 'zone OR ahu OR cold OR warm OR schedule OR valve', building: null, status: null, "
+        "limit: 500} AS p",
+    ),
+    "fdd_open_faults": ((CAMPUS, LBNL), "RETURN {building: null, min_severity: null, limit: 500} AS p"),
+    "fl_contamination": ((FEDERATION,), "MATCH (c:Client) RETURN {client: c.id, round: 1} AS p"),
+    "fl_model_lineage": (
+        (FEDERATION,),
+        "MATCH (m:ModelVersion) WHERE NOT EXISTS { (:ModelVersion)-[:DERIVED_FROM]->(m) } "
+        "RETURN {model: m.id} AS p",
+    ),
+    "mv_outcomes": ((CAMPUS,), "RETURN {limit: 500} AS p"),
+    "mv_unverified_interventions": ((CAMPUS,), "RETURN {limit: 500} AS p"),
+}
+"""For every entry with a COLLECT {}: the stores and a statement listing its parameter sets, one per
+entity where the entry takes one (for a lineage, every leaf: its walk covers every ancestor), else
+the widest single call."""
+TOP_N = {"fdd_fault_context": frozenset({20})}
+"""Inner limits that are a top-N the entry states in its returns, not a safety bound."""
+
+
+def test_every_bounded_entry_has_store_cases(catalogue: Catalog) -> None:
+    bounded = {q.id for q in catalogue.of_kind("catalog") if collect_subqueries(q.statement)}
+    assert bounded == set(CASES)
+
+
+@pytest.mark.parametrize("query_id", sorted(CASES))
+def test_inner_limits_cut_nothing_in_the_committed_stores(
+    query_id: str, catalogue: Catalog, stores: dict[str, relate.Connection]
+) -> None:
+    """The bounded entry returns exactly the rows of its unbounded text, for every case."""
+    statement = catalogue.get(query_id).statement
+    unbounded = without_inner_limits(statement, keep=TOP_N.get(query_id, frozenset()))
+    assert unbounded != statement
+    names, cases = CASES[query_id]
+    checked = 0
+    for name in names:
+        db = stores[name]
+        for case in db.execute(cases).fetchall():
+            params = dict(case["p"])
+            assert _rows(db, statement, params) == _rows(db, unbounded, params), f"{name}: {params}"
+            checked += 1
+    assert checked, f"no parameter sets for {query_id}"
+
+
+# --- Fixes A and B ----------------------------------------------------------------------------------
+
+_DOWNSTREAM = """
+MATCH (e {id: $id})-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES*1..4]->(z:Zone)
+WITH DISTINCT z
+OPTIONAL MATCH (z)-[:HAS_ROOM]->(r:Room)
+WITH z, r ORDER BY r.id
+WITH z, collect(r.id) AS rooms ORDER BY z.id
+RETURN collect({zone: z.id, rooms: rooms}) AS zones
+"""
+
+
+def test_agent_equipment_lists_each_downstream_zone_once_in_order(
+    catalogue: Catalog, stores: dict[str, relate.Connection]
+) -> None:
+    """Fix A: 1.4 rejects ``RETURN DISTINCT {...} ORDER BY z.id``; ``WITH DISTINCT z ORDER BY z.id`` keeps
+    the answer: each zone below a unit once, by id, with its rooms by id."""
+    statement = catalogue.get("agent_equipment").statement
+    db = stores[CAMPUS]
+    units = db.execute(
+        "MATCH (e) WHERE e:CoolingPlant OR e:ETS OR e:AHU OR e:VAV OR e:FCU RETURN e.id AS id ORDER BY id"
+    ).fetchall()
+    widest = 0
+    for unit in units:
+        zones = db.execute(statement, {"id": unit["id"]}).fetchall()[0]["downstream_zones"]
+        assert zones == db.execute(_DOWNSTREAM, {"id": unit["id"]}).fetchall()[0]["zones"], unit["id"]
+        widest = max(widest, len(zones))
+    assert widest == db.execute("MATCH (z:Zone) RETURN count(z) AS n").fetchall()[0]["n"]
+
+
+TIE = (1382.7, 897.5, 876.6, 244.6)
+"""Four days of the Administration building in Ramadan 2025, the four days behind one row of
+recorded session s5. Their mean, 850.35, is a rounding tie: on Relate 1.4 a float ``avg`` gives
+850.3 for 8 of the 24 orders the days can be read in and 850.4 for the rest."""
+
+_DAYS = """
+CREATE (:Building {id: 'B'})<-[:METERS]-(m:Meter {id: 'M', kind: 'chilledwater'})
+WITH m UNWIND range(0, size($kwh) - 1) AS i
+CREATE (m)-[:HAS_DAY]->(:DayProfile {day: date('2025-03-02') + duration({days: 7 * i}), day_type: 'ramadan',
+                                     dow: 7, kwh: $kwh[i]})
+"""
+
+
+def test_energy_by_day_type_does_not_depend_on_the_order_days_are_read(catalogue: Catalog) -> None:
+    """Fix B: integer watt-hours, divided once, give the exact decimal answer in every order."""
+    statement = catalogue.get("agent_energy_by_day_type").statement
+    total = sum(Decimal(str(kwh)) for kwh in TIE)
+    exact = (float((total / len(TIE)).quantize(Decimal("0.1"), ROUND_HALF_UP)), float(total))
+    answers: set[tuple[float, float]] = set()
+    for order in itertools.permutations(TIE):
+        db = relate.connect(":memory:")
+        try:
+            db.execute(_DAYS, {"kwh": list(order)}).fetchall()
+            row = db.execute(
+                statement, {"building": "B", "since": "2025-03-01", "until": "2025-03-31"}
+            ).fetchall()[0]
+            answers.add((row["mean_kwh"], row["total_kwh"]))
+        finally:
+            db.close()
+    assert answers == {exact} == {(850.4, 3401.4)}

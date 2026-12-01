@@ -23,9 +23,9 @@
 //   severity: Severity 0 to 1.
 //   equipment: Id of the equipment or zone the fault is on.
 //   equipment_label: Its label.
-//   upstream: Ids of units upstream of it (at most four hops).
-//   buildings: Buildings whose zones show the symptoms.
-//   zones: Zones showing symptoms.
+//   upstream: Ids of units upstream of it (at most four hops), at most 100.
+//   buildings: Buildings whose zones show the symptoms, at most 100.
+//   zones: Zones showing symptoms, at most 1000 (a site's zones).
 //   open_on_same_equipment: Other open faults on the same equipment.
 //   first_seen: First sample of the first episode.
 //   last_seen: Last sample of the latest episode.
@@ -36,7 +36,7 @@ SEARCH f IN (FULLTEXT INDEX fault_text FOR $text LIMIT $limit) SCORE AS score
 MATCH (f)-[:ON]->(eq)
 WITH f, eq, score, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)
-  RETURN DISTINCT b.id ORDER BY b.id
+  RETURN DISTINCT b.id ORDER BY b.id LIMIT 100
 } AS buildings
 WHERE ($building IS NULL OR $building IN buildings) AND ($status IS NULL OR f.status = $status)
 RETURN f.id AS fault,
@@ -49,10 +49,10 @@ RETURN f.id AS fault,
        labels(eq)[0] AS equipment_label,
        COLLECT {
          MATCH (up) (()-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]->()){1,4} (eq)
-         RETURN DISTINCT up.id
+         RETURN DISTINCT up.id LIMIT 100
        } AS upstream,
        buildings,
-       COLLECT { MATCH (f)-[:SYMPTOM_IN]->(z:Zone) RETURN z.id ORDER BY z.id } AS zones,
+       COLLECT { MATCH (f)-[:SYMPTOM_IN]->(z:Zone) RETURN z.id ORDER BY z.id LIMIT 1000 } AS zones,
        COUNT { MATCH (other:Fault {status: 'open'})-[:ON]->(eq) WHERE other <> f } AS open_on_same_equipment,
        f.first_seen AS first_seen,
        f.last_seen AS last_seen,

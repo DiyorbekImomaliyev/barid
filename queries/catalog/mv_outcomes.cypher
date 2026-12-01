@@ -15,7 +15,7 @@
 //   intervention: Intervention id.
 //   action: What was done.
 //   status: Intervention status.
-//   applied_to: Entities the intervention was applied to.
+//   applied_to: Entities the intervention was applied to, at most 1000.
 //   verdict: verified, verified_not_g14_compliant, inconclusive or increased.
 //   verdict_reason: Why, in one sentence.
 //   simulated: True when the data are simulated.
@@ -43,7 +43,7 @@ MATCH (i:Intervention)-[:VERIFIED_BY]->(o:Outcome)
 RETURN i.id AS intervention,
        i.action AS action,
        i.status AS status,
-       COLLECT { MATCH (i)-[:APPLIED_TO]->(e) RETURN e.id } AS applied_to,
+       COLLECT { MATCH (i)-[:APPLIED_TO]->(e) RETURN e.id LIMIT 1000 } AS applied_to,
        o.verdict AS verdict,
        o.verdict_reason AS verdict_reason,
        o.simulated AS simulated,
