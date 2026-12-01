@@ -80,9 +80,9 @@ def hotel_markdown(summary: Mapping[str, Any]) -> str:
         "columns are simulated: neither is a measured saving. That baseline does not follow the "
         "weather, so it drifts over a case that runs across seasons: a case that starts in a cool "
         "month and runs into a hot one is overstated, and one that starts after a hot month can "
-        "net to nothing. Guest-room findings carry none, "
-        "since a room has no meter of its own, and low delta-T at the ETS wastes plant "
-        "efficiency, not metered chilled water.",
+        "net to nothing. Guest-room findings carry no screening estimate, "
+        "since a room has no meter of its own (their engineering estimate is under Cards below), "
+        "and low delta-T at the ETS wastes plant efficiency, not metered chilled water.",
         "",
         "| Fault | Rule | Estimated (kWh_th) | Simulated impact (kWh_th) |",
         "|---|---|---:|---:|",
@@ -178,17 +178,63 @@ def _cards_markdown(cards: Mapping[str, Any]) -> list[str]:
         lines += ["", "Where the grouping falls short:", "", *weak]
     lines += [
         "",
-        "Estimates on the cards (electricity, kWh, simulated) and the hotel meter each one reads:",
+        "Estimates on the cards (electricity, kWh, simulated) and what each one is sized from:",
         "",
-        "| Card | kWh | Range | Period | Meter |",
+        "| Card | kWh | Range | Period | Sized from |",
         "|---|---:|---|---|---|",
     ]
     for e in cards["estimates"]:
+        source = f"`{e['meter']}`" if e["meter"] else "fan coils"
         lines.append(
             f"| {e['title']} | {_kwh(e['kwh'])} | {_kwh(e['low'])} to {_kwh(e['high'])} | {e['period']} | "
-            f"`{e['meter']}` |"
+            f"{source} |"
         )
     lines += ["", cards["not_metered"]]
+    rooms = cards.get("room_estimates") or []
+    if rooms:
+        lines += [
+            "",
+            "### Guest rooms: an engineering estimate against the simulated truth",
+            "",
+            "Where no meter sees a room, a card whose repair stops cooling is sized from fan-coil run "
+            "time and rated capacity: each flagged hour's rated capacity times the chilled-water valve "
+            "position, times the share the repair avoids (a setback the campus's 70 % standby share, "
+            "50-90 %; a door interlock all of it), with a third either way for the valve's "
+            "characteristic. The truth is the twin's counterfactual run with the fault switched off. "
+            "Both are chilled water (kWh_th); the cards convert them to plant electricity at 0.9 kW per "
+            "TR, as the truth's plant column does. Nothing here was tuned to the truth.",
+            "",
+            "| Fault | Rule | Findings (sized) | Fan-coil cooling | Estimate | Range | Truth "
+            "| Estimate / truth |",
+            "|---|---|---:|---:|---:|---|---:|---:|",
+        ]
+        for e in rooms:
+            shown = "none" if e["estimate_kwh_th"] is None else _kwh(e["estimate_kwh_th"])
+            span = "-" if e["low_kwh_th"] is None else f"{_kwh(e['low_kwh_th'])} to {_kwh(e['high_kwh_th'])}"
+            lines.append(
+                f"| {e['id']} | `{e['rule']}` | {e['findings']} ({e['sized']}) | "
+                f"{'-' if e['fan_coil_kwh_th'] is None else _kwh(e['fan_coil_kwh_th'])} | {shown} | {span} | "
+                f"{'-' if e['truth_kwh_th'] is None else _kwh(e['truth_kwh_th'])} | "
+                f"{'-' if e['ratio'] is None else e['ratio']} |"
+            )
+        ratios = [float(e["ratio"]) for e in rooms if e["ratio"] is not None]
+        inside = [
+            e["id"]
+            for e in rooms
+            if e["low_kwh_th"] is not None
+            and e["truth_kwh_th"] is not None
+            and e["low_kwh_th"] <= e["truth_kwh_th"] <= e["high_kwh_th"]
+        ]
+        if ratios:
+            within = f"for {', '.join(inside)}" if inside else "for none of them"
+            lines += [
+                "",
+                f"The estimate is {min(ratios):.1f} to {max(ratios):.1f} times the simulated truth, which "
+                f"falls inside the range {within}. Two things can make it high: a valve stands further "
+                "open than the share of rated output its coil delivers at part load, and a room put "
+                "right still cools at its setback set point. A humid room has no estimate: drying it "
+                "costs cooling.",
+            ]
     return lines
 
 

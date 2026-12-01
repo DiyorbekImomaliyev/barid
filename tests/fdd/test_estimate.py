@@ -15,7 +15,7 @@ from barid.fdd import hooks
 from barid.fdd.config import FddConfig
 from barid.fdd.engine import FaultRecord, fault_records, run_rules
 from barid.fdd.episodes import Episode, FaultCase
-from barid.fdd.estimate import estimate_case, with_estimates, with_unscheduled_cooling
+from barid.fdd.estimate import estimate_case, fan_coil_cooling, with_estimates, with_unscheduled_cooling
 from barid.fdd.rules import rules_for
 from barid.fdd.series import FrameSource
 from barid.fdd.writer import write_run
@@ -154,3 +154,17 @@ def test_the_hotel_build_hook_runs_the_rules_weather_aware(
             "weather_aware": True,
         }
     ]
+
+
+def test_a_guest_room_is_sized_from_its_fan_coil_valve_and_rating_over_the_flagged_time() -> None:
+    (rule,) = rules_for(["guest_room_rented_setback"])
+    start = pd.Timestamp("2026-08-10 10:30", tz=TZ)
+    episode = Episode(start=start, end=start, detected_at=start, minutes=60.0, excess=1.0, peak=1.0)
+    record = FaultRecord(rule, "HTL-Z1001", FaultCase((episode,)), 0.5, "medium", "open")
+    index = pd.date_range("2026-08-10 09:00", periods=4, freq="h", tz=TZ)
+    valve = pd.Series([80.0, 50.0, 100.0, 80.0], index=index)
+    cooling = fan_coil_cooling(record, valve, capacity_kw=2.0, fan_coil="HTL-Z1001-FCU")
+    assert cooling is not None
+    # Half of 10:00 at 50 % and half of 11:00 at 100 %, of 2 kW: 0.5 + 1.0 kWh_th over one hour.
+    assert (cooling.kwh, cooling.hours, cooling.capacity_kw) == (1.5, 1.0, 2.0)
+    assert fan_coil_cooling(record, valve[:1], capacity_kw=2.0, fan_coil="HTL-Z1001-FCU") is None

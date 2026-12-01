@@ -35,6 +35,7 @@ from barid.fdd.series import MissingStreamError, SeriesSource, to_si
 __all__ = [
     "Detection",
     "Estimate",
+    "FanCoilCooling",
     "FaultRecord",
     "RunResult",
     "UnscheduledCooling",
@@ -99,6 +100,23 @@ class UnscheduledCooling:
 
 
 @dataclass(frozen=True, slots=True)
+class FanCoilCooling:
+    """The cooling a guest room's fan coil delivered in a case's flagged time, by engineering estimate.
+
+    No meter sees one guest room, so it is the fan coil's rated cooling capacity times its
+    chilled-water valve position, hour by hour, over the share of each hour the case flagged
+    (kWh_th): run time and rating, not a measurement.
+    """
+
+    kwh: float
+    hours: float
+    """Flagged hours with a valve reading; part of an hour counts as that part."""
+    fan_coil: str
+    capacity_kw: float
+    """The fan coil's rated cooling capacity."""
+
+
+@dataclass(frozen=True, slots=True)
 class FaultRecord:
     """A fault case ready to be written: everything the ``Fault`` node will carry."""
 
@@ -118,6 +136,8 @@ class FaultRecord:
     estimate: Estimate | None = None
     cooling: UnscheduledCooling | None = None
     """For a zone case: the cooling its unscheduled hours received, when a metered unit serves it."""
+    fan_coil: FanCoilCooling | None = None
+    """For a guest-room case: the cooling its fan coil delivered in the flagged time (no meter sees it)."""
 
     @property
     def id(self) -> str:

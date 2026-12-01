@@ -61,6 +61,7 @@ from barid.agent.savings import (
     estimate,
 )
 from barid.catalog import Catalog
+from barid.fdd.estimate import ROOM_SAVED, VALVE_RANGE
 from barid.fdd.groups import CauseGroup, FindingGroup, Symptom, group_by_cause, group_room_findings
 from barid.fdd.spec import Diagnosis
 from barid.mv.impact import MeterKind, impact
@@ -134,6 +135,8 @@ RETURN f.id AS id,
        f.unscheduled_cooling_hours AS cooling_hours,
        f.unscheduled_cooling_meter AS cooling_meter,
        f.unscheduled_cooling_share AS cooling_share,
+       f.fan_coil_cooling_kwh AS fan_coil_kwh,
+       f.fan_coil_hours AS fan_coil_hours,
        f.estimate_kwh AS screening_kwh,
        f.estimate_low_kwh AS screening_low,
        f.estimate_high_kwh AS screening_high,
@@ -165,8 +168,8 @@ RETURN f.id AS id,
          MATCH (u)<-[:{Rel.SERVES}]-()<-[:{Rel.FEEDS}]-()<-[:{Rel.METERS}]-(seen:{Label.METER})
          RETURN seen.id LIMIT 1 }}
        + COLLECT {{
-         MATCH (u)-[:{Rel.SERVES_BUILDING}]->()<-[:{Rel.METERS}]-(seen:{Label.METER}) RETURN seen.id LIMIT 1 }}
-         AS seen_by,
+         MATCH (u)-[:{Rel.SERVES_BUILDING}]->()<-[:{Rel.METERS}]-(seen:{Label.METER})
+         RETURN seen.id LIMIT 1 }} AS seen_by,
        COLLECT {{
          MATCH (f)-[:{Rel.ON}|{Rel.SYMPTOM_IN}]->(:{Label.ZONE})<-[:{Rel.HAS_ZONE}]-(:{Label.FLOOR})
                <-[:{Rel.HAS_FLOOR}]-(b:{Label.BUILDING})
@@ -546,7 +549,7 @@ def draft_cards(db: relate.Connection, catalog: Catalog, *, by_cause: bool = Fal
     drafts: list[CardDraft] = []
     if by_cause:
         rooms = group_room_findings(db, catalog)
-        drafts += [_room_draft(group, [by_id[f.id] for f in group.findings], places) for group in rooms]
+        drafts += [_room_draft(db, group, [by_id[f.id] for f in group.findings], places) for group in rooms]
         in_rooms = {f.id for group in rooms for f in group.findings}
         by_id = {finding: row for finding, row in by_id.items() if finding not in in_rooms}
     symptoms = [s for s in map(_symptom, by_id.values()) if s is not None]
@@ -768,12 +771,16 @@ ROOM_NAMES = 5
 
 
 def _room_draft(
-    group: FindingGroup, rows: Sequence[dict[str, Any]], places: dict[str | None, _Place]
+    db: relate.Connection,
+    group: FindingGroup,
+    rows: Sequence[dict[str, Any]],
+    places: dict[str | None, _Place],
 ) -> CardDraft:
     """The card of a group of guest-room findings: about what the rooms share, or about the rooms.
 
     It is raised for the finding seen last, so it is open while any of them is, and named after
-    the first, which stays first while the episode grows. Its value is none: no meter sees a room.
+    the first, which stays first while the episode grows. No meter sees a room, so its value is an
+    engineering estimate from its fan coils where the repair stops cooling (:func:`_room_value`).
     """
     by_id = {str(r["id"]): r for r in rows}
     lead = by_id[group.lead.id]
@@ -809,7 +816,7 @@ def _room_draft(
         action = rule_action(lead, where if not where[:1].isdigit() else f"the {where}", noun)
     work_order = "WO-" + hashlib.sha256(group.first.id.encode()).hexdigest()[:12]
     severities = [str(r["severity"]) for r in rows if r["severity"] is not None]
-    value = _none(GUEST_ROOM_VALUE)
+    value = _room_value(db, group, rows, lead, building=buildings[0] if buildings else None)
     return CardDraft(
         finding=group.lead.id,
         status=str(lead["status"]),
@@ -841,6 +848,84 @@ def _room_draft(
         shared=list(shared.ids) if shared else [],
         metered=False,
     )
+
+
+HUMID_VALUE = (
+    "Fixing it costs cooling rather than saving it: an empty room is dried by running its fan coil. "
+    "The card is about the room's air, not its energy."
+)
+"""Why a humid room's card states no saving."""
+
+_BUILDING_METER = f"""
+MATCH (m:{Label.METER})-[:{Rel.METERS}]->(:{Label.BUILDING} {{id: $building}})
+WHERE m.unit = 'kWh_th'
+RETURN m.id AS meter ORDER BY meter LIMIT 1
+"""
+
+
+def _room_value(
+    db: relate.Connection,
+    group: FindingGroup,
+    rows: Sequence[dict[str, Any]],
+    lead: Mapping[str, Any],
+    *,
+    building: str | None,
+) -> _Value:
+    """A guest-room card's saving, by engineering estimate from its fan coils' run time and rating.
+
+    No meter sees a guest room. For a rule whose repair stops cooling, the fault detector recorded
+    each finding's fan-coil cooling in its flagged time (rated capacity times valve position,
+    :mod:`barid.fdd.estimate`); the card sums it over its findings, rooms being separate, takes the
+    share the repair avoids and converts it to plant electricity as the campus converts cooling.
+    An open card's episode is carried to a year by the building's chilled-water meter; an ended
+    one covers its episode. A humid room states none: drying it costs cooling.
+    """
+    rule = str(lead["rule"])
+    saved = ROOM_SAVED.get(rule)
+    if saved is None:
+        return _none(HUMID_VALUE if lead["diagnosis"] == Diagnosis.HUMIDITY else GUEST_ROOM_VALUE)
+    sized = [r for r in rows if r["fan_coil_kwh"] is not None]
+    if not sized:
+        return _none(f"{GUEST_ROOM_VALUE} No fan-coil valve trend covers its hours either.")
+    delivered = sum(float(r["fan_coil_kwh"]) for r in sized)
+    hours = sum(float(r["fan_coil_hours"] or 0.0) for r in sized)
+    central, low, high = saved
+    valve_low, valve_high = VALVE_RANGE
+    kind = MeterKind.CHILLED_WATER
+    elec = impact(delivered * central, kind)
+    if elec.saved_kwh_elec < MIN_KWH:
+        return _none("Its fan coils barely ran in the flagged hours, so there is no saving to state.")
+    first, last = group.first.first_seen, max(f.last_seen for f in group.findings)
+    avoided = (
+        f"a setback avoids {central:.0%} of it ({low:.0%}-{high:.0%}), the campus's standby share"
+        if central < 1
+        else "a working door interlock stops the fan coil, so all of it"
+    )
+    value = _Value(
+        what="saving",
+        basis="estimate",
+        kwh=round(elec.saved_kwh_elec, 1),
+        low=_elec(delivered * low * valve_low, kind),
+        high=_elec(delivered * high * valve_high, kind),
+        qar=round(elec.saved_qar, 0),
+        tco2=round(elec.saved_tco2, 2),
+        period=f"the episode's flagged hours, {_date(first)} to {_date(last)}",
+        source=None,
+        note=(
+            "From fan-coil run time and rated capacity; no meter sees a guest room. Its fan coils "
+            f"delivered about {delivered:,.0f} kWh of cooling in {hours:,.0f} flagged hours (rating "
+            f"times valve position, give or take {1 - valve_low:.0%}); {avoided}. Converted to plant "
+            "electricity as the campus converts cooling."
+        ),
+    )
+    if not any(f.status == "open" for f in group.findings):
+        return value
+    meter = None
+    if building is not None:
+        found = db.execute(_BUILDING_METER, {"building": building}).fetchall()
+        meter = str(found[0]["meter"]) if found else None
+    span = {"first_seen": first.isoformat(), "last_seen": last.isoformat()}
+    return _per_year(db, value, meter, span)
 
 
 def _among(kind: str, name: str) -> str:

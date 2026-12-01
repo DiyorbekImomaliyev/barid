@@ -8,9 +8,12 @@ at zero. Weather differences between the case and the 28 days before it are not 
 which is one reason these are estimates, not measurements: only M&V (:mod:`barid.mv`) turns a
 saving into a measured one.
 
-A guest-room finding gets none. No meter sees one room, and a guest-room fault can move load
-between branches with opposite signs (with the PMS link down, the corridor unit treats more
-air while the risers carry less), so a share of a riser meter would mislead.
+No meter sees one guest room, and a guest-room fault can move load between branches with
+opposite signs (with the PMS link down, the corridor unit treats more air while the risers carry
+less), so a share of a riser meter would mislead. A guest-room case whose repair stops cooling
+(a setback, a door interlock) gets an engineering estimate instead: its fan coil's rated
+capacity times its chilled-water valve position over the flagged time (:func:`fan_coil_cooling`);
+the share of it the repair avoids is :data:`ROOM_SAVED`.
 
 A teaching zone's case (cooled below its setpoint, or too cold) gets the cooling it received in
 the hours of its episodes that no class of its rooms covered: the zone's floor-area share of
@@ -23,6 +26,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -30,17 +34,21 @@ import relate
 
 from barid.fdd.config import FddConfig
 from barid.fdd.context import local_index
-from barid.fdd.engine import Estimate, FaultRecord, RunResult, UnscheduledCooling
+from barid.fdd.engine import Estimate, FanCoilCooling, FaultRecord, RunResult, UnscheduledCooling
 from barid.fdd.rules import timetabled
 from barid.fdd.series import MissingStreamError, SeriesSource
 from barid.schema import Label, Rel
 
 __all__ = [
     "BASELINE_DAYS",
+    "ROOM_SAVED",
     "STANDBY_RULES",
+    "VALVE_RANGE",
     "estimate_case",
+    "fan_coil_cooling",
     "unscheduled_cooling",
     "with_estimates",
+    "with_fan_coil_cooling",
     "with_unscheduled_cooling",
 ]
 
@@ -203,4 +211,103 @@ def with_unscheduled_cooling(
             continue
         cooling = unscheduled_cooling(record, found, timetables[record.equipment_id], config, tz)
         out.append(replace(record, cooling=cooling))
+    return out
+
+
+ROOM_SAVED: dict[str, tuple[float, float, float]] = {
+    "guest_room_unrented_setback": (0.7, 0.5, 0.9),
+    "guest_room_rented_setback": (0.7, 0.5, 0.9),
+    "guest_room_door_open_cooling": (1.0, 1.0, 1.0),
+}
+"""Guest-room rules whose repair stops cooling, with the share of a flagged hour's fan-coil cooling
+the repair avoids (central, low, high). A setback avoids what the campus assumes a standby setting
+avoids in an empty room (``barid.agent.savings.STANDBY_FRACTION`` and its range); a working door
+interlock stops the fan coil, so all of it. A humidity finding is not here: drying a room costs
+cooling."""
+VALVE_RANGE = (0.7, 1.3)
+"""Coil output as a share of rated capacity times valve position, low and high: an uncalibrated
+valve's characteristic and a coil's part-load output can each move it by about a third."""
+
+_FAN_COILS = f"""
+UNWIND $zones AS zone
+MATCH (:`{Label.ZONE}` {{id: zone}})<-[:`{Rel.SERVES}`]-(f:`{Label.FCU}`)
+MATCH (p:`{Label.POINT}` {{kind: 'chw_valve'}})-[:`{Rel.POINT_OF}`]->(f)
+WHERE f.cooling_capacity_kw IS NOT NULL AND p.stream_id IS NOT NULL
+RETURN zone, f.id AS fan_coil, f.cooling_capacity_kw AS kw, p.stream_id AS stream
+ORDER BY zone, fan_coil
+LIMIT 10000
+"""
+"""Per guest-room zone, its fan coil's rating and the stream of its chilled-water valve."""
+
+
+def _hour_shares(record: FaultRecord) -> pd.Series:
+    """Each hour a case touched, with the share of it the case flagged (an episode runs its minutes)."""
+    shares: dict[pd.Timestamp, float] = {}
+    for episode in record.case.episodes:
+        start = episode.start
+        end = cast("pd.Timestamp", start + pd.Timedelta(minutes=episode.minutes))
+        hour = cast("pd.Timestamp", start.floor("h"))
+        while hour < end:
+            following = cast("pd.Timestamp", hour + pd.Timedelta(hours=1))
+            covered = (min(end, following) - max(start, hour)).total_seconds() / 3600.0
+            shares[hour] = shares.get(hour, 0.0) + covered
+            hour = following
+    return pd.Series(shares, dtype=float).sort_index()
+
+
+def fan_coil_cooling(
+    record: FaultRecord, valve: pd.Series, *, capacity_kw: float, fan_coil: str
+) -> FanCoilCooling | None:
+    """The cooling a guest room's fan coil delivered in a case's flagged time (kWh_th), or None.
+
+    ``valve`` is its hourly chilled-water valve position (%): each flagged hour delivers the rated
+    capacity times the valve's share, times the part of the hour the case flagged. None when no
+    flagged hour has a valve reading.
+    """
+    shares = _hour_shares(record)
+    hourly = valve.dropna()
+    hours = pd.DatetimeIndex(shares.index).intersection(pd.DatetimeIndex(hourly.index))
+    if not len(hours):
+        return None
+    share = shares.reindex(hours).to_numpy()
+    opening = hourly.reindex(hours).clip(0.0, 100.0).to_numpy() / 100.0
+    return FanCoilCooling(
+        kwh=round(float(np.sum(opening * capacity_kw * share)), 1),
+        hours=round(float(np.sum(share)), 1),
+        fan_coil=fan_coil,
+        capacity_kw=capacity_kw,
+    )
+
+
+def with_fan_coil_cooling(
+    db: relate.Connection, records: Sequence[FaultRecord], source: SeriesSource
+) -> list[FaultRecord]:
+    """``records`` with the fan coil's cooling on each guest-room case whose repair stops cooling.
+
+    The rating comes from the fan coil's node and the valve from its stream; a room without either
+    keeps no number, and its card says why.
+    """
+    zones = sorted({r.equipment_id for r in records if r.rule.id in ROOM_SAVED})
+    if not zones:
+        return list(records)
+    coils = {
+        str(row["zone"]): (str(row["fan_coil"]), float(row["kw"]), str(row["stream"]))
+        for row in db.execute(_FAN_COILS, {"zones": zones}).fetchall()
+    }
+    wanted = sorted({stream for _, _, stream in coils.values()})
+    try:
+        frame = source.load(wanted) if wanted else pd.DataFrame()
+    except MissingStreamError:
+        frame = pd.DataFrame()
+    out: list[FaultRecord] = []
+    for record in records:
+        coil = coils.get(record.equipment_id) if record.rule.id in ROOM_SAVED else None
+        if coil is None or coil[2] not in frame:
+            out.append(record)
+            continue
+        fan_coil, kw, stream = coil
+        valve = pd.Series(frame[stream], dtype=float)
+        out.append(
+            replace(record, fan_coil=fan_coil_cooling(record, valve, capacity_kw=kw, fan_coil=fan_coil))
+        )
     return out

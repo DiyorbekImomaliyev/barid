@@ -40,10 +40,21 @@ def test_every_planted_fault_is_scored_and_every_open_card_judged(cards: dict[st
         assert card["cause_is_the_planted_one"] is False or card["matches"] is not None
 
 
-def test_each_estimate_names_its_meter_and_the_report_says_what_is_not_metered(cards: dict[str, Any]) -> None:
+def test_each_estimate_names_its_meter_or_its_fan_coils_and_the_report_says_what_is_not_metered(
+    cards: dict[str, Any],
+) -> None:
     estimates = cards["estimates"]
     assert isinstance(estimates, list) and estimates
-    assert all(str(e["meter"]).endswith("-M-CHW") and e["kwh"] > 0 for e in estimates)
+    assert all(e["meter"] is None or str(e["meter"]).endswith("-M-CHW") for e in estimates)
+    assert all(e["kwh"] > 0 for e in estimates)
+    rooms = cards["room_estimates"]
+    assert [r["id"] for r in rooms] == ["H1", "H2", "H7", "H8"]
+    for room in rooms:
+        if room["estimate_kwh_th"] is None:
+            assert room["rule"] == "guest_room_humidity_high", "drying a room costs cooling: no saving"
+        else:
+            assert room["low_kwh_th"] <= room["estimate_kwh_th"] <= room["high_kwh_th"]
+            assert room["sized"] == room["findings"] > 0
     text = hotel_markdown(
         {
             "generated_by": "barid fdd hotel",
@@ -59,3 +70,4 @@ def test_each_estimate_names_its_meter_and_the_report_says_what_is_not_metered(c
         }
     )
     assert "## Cards: one per cause" in text and NOT_METERED in text
+    assert "an engineering estimate against the simulated truth" in text

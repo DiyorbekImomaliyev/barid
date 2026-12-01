@@ -235,6 +235,18 @@ def _cooling_props(record: FaultRecord) -> dict[str, object]:
     }
 
 
+def _fan_coil_props(record: FaultRecord) -> dict[str, object]:
+    cooling = record.fan_coil
+    if cooling is None:
+        return {}
+    return {
+        "fan_coil_cooling_kwh": cooling.kwh,
+        "fan_coil_hours": cooling.hours,
+        "fan_coil": cooling.fan_coil,
+        "fan_coil_capacity_kw": cooling.capacity_kw,
+    }
+
+
 def _fault_row(record: FaultRecord, zones: Sequence[str]) -> dict[str, object]:
     case = record.case
     return {
@@ -265,6 +277,7 @@ def _fault_row(record: FaultRecord, zones: Sequence[str]) -> dict[str, object]:
             "note": fault_note(record, zones),
             **_estimate_props(record),
             **_cooling_props(record),
+            **_fan_coil_props(record),
         },
     }
 

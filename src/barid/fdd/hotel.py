@@ -28,7 +28,7 @@ import relate
 
 from barid.fdd.config import FddConfig, WeatherThresholds
 from barid.fdd.engine import Detection, FaultRecord, RunResult, fault_records, run_rules
-from barid.fdd.estimate import with_estimates
+from barid.fdd.estimate import with_estimates, with_fan_coil_cooling
 from barid.fdd.expected import local_stamp
 from barid.fdd.rules import rules_for
 from barid.fdd.series import SeriesSource
@@ -89,9 +89,14 @@ def hotel_config() -> FddConfig:
 def run_hotel(
     db: relate.Connection, source: SeriesSource, config: FddConfig, *, tz: str, scenario: str | None = None
 ) -> tuple[RunResult, list[FaultRecord]]:
-    """Every rule on by default, judged on the hotel, with a kWh estimate where a unit has its meter."""
+    """Every rule on by default, judged on the hotel, with a kWh estimate where a unit has its meter.
+
+    A guest-room case whose repair stops cooling carries its fan coil's cooling in the flagged time
+    instead (:func:`barid.fdd.estimate.with_fan_coil_cooling`): no meter sees a room.
+    """
     result = run_rules(db, source, config, rules=rules_for())
-    return result, with_estimates(fault_records(result, config, scenario=scenario), source, tz)
+    records = with_estimates(fault_records(result, config, scenario=scenario), source, tz)
+    return result, with_fan_coil_cooling(db, records, source)
 
 
 @dataclass(frozen=True, slots=True)

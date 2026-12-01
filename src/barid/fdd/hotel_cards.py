@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 
 import relate
 
+from barid.fdd.estimate import ROOM_SAVED, VALVE_RANGE
 from barid.fdd.hotel import TARGET_RULE, Truth
 
 __all__ = ["NOT_METERED", "score_cards"]
@@ -37,7 +38,8 @@ RETURN c.id AS card, c.rank AS rank, c.title AS title, coalesce(c.shared, []) AS
        lead.estimate_meter AS meter,
        COLLECT {
          MATCH (c)-[:RAISED_FOR|COVERS]->(f:Finding)-[:ON]->(x)
-         RETURN {id: f.id, on: x.id, first: toString(f.first_seen), last: toString(f.last_seen)} AS f
+         RETURN {id: f.id, on: x.id, first: toString(f.first_seen), last: toString(f.last_seen),
+                 kwh_th: f.fan_coil_cooling_kwh} AS f
          LIMIT 10000
        } AS findings
 ORDER BY rank
@@ -51,9 +53,10 @@ RETURN DISTINCT z.id AS zone
 NOT_METERED = (
     "No meter sees a guest room: the riser meters (HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW) each carry "
     "a stack of 150 rooms and the corridor fresh-air unit's meter carries every corridor and room, so "
-    "a room card has no kWh. Low delta-T at the ETS wastes plant efficiency, not metered chilled water. "
-    "No meter measures electricity per unit either: a card's kWh is the unit's chilled-water meter "
-    "converted to plant electricity at the plant's kW/TR."
+    "a room card's kWh is an engineering estimate from its fan coils (below), not a meter's reading. "
+    "Low delta-T at the ETS wastes plant efficiency, not metered chilled water. No meter measures "
+    "electricity per unit either: a card's kWh is chilled water converted to plant electricity at the "
+    "plant's kW/TR."
 )
 """What the hotel's cards cannot size, and why, in the report's words."""
 
@@ -64,6 +67,8 @@ class _Found:
     on: str
     first: dt.date
     last: dt.date
+    kwh_th: float | None = None
+    """The fan coil's cooling in the finding's flagged time, when the rule's repair stops cooling."""
 
 
 def _date(text: object, tz: ZoneInfo) -> dt.date:
@@ -93,7 +98,13 @@ def score_cards(db: relate.Connection, truths: Sequence[Truth], *, tz: str) -> d
     rows = [dict(r) for r in db.execute(_CARDS).fetchall()]
     found = {
         r["card"]: [
-            _Found(str(f["id"]), str(f["on"]), _date(f["first"], zone), _date(f["last"], zone))
+            _Found(
+                str(f["id"]),
+                str(f["on"]),
+                _date(f["first"], zone),
+                _date(f["last"], zone),
+                None if f["kwh_th"] is None else float(f["kwh_th"]),
+            )
             for f in r["findings"]
         ]
         for r in rows
@@ -155,4 +166,53 @@ def score_cards(db: relate.Connection, truths: Sequence[Truth], *, tz: str) -> d
             if r["basis"] == "estimate"
         ],
         "not_metered": NOT_METERED,
+        "room_estimates": _room_estimates(rows, found, truths),
     }
+
+
+def _room_estimates(
+    rows: Sequence[Mapping[str, Any]], found: Mapping[str, Sequence[_Found]], truths: Sequence[Truth]
+) -> list[dict[str, Any]]:
+    """Each guest-room fault's engineering estimate (kWh_th) beside the cooling the twin says it cost.
+
+    The estimate sums the fan coil's cooling over the fault's findings and takes the share the
+    repair avoids (:data:`barid.fdd.estimate.ROOM_SAVED`); the truth is the twin's counterfactual
+    run with the fault switched off. Both are chilled water; the cards convert it to plant
+    electricity at the same 0.9 kW per TR the truth's plant column uses.
+    """
+    out: list[dict[str, Any]] = []
+    valve_low, valve_high = VALVE_RANGE
+    for truth in truths:
+        rule = TARGET_RULE.get(truth.kind)
+        if rule is None or not rule.startswith("guest_room_"):
+            continue
+        inside = [f for r in rows for f in found[r["card"]] if _inside(f, str(r["rule"]), truth)]
+        sized = [f.kwh_th for f in inside if f.kwh_th is not None]
+        saved = ROOM_SAVED.get(rule)
+        delivered = round(sum(sized), 1) if sized else None
+        estimate = low = high = None
+        if saved is not None and delivered is not None:
+            estimate = round(delivered * saved[0], 1)
+            low, high = (
+                round(delivered * saved[1] * valve_low, 1),
+                round(delivered * saved[2] * valve_high, 1),
+            )
+        out.append(
+            {
+                "id": truth.id,
+                "rule": rule,
+                "findings": len(inside),
+                "sized": len(sized),
+                "fan_coil_kwh_th": delivered,
+                "estimate_kwh_th": estimate,
+                "low_kwh_th": low,
+                "high_kwh_th": high,
+                "truth_kwh_th": truth.impact_kwh_th,
+                "ratio": (
+                    round(estimate / truth.impact_kwh_th, 2)
+                    if estimate is not None and truth.impact_kwh_th
+                    else None
+                ),
+            }
+        )
+    return out

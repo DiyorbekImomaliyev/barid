@@ -23,8 +23,10 @@ from barid.agent.audit import events, verify
 from barid.agent.build import write_hotel_inbox_cards
 from barid.agent.commands import apply, approval_effect, parse, preview, undo
 from barid.agent.inbox import InboxCard, read_cards
+from barid.agent.savings import STANDBY_FRACTION, STANDBY_RANGE
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
+from barid.fdd.estimate import ROOM_SAVED
 from barid.paths import BuildContext
 
 REPO = Path(__file__).resolve().parents[2]
@@ -173,6 +175,32 @@ def test_a_grouped_card_runs_from_its_episode_start_not_its_representative_findi
         if row["earlier"]:
             earlier.append(card["title"])
     assert earlier, "on a grouped card the episode starts before its representative finding"
+
+
+def test_a_room_card_whose_repair_stops_cooling_is_sized_from_its_fan_coils(
+    shipped: relate.Connection, catalog: Catalog
+) -> None:
+    rooms = [c for c in read_cards(shipped, catalog) if c["where"].get("rooms")]
+    sized = [c for c in rooms if c["finding"]["rule"] in ROOM_SAVED]
+    assert sized
+    for card in sized:
+        value = card["value"]
+        assert value["basis"] == "estimate" and value["source"] is None, card["title"]
+        assert str(value["note"]).startswith(
+            "From fan-coil run time and rated capacity; no meter sees a guest room"
+        )
+        assert value["low"] is not None and value["high"] is not None
+        assert value["low"] <= (value["kwh"] or 0.0) <= value["high"]
+        running = card["finding"]["status"] == "open"
+        assert str(value["period"]).startswith("per year" if running else "the episode's flagged hours")
+    for card in rooms:
+        if card["finding"]["safety_floor"]:
+            assert card["value"]["basis"] == "none", "a safety floor is never argued by a saving"
+
+
+def test_a_setback_avoids_the_share_the_campus_assumes_for_standby() -> None:
+    for rule in ("guest_room_unrented_setback", "guest_room_rented_setback"):
+        assert ROOM_SAVED[rule] == (STANDBY_FRACTION, *STANDBY_RANGE)
 
 
 def test_a_room_card_promises_to_watch_its_finding_not_to_measure_a_meter(
