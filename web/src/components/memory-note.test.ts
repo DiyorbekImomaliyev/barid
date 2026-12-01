@@ -6,7 +6,9 @@ import type { CardNote, InboxCard } from "@/data/contract";
 import type { AuditRow } from "@/data/fields/audit";
 
 import type { MemoryActions } from "./decide";
-import { DecisionHistory, historyOf, MemoryPanel, memoryOf, untilOf } from "./memory-note";
+import { historyOf, memoryOf, untilOf } from "@/data/fields/memory";
+
+import { DecisionHistory, MemoryPanel } from "./memory-note";
 
 const note = (over: Partial<CardNote> = {}): CardNote => ({
   id: "F-web-1234",
@@ -81,7 +83,7 @@ describe("two notes that disagree", () => {
   });
 
   it("is a conflict only while two notes are in force", () => {
-    expect(memoryOf(card({ ...conflict, notes: [two[0] as CardNote] }))).toBeNull();
+    expect(memoryOf(card({ ...conflict, notes: [note({ id: "F-a" })] }))).toBeNull();
   });
 });
 

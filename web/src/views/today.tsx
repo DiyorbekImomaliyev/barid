@@ -8,7 +8,8 @@ import { dismissCard, expectCard, memoryActions, withdrawCard } from "@/componen
 import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { StoreCard } from "@/components/finding-card";
-import { CardHistory, MemoryPanel, memoryOf } from "@/components/memory-note";
+import { CardHistory, MemoryPanel } from "@/components/memory-note";
+import { memoryOf } from "@/data/fields/memory";
 import { StaleBanner } from "@/components/stale-banner";
 import { Button } from "@/components/ui/button";
 import { MoreMenu } from "@/components/more-menu";
