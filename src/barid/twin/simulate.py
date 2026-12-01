@@ -106,6 +106,7 @@ __all__ = [
     "SimulationResult",
     "Sizing",
     "StreamInfo",
+    "ahu_meter_id",
     "plant_cop",
     "run",
     "simulate",
@@ -682,6 +683,11 @@ def size_equipment(layout: Layout, sizing_run: Run, design: BoolArray | None = N
 # --------------------------------------------------------------------------- streams
 
 
+def ahu_meter_id(ahu_id: str) -> str:
+    """The id of the chilled-water meter on an air-handling unit."""
+    return f"{ahu_id}-M-CHW"
+
+
 def _noise(seed: int, stream: str, size: int, scale: float) -> FloatArray:
     """Sensor noise, seeded per stream so one stream's noise never depends on another's."""
     rng = np.random.default_rng([seed, zlib.crc32(stream.encode())])
@@ -749,6 +755,17 @@ def _streams(campus: CampusScenario, layout: Layout, weather: Weather, r: Run) -
             relative=True,
             decimals=1,
         )
+        # Each AHU meter is read from the building meter's own reading (its relative error
+        # included), so the AHU meters and the communications load add up to the building meter
+        # to rounding. An independent error on each would break that sum.
+        reading = 1.0 + _noise(campus.seed, chw, w.size, NOISE["meter"])
+        for ahu in building.ahus:
+            meter = ahu_meter_id(ahu.id)
+            w.add(
+                StreamInfo(meter, meter, "chilledwater", "kWh_th", bid, "Chilled_Water_Meter"),
+                r.unit_delivered_w[:, layout.unit_index(ahu.id)] / 1000.0 * reading,
+                decimals=1,
+            )
         w.add(
             StreamInfo(elec, elec, "electricity", "kWh", bid, "Building_Electrical_Meter"),
             r.building_elec_w[:, b] / 1000.0,

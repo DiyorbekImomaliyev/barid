@@ -435,7 +435,8 @@ class CampusScenario(_Model):
             ids |= {building.id, building.ets.id, f"{building.code}-M-CHW", f"{building.code}-M-ELEC"}
             ids |= {f"{building.ets.id}.{p}" for p in ("CHWS_T", "CHWR_T", "CHW_FLOW")}
             for ahu in building.ahus:
-                ids |= {ahu.id} | {f"{ahu.id}.{p}" for p in ("SAT", "SAT_SP", "CHW_VLV", "FAN_STATUS")}
+                ids |= {ahu.id, f"{ahu.id}-M-CHW"}
+                ids |= {f"{ahu.id}.{p}" for p in ("SAT", "SAT_SP", "CHW_VLV", "FAN_STATUS")}
             for floor, zone in building.zones():
                 ids |= {floor.id, zone.id, zone.terminal_id, f"{zone.id}.ZN_T", f"{zone.id}.ZN_SP"}
                 ids |= {room.id for room in zone.rooms}

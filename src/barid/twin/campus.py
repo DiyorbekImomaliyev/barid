@@ -53,7 +53,7 @@ from barid.store import merge_nodes, merge_relationships
 from barid.twin.layout import USES
 from barid.twin.outputs import weather_stream_info
 from barid.twin.scenario import CampusScenario, Intervention
-from barid.twin.simulate import TR_KW, SimulationResult, StreamInfo
+from barid.twin.simulate import TR_KW, SimulationResult, StreamInfo, ahu_meter_id
 from barid.twin.timetable import DayInfo, campus_closures
 
 __all__ = [
@@ -384,9 +384,17 @@ def _points_and_meters(
             for m in meters
         ],
     )
+    unit_of = {ahu_meter_id(a.id): a.id for b in campus.buildings for a in b.ahus}
     for label in (Label.BUILDING, Label.COOLING_PLANT):
-        rows = [{"src": m.stream_id, "dst": m.building} for m in meters if owners[m.building] is label]
+        rows = [
+            {"src": m.stream_id, "dst": m.building}
+            for m in meters
+            if m.stream_id not in unit_of and owners[m.building] is label
+        ]
         merge_relationships(db, Rel.METERS, Label.METER, label, rows)
+    merge_relationships(
+        db, Rel.METERS, Label.METER, Label.AHU, [{"src": m, "dst": a} for m, a in unit_of.items()]
+    )
     rows: list[Row] = []
     for p in points:
         row: Row = {
