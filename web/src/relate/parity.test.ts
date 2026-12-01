@@ -79,6 +79,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
   const until = days.at(-1) ?? "2025-12-31";
   const building = first("Building");
   const fault = first("Fault");
+  const taught = graph.rels.filter((r) => r.type === "SCHEDULED_IN").map((r) => r.t).sort()[0] ?? first("Room");
   const window = { since, until };
   const cases: Record<QueryId, Params> = {
     agent_calendar: window,
@@ -90,6 +91,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_ets_capacity: { ets: null, ...window },
     agent_fault_detail: { fault },
     agent_fault_severity: { ids: ids("Fault").slice(0, 10) },
+    agent_expected_use: { limit: 500, space: taught, ...window },
     agent_faults: { building: null, limit: 1000, rule: null, since: null, status: null, until: null },
     agent_hourly_profile: { building, day_type: null, ...window },
     agent_inbox: { building: null, limit: 500 },
@@ -98,6 +100,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_meter_subtree: { limit: 500, meter: first("Meter") },
     agent_observability: { ids: [building, first("Zone"), first("AHU")] },
     agent_outcome_lookup: { ids: ids("Intervention") },
+    agent_room_stays: { limit: 500, space: building, ...window },
     agent_saving_days: { day_types: ["term", "break", "ramadan", "saturday", "closed"], fault: zoneFault },
     agent_saving_zone_inputs: { fault: zoneFault },
     agent_similar_days: { day: first("DayProfile"), k: 5 },

@@ -385,6 +385,99 @@ def test_a_refused_feed_writes_nothing(tmp_path: Path) -> None:
     db.close()
 
 
+# --------------------------------------------------------------------------- read back through the catalogue
+
+
+def _query(db: relate.Connection, query_id: str, **params: Any) -> list[dict[str, Any]]:
+    statement = Catalog.load(REPO / "queries").get(query_id).statement
+    return [dict(row) for row in db.execute(statement, params).fetchall()]
+
+
+def test_agent_room_stays_reads_the_import_back(imported: Any) -> None:
+    db, _, _ = imported
+    rows = _query(db, "agent_room_stays", space="HTL-L12", since="2026-12-01", until="2026-12-04", limit=100)
+    assert [(r["stay"], r["status"], r["arrive"], r["depart"], r["nights"], r["guests"]) for r in rows] == [
+        (s.id, s.status, s.arrive.isoformat(), s.depart.isoformat(), (s.depart - s.arrive).days, s.guests)
+        for s in SAMPLE_STAYS
+    ]
+    assert {(r["known_from"], r["known_until"]) for r in rows} == {("2026-12-01", "2026-12-04")}
+
+
+GUEST_ROOMS = [
+    ("HTL-R1201", "2026-12-01T00:00:00", "2026-12-05T00:00:00", 2, "rented", "RS-HTL-R1201-2026-11-29"),
+    ("HTL-R1202", "2026-12-01T00:00:00", "2026-12-02T00:00:00", 0, "vacant", None),
+    ("HTL-R1202", "2026-12-02T00:00:00", "2026-12-02T15:00:00", 0, "arrival", "RS-HTL-R1202-2026-12-02"),
+    ("HTL-R1202", "2026-12-02T15:00:00", "2026-12-04T12:00:00", 1, "rented", "RS-HTL-R1202-2026-12-02"),
+    ("HTL-R1202", "2026-12-04T12:00:00", "2026-12-05T00:00:00", 0, "vacant", None),
+    ("HTL-R1203", "2026-12-01T00:00:00", "2026-12-03T00:00:00", 0, "out_of_order", "RS-HTL-R1203-2026-12-01"),
+    ("HTL-R1203", "2026-12-03T00:00:00", "2026-12-04T00:00:00", 0, "vacant", None),
+    ("HTL-R1203", "2026-12-04T00:00:00", "2026-12-04T15:00:00", 0, "arrival", "RS-HTL-R1203-2026-12-04"),
+    ("HTL-R1203", "2026-12-04T15:00:00", "2026-12-05T00:00:00", 3, "rented", "RS-HTL-R1203-2026-12-04"),
+    ("HTL-R1204", "2026-12-01T00:00:00", "2026-12-03T12:00:00", 1, "rented", "RS-HTL-R1204-2026-11-30"),
+    ("HTL-R1204", "2026-12-03T12:00:00", "2026-12-05T00:00:00", 0, "vacant", None),
+    ("HTL-R1205", "2026-12-01T00:00:00", "2026-12-05T00:00:00", 0, "vacant", None),
+    ("HTL-R1206", "2026-12-01T00:00:00", "2026-12-01T15:00:00", 0, "arrival", "RS-HTL-R1206-2026-12-01"),
+    ("HTL-R1206", "2026-12-01T15:00:00", "2026-12-05T00:00:00", 4, "rented", "RS-HTL-R1206-2026-12-01"),
+]
+"""The floor's rooms from 1 to 4 December, with the building's check-in 15:00 and check-out 12:00."""
+
+
+def _use(rows: list[dict[str, Any]]) -> list[tuple[Any, ...]]:
+    return [
+        (r["space"], r["starts_at"], r["ends_at"], r["expected_people"], r["state"], r["ref"]) for r in rows
+    ]
+
+
+def test_agent_expected_use_derives_each_guest_room_state(imported: Any) -> None:
+    db, _, _ = imported
+    rows = _query(
+        db, "agent_expected_use", space="HTL-L12", since="2026-12-01", until="2026-12-04", limit=500
+    )
+    assert _use(rows) == GUEST_ROOMS and {r["source"] for r in rows} == {"pms"}
+    later = _query(
+        db, "agent_expected_use", space="HTL-R1205", since="2026-12-01", until="2026-12-09", limit=50
+    )
+    assert _use(later) == [GUEST_ROOMS[11]]  # past its known nights a room's state is unknown: no row
+
+
+def test_agent_expected_use_reads_a_function_room_booking(imported: Any) -> None:
+    db, _, _ = imported
+    rows = _query(
+        db, "agent_expected_use", space="HTL-L01-BALL", since="2026-12-03", until="2026-12-03", limit=50
+    )
+    assert [(r["source"], *use) for r, use in zip(rows, _use(rows), strict=True)] == [
+        (
+            "booking",
+            "HTL-BALLROOM",
+            "2026-12-03T18:00:00",
+            "2026-12-03T23:30:00",
+            350,
+            "booked",
+            "EV-HTL-BALLROOM-2026-12-03T1800",
+        )
+    ]
+
+
+def test_agent_expected_use_asks_a_lecture_hall_the_same_question() -> None:
+    if not CAMPUS.exists():
+        pytest.skip("the campus store is not built")
+    db = relate.connect(str(CAMPUS), read_only=True)
+    rows = _query(
+        db, "agent_expected_use", space="LH-R001", since="2025-03-25", until="2025-04-06", limit=500
+    )
+    stays = _query(db, "agent_room_stays", space="LH-R001", since="2025-03-25", until="2025-04-06", limit=50)
+    db.close()
+    closed = [r for r in rows if r["state"] == "closed"]
+    assert [(r["starts_at"], r["ends_at"], r["source"]) for r in closed] == [
+        ("2025-03-28T00:00:00", "2025-04-05T00:00:00", "calendar")  # the Eid al-Fitr closure
+    ]
+    classes = [r for r in rows if r["state"] == "scheduled"]
+    assert classes and {r["source"] for r in classes} == {"timetable"}
+    assert not [r for r in classes if "2025-03-28" <= r["starts_at"][:10] <= "2025-04-04"]
+    assert list(rows[0]) == ["space", "starts_at", "ends_at", "expected_people", "state", "source", "ref"]
+    assert stays == []
+
+
 # --------------------------------------------------------------------------- through the real host
 
 

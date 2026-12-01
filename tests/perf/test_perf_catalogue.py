@@ -23,6 +23,7 @@ from barid.store import run
 REPO = Path(__file__).resolve().parents[2]
 STORES = REPO / "stores"
 CAMPUS, FEDERATION, CLIENT = "qa-doh-campus", "federation", "bdg2-panther"
+HOTEL = "qa-doh-hotel"
 MEDIAN_MS, P95_MS = 100.0, 150.0
 WARMUP, RUNS, ATTEMPTS = 2, 20, 2
 
@@ -30,6 +31,11 @@ _DAY_TYPES = "['term', 'break', 'ramadan', 'saturday', 'closed']"
 _WINDOW = "since: '2025-01-01', until: '2026-12-31'"
 _BUILDING = "MATCH (b:Building) WITH b ORDER BY b.id LIMIT 1 "
 _FAULT = "MATCH (f:Fault) WITH f ORDER BY f.id LIMIT 1 "
+_STAY_WEEK = (
+    "MATCH (s:RoomStay) WITH min(s.depart) AS d "
+    "WITH toString(d) AS since, toString(d + duration({days: 6})) AS until "
+)
+"""The first week every stay the hotel store holds is inside, whichever weeks those are."""
 PARAMS: dict[str, tuple[str, str]] = {
     "agent_calendar": (CAMPUS, f"RETURN {{{_WINDOW}}} AS p"),
     "agent_campus_overview": (CAMPUS, "RETURN {limit: 50} AS p"),
@@ -40,6 +46,10 @@ PARAMS: dict[str, tuple[str, str]] = {
     "agent_ets_capacity": (CAMPUS, f"MATCH (e:ETS) WITH e LIMIT 1 RETURN {{ets: e.id, {_WINDOW}}} AS p"),
     "agent_fault_detail": (CAMPUS, f"{_FAULT} RETURN {{fault: f.id}} AS p"),
     "agent_fault_severity": (CAMPUS, "MATCH (f:Fault) WITH f LIMIT 20 RETURN {ids: collect(f.id)} AS p"),
+    "agent_expected_use": (
+        HOTEL,
+        f"{_STAY_WEEK} RETURN {{space: 'HTL-L12', since: since, until: until, limit: 5000}} AS p",
+    ),
     "agent_faults": (
         CAMPUS,
         "RETURN {building: null, rule: null, status: null, since: null, until: null, limit: 500} AS p",
@@ -59,6 +69,11 @@ PARAMS: dict[str, tuple[str, str]] = {
     "agent_outcome_lookup": (
         CAMPUS,
         "MATCH (i:Intervention) WITH i LIMIT 10 RETURN {ids: collect(i.id)} AS p",
+    ),
+    "agent_room_stays": (
+        HOTEL,
+        f"{_STAY_WEEK} MATCH (b:Building {{use_type: 'hotel'}}) "
+        "RETURN {space: b.id, since: since, until: until, limit: 5000} AS p",
     ),
     "agent_saving_days": (
         CAMPUS,

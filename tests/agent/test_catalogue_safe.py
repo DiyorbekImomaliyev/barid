@@ -47,6 +47,7 @@ STATIC: dict[str, Any] = {
     "min_severity": None,
     "round": 1,
     "use_groups": ["Education", "Office", "Other"],
+    "space": "LH-R001",
 }
 LOOKUP = {
     "fault": "MATCH (f:Fault) RETURN f.id AS v ORDER BY f.active_minutes DESC, v LIMIT 1",
