@@ -1,14 +1,19 @@
 import { useEffect, useMemo, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
-import { once } from "@/data/fields/compose";
+import { composeSource, once } from "@/data/fields/compose";
 import type { DataSource } from "@/data/source";
-import { fixtureSource } from "@/data/source-fixture";
+import { fixtureReader } from "@/data/source-fixture";
+import { relateReader } from "@/data/source-wasm";
 import { forcedStateOf, forceState, healthOf } from "@/data/states";
 import { DataContext, retryData, useLoadGeneration, useOnline } from "@/data/use-data";
 
-/** The app's data source: every field from its fixture today, loaded once and shared by every screen. */
-const appSource = once(fixtureSource());
+/**
+ * The app's data source: each field from where its registry entry says (a fixture, or a catalogue query in the
+ * browser's Relate engine), loaded once and shared by every screen. Each load gets fresh readers, so a retry after
+ * a failure fetches again instead of replaying it.
+ */
+const appSource = once({ load: () => composeSource({ fixture: fixtureReader(), relate: relateReader() }).load() });
 
 /**
  * Provides the one dataset load to every screen, shaped by `?state=` when a state is forced. "Try again" and the

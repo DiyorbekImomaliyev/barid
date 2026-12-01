@@ -2,8 +2,9 @@ import type { DatasetField } from "@/data/source";
 
 /**
  * Where each Dataset field comes from. "fixture" is a file under `public/fixtures/` (or a generated sample) read by
- * the fixture source; "relate" is a catalogue query run in the browser. Moving a field is one edit here plus its
- * reader in the Relate source: no view changes. A screen that reads any fixture field shows the "Sample" pill.
+ * the fixture source; "relate" is the catalogue query, by id, that the Relate source (`source-wasm.ts`) runs in the
+ * browser. Moving a field is one edit here plus its entry in that source's `READ`: no view changes. A screen that
+ * reads any fixture field shows the "Sample" pill.
  */
 export type FieldEntry = { label: string } & ({ origin: "fixture" } | { origin: "relate"; query: string });
 

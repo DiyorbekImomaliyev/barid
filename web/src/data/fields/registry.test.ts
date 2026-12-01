@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CAMPUS_FIELDS, HOTEL_FIELDS } from "@/data/source";
+import { READ } from "@/data/source-wasm";
 
 import { FieldsInUse } from "./in-use";
 import { DATASET_FIELDS, FIELDS, fixtureFields, type FieldRegistry } from "./registry";
@@ -11,10 +12,14 @@ describe("field registry", () => {
     expect([...CAMPUS_FIELDS, ...HOTEL_FIELDS].sort()).toEqual([...DATASET_FIELDS].sort());
   });
 
-  it("serves every field from a fixture today, each with words for the Sample pill", () => {
+  it("gives every field words for the Sample pill", () => {
+    for (const field of DATASET_FIELDS) expect(FIELDS[field].label).not.toBe("");
+  });
+
+  it("names a catalogue query exactly for the fields the Relate source reads, and the same query", () => {
     for (const field of DATASET_FIELDS) {
-      expect(FIELDS[field].origin).toBe("fixture");
-      expect(FIELDS[field].label).not.toBe("");
+      const entry = FIELDS[field];
+      expect(entry.origin === "relate" ? entry.query : null).toBe(READ[field]?.query ?? null);
     }
   });
 
