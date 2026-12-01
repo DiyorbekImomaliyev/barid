@@ -36,7 +36,7 @@ from barid.agent.commands import (
     statement_for,
     undo,
 )
-from barid.agent.inbox import EFFECT_LINE_2, InboxCard, build_cards, read_cards
+from barid.agent.inbox import InboxCard, build_cards, read_cards
 from barid.catalog import Catalog
 
 REPO = Path(__file__).resolve().parents[2]
@@ -224,19 +224,17 @@ def test_the_effect_lines_come_from_the_command_and_its_work_order(
     for card in cards:
         assert approval_effect(campus, _command("approve", card["id"])) == card["effect_text"]
     card = next(c for c in cards if c["work_order"].startswith("WO-"))
-    first = card["effect_text"].split("\n")[0]
-    assert first.startswith(f"If you approve: work order {card['work_order']} is opened to ")
-    assert card["recommended_action"].rstrip(".")[1:] in first, "the line names the action"
+    assert card["effect_text"].startswith(f"If you approve, work order {card['work_order']} opens and Barid ")
     new = _command("approve", card["id"], work_order="WO-site-visit", action="Reset the AHU-1 schedule.")
     assert approval_effect(campus, new).startswith(
-        "If you approve: work order WO-site-visit is opened to reset the AHU-1 schedule, and Barid starts"
+        "If you approve, work order WO-site-visit opens and Barid starts"
     )
     open_one = campus.execute(
         "MATCH (w:Intervention) WHERE w.status = 'approved' RETURN w.id AS id ORDER BY id LIMIT 1"
     ).fetchall()[0]["id"]
     joined = approval_effect(campus, _command("approve", card["id"], work_order=open_one))
-    assert joined.startswith(f"If you approve: this card joins open work order {open_one}, to ")
-    assert joined.endswith("\n" + EFFECT_LINE_2)
+    assert joined.startswith(f"If you approve, this card joins open work order {open_one}; ")
+    assert "\n" not in joined and len(joined.split()) <= 20
     with pytest.raises(CommandError, match="effect lines"):
         approval_effect(campus, _command("dismiss", card["id"], reason_code="wrong"))
 
@@ -255,7 +253,7 @@ def test_a_preview_says_what_will_change_and_leaves_the_store_as_it_was(
     shown = preview(campus, catalog, command)
     assert shown.refused is None
     assert shown.lines[0].startswith(f"{card['id']} ({card['title']}) moves from new to approved")
-    assert shown.lines[1:3] == card["effect_text"].splitlines()
+    assert shown.lines[1] == card["effect_text"]
     assert shown.lines[-1] == f"The ledger appends decided D-cmd-approve-1 as E-QA-DOH-{seq}."
     changes = {c.entity: c for c in shown.changes}
     assert changes["D-cmd-approve-1"].added and "DECIDES " + card["id"] in changes["D-cmd-approve-1"].links

@@ -13,11 +13,12 @@
 //   opened_at: STRING. When the finding was detected, as a zoned date-time.
 //   rank: INTEGER. Order in the inbox, 1 first.
 //   judgment: STRING or null. The judgment that explains the card.
-//   title: STRING. One line in the building's words.
+//   title: STRING. One line in the building's words (the place's name and a phrase, no ids).
+//   place: STRING or null. The place's name as the graph gives it ("Classrooms 102-107").
 //   summary: STRING. The reason in plain words.
 //   recommended_action: STRING. The action approval opens a work order for.
 //   work_order: STRING. The work order approval opens or approves.
-//   effect_text: STRING. The two plain lines on what approval does and does not do.
+//   effect_text: STRING. One sentence on what approving does.
 //   severity: STRING or null. The rule-derived level, stored as severity_level (the name a fault uses for its level).
 //   site: STRING or null. Site id.
 //   building: STRING or null. Building id.
@@ -48,7 +49,7 @@ MERGE (c:InboxItem {id: 'C-' + $finding})
                 c.opened_at = datetime($opened_at)
 SET c.rank = $rank,
     c.text_source = CASE WHEN $judgment IS NULL THEN 'fallback' ELSE 'model' END,
-    c.title = $title, c.summary = $summary, c.recommended_action = $recommended_action,
+    c.title = $title, c.place = $place, c.summary = $summary, c.recommended_action = $recommended_action,
     c.work_order = $work_order, c.effect_text = $effect_text, c.severity_level = $severity,
     c.site = $site, c.building = $building, c.zone = $zone, c.unit = $unit, c.meter = $meter,
     c.zones = $zones, c.simulated = $simulated,

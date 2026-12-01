@@ -38,7 +38,11 @@ def campus() -> CampusScenario:
 def test_the_question_set_covers_every_scenario(campus: CampusScenario) -> None:
     questions = load_questions()
     assert [q.id for q in questions] == ["s1", "s2", "s3", "s4", "s5", "flagship"]
-    assert {s for q in questions for s in q.scenarios} == {s.id for s in campus.scenarios}
+    # the set was recorded on the faults of 2024-2025; those still running when the data ends have
+    # no question yet, and the set must say so here rather than miss them quietly
+    asked = {s for q in questions for s in q.scenarios}
+    assert asked <= {s.id for s in campus.scenarios}
+    assert {s.id for s in campus.scenarios} - asked == {"S6", "S7", "S8", "S9"}
     for question in questions:
         for scenario_id in (*question.scenarios, *question.core):
             campus.scenario(scenario_id)

@@ -28,7 +28,6 @@ from rich.console import Console
 from barid.agent.digest import canonical, digest
 from barid.agent.inbox import (
     CARD_STATES,
-    EFFECT_LINE_2,
     CardDecision,
     CardEvidence,
     CardFinding,
@@ -80,6 +79,9 @@ def _fixture(name: str, value: object) -> Any:
 
 # --- The schemas ------------------------------------------------------------------------------------
 
+ADDED_KEYS = frozenset({"place", "rule_title"})
+"""Keys added after version 1 of the card: every card carries them, a version-1 reader need not."""
+
 
 @pytest.mark.parametrize("name", sorted(SCHEMAS))
 def test_each_schema_is_a_valid_draft_2020_12_schema(name: str) -> None:
@@ -114,7 +116,7 @@ def test_the_python_card_types_name_the_schema_keys(hints: type, schema: tuple[s
     for key in schema:
         node = node["properties"][key] if key != "items" else node["items"]
     assert list(get_type_hints(hints)) == list(node["properties"])
-    assert sorted(node["required"]) == sorted(node["properties"])
+    assert sorted(node["required"]) == sorted(set(node["properties"]) - ADDED_KEYS)
 
 
 def test_the_card_states_are_the_schema_states() -> None:
@@ -208,15 +210,18 @@ def test_the_catalogue_read_returns_the_fixture_cards(inbox: relate.Connection, 
 def test_cards_are_ranked_and_honest(inbox: relate.Connection, catalog: Catalog) -> None:
     cards = read_cards(inbox, catalog)
     assert [c["rank"] for c in cards] == list(range(1, len(cards) + 1))
-    order = {"critical": 4, "high": 3, "medium": 2, "low": 1}
-    levels = [order.get(c["finding"]["severity"] or "", 0) for c in cards]
-    assert levels == sorted(levels, reverse=True)
+    still_open = [c["finding"]["status"] == "open" for c in cards]
+    assert still_open == sorted(still_open, reverse=True), "open findings come before ended ones"
+    ended = [c["finding"]["last_seen"] for c in cards if c["finding"]["status"] != "open"]
+    assert ended == sorted(ended, reverse=True), "ended findings go newest first"
     for card in cards:
         value = card["value"]
         assert value["basis"] != "measured", "no card is measured before a verified outcome"
         assert (value["kwh"] is None) == (value["basis"] == "none")
+        assert value["basis"] != "estimate" or value["kwh"] > 0, "an estimate is never zero"
+        assert value["basis"] != "none" or value["note"], "none always says why"
         assert value["simulated"], "the campus is simulated, and every card must say so"
-        assert card["effect_text"].endswith("\n" + EFFECT_LINE_2)
+        assert "\n" not in card["effect_text"] and len(card["effect_text"].split()) <= 20
         assert (card["text_source"] == "model") == (card["judgment"] is not None)
         assert card["evidence"] and card["evidence"][0]["fact"] == "finding"
 
@@ -495,7 +500,9 @@ def test_an_anomaly_gets_a_card_with_its_excess_in_electricity(
     card = _json(next(c for c in read_cards(fresh, catalog) if c["finding"]["kind"] == "anomaly"))
     _valid("inbox_card", card)
     assert card["id"] == "C-A-LH-M-CHW-2026-10-12" and card["text_source"] == "fallback"
+    assert card["title"] == "Lecture Hall used extra cooling on 12 Oct"
     assert card["where"] | {"zones": None} == {
+        "place": "Lecture Hall",
         "site": "QA-DOH",
         "building": "QA-DOH-LH",
         "zone": None,
@@ -633,7 +640,7 @@ def test_a_card_leads_with_electricity_and_its_basis(inbox: relate.Connection, c
     unsized = next(c for c in cards if c["value"]["basis"] == "none")
     assert value_line(unsized["value"]) == (f"No kWh value: {unsized['value']['note']}", "")
     text = card_text(sized)
-    assert text.index("kWh electricity") < text.index("QAR") and sized["effect_text"].split("\n")[0] in text
+    assert text.index("kWh electricity") < text.index("QAR") and sized["effect_text"] in text
     console = Console(record=True, width=200)
     render_inbox(console, cards[:3])
     shown = console.export_text()

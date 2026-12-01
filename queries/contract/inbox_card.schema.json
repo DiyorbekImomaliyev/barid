@@ -11,14 +11,14 @@
       "type": "string",
       "enum": ["new", "suppressed", "approved", "dismissed", "withdrawn", "verified"]
     },
-    "rank": { "description": "Order in the inbox, 1 first: severity, then value, then the newest finding. A card whose rank a note lowered comes after every card no note lowered.", "type": "integer", "minimum": 1 },
-    "title": { "description": "One line in the building's words.", "type": "string", "minLength": 1 },
+    "rank": { "description": "Order in the inbox, 1 first: open findings first, by kWh a year (unsized last), then severity, then the newest, with a safety-floor finding never below an open non-safety finding of lower severity; then the ended findings, newest first. A card whose rank a note lowered comes after every card no note lowered.", "type": "integer", "minimum": 1 },
+    "title": { "description": "One line in the building's words: the place's name and a short phrase a facility manager would say (\"Classrooms 102\u2013107 cooled while empty\"), about 60 characters, with no ids. The rule's full title and the ids are in their own fields.", "type": "string", "minLength": 1 },
     "summary": { "description": "The reason in plain words: the judgment's claim, or the fallback text code wrote.", "type": "string", "minLength": 1 },
     "recommended_action": { "description": "The one action approval opens a work order for.", "type": "string", "minLength": 1 },
     "text_source": { "description": "Who wrote the summary: the model (a judgment explains the card) or the code fallback.", "type": "string", "enum": ["model", "fallback"] },
     "judgment": { "description": "The judgment that explains the card; null for a fallback card.", "type": ["string", "null"], "pattern": "^J-\\S+$" },
     "work_order": { "description": "The work order approval opens or approves: the judgment's proposal, or a new id.", "type": "string", "minLength": 1 },
-    "effect_text": { "description": "Two plain lines: what approval does, and that it does not change the building by itself.", "type": "string", "pattern": "^[^\\n]+\\n[^\\n]+$" },
+    "effect_text": { "description": "One plain sentence, at most 20 words, on what approving does. That Barid never touches equipment is said once by the page, not on each card.", "type": "string", "pattern": "^[^\\n]+$" },
     "opened_at": { "description": "When the card was opened (event time).", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
     "updated_at": { "description": "When a decision or a note last changed the card's state; null until then.", "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
     "finding": {
@@ -29,6 +29,7 @@
         "kind": { "type": "string", "enum": ["fault", "anomaly", "data_gap"] },
         "status": { "description": "The finding's own status (open while the condition holds).", "type": "string", "minLength": 1 },
         "rule": { "description": "The rule that detected it, if any.", "type": ["string", "null"], "minLength": 1 },
+        "rule_title": { "description": "The detecting rule's full title (a data gap's own title), if any. Optional: added after version 1.", "type": ["string", "null"], "minLength": 1 },
         "severity": { "description": "The rule-derived level; null for a finding without one.", "type": ["string", "null"], "enum": ["low", "medium", "high", "critical", null] },
         "safety_floor": { "description": "A safety-floor finding may be ranked lower by a note, never suppressed.", "type": "boolean" },
         "first_seen": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
@@ -41,6 +42,7 @@
       "description": "The graph path, and the entity a note of each scope is about.",
       "type": "object",
       "properties": {
+        "place": { "description": "The place's name as the graph gives it, with no ids: the rooms a zone serves by kind and number, a unit by its kind and number in its building. Optional: added after version 1.", "type": ["string", "null"], "minLength": 1 },
         "site": { "type": ["string", "null"], "minLength": 1 },
         "building": { "type": ["string", "null"], "minLength": 1 },
         "zone": { "description": "Set when the finding is on a zone.", "type": ["string", "null"], "minLength": 1 },
@@ -52,7 +54,7 @@
       "additionalProperties": false
     },
     "value": {
-      "description": "The value, headline first. kwh is plant electricity. basis is measured only when an M&V outcome with verdict verified backs it; an estimate is a screening number; none means code cannot size it (note says why).",
+      "description": "The value, headline first. kwh is plant electricity. basis is measured only when an M&V outcome with verdict verified backs it; an estimate is a screening number, never zero, with its method in note, and a year's worth for an open finding (period says so); none means code cannot size it (note says why in one sentence).",
       "type": "object",
       "properties": {
         "what": { "description": "saving: what fixing it saves; excess: energy above what was expected.", "type": "string", "enum": ["saving", "excess"] },

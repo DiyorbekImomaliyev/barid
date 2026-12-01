@@ -4,15 +4,18 @@ The ambient agent posts a card for every finding that is open or that a recorded
 about; a card already in the inbox is refreshed. Everything on a card is computed here, once,
 so the CLI and the browser show the same words and numbers:
 
+* the title: the place's name as the graph gives it (the rooms a zone serves, by kind and
+  number; an air unit with its building) and the rule's short phrase, with no ids;
 * the text: a judgment's claim when one explains the finding (``text_source = model``),
   otherwise the code fallback: the rule engine's note for a fault, a sentence for an anomaly;
 * the value, headline first: **electricity in kWh**, converted from the meter's thermal kWh by
   :func:`barid.mv.impact.impact`, with money and CO2 beside it. A card built here is an
-  ``estimate`` (a screening number from :mod:`barid.agent.savings`, or an anomaly's residual)
-  or ``none`` with the reason. ``measured`` exists only at read time, from an M&V outcome
+  ``estimate`` with its method in the note, or ``none`` with one sentence why; never an
+  estimate of zero, which would read as a measured zero. An open finding's estimate is stated
+  per year, as if it continues. ``measured`` exists only at read time, from an M&V outcome
   with verdict ``verified`` on the approved work order (``queries/catalog/agent_inbox``);
-* the work order approval would open, and the two plain lines on what approval does;
-* the rank: severity, then value, then the newest finding.
+* the work order approval would open, and one sentence on what approving does;
+* the rank (:func:`rank_cards`): open findings first, then the ended ones, newest first.
 
 After the cards are posted, memory (:mod:`barid.agent.memory`) records on each open card what
 the notes in force say: suppressed, ranked lower, in conflict or due for review, with the notes
@@ -27,14 +30,23 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
-from dataclasses import dataclass
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 from typing import Any, Literal, TypedDict
 from zoneinfo import ZoneInfo
 
 import relate
 
 from barid.agent.memory import refresh
-from barid.agent.savings import SCHEDULE_DAY_TYPES, EstimateError, estimate
+from barid.agent.savings import (
+    SCHEDULE_DAY_TYPES,
+    STANDBY_FRACTION,
+    STANDBY_RANGE,
+    EstimateError,
+    SavingEstimate,
+    estimate,
+)
 from barid.catalog import Catalog
 from barid.mv.impact import MeterKind, impact
 from barid.schema import Label, Rel
@@ -42,7 +54,6 @@ from barid.store import run, transaction
 
 __all__ = [
     "CARD_STATES",
-    "EFFECT_LINE_2",
     "SEVERITY_ORDER",
     "CardDecision",
     "CardDraft",
@@ -56,6 +67,8 @@ __all__ = [
     "build_cards",
     "draft_cards",
     "effect_text",
+    "place_name",
+    "rank_cards",
     "read_cards",
 ]
 
@@ -63,7 +76,8 @@ CARD_STATES = ("new", "suppressed", "approved", "dismissed", "withdrawn", "verif
 SEVERITY_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 """Higher first; a finding without a rule-derived level ranks after every level."""
 
-EFFECT_LINE_2 = "This does not change the building by itself. Barid never touches equipment."
+MIN_KWH = 1.0
+"""Below this much electricity a number would only look like a measured zero; the card says why instead."""
 
 _VALUE_QUERY: dict[str, tuple[str, list[str] | None]] = {
     "zone_standby": ("agent_saving_zone_inputs", None),
@@ -92,11 +106,31 @@ RETURN f.id AS id,
        f.residual_kwh AS residual_kwh,
        r.id AS rule,
        r.title AS rule_title,
+       r.phrase AS phrase,
        r.causes AS causes,
+       coalesce(r.safety_floor, false) AS safety_floor,
+       toString(coalesce(f.first_seen, f.`from`)) AS first_seen,
+       f.unscheduled_cooling_kwh AS cooling_kwh,
+       f.unscheduled_cooling_hours AS cooling_hours,
+       f.unscheduled_cooling_meter AS cooling_meter,
+       f.unscheduled_cooling_share AS cooling_share,
        u.id AS on_id,
        u:{Label.ZONE} AS on_zone,
+       coalesce(u.primary_label, head(labels(u))) AS on_kind,
+       u.name AS on_name,
+       COLLECT {{
+         MATCH (u)-[:{Rel.HAS_ROOM}]->(room:{Label.ROOM})
+         RETURN {{name: room.name, use: room.use}} ORDER BY room.id LIMIT 50 }} AS rooms,
+       COLLECT {{
+         MATCH (u)-[:{Rel.POINT_OF}]->(e)
+         RETURN {{id: e.id, kind: coalesce(e.primary_label, head(labels(e))), name: e.name}}
+         ORDER BY e.id LIMIT 1 }} AS point_of,
        m.id AS meter,
        m.kind AS meter_kind,
+       COLLECT {{
+         MATCH (m)-[:{Rel.METERS}]->(x)
+         RETURN {{id: x.id, kind: coalesce(x.primary_label, head(labels(x))), name: x.name}}
+         ORDER BY x.id LIMIT 1 }} AS metered,
        COLLECT {{
          MATCH (f)-[:{Rel.SYMPTOM_IN}]->(z:{Label.ZONE}) RETURN z.id ORDER BY z.id LIMIT 50 }} AS zones,
        COLLECT {{
@@ -110,7 +144,11 @@ RETURN f.id AS id,
        COLLECT {{
          MATCH (f)-[:{Rel.ON}]->()-[:{Rel.SERVES_BUILDING}]->(b:{Label.BUILDING}) RETURN b.id LIMIT 5 }} +
        COLLECT {{
-         MATCH (f)-[:{Rel.ON_METER}]->()-[:{Rel.METERS}]->(b:{Label.BUILDING}) RETURN b.id LIMIT 5 }}
+         MATCH (f)-[:{Rel.ON_METER}]->()-[:{Rel.METERS}]->(b:{Label.BUILDING}) RETURN b.id LIMIT 5 }} +
+       COLLECT {{
+         MATCH (f)-[:{Rel.ON_METER}]->()-[:{Rel.METERS}]->(:{Label.AHU})-[:{Rel.FEEDS}]->()-[:{Rel.SERVES}]->
+               (:{Label.ZONE})<-[:{Rel.HAS_ZONE}]-(:{Label.FLOOR})<-[:{Rel.HAS_FLOOR}]-(b:{Label.BUILDING})
+         RETURN DISTINCT b.id AS b ORDER BY b LIMIT 5 }}
          AS buildings,
        COLLECT {{
          MATCH (j:{Label.JUDGMENT})-[:{Rel.ABOUT}]->(f)
@@ -122,6 +160,15 @@ ORDER BY id
 LIMIT $limit
 """
 """Findings that get a card, with what code needs to render it. A finding is on one entity."""
+
+_METER_YEAR = f"""
+MATCH (:{Label.METER} {{id: $meter}})-[:{Rel.HAS_DAY}]->(d:{Label.DAY_PROFILE})
+WHERE d.day >= date($since) AND d.day <= date($until)
+RETURN sum(d.kwh) AS year, sum(CASE WHEN d.day >= date($first) THEN d.kwh ELSE 0.0 END) AS span,
+       count(d) AS days
+LIMIT 1
+"""
+"""A meter's daily use over the year to a finding's last day, and over the finding's own days."""
 
 _SITES = f"""
 MATCH (b:{Label.BUILDING})-[:{Rel.LOCATED_AT}]->(s:{Label.SITE})
@@ -139,6 +186,7 @@ class CardFinding(TypedDict):
     kind: Literal["fault", "anomaly", "data_gap"]
     status: str
     rule: str | None
+    rule_title: str | None
     severity: str | None
     safety_floor: bool
     first_seen: str | None
@@ -146,6 +194,7 @@ class CardFinding(TypedDict):
 
 
 class CardWhere(TypedDict):
+    place: str | None
     site: str | None
     building: str | None
     zone: str | None
@@ -247,6 +296,12 @@ class _Value:
     note: str | None = None
     query: str | None = None
     day_types: list[str] | None = None
+    per_year: bool = False
+    """The kWh is a year's worth: what an open finding costs if it continues."""
+
+
+def _none(reason: str) -> _Value:
+    return _Value(what="saving", basis="none", note=reason)
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,10 +318,13 @@ class CardDraft:
     """A card as code renders it, before it is ranked and written."""
 
     finding: str
+    status: str
+    safety_floor: bool
     opened_at: str
     last_seen: str
     judgment: str | None
     title: str
+    place: str | None
     summary: str
     recommended_action: str
     work_order: str
@@ -285,16 +343,13 @@ class CardDraft:
     def card_id(self) -> str:
         return f"C-{self.finding}"
 
-    def rank_key(self) -> tuple[int, bool, float, float, str]:
-        """Severity, then value (unsized last), then the newest finding, then the id."""
-        kwh = self.value.kwh
-        return (
-            -SEVERITY_ORDER.get(self.severity or "", 0),
-            kwh is None,
-            -(kwh or 0.0),
-            -_instant(self.last_seen).timestamp(),
-            self.finding,
-        )
+    @property
+    def level(self) -> int:
+        return SEVERITY_ORDER.get(self.severity or "", 0)
+
+    @property
+    def kwh_a_year(self) -> float | None:
+        return self.value.kwh if self.value.per_year else None
 
     def params(self, rank: int) -> dict[str, Any]:
         """The parameters of ``card_upsert``."""
@@ -305,6 +360,7 @@ class CardDraft:
             "rank": rank,
             "judgment": self.judgment,
             "title": self.title,
+            "place": self.place,
             "summary": self.summary,
             "recommended_action": self.recommended_action,
             "work_order": self.work_order,
@@ -332,32 +388,54 @@ class CardDraft:
         }
 
 
-def effect_text(work_order: str, action: str, *, sized: bool, opens: bool = True) -> str:
-    """The two plain lines on what approval does and does not do, the same on every surface.
+def effect_text(work_order: str, action: str | None = None, *, sized: bool, opens: bool = True) -> str:
+    """One sentence, at most 20 words, on what approving does, the same on every surface.
 
-    They are rendered from the approve command and its work order: the work order it authorises
-    (the card's, unless the command names another), whether approval opens it (a new or a
-    proposed one) or adds the card to one already open, and the action it carries out. The
-    card stores the lines for the default command; a preview renders them for the command given.
+    It names the work order the approval authorises (the card's, unless the command names
+    another) and whether approval opens it (a new or a proposed one) or adds the card to one
+    already open. The action is not repeated: the card shows it as its recommended action, and
+    ``action`` is accepted only so that callers rendering a command's effect may pass it. That
+    Barid never touches equipment is said once by the page, not on every card.
     """
-    measuring = "the saving" if sized else "the result on the meter"
-    doing = _clause(action)
-    first = (
-        f"If you approve: work order {work_order} is opened to {doing}, "
-        f"and Barid starts measuring {measuring}."
-        if opens
-        else f"If you approve: this card joins open work order {work_order}, to {doing}, "
-        f"and Barid measures {measuring} with it."
+    measuring = "the saving" if sized else "the effect on the meter"
+    if opens:
+        return f"If you approve, work order {work_order} opens and Barid starts measuring {measuring}."
+    return (
+        f"If you approve, this card joins open work order {work_order}; Barid measures {measuring} with it."
     )
-    return f"{first}\n{EFFECT_LINE_2}"
 
 
-def _clause(action: str) -> str:
-    """An action sentence as a clause after "to": no closing stop; lower-case first word unless a name."""
-    text = " ".join(action.split()).rstrip(".")
-    if len(text) > 1 and text[0].isupper() and text[1].islower():
-        return text[0].lower() + text[1:]
-    return text
+def rank_cards(drafts: Sequence[CardDraft]) -> list[CardDraft]:
+    """The inbox order: open findings first, then the ended ones, newest first.
+
+    Open findings go by kWh a year (unsized last), then severity, then the newest. A safety-floor
+    finding is then lifted just above the first open finding of a non-safety rule with a lower
+    severity, if one would rank above it; the others keep their order. Ended findings follow by
+    when they were last seen, newest first.
+    """
+    by_value = sorted(
+        (d for d in drafts if d.status == "open"),
+        key=lambda d: (
+            d.kwh_a_year is None,
+            -(d.kwh_a_year or 0.0),
+            -d.level,
+            -_instant(d.last_seen).timestamp(),
+            d.finding,
+        ),
+    )
+    ranked: list[CardDraft] = []
+    for draft in by_value:
+        below = (
+            i
+            for i, d in enumerate(ranked)
+            if draft.safety_floor and not d.safety_floor and d.level < draft.level
+        )
+        ranked.insert(next(below, len(ranked)), draft)
+    ended = sorted(
+        (d for d in drafts if d.status != "open"),
+        key=lambda d: (-_instant(d.last_seen).timestamp(), d.finding),
+    )
+    return [*ranked, *ended]
 
 
 def draft_cards(db: relate.Connection, catalog: Catalog) -> list[CardDraft]:
@@ -367,8 +445,7 @@ def draft_cards(db: relate.Connection, catalog: Catalog) -> list[CardDraft]:
         msg = f"more than {MAX_CARDS} findings to card; check the detectors before building the inbox"
         raise RuntimeError(msg)
     places = _places(db)
-    drafts = [_draft(db, catalog, dict(row), places) for row in rows]
-    return sorted(drafts, key=CardDraft.rank_key)
+    return rank_cards([_draft(db, catalog, dict(row), places) for row in rows])
 
 
 def build_cards(db: relate.Connection, catalog: Catalog, *, at: dt.datetime | None = None) -> list[str]:
@@ -431,14 +508,19 @@ def _draft(
     unit = on_id if on_id is not None and not row["on_zone"] else None
     meter = None if row["meter"] is None else str(row["meter"])
     where_name = (place.name if place and place.name else None) or (place.building if place else None)
+    named = _place_of(row, where_name)
 
     if row["anomaly"]:
         value = _anomaly_value(row, meter)
         day = str(row["day"])
         what = "cooling" if row["meter_kind"] == MeterKind.CHILLED_WATER else "electricity"
-        title = f"{where_name or meter} used more {what} than expected on {day}"
+        residual = float(row["residual_kwh"])
+        more = "more" if residual > 0 else "less"
+        title = (
+            f"{named} used {'extra' if residual > 0 else 'less'} {what} on {row['day'].day} {row['day']:%b}"
+        )
         fallback = (
-            f"Meter {meter} recorded {float(row['residual_kwh']):,.0f} {_unit(row['meter_kind'])} more than "
+            f"Meter {meter} recorded {abs(residual):,.0f} {_unit(row['meter_kind'])} {more} than "
             f"the expected use on {day}, and nothing in the graph explains it yet."
         )
         fallback_action = (
@@ -447,17 +529,15 @@ def _draft(
         tz = place.tz if place else "UTC"
         opened = dt.datetime.combine(row["day"], dt.time(), ZoneInfo(tz)).isoformat()
     elif row["gap"]:
-        value = _Value(
-            what="saving", basis="none", note="A data gap has no energy value: a rule could not judge."
-        )
-        title = f"Data missing: {row['rule_title'] or on_id or finding}"
+        value = _none("A data gap has no energy value: no rule could judge what the data did not say.")
+        title = f"No data from {named}"
         fallback = str(row["gap_reason"])
         fallback_action = f"Restore the data feed of {on_id or meter or 'the silent point'}."
         opened = _detected(row)
     else:
-        value = _fault_value(db, catalog, finding, str(row["rule"]) if row["rule"] else None)
+        value = _fault_value(db, catalog, row)
         target = on_id or finding
-        title = f"{row['rule_title']}: {target}" if row["rule_title"] else f"Fault on {target}"
+        title = f"{named} {row['phrase']}" if row["phrase"] else f"{named}: {row['rule_title'] or 'fault'}"
         fallback = str(row["note"]) if row["note"] else title
         causes = [str(c) for c in (row["causes"] or [])][:3]
         fallback_action = (
@@ -470,16 +550,18 @@ def _draft(
     action = judgment["action"] if judgment and judgment["action"] else fallback_action
     return CardDraft(
         finding=finding,
+        status=str(row["status"]),
+        safety_floor=bool(row["safety_floor"]),
         opened_at=opened,
         last_seen=str(row["last_seen"]) if row["last_seen"] else opened,
         judgment=str(judgment["id"]) if judgment else None,
         title=title,
+        place=named,
         summary=str(judgment["claim"]) if judgment else fallback,
         recommended_action=str(action),
         work_order=work_order,
         effect_text=effect_text(
             work_order,
-            str(action),
             sized=bool(value.kwh),
             opens=judgment is None or judgment["status"] in (None, "proposed"),
         ),
@@ -495,24 +577,149 @@ def _draft(
     )
 
 
-def _fault_value(db: relate.Connection, catalog: Catalog, finding: str, rule: str | None) -> _Value:
-    """The estimator's saving for fixing this one fault, restated as electricity."""
+# --- Place names: what a facility manager calls the thing, from the graph ----------------------
+
+_NUMBERED = re.compile(r"^(?P<kind>.*?)\s*(?P<number>\d+)$")
+_EN_DASH = "\N{EN DASH}"
+"""Between the ends of a number range, as typeset: "Classrooms 110\N{EN DASH}112"."""
+_UNIT_NAMES: dict[str, str] = {
+    Label.AHU: "air unit",
+    Label.FCU: "fan-coil unit",
+    Label.MAU: "fresh-air unit",
+    Label.VAV: "VAV box",
+    Label.ETS: "cooling station",
+    Label.CHILLER: "chiller",
+    Label.THERMAL_STORAGE: "cooling storage",
+}
+"""What a facility manager calls each kind of unit; a station is named by its building alone."""
+_METER_NAMES = {MeterKind.CHILLED_WATER: "chilled-water meter", MeterKind.ELECTRICITY: "electricity meter"}
+
+
+def place_name(
+    kind: str | None,
+    entity: str | None,
+    *,
+    name: str | None = None,
+    rooms: Sequence[str] = (),
+    building: str | None = None,
+    meter_kind: str | None = None,
+) -> str:
+    """What a facility manager calls a finding's place, built from the graph, with no ids.
+
+    A zone is named by the rooms it serves: one room by its name ("Computer laboratory"), numbered
+    rooms of one kind by the kind and the number range ("Classrooms 110-112", with an en dash). A
+    unit is named by its kind and number within its building ("Library air unit 1"), a station or
+    a meter by its building. Anything else falls back to its own name, then its building's.
+    """
+    where = building or "Site"
+    if kind == Label.ZONE:
+        return _rooms_name(rooms) or f"{where} zone"
+    if kind in (Label.ROOM, Label.GUEST_ROOM) and name:
+        return name
+    if kind == Label.COOLING_PLANT:
+        return name or "District cooling plant"
+    if kind == Label.METER:
+        known = meter_kind in set(MeterKind)
+        return f"{where} {_METER_NAMES[MeterKind(meter_kind)] if known else 'meter'}"
+    unit = _UNIT_NAMES.get(kind or "")
+    if unit is None:
+        return name or where
+    number = _NUMBERED.match(entity or "") if kind != Label.ETS else None
+    unit += f" {int(number['number'])}" if number else ""
+    return f"{building} {unit}" if building else unit[0].upper() + unit[1:]
+
+
+def _rooms_name(rooms: Sequence[str]) -> str | None:
+    """Rooms by kind and number: "Classrooms 102-107", "Offices 3, 5 and 7"; one room by its name."""
+    if not rooms:
+        return None
+    if len(rooms) == 1:
+        return rooms[0]
+    parts = [m for m in (_NUMBERED.match(r) for r in rooms) if m]
+    if len(parts) < len(rooms):
+        return f"{rooms[0]} and {len(rooms) - 1} more rooms"
+    kinds = {m["kind"] for m in parts}
+    kind = _plural(kinds.pop()) if len(kinds) == 1 else "Rooms"
+    numbers = sorted((m["number"] for m in parts), key=int)
+    values = [int(n) for n in numbers]
+    if values == list(range(values[0], values[0] + len(values))):
+        return f"{kind} {numbers[0]}{_EN_DASH}{numbers[-1]}"
+    if len(numbers) <= 3:
+        return f"{kind} {', '.join(numbers[:-1])} and {numbers[-1]}"
+    return f"{len(numbers)} {kind.lower()}"
+
+
+def _plural(kind: str) -> str:
+    """A room kind with its last word in the plural, by the regular English rules room names need."""
+    head, _, last = kind.rpartition(" ")
+    if last.endswith("y") and last[-2:-1] not in "aeiou":
+        last = last[:-1] + "ies"
+    elif last.endswith(("s", "x", "ch", "sh")):
+        last += "es"
+    else:
+        last += "s"
+    return f"{head} {last}" if head else last
+
+
+def _place_of(row: dict[str, Any], building: str | None) -> str:
+    """The place of a candidate row: the entity the finding is on; for a point, what it reports on."""
+    on: dict[str, Any] = {"kind": row["on_kind"], "id": row["on_id"], "name": row["on_name"]}
+    if on["kind"] == Label.POINT and row["point_of"]:
+        on = dict(row["point_of"][0])
+    if on["kind"] is None and row["meter"] is not None:
+        # a meter is named by what it meters: its building, or the unit it sits on
+        metered = dict(row["metered"][0]) if row["metered"] else {"kind": Label.METER, "id": row["meter"]}
+        if metered["kind"] == Label.BUILDING and building:
+            return building
+        on = {"kind": metered["kind"], "id": metered["id"], "name": metered.get("name")}
+    return place_name(
+        None if on["kind"] is None else str(on["kind"]),
+        None if on["id"] is None else str(on["id"]),
+        name=None if on["name"] is None else str(on["name"]),
+        rooms=[str(r["name"]) for r in row["rooms"] if r.get("name")],
+        building=building,
+        meter_kind=None if row["meter_kind"] is None else str(row["meter_kind"]),
+    )
+
+
+# --- Values: a number with its method, or none and why -----------------------------------------
+
+
+def _fault_value(db: relate.Connection, catalog: Catalog, row: dict[str, Any]) -> _Value:
+    """What fixing the fault saves, as electricity.
+
+    A zone cooled while its rooms had no class is sized from the cooling its unit delivered in the
+    finding's own unscheduled hours, which the fault detector recorded. Any other finding takes the
+    saving estimator's number when it has one; otherwise the value is none, with the reason. An
+    open finding's value is a year's worth.
+    """
+    finding, rule = str(row["id"]), row["rule"]
+    still_open = row["status"] == "open"
+    if row["cooling_kwh"] is not None:
+        return _unscheduled_value(db, row, still_open=still_open)
     try:
         est = estimate(db, catalog, [finding])
     except EstimateError as exc:
-        return _Value(what="saving", basis="none", note=str(exc))
+        return _none(_sentence(f"Barid cannot size it: {exc}"))
     if est.kwh is None:
-        return _Value(what="saving", basis="none", note=est.reason or f"No estimator for {rule}.")
+        return _none(_sentence(est.reason or f"Barid has no estimator for {rule}"))
+    if est.kwh > 0:
+        value = _estimated(est)
+        if still_open and not value.per_year:
+            value = _per_year(db, value, est.inputs.get("meter"), row)
+        return value
+    if est.measure == "zone_standby":
+        return _unscheduled_value(db, row, still_open=still_open)
+    return _none(
+        "The affected days used no more cooling than comparable days, so there is no saving to state."
+    )
+
+
+def _estimated(est: SavingEstimate) -> _Value:
+    """The saving estimator's number, restated as electricity, with its method in the note."""
     kind = MeterKind.CHILLED_WATER if est.unit == "kWh_th" else MeterKind.ELECTRICITY
     query, day_types = _VALUE_QUERY.get(est.measure or "", (None, None))
-    central = impact(est.kwh, kind)
-    note = None
-    if est.kwh == 0:
-        note = "The estimate is zero: " + (
-            "none of the zone's teaching area is unscheduled."
-            if est.measure == "zone_standby"
-            else "the affected days used no more cooling than comparable days."
-        )
+    central = impact(est.kwh or 0.0, kind)
     return _Value(
         what="saving",
         basis="estimate",
@@ -523,16 +730,113 @@ def _fault_value(db: relate.Connection, catalog: Catalog, finding: str, rule: st
         tco2=round(central.saved_tco2, 2),
         period=est.period,
         source=est.estimate_id,
-        note=note,
+        note=_sentence(f"Estimated by {est.method}; the range is its low and high case"),
         query=query,
         day_types=day_types,
+        per_year=est.measure == "zone_standby",
     )
+
+
+def _unscheduled_value(db: relate.Connection, row: dict[str, Any], *, still_open: bool) -> _Value:
+    """A zone's saving from the cooling it received while none of its rooms had a class.
+
+    The fault detector summed that cooling over the finding's own hours (the zone's floor-area
+    share of its unit's chilled-water meter); a standby setting avoids the estimator's share of
+    it. An open finding's total is carried to a year.
+    """
+    delivered, hours = row["cooling_kwh"], int(row["cooling_hours"] or 0)
+    if delivered is None:
+        return _none(
+            "Barid cannot size it: no unit with its own chilled-water meter serves this zone, "
+            "so the cooling of its empty hours is not known."
+        )
+    low, high = STANDBY_RANGE
+    central = impact(float(delivered) * STANDBY_FRACTION, MeterKind.CHILLED_WATER)
+    if central.saved_kwh_elec < MIN_KWH:
+        return _none(
+            f"Its unit metered almost no cooling in this finding's {hours} unscheduled hours: "
+            "the rooms were cool because the weather was, not because they were cooled."
+        )
+    meter = str(row["cooling_meter"])
+    first, last = _day(row["first_seen"]), _day(row["last_seen"])
+    value = _Value(
+        what="saving",
+        basis="estimate",
+        kwh=round(central.saved_kwh_elec, 1),
+        low=_elec(float(delivered) * low, MeterKind.CHILLED_WATER),
+        high=_elec(float(delivered) * high, MeterKind.CHILLED_WATER),
+        qar=round(central.saved_qar, 0),
+        tco2=round(central.saved_tco2, 2),
+        period=f"the finding's {hours} unscheduled hours, {first:%d %b %Y} to {last:%d %b %Y}",
+        source=str(row["id"]),
+        note=(
+            f"Estimated from the cooling {meter} delivered in this finding's unscheduled hours, "
+            f"{float(row['cooling_share'] or 0.0):.0%} of it by floor area, times the "
+            f"{STANDBY_FRACTION:.0%} ({low:.0%}-{high:.0%}) a standby setting avoids."
+        ),
+    )
+    return _per_year(db, value, meter.split(", ", maxsplit=1)[0], row) if still_open else value
+
+
+def _per_year(db: relate.Connection, value: _Value, meter: object, row: dict[str, Any]) -> _Value:
+    """An open finding's estimate carried to a year, as if it continues.
+
+    The finding's total is scaled by its meter's use over the 365 days to the finding's last day
+    against the meter's use over the finding's own days, so a fault seen only in summer is not
+    counted as if every month were summer. Without the meter's days the calendar scales it.
+    """
+    first, last = _day(row["first_seen"]), _day(row["last_seen"])
+    factor = 365.0 / ((last - first).days + 1)
+    basis = "the calendar"
+    if meter:
+        found = db.execute(
+            _METER_YEAR,
+            {
+                "meter": str(meter),
+                "since": (last - dt.timedelta(days=364)).isoformat(),
+                "until": last.isoformat(),
+                "first": first.isoformat(),
+            },
+        ).fetchall()
+        year = dict(found[0]) if found else {}
+        if year.get("span") and year.get("days"):
+            factor = float(year["year"]) / float(year["span"]) * 365.0 / float(year["days"])
+            basis = f"the seasonal use of {meter}"
+
+    def scale(number: float | None, digits: int = 1) -> float | None:
+        return None if number is None else round(number * factor, digits)
+
+    return replace(
+        value,
+        kwh=scale(value.kwh),
+        low=scale(value.low),
+        high=scale(value.high),
+        qar=scale(value.qar, 0),
+        tco2=scale(value.tco2, 2),
+        period=f"per year if it continues, at its rate since {first:%d %b %Y}",
+        note=f"{value.note} Carried to a year by {basis}.",
+        per_year=True,
+    )
+
+
+def _sentence(text: str) -> str:
+    """One plain sentence: a capital first letter and a closing full stop."""
+    text = " ".join(text.split()).rstrip(".")
+    return text[:1].upper() + text[1:] + "."
+
+
+def _day(text: object) -> dt.date:
+    return _instant(str(text)).date()
 
 
 def _anomaly_value(row: dict[str, Any], meter: str | None) -> _Value:
     """An anomaly's residual on its meter, restated as electricity: energy above the expected band."""
     kind = MeterKind(str(row["meter_kind"])) if row["meter_kind"] else MeterKind.ELECTRICITY
-    excess = impact(float(row["residual_kwh"]), kind)
+    residual = float(row["residual_kwh"])
+    if residual <= 0:
+        less = f"It used {abs(residual):,.0f} {_unit(kind)} less than the model expected"
+        return replace(_none(f"{less}, so there is no excess to value."), what="excess")
+    excess = impact(residual, kind)
     return _Value(
         what="excess",
         basis="estimate",

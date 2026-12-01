@@ -23,10 +23,10 @@ test.describe("Today and Review on the store", () => {
     await open(page, "/today");
     const cards = page.locator("article[data-card]");
     await expect(cards.first()).toBeVisible();
-    expect(await cards.count()).toBe(26);
+    expect(await cards.count()).toBe(31);
     const first = cards.first();
-    await expect(first.getByRole("list", { name: "What approving does" }).getByRole("listitem")).toHaveCount(2);
-    await expect(first.getByText(/^If you approve: work order /)).toBeVisible();
+    await expect(first.getByRole("list", { name: "What approving does" }).getByRole("listitem")).toHaveCount(1);
+    await expect(first.getByText(/^If you approve, work order /)).toBeVisible();
     await first.getByRole("button", { name: "Show the graph change" }).click();
     await expect(first.getByLabel("The graph change approving makes")).toContainText("+ Decision");
     await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
@@ -36,7 +36,7 @@ test.describe("Today and Review on the store", () => {
   test("Today → Review → Show why → Approve → Measured, with no Sample pill on the way", async ({ page }) => {
     await open(page, "/today");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("LH-L1-Z4");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Classrooms 110–112");
     await expect(page.getByRole("list", { name: /^Why/ }).getByRole("listitem").first()).toContainText("Cooling plant");
     expect(await sampleFields(page)).toEqual([]);
 

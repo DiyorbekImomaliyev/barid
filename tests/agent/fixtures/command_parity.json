@@ -4,14 +4,14 @@
     {
       "id": "cmd-0001",
       "kind": "approve",
-      "target": "C-ets_low_delta_t:ETS-ADM:20250803T0600",
+      "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
       "role": "facility-manager",
       "at": "2026-12-03T09:00:00+03:00"
     },
     {
       "id": "cmd-0002",
       "kind": "approve",
-      "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100",
+      "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
       "role": "engineer",
       "at": "2026-12-03T09:05:00+03:00",
       "reason": "Seen on site."
@@ -19,7 +19,7 @@
     {
       "id": "cmd-0003",
       "kind": "dismiss",
-      "target": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600",
+      "target": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
       "role": "facility-manager",
       "at": "2026-12-03T09:10:00+03:00",
       "reason_code": "expected_use",
@@ -28,7 +28,7 @@
     {
       "id": "cmd-0004",
       "kind": "expect",
-      "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900",
+      "target": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
       "role": "facility-manager",
       "at": "2026-12-03T09:15:00+03:00",
       "reason": "Expected: \"Iftar\" events run late in Ramadan.\n\tبارد ✓ 22 °C 🌡\\ \u0001",
@@ -38,7 +38,7 @@
     {
       "id": "cmd-0005",
       "kind": "withdraw",
-      "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100",
+      "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
       "role": "engineer",
       "at": "2026-12-03T09:20:00+03:00",
       "reason": "Wrong unit — the fault is upstream."
@@ -54,21 +54,21 @@
     {
       "id": "cmd-0001",
       "kind": "approve",
-      "target": "C-ets_low_delta_t:ETS-ADM:20250803T0600",
+      "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
       "role": "facility-manager",
       "at": "2026-12-03T09:00:00+03:00"
     },
     {
       "id": "cmd-0007",
       "kind": "approve",
-      "target": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600",
+      "target": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
       "role": "facility-manager",
       "at": "2026-12-03T09:00:00+03:00"
     }
   ],
   "head": {
-    "seq": 50,
-    "hash": "sha256:0848ea3ada5bc1570f183be11f942ee82d4ab21f26f49917d3680b4f8d380f2f"
+    "seq": 55,
+    "hash": "sha256:36506d5db16d7c6226b28050ef122556e280086d453c22af811f35da60805364"
   },
   "outcomes": [
     "applied",
@@ -82,64 +82,64 @@
   ],
   "events": [
     {
-      "id": "E-QA-DOH-51",
-      "seq": 51,
+      "id": "E-QA-DOH-56",
+      "seq": 56,
       "kind": "decided",
       "subject": "D-cmd-0001",
       "at": "2026-12-03T09:00:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"cmd-0001\",\"kind\":\"approve\",\"role\":\"facility-manager\",\"target\":\"C-ets_low_delta_t:ETS-ADM:20250803T0600\"}",
-      "prev_hash": "sha256:0848ea3ada5bc1570f183be11f942ee82d4ab21f26f49917d3680b4f8d380f2f",
-      "hash": "sha256:28134e90b6a508f83ebfad3736a5605debdfe21fd7306b0af8964acc01cb0889"
+      "payload_json": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"cmd-0001\",\"kind\":\"approve\",\"role\":\"facility-manager\",\"target\":\"C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700\"}",
+      "prev_hash": "sha256:36506d5db16d7c6226b28050ef122556e280086d453c22af811f35da60805364",
+      "hash": "sha256:c3f5595a4e7658fcca0c4e8324672e26fa777c188bfac5bea2b1051ddfde687c"
     },
     {
-      "id": "E-QA-DOH-52",
-      "seq": 52,
+      "id": "E-QA-DOH-57",
+      "seq": 57,
       "kind": "decided",
       "subject": "D-cmd-0002",
       "at": "2026-12-03T09:05:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100\"}",
-      "prev_hash": "sha256:28134e90b6a508f83ebfad3736a5605debdfe21fd7306b0af8964acc01cb0889",
-      "hash": "sha256:d7c9f99228825eb00e9c2c3bcf49c6c09407c4334f0184f18aa09797c243e371"
+      "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
+      "prev_hash": "sha256:c3f5595a4e7658fcca0c4e8324672e26fa777c188bfac5bea2b1051ddfde687c",
+      "hash": "sha256:6355c52071f36d2d13629e0bc923b6bcee3e23080e93b6a001f38cbc3b31b234"
     },
     {
-      "id": "E-QA-DOH-53",
-      "seq": 53,
+      "id": "E-QA-DOH-58",
+      "seq": 58,
       "kind": "decided",
       "subject": "D-cmd-0003",
       "at": "2026-12-03T09:10:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"cmd-0003\",\"kind\":\"dismiss\",\"reason\":\"Exam week: the hall was booked.\",\"reason_code\":\"expected_use\",\"role\":\"facility-manager\",\"target\":\"C-zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600\"}",
-      "prev_hash": "sha256:d7c9f99228825eb00e9c2c3bcf49c6c09407c4334f0184f18aa09797c243e371",
-      "hash": "sha256:b2a48de733a320457382c2a606d655953bfbfc1aaa760ef91bf3ca5426fb0e77"
+      "payload_json": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"cmd-0003\",\"kind\":\"dismiss\",\"reason\":\"Exam week: the hall was booked.\",\"reason_code\":\"expected_use\",\"role\":\"facility-manager\",\"target\":\"C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800\"}",
+      "prev_hash": "sha256:6355c52071f36d2d13629e0bc923b6bcee3e23080e93b6a001f38cbc3b31b234",
+      "hash": "sha256:b4a269054bc58b3ebcc27de0936b51338e24c0a297cdf2342068378adf918dcc"
     },
     {
-      "id": "E-QA-DOH-54",
-      "seq": 54,
+      "id": "E-QA-DOH-59",
+      "seq": 59,
       "kind": "feedback_added",
       "subject": "F-cmd-0004",
       "at": "2026-12-03T09:15:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900\"}",
-      "prev_hash": "sha256:b2a48de733a320457382c2a606d655953bfbfc1aaa760ef91bf3ca5426fb0e77",
-      "hash": "sha256:b61ee9c6bcca5c1bcd2bfa34305d44dc47c23fc0fe5ab2693c124421795b1fe4"
+      "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-zone_too_cold:ENG-L1-Z2:20260906T1600\"}",
+      "prev_hash": "sha256:b4a269054bc58b3ebcc27de0936b51338e24c0a297cdf2342068378adf918dcc",
+      "hash": "sha256:8642aaa2690368927682e63c4717a6e5096d0085a4d0de40f7a92ae075eac1af"
     },
     {
-      "id": "E-QA-DOH-55",
-      "seq": 55,
+      "id": "E-QA-DOH-60",
+      "seq": 60,
       "kind": "decided",
       "subject": "D-cmd-0005",
       "at": "2026-12-03T09:20:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100\"}",
-      "prev_hash": "sha256:b61ee9c6bcca5c1bcd2bfa34305d44dc47c23fc0fe5ab2693c124421795b1fe4",
-      "hash": "sha256:86ee5daaae7d3360be4559da8e78ce62a88f8d15b4ae5ae3064ab4f65ccfa887"
+      "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
+      "prev_hash": "sha256:8642aaa2690368927682e63c4717a6e5096d0085a4d0de40f7a92ae075eac1af",
+      "hash": "sha256:063e69c57fbaae9ec40ea1ba229e76eeafe7060ec0f9dab6347af47059fe861f"
     },
     {
-      "id": "E-QA-DOH-56",
-      "seq": 56,
+      "id": "E-QA-DOH-61",
+      "seq": 61,
       "kind": "feedback_retracted",
       "subject": "F-cmd-0004",
       "at": "2026-12-03T09:25:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:25:00+03:00\",\"id\":\"cmd-0006\",\"kind\":\"retract\",\"reason\":\"Ramadan is over.\",\"role\":\"facility-manager\",\"target\":\"F-cmd-0004\"}",
-      "prev_hash": "sha256:86ee5daaae7d3360be4559da8e78ce62a88f8d15b4ae5ae3064ab4f65ccfa887",
-      "hash": "sha256:36d1adde9f008b0489b40ab5a9ba2da536e86292dd75b68bdf34eb8337f1b67e"
+      "prev_hash": "sha256:063e69c57fbaae9ec40ea1ba229e76eeafe7060ec0f9dab6347af47059fe861f",
+      "hash": "sha256:ea66695896f58c553aac99ae00ea4b1112ac64e316e3684d1c28b981145cf816"
     }
   ],
   "added": {
@@ -153,19 +153,19 @@
         "building": null,
         "limit": 500
       },
-      "digest": "sha256:310e640b61a7f0b306115c04142dc5a09b293340e63721734b43ed0f77aa76b6"
+      "digest": "sha256:861b148cd7908fdc84ee15dbd97f2a18408712e6c4169374c7b1da7542f6668d"
     },
     "decisions": {
       "statement": "MATCH (d:Decision)\nOPTIONAL MATCH (d)-[:DECIDES]->(c:InboxItem)\nOPTIONAL MATCH (d)-[:SUPERSEDES]->(p:Decision)\nOPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)\nRETURN d.id AS id, d.kind AS kind, d.role AS role, toString(d.at) AS at, d.command_id AS command_id,\n       c.id AS card, c.state AS card_state, d.reason AS reason, d.reason_code AS reason_code,\n       d.work_order AS work_order, p.id AS supersedes, w.status AS work_order_status,\n       toString(w.plan_frozen_at) AS plan_frozen_at\nORDER BY id",
-      "digest": "sha256:1362c1ff9fa63235105c89edc3655c80825d3a6542b23665c768dc068ae3d377"
+      "digest": "sha256:f7a12e524f731df2c4c825c46b27caa420866cf734e6c75624661b1f973f8f55"
     },
     "notes": {
       "statement": "MATCH (f:Feedback)\nOPTIONAL MATCH (f)-[:ABOUT]->(x)\nRETURN f.id AS id, f.kind AS kind, f.text AS text, f.by_role AS by_role, f.scope AS scope,\n       toString(f.valid_from) AS valid_from, toString(f.valid_to) AS valid_to,\n       toString(f.review_at) AS review_at, toString(f.closed_at) AS closed_at,\n       f.closed_reason AS closed_reason, f.closed_by AS closed_by, x.id AS about,\n       [(f)-[:SILENCES]->(r) | r.id] AS silences\nORDER BY id",
-      "digest": "sha256:672b1916abb0935968bcd010517bfd090ddbbcd4a7c2c7bde81719b11d03e7d2"
+      "digest": "sha256:5f85b35893c32f26f4bf83d336a15b95bfa5f5dab53b578e32360f30cd3f030b"
     },
     "ledger": {
       "statement": "MATCH (e:LedgerEvent)\nOPTIONAL MATCH (e)-[:PREV]->(p:LedgerEvent)\nOPTIONAL MATCH (e)-[:RECORDS]->(s)\nRETURN e.id AS id, e.seq AS seq, e.kind AS kind, e.subject AS subject, toString(e.at) AS at,\n       e.payload_json AS payload_json, e.prev_hash AS prev_hash, e.hash AS hash,\n       p.id AS prev, s.id AS records\nORDER BY seq",
-      "digest": "sha256:04b6009fb9a02e394ba623bfbbcd01f797f4fea293e7bd0c0e9deece7eff64b8"
+      "digest": "sha256:75ff7ae53f7e48619a4f62dad4a60af6aeeb558b1c9cd142e847f8549206c0da"
     }
   }
 }

@@ -54,7 +54,7 @@ def test_missing_weather_streams_are_reported(
 def test_ground_truth_lists_every_scenario_with_its_impact(result: SimulationResult) -> None:
     truth = ground_truth(result)
     assert truth["simulated"] is True
-    assert [s["id"] for s in truth["scenarios"]] == ["S1", "S2", "S3", "S4", "S5"]
+    assert [s["id"] for s in truth["scenarios"]] == ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]
     by_id = {s["id"]: s for s in truth["scenarios"]}
     assert by_id["S1"]["impact"]["chw_kwh_th"] > 0
     assert by_id["S3"]["impact"]["total_elec_kwh"] > 0

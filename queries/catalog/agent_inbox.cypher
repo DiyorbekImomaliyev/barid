@@ -2,8 +2,9 @@
 // id: agent_inbox
 // title: The inbox in rank order, one card per finding, with its value, decision and evidence
 // description: >
-//   One row per inbox card, in rank order (severity, then value, then the newest finding), for
-//   the site or one building. A row is the card as the inbox card contract shapes it: the text,
+//   One row per inbox card, in rank order (open findings first, by kWh a year with a safety floor
+//   never below a lower-severity finding, then the ended ones, newest first), for the site or
+//   one building. A row is the card as the inbox card contract shapes it: the text,
 //   value and effect lines code rendered when the card was built, the decision in force (the
 //   head of its SUPERSEDES chain) and the query chips behind each fact. The value is electricity
 //   in kWh. It reads measured only when the approved work order has an M&V outcome with verdict
@@ -18,17 +19,18 @@
 //   id: Card id (C-<finding id>).
 //   state: new, suppressed, approved, dismissed, withdrawn or verified.
 //   rank: Order in the inbox, 1 first; a lowered card's rank is moved past every other card.
-//   title: One line in the building's words.
+//   title: One line in the building's words (the place's name and a short phrase, no ids).
 //   summary: The reason in plain words.
 //   recommended_action: The action approval opens a work order for.
 //   text_source: model or fallback.
 //   judgment: The judgment behind the text, or null.
 //   work_order: The work order approval opens or approves.
-//   effect_text: Two lines on what approval does and does not do.
+//   effect_text: One sentence on what approving does.
 //   opened_at: When the card opened.
 //   updated_at: When a decision or a note last changed its state, or null.
-//   finding: The finding (id, kind, status, rule, severity, safety_floor, first_seen, last_seen).
-//   where: site, building, zone, unit, meter and symptom zones.
+//   finding: The finding (id, kind, status, rule, rule_title, severity, safety_floor, first_seen,
+//     last_seen).
+//   where: the place's name, site, building, zone, unit, meter and symptom zones.
 //   value: what, basis, kwh, low, high, qar, tco2, period, simulated, source, verdict, note.
 //   decision: The decision in force, or null.
 //   flags: suppressed_by, rank_lowered_by, conflict, review_due.
@@ -68,11 +70,12 @@ RETURN c.id AS id,
         kind: CASE WHEN f:Anomaly THEN 'anomaly' WHEN f:DataGap THEN 'data_gap' ELSE 'fault' END,
         status: f.status,
         rule: r.id,
+        rule_title: coalesce(r.title, f.title),
         severity: c.severity_level,
         safety_floor: coalesce(r.safety_floor, false),
         first_seen: toString(f.first_seen),
         last_seen: toString(f.last_seen)} AS finding,
-       {site: c.site, building: c.building, zone: c.zone, unit: c.unit, meter: c.meter,
+       {place: c.place, site: c.site, building: c.building, zone: c.zone, unit: c.unit, meter: c.meter,
         zones: coalesce(c.zones, [])} AS where,
        CASE WHEN measured
          THEN {what: 'saving', basis: 'measured', kwh: o.saved_kwh_elec,

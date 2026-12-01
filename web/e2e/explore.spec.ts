@@ -44,14 +44,14 @@ test.describe("Explore on the store", () => {
   test("a selected card shows its judgment, work order and evidence from the store, and opens the real Review", async ({ page }) => {
     await open(page, `/explore?finding=${encodeURIComponent(CLASSROOMS)}`);
     const card = await selectedCard(page, CLASSROOMS);
-    await expect(card).toContainText("LH-L1-Z4");
+    await expect(card).toContainText("Classrooms 110–112");
     await expect(card.getByText(/% sure$/)).toBeVisible();
     await expect(card).toContainText(/Work order\s*INT-e8ced5148a09 · proposed/);
     for (const chip of ["The finding", "The reasoning"]) await expect(card.getByRole("button", { name: new RegExp(`^Query behind ${chip.toLowerCase()}`) })).toBeVisible();
     expect(await sampleFields(page)).toEqual([]);
     await card.getByRole("link", { name: "Review" }).click();
     await expect(page).toHaveURL(new RegExp(`#/findings/${encodeURIComponent(CLASSROOMS)}/review`));
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("LH-L1-Z4");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Classrooms 110–112");
     expect(await sampleFields(page)).toEqual([]);
   });
 
