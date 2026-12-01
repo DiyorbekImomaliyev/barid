@@ -47,6 +47,7 @@ import numpy as np
 import relate
 
 from barid.features.calendar import EID_DAYS, QATAR, WORK_BAN, hijri_date, islamic_year, public_holidays
+from barid.schema import stamp_labels
 from barid.schema.vocabulary import Label, Rel
 from barid.store import merge_nodes, merge_relationships
 from barid.twin.layout import USES
@@ -764,7 +765,7 @@ def write_interventions(db: relate.Connection, campus: CampusScenario) -> dict[s
     The twin plays the operator: the fix was approved and applied on its date, which is
     what M&V then verifies (``Intervention -[:VERIFIED_BY]-> Outcome``). A schedule change
     also versions the ``FOLLOWS_SCHEDULE`` edges of its units, so the graph shows which hours
-    each unit was meant to keep on every date.
+    each unit was meant to keep on every date. New nodes are stamped like the rest of the graph.
     """
     rows: list[Row] = []
     applied: dict[Label, list[Row]] = {Label.ZONE: [], Label.BUILDING: [], Label.AHU: [], Label.FCU: []}
@@ -802,11 +803,16 @@ def write_interventions(db: relate.Connection, campus: CampusScenario) -> dict[s
     for item in campus.interventions:
         if item.kind == "schedule_change":
             _schedule_change(db, campus, item)
+    stamp_labels(db)
     return {"Intervention": len(rows)}
 
 
 def build_graph(db: relate.Connection, result: SimulationResult) -> dict[str, int]:
-    """Write the whole campus into ``db`` (idempotent: every write is a MERGE on ``id``)."""
+    """Write the whole campus into ``db`` (idempotent: every write is a MERGE on ``id``).
+
+    Every node leaves with its ``primary_label`` and, when it has an id, the ``Addressable``
+    label (:func:`barid.schema.stamp_labels`), so the campus meets schema 2.0.0 as written.
+    """
     campus = result.campus
     counts: dict[str, int] = {}
     counts |= _places(db, campus, result)
@@ -816,4 +822,5 @@ def build_graph(db: relate.Connection, result: SimulationResult) -> dict[str, in
     counts |= _courses(db, result)
     counts |= _events(db, campus)
     counts |= _day_profiles(db, result)
+    stamp_labels(db)
     return counts
