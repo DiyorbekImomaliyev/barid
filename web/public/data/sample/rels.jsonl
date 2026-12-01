@@ -244,6 +244,7 @@
 {"props":{},"s":"SMP-B1","t":"SMP-SITE","type":"LOCATED_AT"}
 {"props":{},"s":"SMP-B2","t":"SMP-SITE","type":"LOCATED_AT"}
 {"props":{},"s":"SMP-B3","t":"SMP-SITE","type":"LOCATED_AT"}
+{"props":{},"s":"SMP-I-001-outcome","t":"SMP-B2-EM","type":"MEASURED_ON"}
 {"props":{},"s":"SMP-B1-CHW","t":"SMP-B1-ETS","type":"METERS"}
 {"props":{},"s":"SMP-B1-EM","t":"SMP-B1","type":"METERS"}
 {"props":{},"s":"SMP-B2-CHW","t":"SMP-B2-ETS","type":"METERS"}

@@ -128,12 +128,30 @@ Why a rule cannot run (AHUs lacking each point, the two most common), and what m
 
 | | mortar | bts | lbnl |
 |---|---|---|---|
+| check_addressable_missing | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_building_without_cooling_source | 43 / 43 | 2 / 2 | 0 / 0 |
 | check_day_profile_dimension | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_dismiss_has_reason | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_fault_resolution | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_feedback_review_at | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_feedback_scope | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_feedback_validity | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_finding_has_label | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_guest_room_is_room | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_judgment_has_action | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_ledger_chain_shape | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_meter_unattached | 0 / 0 | 3 / 173 | 0 / 0 |
+| check_no_personal_data | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_one_card_per_finding | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_outcome_measured_on | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_point_without_stream | 40 / 1307 | 1 / 100 | 1 / 30 |
+| check_primary_label | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_room_without_zone | 0 / 0 | 2 / 110 | 0 / 0 |
+| check_safety_floor_never_suppressed | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_schedule_versions | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_stays_do_not_overlap | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_supersedes_same_label | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_supersedes_same_role | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_undeclared_endpoints | 29 / 2268 | 3 / 300 | 1 / 5 |
 | check_vav_without_zone | 29 / 1596 | 1 / 50 | 0 / 0 |
 | check_zone_without_supply | 0 / 0 | 2 / 34 | 1 / 5 |

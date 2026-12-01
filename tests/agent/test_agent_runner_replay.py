@@ -262,7 +262,8 @@ def test_every_recorded_session_replays_green(path: Path, catalog: Catalog) -> N
     finally:
         db.close()
     assert result.ok, result.failures
-    assert result.text_changed == []
+    # A statement's text may change after a recording; such a call must still return the same rows.
+    assert all(c.ok and c.expected == c.actual for c in result.text_changed)
 
 
 def test_replay_notices_a_changed_diagnosis(

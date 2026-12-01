@@ -6,8 +6,8 @@
       "simulated": true,
       "sample": false,
       "nodes": 988,
-      "relationships": 2464,
-      "digest": "sha256:898eb6386486ac83af8b62d705662f4dc66a3584219f4774e85eb8e6f53987ed"
+      "relationships": 2466,
+      "digest": "sha256:b9fc541dfac8b6c69fd6a6b0d240e2be279065915c2e30402dd7989531f52f21"
     },
     {
       "id": "sample",
@@ -15,8 +15,8 @@
       "simulated": true,
       "sample": true,
       "nodes": 305,
-      "relationships": 326,
-      "digest": "sha256:d26eea56515a72b4ed4f783576c2689641a90fa762e36a5a2d8514805c1bf2d2"
+      "relationships": 327,
+      "digest": "sha256:1aeffe2684b125ee730c32e03a8dcd45f71ed325fd9a330ed45eea30494ae49c"
     }
   ]
 }

@@ -803,6 +803,8 @@
 {"props":{},"s":"QA-DOH-ENG","t":"QA-DOH","type":"LOCATED_AT"}
 {"props":{},"s":"QA-DOH-LH","t":"QA-DOH","type":"LOCATED_AT"}
 {"props":{},"s":"QA-DOH-LIB","t":"QA-DOH","type":"LOCATED_AT"}
+{"props":{},"s":"I1-outcome","t":"LH-M-CHW","type":"MEASURED_ON"}
+{"props":{},"s":"I2-outcome","t":"LH-M-CHW","type":"MEASURED_ON"}
 {"props":{},"s":"ADM-M-CHW","t":"QA-DOH-ADM","type":"METERS"}
 {"props":{},"s":"ADM-M-ELEC","t":"QA-DOH-ADM","type":"METERS"}
 {"props":{},"s":"DCP-1-M-CHW","t":"DCP-1","type":"METERS"}
