@@ -106,7 +106,7 @@ def uses(params: Mapping[str, object]) -> list[Use]:
 def _bounds(
     index: pd.DatetimeIndex, rows: Sequence[Use]
 ) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.int64]]:
-    stamps = index.asi8
+    stamps = index.as_unit("ns").asi8
     starts = np.array([u.start.value for u in rows], dtype=np.int64)
     ends = np.array([u.end.value for u in rows], dtype=np.int64)
     return np.searchsorted(stamps, starts, side="left"), np.searchsorted(stamps, ends, side="left")
@@ -130,7 +130,7 @@ def inside(index: pd.DatetimeIndex, rows: Sequence[Use], states: Collection[str]
 def minutes_to_next(index: pd.DatetimeIndex, rows: Sequence[Use], states: Collection[str]) -> pd.Series:
     """Minutes from each sample to the next interval in ``states`` that starts after it (inf when none)."""
     starts = np.array(sorted(u.start.value for u in rows if u.state in states), dtype=np.int64)
-    stamps = index.asi8
+    stamps = index.as_unit("ns").asi8
     out = np.full(len(index), np.inf)
     if len(starts):
         nxt = np.searchsorted(starts, stamps, side="right")

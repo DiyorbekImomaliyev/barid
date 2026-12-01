@@ -349,7 +349,7 @@ def summarise_hotel(evaluation: HotelEvaluation, *, store: str, ground_truth: st
         "found": sum(1 for f in faults if f["found"]),
         "planted": len(faults),
         "units": {
-            "room-night": "one guest room from noon to the next noon (the hotel's check-out time)",
+            "room-night": "one guest room from noon, the hotel's check-out time, to the next noon",
             "equipment-day": "one AHU, MAU or ETS on one local day; each has its own chilled-water meter",
         },
         "faults": faults,

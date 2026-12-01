@@ -1,0 +1,299 @@
+{
+  "simulated": true,
+  "store": "stores/qa-doh-hotel.rl",
+  "ground_truth": "reports/twin/hotel_ground_truth.json",
+  "generated_by": "barid fdd hotel",
+  "found": 8,
+  "planted": 8,
+  "units": {
+    "room-night": "one guest room from noon, the hotel's check-out time, to the next noon",
+    "equipment-day": "one AHU, MAU or ETS on one local day; each has its own chilled-water meter"
+  },
+  "faults": [
+    {
+      "id": "H1",
+      "kind": "pms_link_down",
+      "title": "The PMS link to the GRMS is down; every room looks rented",
+      "window": [
+        "2026-09-06",
+        "2026-09-24"
+      ],
+      "rule": "guest_room_unrented_setback",
+      "unit": "room-night",
+      "thresholds_from": "standard (ASHRAE 90.1-2019 addendum bk)",
+      "bound": true,
+      "found": true,
+      "active_units": 1895,
+      "alarmed_units": 1858,
+      "recall": 0.98,
+      "first_alarm": "2026-09-06T00:50:00+03:00",
+      "hours_to_detect": 0.8,
+      "false_alarms": 0,
+      "false_alarms_explained_by_another_fault": 0,
+      "judged_units_outside": 7193,
+      "false_alarms_per_1000_units": 0.0,
+      "precision": 1.0,
+      "simulated_impact_kwh_th": 19802.4
+    },
+    {
+      "id": "H2",
+      "kind": "rented_setback_delay",
+      "title": "Rented rooms on levels 18-23 wait 4 hours, not 20 minutes, to set back",
+      "window": [
+        "2026-08-09",
+        "2026-10-31"
+      ],
+      "rule": "guest_room_rented_setback",
+      "unit": "room-night",
+      "thresholds_from": "standard (ASHRAE 90.1-2019 addendum bk)",
+      "bound": true,
+      "found": true,
+      "active_units": 3810,
+      "alarmed_units": 2881,
+      "recall": 0.756,
+      "first_alarm": "2026-08-09T09:50:00+03:00",
+      "hours_to_detect": 9.8,
+      "false_alarms": 6,
+      "false_alarms_explained_by_another_fault": 0,
+      "judged_units_outside": 13097,
+      "false_alarms_per_1000_units": 0.46,
+      "precision": 0.998,
+      "simulated_impact_kwh_th": 3163.1
+    },
+    {
+      "id": "H3",
+      "kind": "ballroom_schedule_override",
+      "title": "The ballroom AHU left on a daily 08:00-24:00 schedule between events",
+      "window": [
+        "2026-05-03",
+        "2026-06-30"
+      ],
+      "rule": "function_space_unbooked_cooling",
+      "unit": "equipment-day",
+      "thresholds_from": "fixed allowance (2 h before, 1 h after a booking)",
+      "bound": true,
+      "found": true,
+      "active_units": 59,
+      "alarmed_units": 59,
+      "recall": 1.0,
+      "first_alarm": "2026-05-03T08:00:00+03:00",
+      "hours_to_detect": 8.0,
+      "false_alarms": 0,
+      "false_alarms_explained_by_another_fault": 0,
+      "judged_units_outside": 971,
+      "false_alarms_per_1000_units": 0.0,
+      "precision": 1.0,
+      "simulated_impact_kwh_th": 120430.7
+    },
+    {
+      "id": "H4",
+      "kind": "stuck_heating_valve",
+      "title": "The restaurants AHU heating valve sticks 35 % open",
+      "window": [
+        "2026-01-18",
+        "2026-04-16"
+      ],
+      "rule": "ahu_simultaneous_heating_cooling",
+      "unit": "equipment-day",
+      "thresholds_from": "APAR tolerances; development period (first 8 weeks)",
+      "bound": true,
+      "found": true,
+      "active_units": 89,
+      "alarmed_units": 89,
+      "recall": 1.0,
+      "first_alarm": "2026-01-18T07:00:00+03:00",
+      "hours_to_detect": 7.0,
+      "false_alarms": 0,
+      "false_alarms_explained_by_another_fault": 0,
+      "judged_units_outside": 890,
+      "false_alarms_per_1000_units": 0.0,
+      "precision": 1.0,
+      "simulated_impact_kwh_th": 32651.4
+    },
+    {
+      "id": "H5",
+      "kind": "night_air_reduction_lost",
+      "title": "The corridor MAU stays at full fresh air overnight",
+      "window": [
+        "2025-10-12",
+        "2026-02-26"
+      ],
+      "rule": "mau_reduction_lost",
+      "unit": "equipment-day",
+      "thresholds_from": "development period (first 8 weeks)",
+      "bound": true,
+      "found": true,
+      "active_units": 138,
+      "alarmed_units": 138,
+      "recall": 1.0,
+      "first_alarm": "2025-10-12T01:00:00+03:00",
+      "hours_to_detect": 1.0,
+      "false_alarms": 19,
+      "false_alarms_explained_by_another_fault": 19,
+      "judged_units_outside": 1820,
+      "false_alarms_per_1000_units": 10.44,
+      "precision": 0.879,
+      "simulated_impact_kwh_th": 10146.9
+    },
+    {
+      "id": "H6",
+      "kind": "low_delta_t",
+      "title": "Low delta-T at the ETS (bypass valves left open on the guest floors)",
+      "window": [
+        "2026-06-14",
+        "2026-09-15"
+      ],
+      "rule": "ets_low_delta_t",
+      "unit": "equipment-day",
+      "thresholds_from": "fixed (design delta-T less 2 K)",
+      "bound": true,
+      "found": true,
+      "active_units": 94,
+      "alarmed_units": 94,
+      "recall": 1.0,
+      "first_alarm": "2026-06-14T00:00:00+03:00",
+      "hours_to_detect": 0.0,
+      "false_alarms": 0,
+      "false_alarms_explained_by_another_fault": 0,
+      "judged_units_outside": 941,
+      "false_alarms_per_1000_units": 0.0,
+      "precision": 1.0,
+      "simulated_impact_kwh_th": 0.0
+    },
+    {
+      "id": "H7",
+      "kind": "dehumidify_disabled",
+      "title": "Unoccupied dehumidification switched off on levels 8-9",
+      "window": [
+        "2026-09-01",
+        "2026-10-31"
+      ],
+      "rule": "guest_room_humidity_high",
+      "unit": "room-night",
+      "thresholds_from": "fixed proposal (65 % alarm for 4 h)",
+      "bound": true,
+      "found": true,
+      "active_units": 1488,
+      "alarmed_units": 121,
+      "recall": 0.081,
+      "first_alarm": "2026-09-25T05:00:00+03:00",
+      "hours_to_detect": 581.0,
+      "false_alarms": 106,
+      "false_alarms_explained_by_another_fault": 35,
+      "judged_units_outside": 26412,
+      "false_alarms_per_1000_units": 4.01,
+      "precision": 0.533,
+      "simulated_impact_kwh_th": -900.5
+    },
+    {
+      "id": "H8",
+      "kind": "door_interlock_failed",
+      "title": "Balcony door interlocks on levels 21-24 no longer stop the fan coils",
+      "window": [
+        "2026-08-15",
+        "2026-10-31"
+      ],
+      "rule": "guest_room_door_open_cooling",
+      "unit": "room-night",
+      "thresholds_from": "APAR valve tolerance",
+      "bound": true,
+      "found": true,
+      "active_units": 1264,
+      "alarmed_units": 72,
+      "recall": 0.057,
+      "first_alarm": "2026-08-17T11:50:00+03:00",
+      "hours_to_detect": 59.8,
+      "false_alarms": 0,
+      "false_alarms_explained_by_another_fault": 0,
+      "judged_units_outside": 8036,
+      "false_alarms_per_1000_units": 0.0,
+      "precision": 1.0,
+      "simulated_impact_kwh_th": 450.1
+    }
+  ],
+  "other_rules": [],
+  "unbound": [
+    "ahu_sat_below_mat_valve_closed",
+    "ahu_sat_above_mat_coil_off",
+    "ahu_oa_fraction_off_minimum",
+    "ahu_mat_not_oat_full_economizer",
+    "ahu_mat_outside_oa_ra_range",
+    "ahu_fan_on_unoccupied",
+    "ahu_cooling_valve_not_closing",
+    "ahu_cooling_valve_not_tracking",
+    "ahu_oa_damper_feedback_mismatch",
+    "vav_damper_feedback_mismatch",
+    "zone_overcooled_unscheduled",
+    "ahu_cooling_on_weekend",
+    "ahu_cooling_ramadan_offhours"
+  ],
+  "thresholds": {
+    "apar": {
+      "eps_t": 2.0,
+      "eps_cc": 0.02,
+      "eps_hc": 0.02,
+      "eps_d": 0.02,
+      "eps_f": 0.3,
+      "dt_supply_fan": 1.1,
+      "dt_return_fan": 1.1,
+      "dt_min": 5.6,
+      "occupancy_delay_min": 90,
+      "mode_switch_delay_min": 60,
+      "persistence_min": 60
+    },
+    "ahu": {
+      "min_oa_damper": 0.1,
+      "min_oa_fraction": 0.1
+    },
+    "zone": {
+      "eps_t": 2.0,
+      "eps_feedback": 0.05
+    },
+    "plant": {
+      "design_delta_t": 8.0,
+      "eps_delta_t": 2.0,
+      "min_flow_fraction": 0.1,
+      "balance_tolerance": 0.2
+    },
+    "context": {
+      "weekend_dows": [
+        5,
+        6
+      ],
+      "timezone": "Asia/Qatar",
+      "ramadan_hours": [
+        540,
+        840
+      ],
+      "precool_min": 30,
+      "overcool_band": 1.0
+    },
+    "guest_room": {
+      "unrented_setpoint_c": 26.666666666666664,
+      "rented_rise_k": 2.2222222222222223,
+      "setback_min": 20,
+      "pre_arrival_min": 60,
+      "setpoint_tolerance_k": 0.1,
+      "humidity_alarm_pct": 65.0,
+      "humidity_persistence_min": 240
+    },
+    "function_space": {
+      "precool_min": 120,
+      "after_min": 60
+    },
+    "learned": {
+      "development_days": 56,
+      "speed_band": 0.1,
+      "reheat_share": 0.1
+    },
+    "weather": {
+      "aware": true,
+      "design_quantile": 0.996,
+      "development_days": 365
+    },
+    "stream": {
+      "gap_hours": 6.0
+    },
+    "case_gap_hours": 168.0
+  }
+}

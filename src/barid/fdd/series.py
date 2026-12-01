@@ -202,7 +202,7 @@ def _sampled_step(index: pd.DatetimeIndex) -> pd.Timedelta:
 def _cov_clock(stamps: pd.DatetimeIndex) -> pd.Timedelta:
     """The clock a file's change-of-value streams are logged on: the shortest gap between any two
     of its stamps (one stream may change only every few ticks; together they show the tick)."""
-    unique = np.unique(stamps.asi8)
+    unique = np.unique(stamps.as_unit("ns").asi8)
     if len(unique) < 2:
         return _DEFAULT_STEP
     return cast(pd.Timedelta, pd.Timedelta(int(np.diff(unique).min()), unit="ns"))
