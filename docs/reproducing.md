@@ -132,9 +132,13 @@ store produces no diff.
 ## 7. Checks
 
 ```bash
-make check                        # Ruff, Pyright and pytest
+make check                        # Ruff, the import contracts, Pyright and pytest
 uv run barid check-stores         # graph invariants on every committed bundle
 ```
+
+The import contracts are in [`importlinter.toml`](../importlinter.toml) (`make imports` runs
+them alone): each layer imports only the layers below it, and analytics and the agent never
+import the simulator.
 
 CI runs both on every push ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)). Tests
 that need downloaded data are skipped when it is absent.

@@ -1,0 +1,54 @@
+# Barid's import contracts, checked by `lint-imports importlinter.toml` (`make imports`, part of
+# `make check`) and by tests/test_import_contracts.py.
+
+[tool.importlinter]
+root_package = "barid"
+
+[[tool.importlinter.contracts]]
+name = "Layers: imports point down; layers talk through the graph"
+type = "layers"
+containers = ["barid"]
+# Every top-level module must sit in a layer, so a new package without a place here fails.
+exhaustive = true
+# Top to bottom. A layer imports only the layers below it; data flows the other way, through
+# the graph (the agent reads the Fault nodes fdd wrote, and never calls fdd). Within a layer,
+# `|` makes siblings independent, `:` lets them import each other, and `(name)` is a layer
+# that does not exist yet.
+layers = [
+  "cli",                                       # entry point
+  "stores : export : (live)",                  # composition: the only place stages are wired
+  "agent",                                     # AI
+  "fdd | mv | federated",                      # analytics
+  "twin | data | (ingest)",                    # data sources
+  "features | stats",                          # shared libraries
+  "store : schema : catalog : paths : (obs)",  # graph access
+]
+
+[[tool.importlinter.contracts]]
+name = "Analytics and the agent never import the simulator; evaluation may read its ground truth"
+type = "forbidden"
+source_modules = ["barid.fdd", "barid.mv", "barid.federated", "barid.agent"]
+# The simulator is one data source among others. Analytics and the agent read what it published
+# (the graph and the Parquet streams), never its internals. The Brick importer in barid.twin
+# (brick, brick_classes) is not the simulator, and tests/test_import_contracts.py fails on any
+# new barid.twin module until it is listed here or named as not the simulator.
+forbidden_modules = [
+  "barid.twin.build",
+  "barid.twin.campus",
+  "barid.twin.era5",
+  "barid.twin.layout",
+  "barid.twin.occupancy",
+  "barid.twin.outputs",
+  "barid.twin.reports",
+  "barid.twin.scenario",
+  "barid.twin.simulate",
+  "barid.twin.timetable",
+]
+# Evaluation scores results against the planted ground truth, so it reads the scenario file
+# through its typed reader. These four imports, all evaluation, are the only exceptions.
+ignore_imports = [
+  "barid.fdd.campus -> barid.twin.scenario",  # scores the fault rules against the planted faults
+  "barid.fdd.cli -> barid.twin.scenario",     # `barid fdd campus` loads those planted faults
+  "barid.agent.eval -> barid.twin.scenario",  # scores the agent's answers against the scenarios
+  "barid.agent.cli -> barid.twin.scenario",   # `barid agent eval` loads those scenarios
+]

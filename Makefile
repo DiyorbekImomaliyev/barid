@@ -5,7 +5,7 @@ export DO_NOT_TRACK := 1
 # Scripts must see full CLI output, even inside agent environments.
 export RELATE_AGENT_MODE := 0
 
-.PHONY: help setup relate check lint format types test data stores demo web-data web clean
+.PHONY: help setup relate check lint imports format types test data stores demo web-data web clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[1m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -17,11 +17,15 @@ setup: ## Install Python deps (uv) and git hooks
 relate: ## Install the pinned, signature-verified Relate CLI to ~/.local/bin
 	scripts/install-relate.sh
 
-check: lint types test ## Lint, type-check and test
+check: lint imports types test ## Lint, check the import contracts, type-check and test
 
 lint: ## Ruff lint and format check
 	uv run ruff check .
 	uv run ruff format --check .
+
+# --no-cache: the import graph builds in under a second, and no cache folder lands in the tree.
+imports: ## Import contracts: layers import down; analytics and the agent never import the simulator
+	uv run lint-imports --no-cache --no-logo importlinter.toml
 
 format: ## Apply ruff formatting and safe fixes
 	uv run ruff format .
