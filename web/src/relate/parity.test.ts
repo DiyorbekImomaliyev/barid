@@ -1,0 +1,165 @@
+/**
+ * Parity: a catalogue query on a bundle gives the same rows, and the same digest, in the browser's engine (Relate
+ * WASM) as `relate query` gives from the CLI on the same bundle. Both copies are built by the same statements
+ * (`prepareStore` in WASM, `loadSteps` replayed through the CLI into a temporary directory store), and the CLI then
+ * opens that store read-only for the queries.
+ *
+ * It runs every query a swapped Dataset field reads, then every catalogue query, with parameters taken from the
+ * bundle itself. It needs the Relate CLI on PATH; without one the suite is skipped, unless `BARID_PARITY=1` (as in
+ * CI), which turns a missing CLI into a failure.
+ */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { afterAll, describe, expect, it } from "vitest";
+
+import { READ } from "@/data/source-wasm";
+import { bundle, bundleIndex, newDb } from "@/test/relate";
+
+import { Catalogue, isQueryId, PARAMS, type QueryId } from "./catalogue";
+import { rowsDigest } from "./digest";
+import { Engine, prepareStore } from "./engine";
+import { loadSteps } from "./loader";
+import type { CatalogQuery, Graph, Params, Row } from "./types";
+
+const ENV = { ...process.env, DO_NOT_TRACK: "1", RELATE_AGENT_MODE: "0" };
+
+function cliVersion(): string | null {
+  try {
+    return execFileSync("relate", ["--version"], { env: ENV, encoding: "utf8" }).split("\n")[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const version = cliVersion();
+const required = process.env.BARID_PARITY === "1";
+
+/** One CLI statement over a directory store; each parameter travels as a JSON file, so lists and nulls keep their type. */
+function cli(store: string, statement: string, params: Params, readOnly: boolean): string {
+  const files = mkdtempSync(join(tmpdir(), "barid-params-"));
+  try {
+    const args = ["query", "-d", store, "--no-agent-mode", "--mode", "envelope", "--timeout", "30s"];
+    if (readOnly) args.push("--read-only");
+    for (const [name, value] of Object.entries(params)) {
+      const file = join(files, `${name}.json`);
+      writeFileSync(file, JSON.stringify(value));
+      args.push("--fetch-params", `${name}=${file}`);
+    }
+    args.push("-c", statement);
+    return execFileSync("relate", args, { env: ENV, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: "pipe" });
+  } finally {
+    rmSync(files, { recursive: true, force: true });
+  }
+}
+
+function cliStore(schema: readonly string[], graph: Graph, types: Parameters<typeof loadSteps>[1]): string {
+  const store = mkdtempSync(join(tmpdir(), "barid-parity-"));
+  for (const statement of schema) cli(store, statement, {}, false);
+  for (const step of loadSteps(graph, types)) cli(store, step.statement, step.params ?? {}, false);
+  return store;
+}
+
+function catalogueOf(id: string): CatalogQuery[] {
+  const file = new URL(`../../public/data/${id}/catalog.json`, import.meta.url);
+  return (JSON.parse(readFileSync(fileURLToPath(file), "utf8")) as { queries: CatalogQuery[] }).queries;
+}
+
+/** Parameters for every catalogue query, from ids and days the bundle holds. */
+function casesFrom(graph: Graph): [QueryId, Params][] {
+  const ids = (label: string) => graph.nodes.filter((n) => n.labels.includes(label)).map((n) => n.id).sort();
+  const first = (label: string) => ids(label)[0] ?? "";
+  const labelOf = new Map(graph.nodes.map((n) => [n.id, n.labels]));
+  const zoneFault = graph.rels.find((r) => r.type === "ON" && labelOf.get(r.t)?.includes("Zone"))?.s ?? first("Fault");
+  const days = graph.nodes.filter((n) => n.labels.includes("DayProfile")).map((n) => String(n.props.day)).sort();
+  const since = days[0] ?? "2025-01-01";
+  const until = days.at(-1) ?? "2025-12-31";
+  const building = first("Building");
+  const fault = first("Fault");
+  const window = { since, until };
+  const cases: Record<QueryId, Params> = {
+    agent_calendar: window,
+    agent_campus_overview: { limit: 100 },
+    agent_daily_energy: { building, limit: 100, ...window },
+    agent_energy_by_day_type: { building, ...window },
+    agent_entity_lookup: { ids: [building, fault, first("AHU"), "no-such-id"] },
+    agent_equipment: { id: first("AHU") },
+    agent_ets_capacity: { ets: null, ...window },
+    agent_fault_detail: { fault },
+    agent_fault_severity: { ids: ids("Fault").slice(0, 10) },
+    agent_faults: { building: null, limit: 1000, rule: null, since: null, status: null, until: null },
+    agent_hourly_profile: { building, day_type: null, ...window },
+    agent_judgment_trace: { judgment: first("Judgment") },
+    agent_ledger_accuracy: { model: null },
+    agent_observability: { ids: [building, first("Zone"), first("AHU")] },
+    agent_outcome_lookup: { ids: ids("Intervention") },
+    agent_saving_days: { day_types: ["term", "break", "ramadan", "saturday", "closed"], fault: zoneFault },
+    agent_saving_zone_inputs: { fault: zoneFault },
+    agent_similar_days: { day: first("DayProfile"), k: 5 },
+    agent_store_horizon: {},
+    agent_zone_occupancy: { building, limit: 100 },
+    fdd_blast_radius: { building: null, limit: 50, rules: null },
+    fdd_fault_context: { fault },
+    fdd_fault_search: { building: null, limit: 20, status: null, text: "cooling" },
+    fdd_open_faults: { building: null, limit: 100, min_severity: null },
+    fl_client_signature: { use_groups: ["Education", "Office", "Other"] },
+    fl_contamination: { client: "panther", round: 1 },
+    fl_model_lineage: { model: "fedavg/global" },
+    fl_similar_clients: { k: 3, signature: [0, 0, 0, 0] },
+    mv_outcomes: { limit: 100 },
+    mv_unverified_interventions: { limit: 100 },
+  };
+  const swapped = Object.values(READ).map((spec): [QueryId, Params] => [spec.query, spec.params]);
+  return [...swapped, ...Object.entries(cases).filter(([id]) => isQueryId(id)).map(([id, p]): [QueryId, Params] => [id as QueryId, p])];
+}
+
+interface Outcome {
+  columns: string[];
+  rows: Row[];
+  digest: string;
+}
+
+describe.skipIf(!version && !required).each(bundleIndex())("parity with the Relate CLI on bundle $id", ({ id }) => {
+  const { manifest, graph } = bundle(id);
+  const queries = catalogueOf(id);
+  const statementOf = new Map(queries.map((q) => [q.id, q.statement]));
+  const db = newDb();
+  prepareStore(db, manifest.schema, graph, manifest.types);
+  const wasm = new Catalogue(new Engine(db, "memory"), queries);
+  const store = version ? cliStore(manifest.schema, graph, manifest.types) : "";
+
+  afterAll(() => {
+    if (store) rmSync(store, { recursive: true, force: true });
+  });
+
+  it("uses the CLI release the browser engine matches", () => {
+    expect(version).toBe(`Relate v${manifest.versions.relate}`);
+  });
+
+  it("covers every catalogue query", () => {
+    expect(new Set(casesFrom(graph).map(([q]) => q))).toEqual(new Set(Object.keys(PARAMS)));
+  });
+
+  it.each(casesFrom(graph))("%s gives the same rows and digest", async (query, params) => {
+    const browser: Outcome | Error = await wasm.run(query, params).catch((e: unknown) => e as Error);
+    let wire: string;
+    try {
+      wire = cli(store, statementOf.get(query) ?? "", params, true);
+    } catch (failed) {
+      // A query the bundle cannot answer (a federation query on a campus) fails in both engines, with the same code.
+      const code = /\b([A-Z]\w+): /.exec(String((failed as { stderr?: unknown }).stderr))?.[1] ?? "";
+      expect(browser).toBeInstanceOf(Error);
+      expect((browser as Error).message).toContain(code);
+      return;
+    }
+    expect(browser).not.toBeInstanceOf(Error);
+    const fromWasm = browser as Outcome;
+    const envelope = JSON.parse(wire) as { columns: string[]; rows: Row[] };
+    expect(fromWasm.columns).toEqual(envelope.columns);
+    expect(fromWasm.rows).toEqual(envelope.rows);
+    expect(fromWasm.digest).toBe(await rowsDigest(wire));
+  });
+});
