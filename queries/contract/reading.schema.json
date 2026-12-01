@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:barid:contract:reading:1",
+  "title": "Reading",
+  "description": "One telemetry reading on the live feed, the payload of one MQTT message on barid/v1/<site>/readings/<stream> and of one line of a replay file. stream is the Point's stream_id or the Meter's id; ts is the reading's event time, an instant with an offset, on the stream's own clock; value is in the unit the graph records for the stream. seq numbers the publisher's messages from 0, so a resend (QoS 1) carries the same seq. The payload is canonical JSON (sorted keys, no spaces), so a replay file and the broker carry the same bytes.",
+  "type": "object",
+  "properties": {
+    "v": { "const": 1 },
+    "site": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+    "stream": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" },
+    "ts": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$" },
+    "value": { "type": "number" },
+    "seq": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["v", "site", "stream", "ts", "value", "seq"],
+  "additionalProperties": false
+}
