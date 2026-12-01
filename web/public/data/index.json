@@ -10,6 +10,15 @@
       "digest": "sha256:4517056399dd66b87dc31317053dc7753b1c9605559081800a41a608fee6f325"
     },
     {
+      "id": "qa-doh-hotel",
+      "title": "QA-DOH Hotel",
+      "simulated": true,
+      "sample": false,
+      "nodes": 3000,
+      "relationships": 7210,
+      "digest": "sha256:cd21d7b986cdcbf3d9346133a3ccf208ad378d803768b5823c3e89ea40ff5235"
+    },
+    {
       "id": "sample",
       "title": "Barid sample campus",
       "simulated": true,

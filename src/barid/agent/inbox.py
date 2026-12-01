@@ -766,7 +766,7 @@ def place_name(
     A zone is named by the rooms it serves: one room by its name ("Computer laboratory"), numbered
     rooms of one kind by the kind and the number range ("Classrooms 110-112", with an en dash). A
     unit is named by its kind and number within its building ("Library air unit 1"), or by its own
-    name when its id has no number ("Ballroom AHU"); a station or a meter by its building. Anything
+    name when its id has no number ("Ballroom air unit"); a station or a meter by its building. Anything
     else falls back to its own name, then its building's.
     """
     where = building or "Site"

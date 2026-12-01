@@ -83,16 +83,16 @@ building:
     dhw_kwh_th_per_room_night: 9.0
     heat_pump_cop: 3.0
   ahus:
-    - {id: HTL-AHU-LOBBY, name: Lobby and lounge AHU, outdoor_air: mixed, operation: always}
+    - {id: HTL-AHU-LOBBY, name: Lobby and lounge air unit, outdoor_air: mixed, operation: always}
     - id: HTL-AHU-REST
-      name: Restaurants AHU
+      name: Restaurants air unit
       outdoor_air: mixed
       operation: hours
       hours: [["06:00", "23:30"]]
       heating_kw: 60
-    - {id: HTL-AHU-BALL, name: Ballroom AHU, outdoor_air: mixed, operation: events}
+    - {id: HTL-AHU-BALL, name: Ballroom air unit, outdoor_air: mixed, operation: events}
     - id: HTL-AHU-MEET
-      name: Meeting rooms AHU
+      name: Meeting rooms air unit
       outdoor_air: mixed
       operation: hours
       hours: [["07:00", "19:00"]]
@@ -339,7 +339,7 @@ scenarios:
     start: 2026-05-03
     end: 2026-06-30
     params: {hours: ["08:00", "24:00"]}
-    evidence: Ballroom AHU fan on and cooling valve open with no Event booked from 2 h before to 1 h after.
+    evidence: Ballroom air unit fan on and cooling valve open with no Event booked from 2 h before to 1 h after.
 
   - id: H4
     kind: stuck_heating_valve

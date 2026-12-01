@@ -7,7 +7,7 @@
 //   out-of-order intervals of agent_expected_use, read for the room (spaces) once per building
 //   (scope). The dehumidify command of the fan coil serving the zone is bound when it exists, so
 //   a room in dehumidify mode is skipped (exception 2 of the standard).
-// phrase: no setback while unrented
+// phrase: fully cooled while unrented
 // safety_floor: false
 // params:
 //   equipment: List of zone ids to bind, or null for every guest-room zone.
