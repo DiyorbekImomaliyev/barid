@@ -24,6 +24,7 @@ from barid.agent.inbox import (
     place_name,
     rank_cards,
     read_cards,
+    shown_work_order,
 )
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
@@ -177,13 +178,15 @@ def test_the_effect_is_one_short_sentence(library: relate.Connection, catalog: C
     for card in read_cards(library, catalog):
         text = card["effect_text"]
         assert "\n" not in text and len(text.split()) <= 20 and text.endswith(".")
-        assert card["work_order"] in text and "never touches" not in text
+        assert card["work_order_shown"] in text and "never touches" not in text
+        assert card["work_order_shown"] == shown_work_order(card["work_order"])
+    assert (shown_work_order("INT-e8ced5148a09"), shown_work_order("WO-1")) == ("WO-e8ced5148a09", "WO-1")
     assert (
         effect_text("WO-1", sized=True)
         == "If you approve, work order WO-1 opens and Barid starts measuring the saving."
     )
     joined = effect_text("INT-1", sized=False, opens=False)
-    assert joined.startswith("If you approve, this card joins open work order INT-1;")
+    assert joined.startswith("If you approve, this card joins open work order WO-1;")
     assert len(joined.split()) <= 20
     for opens in (True, False):
         unseen = effect_text("WO-1", sized=True, opens=opens, metered=False)

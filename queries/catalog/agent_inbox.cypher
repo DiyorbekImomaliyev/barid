@@ -26,6 +26,8 @@
 //   text_source: model or fallback.
 //   judgment: The judgment behind the text, or null.
 //   work_order: The work order approval opens or approves.
+//   work_order_shown: The same work order as a person reads it, WO- for every one; print this,
+//     and send work_order in commands. The stored id on a card written before it.
 //   effect_text: One sentence on what approving does.
 //   opened_at: When the card opened.
 //   updated_at: When a decision or a note last changed its state, or null.
@@ -72,6 +74,7 @@ RETURN c.id AS id,
        c.text_source AS text_source,
        j.id AS judgment,
        c.work_order AS work_order,
+       coalesce(c.work_order_shown, c.work_order) AS work_order_shown,
        c.effect_text AS effect_text,
        toString(c.opened_at) AS opened_at,
        toString(c.updated_at) AS updated_at,

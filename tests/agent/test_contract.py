@@ -79,7 +79,7 @@ def _fixture(name: str, value: object) -> Any:
 
 # --- The schemas ------------------------------------------------------------------------------------
 
-ADDED_KEYS = frozenset({"place", "rule_title", "symptoms"})
+ADDED_KEYS = frozenset({"place", "rule_title", "symptoms", "work_order_shown"})
 """Keys added after version 1 of the card: every card carries them, a version-1 reader need not."""
 GROUP_KEYS = frozenset({"rooms", "rooms_open", "floors", "room_names", "shared"})
 """Keys only a card that groups guest rooms carries (a hotel's card is one per cause)."""

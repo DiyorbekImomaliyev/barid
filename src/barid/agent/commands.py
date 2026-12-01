@@ -36,7 +36,7 @@ import relate
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from barid.agent.audit import LedgerError, LedgerEvent, append, event_at, head
-from barid.agent.inbox import effect_text
+from barid.agent.inbox import effect_text, shown_work_order
 from barid.catalog import Catalog, Query
 from barid.schema import Label, Rel
 from barid.store import transaction
@@ -526,7 +526,8 @@ def _words(
     title = f"{card['id']} ({card['title']})"
     if command.kind == "approve":
         lines = [
-            f"{title} moves from {card['state']} to approved; work order {row['work_order']} is authorised."
+            f"{title} moves from {card['state']} to approved; work order "
+            f"{shown_work_order(str(row['work_order']))} is authorised."
         ]
         return lines + approval_effect(db, command).splitlines()
     if command.kind == "dismiss":

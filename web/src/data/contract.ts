@@ -163,6 +163,13 @@ export interface InboxCard {
   text_source: (typeof TEXT_SOURCES)[number];
   judgment: string | null;
   work_order: string;
+  /**
+   * The work order as a person reads it, with the one prefix every work order shows (WO-). An agent's
+   * proposal keeps its stored id (INT-...), which recorded sessions and the ledger name: print this,
+   * and send `work_order` in commands. Absent from bundles built before it; the stored id on a card
+   * written before it.
+   */
+  work_order_shown?: string;
   /** One sentence on what approving does. */
   effect_text: string;
   opened_at: string;
@@ -308,6 +315,7 @@ const CARD = obj<InboxCard>({
   text_source: str({ enum: TEXT_SOURCES }),
   judgment: nul(str({ pattern: String.raw`^J-\S+$` })),
   work_order: text,
+  work_order_shown: text,
   effect_text: str({ pattern: String.raw`^[^\n]+$` }),
   opened_at: str({ pattern: ZONED }),
   updated_at: nul(str({ pattern: ZONED })),
@@ -382,7 +390,7 @@ const CARD = obj<InboxCard>({
   evidence: arr(obj<CardEvidence>({ fact: str({ enum: FACTS }), query: str({ pattern: "^[a-z][a-z0-9_]*$" }), params: { t: "map" } }), {
     maxItems: 3,
   }),
-}, { optional: ["symptoms"] });
+}, { optional: ["symptoms", "work_order_shown"] });
 
 const base = {
   id: str({ pattern: COMMAND_ID }),

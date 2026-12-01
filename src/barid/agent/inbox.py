@@ -88,6 +88,7 @@ __all__ = [
     "place_name",
     "rank_cards",
     "read_cards",
+    "shown_work_order",
 ]
 
 CARD_STATES = ("new", "suppressed", "approved", "dismissed", "withdrawn", "verified")
@@ -325,6 +326,8 @@ class InboxCard(TypedDict):
     text_source: Literal["model", "fallback"]
     judgment: str | None
     work_order: str
+    work_order_shown: NotRequired[str]
+    """The same work order as a person reads it (:func:`shown_work_order`); the read always returns it."""
     effect_text: str
     opened_at: str
     updated_at: str | None
@@ -444,6 +447,7 @@ class CardDraft:
             "summary": self.summary,
             "recommended_action": self.recommended_action,
             "work_order": self.work_order,
+            "work_order_shown": shown_work_order(self.work_order),
             "effect_text": self.effect_text,
             "severity": self.severity,
             "site": self.site,
@@ -469,6 +473,24 @@ class CardDraft:
         }
 
 
+SHOWN_PREFIX = "WO-"
+"""The one prefix a person sees on a work order."""
+_STORED_PREFIXES = ("INT-", SHOWN_PREFIX)
+
+
+def shown_work_order(work_order: str) -> str:
+    """A work order as a person reads it: every one shows the prefix WO-.
+
+    An intervention the agent proposed keeps its stored id (``INT-`` and its judgment's hex), since
+    recorded sessions and the committed ledger name it; only what is printed changes. A card's own
+    new work order is already ``WO-``. An id with neither prefix (a scenario's own) is shown as it is.
+    """
+    for prefix in _STORED_PREFIXES:
+        if work_order.startswith(prefix):
+            return SHOWN_PREFIX + work_order.removeprefix(prefix)
+    return work_order
+
+
 def effect_text(
     work_order: str, action: str | None = None, *, sized: bool, opens: bool = True, metered: bool = True
 ) -> str:
@@ -480,8 +502,10 @@ def effect_text(
     ``action`` is accepted only so that callers rendering a command's effect may pass it. That
     Barid never touches equipment is said once by the page, not on every card. Where no meter
     sees the place (``metered`` false: a guest room), Barid can only watch whether the finding
-    stops, and the sentence says so instead of promising a measurement.
+    stops, and the sentence says so instead of promising a measurement. The work order is named
+    as a person reads it (:func:`shown_work_order`).
     """
+    work_order = shown_work_order(work_order)
     if not metered:
         watch = "Barid watches whether the finding stops, as no meter sees it."
         if opens:
