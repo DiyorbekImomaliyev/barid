@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +117,43 @@ def hotel_markdown(summary: Mapping[str, Any]) -> str:
         lines += _cards_markdown(summary["cards"])
     lines.append("")
     return "\n".join(lines)
+
+
+HUMID_CAUSE = (
+    "A one-off reading of the twin's simulated room series (not recomputed by this report) explains "
+    "them. Once a room is unsold after a check-out, its fresh air shuts while its bathroom exhaust keeps "
+    "drawing, so humid outdoor air makes up the difference. Unoccupied dehumidification then runs at its "
+    "fixed cooling: it only matches the moisture coming in, never brings the room down to its release "
+    "point, and by dawn, when humidity peaks, has cooled the room to its 21 °C floor. On the open "
+    '"55 rooms too humid" card this covers 45 of the 55 rooms and 279 of their 347 flagged hours (80 %); '
+    "the other 68 hours are open balcony doors (54, 22 of them on the H8 floors) and occupied rooms (14). "
+    "The cause is real in the twin, so a card whose findings mostly began the night after a check-out "
+    "says so and leads with its repair: keep dry fresh air going into an unsold room, or turn its "
+    "bathroom exhaust down (ending dehumidification on dew point, or at about 24 °C, also stops the "
+    "overcooling). The alarm threshold is unchanged and no card is hidden."
+)
+"""Why the humidity rule fires far from H7, as the twin's series showed it."""
+
+
+def _humid_markdown(humid: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The humidity cards: how many of their findings began unsold, the night after a check-out."""
+    lines = [
+        "",
+        "### Humid rooms outside the planted fault",
+        "",
+        "H7 switched unoccupied dehumidification off on two floors, yet the humidity rule also fires far "
+        "from them. A finding's night is the one before the morning it began (a room's humidity peaks at "
+        "dawn); the PMS stays say whether the room was sold that night and whether a guest checked out "
+        "that day.",
+        "",
+        "| Card | Open | About what the rooms share | Findings | Began unsold | Unsold, after a check-out |",
+        "|---|---|---|---:|---:|---:|",
+    ]
+    for h in humid:
+        running, shared = ("yes" if h["status"] == "open" else "no"), ("yes" if h["shared"] else "no")
+        counts = f"{h['findings']} | {h['unsold']} | {h['after_checkout']}"
+        lines.append(f"| {h['title']} | {running} | {shared} | {counts} |")
+    return [*lines, "", HUMID_CAUSE]
 
 
 def _cards_markdown(cards: Mapping[str, Any]) -> list[str]:
@@ -235,6 +272,9 @@ def _cards_markdown(cards: Mapping[str, Any]) -> list[str]:
                 "right still cools at its setback set point. A humid room has no estimate: drying it "
                 "costs cooling.",
             ]
+    humid = cards.get("humid") or []
+    if humid:
+        lines += _humid_markdown(humid)
     return lines
 
 

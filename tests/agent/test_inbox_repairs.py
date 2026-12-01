@@ -11,6 +11,7 @@ import relate
 
 from barid.agent.inbox import rule_action, setback_limits
 from barid.fdd.config import FddConfig
+from barid.fdd.hotel_rules import UNSOLD_EXHAUST_REPAIR
 from barid.fdd.rules import ALL_RULES
 from barid.fdd.spec import Diagnosis
 
@@ -36,10 +37,11 @@ RETURN n.id AS id LIMIT 100000
 """
 _CARDS = """
 MATCH (c:InboxItem)-[:RAISED_FOR|COVERS]->(:Finding)-[:DETECTED_BY]->(r:Rule)
-RETURN c.id AS card, c.recommended_action AS action, collect(DISTINCT r.repairs[0]) AS repairs,
-       collect(DISTINCT r.diagnosis) AS diagnoses
+RETURN c.id AS card, c.recommended_action AS action, c.summary AS summary,
+       collect(DISTINCT r.repairs[0]) AS repairs, collect(DISTINCT r.diagnosis) AS diagnoses
 """
-"""Each card with the first repair of every rule among its findings: the action leads with one."""
+"""Each card with the first repair of every rule among its findings: the action leads with one,
+unless the card names a likelier cause (a humid room the night after a check-out)."""
 
 
 def test_every_rule_names_one_repair_for_each_cause() -> None:
@@ -87,6 +89,9 @@ def test_every_card_action_starts_with_its_repair_and_names_no_id(store: Path) -
         action = str(card["action"])
         words = set(re.findall(r"[A-Za-z0-9][A-Za-z0-9_-]*[A-Za-z0-9]", action))
         assert not words & ids, (card["card"], words & ids)
+        if "the night after a check-out" in str(card["summary"]):
+            assert action.startswith(UNSOLD_EXHAUST_REPAIR.split("{place}", 1)[0]), (card["card"], action)
+            continue
         verbs = {str(r).split(" ", 1)[0] for r in card["repairs"] if r}
         assert any(action.startswith(f"{v} ") for v in verbs), (card["card"], action)
         if Diagnosis.SETBACK in card["diagnoses"]:

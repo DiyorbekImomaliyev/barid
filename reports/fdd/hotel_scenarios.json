@@ -595,6 +595,48 @@
         "truth_kwh_th": 450.1,
         "ratio": 3.02
       }
+    ],
+    "humid": [
+      {
+        "title": "Levels 8\u20139: 23 rooms too humid",
+        "status": "open",
+        "shared": true,
+        "findings": 49,
+        "unsold": 48,
+        "after_checkout": 38
+      },
+      {
+        "title": "55 rooms too humid",
+        "status": "open",
+        "shared": false,
+        "findings": 62,
+        "unsold": 49,
+        "after_checkout": 46
+      },
+      {
+        "title": "Room 2711 too humid",
+        "status": "resolved",
+        "shared": false,
+        "findings": 1,
+        "unsold": 0,
+        "after_checkout": 0
+      },
+      {
+        "title": "Room 1701 too humid",
+        "status": "resolved",
+        "shared": false,
+        "findings": 1,
+        "unsold": 0,
+        "after_checkout": 0
+      },
+      {
+        "title": "33 rooms too humid",
+        "status": "resolved",
+        "shared": false,
+        "findings": 34,
+        "unsold": 21,
+        "after_checkout": 21
+      }
     ]
   }
 }

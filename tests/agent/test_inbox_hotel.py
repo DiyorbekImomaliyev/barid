@@ -27,6 +27,8 @@ from barid.agent.savings import STANDBY_FRACTION, STANDBY_RANGE
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
 from barid.fdd.estimate import ROOM_SAVED
+from barid.fdd.hotel_cards import after_checkout
+from barid.fdd.hotel_rules import UNSOLD_EXHAUST_REPAIR
 from barid.paths import BuildContext
 
 REPO = Path(__file__).resolve().parents[2]
@@ -201,6 +203,29 @@ def test_a_room_card_whose_repair_stops_cooling_is_sized_from_its_fan_coils(
 def test_a_setback_avoids_the_share_the_campus_assumes_for_standby() -> None:
     for rule in ("guest_room_unrented_setback", "guest_room_rented_setback"):
         assert ROOM_SAVED[rule] == (STANDBY_FRACTION, *STANDBY_RANGE)
+
+
+_FINDINGS = """
+MATCH (c:InboxItem {id: $card})-[:RAISED_FOR|COVERS]->(f:Finding) RETURN f.id AS id ORDER BY id LIMIT 10000
+"""
+
+
+def test_a_humid_room_after_a_check_out_names_its_likely_cause_and_leads_with_its_repair(
+    shipped: relate.Connection, catalog: Catalog
+) -> None:
+    humid = [c for c in read_cards(shipped, catalog) if c["finding"]["rule"] == "guest_room_humidity_high"]
+    lead = UNSOLD_EXHAUST_REPAIR.split("{place}", 1)[0]
+    named = 0
+    for card in humid:
+        ids = [str(r["id"]) for r in shipped.execute(_FINDINGS, {"card": card["id"]}).fetchall()]
+        counts = after_checkout(shipped, ids)
+        assert counts.findings == len(ids) >= counts.unsold >= counts.after_checkout
+        says = "the night after a check-out" in card["summary"]
+        assert says == (counts.most and not card["where"].get("shared")), card["title"]
+        assert card["recommended_action"].startswith(lead) == says, card["recommended_action"]
+        assert card["value"]["basis"] == "none", "a safety floor is never argued by a saving"
+        named += says
+    assert named, "the rooms humid after check-out say so: the card is not hidden, the threshold not moved"
 
 
 def test_a_room_card_promises_to_watch_its_finding_not_to_measure_a_meter(

@@ -85,6 +85,18 @@ def _rented_setback(inp: RuleInput) -> Verdict:
     return verdict(evaluable, excess)
 
 
+UNSOLD_EXHAUST_CAUSE = (
+    "bathroom exhaust drawing humid outdoor air into an unsold room whose fresh air is shut"
+)
+"""Why an empty room grows humid with nothing wrong in its own controls: once it is unsold its fresh
+air shuts while its bathroom exhaust keeps drawing air, and the make-up air comes from outdoors."""
+UNSOLD_EXHAUST_REPAIR = (
+    "Keep dry fresh air going into {place} on unsold nights, or turn the bathroom exhaust down"
+)
+"""The repair of :data:`UNSOLD_EXHAUST_CAUSE`. A card leads with it when most of its findings began
+in an unsold room the night after a check-out (:func:`barid.fdd.hotel_cards.after_checkout`)."""
+
+
 def _humidity_high(inp: RuleInput) -> Verdict:
     rh_pct = inp["rh"] * 100.0
     return verdict(rh_pct.notna(), rh_pct - inp.config.guest_room.humidity_alarm_pct)
@@ -374,11 +386,13 @@ HOTEL_RULES: tuple[RuleSpec, ...] = (
             "unoccupied dehumidification switched off",
             "fan coil not running in empty rooms",
             "outdoor air leaking in (door or window)",
+            UNSOLD_EXHAUST_CAUSE,
         ),
         repairs=(
             "Switch unoccupied dehumidification back on for {place}",
             "Keep the fan coils of {place} running in empty hours",
             "Close and seal the doors and windows of {place}",
+            UNSOLD_EXHAUST_REPAIR,
         ),
         condition=_humidity_high,
         explain=_explain_room,

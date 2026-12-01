@@ -27,7 +27,7 @@ import relate
 from barid.fdd.estimate import ROOM_SAVED, VALVE_RANGE
 from barid.fdd.hotel import TARGET_RULE, Truth
 
-__all__ = ["NOT_METERED", "score_cards"]
+__all__ = ["NOT_METERED", "after_checkout", "score_cards"]
 
 _CARDS = """
 MATCH (c:InboxItem)-[:RAISED_FOR]->(lead:Finding)-[:DETECTED_BY]->(r:Rule)
@@ -49,6 +49,43 @@ MATCH (u) WHERE u.id IN $ids
 MATCH (u) (()-[:HAS_FLOOR|HAS_ZONE|SERVES|HAS_PART]->()){1,2} (z:Zone)-[:HAS_ROOM]->(:GuestRoom)
 RETURN DISTINCT z.id AS zone
 """
+
+_AFTER_CHECKOUT = """
+UNWIND $ids AS id
+MATCH (f:Finding {id: id})-[:ON]->(:Zone)-[:HAS_ROOM]->(room:GuestRoom)
+WITH DISTINCT f, room, date(f.first_seen - duration({hours: 12})) AS night
+WITH f, night,
+     EXISTS { MATCH (room)<-[:IN_ROOM]-(s:RoomStay)
+              WHERE s.status = 'rented' AND s.arrive <= night AND night < s.depart } AS sold,
+     EXISTS { MATCH (room)<-[:IN_ROOM]-(s:RoomStay) WHERE s.status = 'rented' AND s.depart = night } AS left
+RETURN count(f) AS findings, count(CASE WHEN NOT sold THEN 1 END) AS unsold,
+       count(CASE WHEN NOT sold AND left THEN 1 END) AS after_checkout
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class AfterCheckout:
+    """Of some guest-room findings, how many began in an unsold room, and how many of those the
+    night after a guest checked out. A finding's night is the one before the morning it began (a
+    room's humidity peaks at dawn): sold when a rented stay covers it, after a check-out when a
+    rented stay ended that day."""
+
+    findings: int
+    unsold: int
+    after_checkout: int
+
+    @property
+    def most(self) -> bool:
+        """Most of the findings began the night after a check-out, in an unsold room."""
+        return 2 * self.after_checkout > self.findings
+
+
+def after_checkout(db: relate.Connection, finding_ids: Sequence[str]) -> AfterCheckout:
+    """How many of these guest-room findings began in an unsold room, and the night after a check-out."""
+    rows = db.execute(_AFTER_CHECKOUT, {"ids": list(finding_ids)}).fetchall()
+    row = rows[0] if rows else {"findings": 0, "unsold": 0, "after_checkout": 0}
+    return AfterCheckout(int(row["findings"]), int(row["unsold"]), int(row["after_checkout"]))
+
 
 NOT_METERED = (
     "No meter sees a guest room: the riser meters (HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW) each carry "
@@ -167,7 +204,22 @@ def score_cards(db: relate.Connection, truths: Sequence[Truth], *, tz: str) -> d
         ],
         "not_metered": NOT_METERED,
         "room_estimates": _room_estimates(rows, found, truths),
+        "humid": [
+            {
+                "title": r["title"],
+                "status": r["status"],
+                "shared": bool(r["shared"]),
+                **_counts(db, found[r["card"]]),
+            }
+            for r in rows
+            if r["rule"] == "guest_room_humidity_high"
+        ],
     }
+
+
+def _counts(db: relate.Connection, found: Sequence[_Found]) -> dict[str, int]:
+    counts = after_checkout(db, [f.id for f in found])
+    return {"findings": counts.findings, "unsold": counts.unsold, "after_checkout": counts.after_checkout}
 
 
 def _room_estimates(

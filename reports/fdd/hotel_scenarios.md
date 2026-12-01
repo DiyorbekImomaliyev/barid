@@ -105,3 +105,17 @@ Where no meter sees a room, a card whose repair stops cooling is sized from fan-
 | H8 | `guest_room_door_open_cooling` | 36 (36) | 1,360 | 1,360 | 952 to 1,768 | 450 | 3.02 |
 
 The estimate is 2.0 to 6.1 times the simulated truth, which falls inside the range for none of them. Two things can make it high: a valve stands further open than the share of rated output its coil delivers at part load, and a room put right still cools at its setback set point. A humid room has no estimate: drying it costs cooling.
+
+### Humid rooms outside the planted fault
+
+H7 switched unoccupied dehumidification off on two floors, yet the humidity rule also fires far from them. A finding's night is the one before the morning it began (a room's humidity peaks at dawn); the PMS stays say whether the room was sold that night and whether a guest checked out that day.
+
+| Card | Open | About what the rooms share | Findings | Began unsold | Unsold, after a check-out |
+|---|---|---|---:|---:|---:|
+| Levels 8–9: 23 rooms too humid | yes | yes | 49 | 48 | 38 |
+| 55 rooms too humid | yes | no | 62 | 49 | 46 |
+| Room 2711 too humid | no | no | 1 | 0 | 0 |
+| Room 1701 too humid | no | no | 1 | 0 | 0 |
+| 33 rooms too humid | no | no | 34 | 21 | 21 |
+
+A one-off reading of the twin's simulated room series (not recomputed by this report) explains them. Once a room is unsold after a check-out, its fresh air shuts while its bathroom exhaust keeps drawing, so humid outdoor air makes up the difference. Unoccupied dehumidification then runs at its fixed cooling: it only matches the moisture coming in, never brings the room down to its release point, and by dawn, when humidity peaks, has cooled the room to its 21 °C floor. On the open "55 rooms too humid" card this covers 45 of the 55 rooms and 279 of their 347 flagged hours (80 %); the other 68 hours are open balcony doors (54, 22 of them on the H8 floors) and occupied rooms (14). The cause is real in the twin, so a card whose findings mostly began the night after a check-out says so and leads with its repair: keep dry fresh air going into an unsold room, or turn its bathroom exhaust down (ending dehumidification on dew point, or at about 24 °C, also stops the overcooling). The alarm threshold is unchanged and no card is hidden.

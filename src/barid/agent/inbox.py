@@ -63,6 +63,8 @@ from barid.agent.savings import (
 from barid.catalog import Catalog
 from barid.fdd.estimate import ROOM_SAVED, VALVE_RANGE
 from barid.fdd.groups import CauseGroup, FindingGroup, Symptom, group_by_cause, group_room_findings
+from barid.fdd.hotel_cards import after_checkout
+from barid.fdd.hotel_rules import UNSOLD_EXHAUST_REPAIR
 from barid.fdd.spec import Diagnosis
 from barid.mv.impact import MeterKind, impact
 from barid.schema import Label, Rel
@@ -835,9 +837,24 @@ def _room_draft(
             if len(rooms) > 1
             else f"{names[0]} showed it {span}{running}."
         )
-        if len(rooms) > 1:
-            summary += " Nothing the rooms share explains them, so each is checked on its own."
-        action = rule_action(lead, where if not where[:1].isdigit() else f"the {where}", noun)
+        named = where if not where[:1].isdigit() else f"the {where}"
+        humid = lead["diagnosis"] == Diagnosis.HUMIDITY
+        unsold = after_checkout(db, [f.id for f in group.findings]) if humid else None
+        if unsold is not None and unsold.most:
+            summary += (
+                f" {unsold.after_checkout} of its {unsold.findings} findings began in an unsold room the "
+                "night after a check-out. The likely cause is the bathroom exhaust drawing humid outdoor "
+                "air into a room whose fresh air is shut while it is unsold."
+            )
+            repairs = [
+                UNSOLD_EXHAUST_REPAIR,
+                *(r for r in lead["repairs"] or [] if r != UNSOLD_EXHAUST_REPAIR),
+            ]
+            action = rule_action({**lead, "repairs": repairs}, named, noun)
+        else:
+            if len(rooms) > 1:
+                summary += " Nothing the rooms share explains them, so each is checked on its own."
+            action = rule_action(lead, named, noun)
     work_order = "WO-" + hashlib.sha256(group.first.id.encode()).hexdigest()[:12]
     severities = [str(r["severity"]) for r in rows if r["severity"] is not None]
     value = _room_value(db, group, rows, lead, building=buildings[0] if buildings else None)

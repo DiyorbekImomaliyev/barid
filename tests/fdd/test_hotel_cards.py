@@ -40,6 +40,14 @@ def test_every_planted_fault_is_scored_and_every_open_card_judged(cards: dict[st
         assert card["cause_is_the_planted_one"] is False or card["matches"] is not None
 
 
+def test_the_humid_cards_count_the_rooms_unsold_after_a_check_out(cards: dict[str, Any]) -> None:
+    humid = cards["humid"]
+    assert humid, "the humidity rule reaches the inbox"
+    for card in humid:
+        assert card["findings"] >= card["unsold"] >= card["after_checkout"] >= 0
+    assert any(not c["shared"] and 2 * c["after_checkout"] > c["findings"] for c in humid)
+
+
 def test_each_estimate_names_its_meter_or_its_fan_coils_and_the_report_says_what_is_not_metered(
     cards: dict[str, Any],
 ) -> None:
@@ -71,3 +79,4 @@ def test_each_estimate_names_its_meter_or_its_fan_coils_and_the_report_says_what
     )
     assert "## Cards: one per cause" in text and NOT_METERED in text
     assert "an engineering estimate against the simulated truth" in text
+    assert "### Humid rooms outside the planted fault" in text
