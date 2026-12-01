@@ -33,6 +33,12 @@ from barid.agent.settings import (
     model_from_env,
     store_label,
 )
+from barid.agent.tools import (
+    ENHANCED_SCHEMA_DESCRIPTION,
+    ESTIMATE_DESCRIPTION,
+    LIST_DESCRIPTION,
+    SEARCH_DESCRIPTION,
+)
 
 
 def _mcp(payload: Any) -> list[dict[str, Any]]:
@@ -202,6 +208,38 @@ def test_the_prompt_states_the_stores_period_and_today() -> None:
     assert "The data covers 2024-01-01 to 2025-12-31; today is 2025-12-31. All of it is SIMULATED" in snapshot
     campus = system_prompt(Horizon(dt.date(2024, 1, 1), dt.date(2026, 10, 31)))
     assert "today is 2026-10-31." in campus and "today is" not in system_prompt(None)
+
+
+def test_the_prompt_names_the_new_tools_and_states_explores_rules_only_when_it_is_on() -> None:
+    ask = system_prompt(None)
+    explore = system_prompt(None, explore=True)
+    assert all(word in ask for word in ("search(text)", "agent_affected", "accepts"))
+    assert "Explore is on" not in ask and "{explore}" not in ask
+    assert explore.startswith(ask.split("What comes from Barid")[0].rstrip("\n"))
+    for rule in (
+        "get_enhanced_schema",
+        "repair a refused statement once",
+        "Returned nothing",
+        "never cite them",
+    ):
+        assert rule in explore
+
+
+@pytest.mark.parametrize(
+    ("description", "words"),
+    [
+        (LIST_DESCRIPTION, ("Cypher", "narrow tools")),
+        (ESTIMATE_DESCRIPTION, ("kWh thermal", "M&V")),
+        (SEARCH_DESCRIPTION, ("full-text", "vector", "reciprocal rank", "AHU", "ETS")),
+        (ENHANCED_SCHEMA_DESCRIPTION, ("enhanced schema", "text-to-Cypher", "get_schema")),
+    ],
+)
+def test_each_barid_tool_says_what_it_is_in_neo4js_and_the_trades_words_and_when_to_use_it(
+    description: str, words: tuple[str, ...]
+) -> None:
+    *what, when = description.split("\n")
+    assert what and all(word in description for word in words)
+    assert when.startswith("Use it") and "; not " in when
 
 
 def test_model_comes_from_an_allow_list(monkeypatch: pytest.MonkeyPatch) -> None:

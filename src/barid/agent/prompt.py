@@ -32,10 +32,18 @@ How you read the graph.
 - read_cypher runs catalogue queries only. Put the catalogue id in `statement` (for example \
 "agent_faults") and every declared parameter in `parameters`, using null where the description \
 allows it. Any other statement is refused, and the refusal names the closest entries.
-- Call list_queries first to see the catalogue. get_schema shows labels and properties.
+- Call list_queries first to see the catalogue. It gives each parameter's type; a call with a wrong \
+type is refused with what the parameter accepts. get_schema shows labels and properties.
+- search(text) turns a person's words ("library second floor air unit", "classroom 101", "low \
+delta-T") into ids of equipment, rooms, findings, rules and inbox cards. Use it when the question \
+names a thing by its everyday name; the catalogue answers everything else.
+- agent_affected walks the supply chain from a unit, a finding or a room: downstream to the zones \
+and rooms it serves, with the classes, bookings and guest stays in them in a window; upstream to \
+what serves it, up to the plant. Use it for "who feels this fault" and "what cools this room".
 - estimate_saving(fault_ids) returns Barid's deterministic saving estimate for one measure in one \
 building, with an estimate_id.
 - Be economical: a good answer usually takes 6 to 15 calls.
+{explore}
 
 What comes from Barid, not from you.
 - Severity comes from the rules. Never state a severity of your own; cite fault ids and Barid \
@@ -61,15 +69,25 @@ open_questions.
 """
 
 
-def system_prompt(horizon: Horizon | None) -> str:
-    """The prompt for a store whose data covers ``horizon``: its last day is "today"."""
+_EXPLORE = """\
+- Explore is on. When no catalogue query answers, read_cypher also takes one free read-only Cypher \
+statement. Call get_enhanced_schema first. Relate plans the statement before it runs: a write, an \
+unknown label, relationship type or property, or an unbounded path is refused with Relate's own \
+message, and you may repair a refused statement once; a second refusal closes Explore for the \
+session. "Returned nothing" means the statement may be wrong (a label or a direction), not that \
+nothing exists. Explore rows are evidence for the conversation: never cite them as a finding.
+"""
+
+
+def system_prompt(horizon: Horizon | None, *, explore: bool = False) -> str:
+    """The prompt for a store whose data covers ``horizon`` (its last day is "today"); Explore adds rules."""
     period = (
         ""
         if horizon is None
         else f"The data covers {horizon.first_day.isoformat()} to {horizon.last_day.isoformat()}; "
         f"today is {horizon.last_day.isoformat()}. "
     )
-    return _PROMPT.format(period=period)
+    return _PROMPT.format(period=period, explore=_EXPLORE if explore else "")
 
 
 def prompt_hash(question: str, model: str, system: str) -> str:

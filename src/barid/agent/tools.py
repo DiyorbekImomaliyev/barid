@@ -87,29 +87,32 @@ ENHANCED_SCHEMA_INPUT: dict[str, Any] = {
 }
 
 LIST_DESCRIPTION = (
-    "The catalogue of prewritten, tested Cypher queries that read_cypher runs (Neo4j's narrow tools for "
-    "frequent questions): id, title, what each answers, every parameter with the type it accepts, and "
-    "the columns it returns. Pass an id as read_cypher's statement. Use it first, to choose queries; it "
-    "reads nothing from the graph."
+    "The catalogue: Barid's prewritten, tested Cypher queries (Neo4j's narrow tools for frequent "
+    "questions) that read_cypher runs by id, each with what it answers, its parameters with the type "
+    "each accepts, and the columns it returns.\n"
+    "Use it first, to choose a query; not to read data: it reads nothing from the graph."
 )
 ESTIMATE_DESCRIPTION = (
-    "Barid's deterministic saving estimate for fixing the given faults (one measure, one building). "
-    "Returns an estimate_id to cite, the kWh thermal with a range, the method and its assumptions, "
-    "or the reason no estimate exists. Use it whenever an answer states what a fix would save; never "
-    "compute savings yourself. Not for savings already achieved: those are M&V Outcomes (mv_outcomes)."
+    "Barid's deterministic estimate of what fixing the given faults would save (one measure, one "
+    "building): kWh thermal (kWh_th) of chilled water with a range, the method and its assumptions, or "
+    "why no estimate exists, with an estimate_id to cite.\n"
+    "Use it whenever an answer says what a fix would save; not for savings already measured (M&V "
+    "Outcomes: mv_outcomes), and never compute a saving yourself."
 )
 SEARCH_DESCRIPTION = (
-    "Hybrid search over the building graph: equipment (plant, ETS, AHU, FCU, VAV, fresh-air unit, "
-    "riser), rooms, findings (faults), rules and inbox cards. Two ranked lists, full-text words (BM25) "
-    "and a vector of word pieces, are fused by reciprocal rank; each hit shows its rank in both. Use it "
-    "to turn a person's words ('ballroom air handler', 'room 1204', 'low delta T') into graph ids; not "
-    "for counts, energy or anything a catalogue query answers. Quotes and parentheses carry no meaning."
+    "Hybrid search (Neo4j's full-text and vector search, fused by reciprocal rank) over the cooling "
+    "graph: equipment (district cooling plant, thermal storage, ETS, AHU, FCU, VAV, fresh-air unit, "
+    "chilled-water riser), rooms and guest rooms, findings (faults), rules and inbox cards. Each hit shows "
+    "its rank in the words list (BM25) and in the vector list. Quotes and parentheses carry no meaning.\n"
+    "Use it to turn a person's words ('ballroom air handler', 'room 1204', 'low delta-T') into graph ids; "
+    "not for counts, energy or anything a catalogue query answers."
 )
 ENHANCED_SCHEMA_DESCRIPTION = (
-    "Neo4j's enhanced schema, for Explore: the values the store holds for enum-like properties (rule "
-    "ids, room uses, finding and card states, event kinds, day types) and up to three catalogue queries "
-    "like the question, with their Cypher as examples. Use it after get_schema and before writing a "
-    "free statement; not needed when a catalogue query answers the question."
+    "Neo4j's enhanced schema for text-to-Cypher, in Explore only: the values the store holds for "
+    "enum-like properties (rule ids, room uses, finding and card states, event kinds, day types, M&V "
+    "verdicts) and up to three catalogue queries most like the question, with their Cypher as examples.\n"
+    "Use it after get_schema and before writing a free read-only statement; not when a catalogue query "
+    "answers the question."
 )
 
 EXAMPLE_THRESHOLD = 0.2

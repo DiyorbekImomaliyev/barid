@@ -271,7 +271,7 @@ async def run_session(
     toolbox = Toolbox(db=db, guard=guard)
     created = datetime.now(UTC)
     horizon = store_horizon(db, catalog)
-    system = system_prompt(horizon)
+    system = system_prompt(horizon, explore=settings.explore)
     result: Any = None
     async for message in backend(question, build_options(store, settings, recorder, toolbox, system=system)):
         if isinstance(message, ResultMessage):
