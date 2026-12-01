@@ -14,9 +14,12 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+import shutil
 import tempfile
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, NoReturn
 
 import relate
 import typer
@@ -24,10 +27,21 @@ from rich.console import Console
 from rich.table import Table
 
 from barid.agent.approvals import ApprovalError, claim_digest, judgment_for, load_approvals
+from barid.agent.audit import verify
+from barid.agent.commands import REASON_CODES, CommandError, Preview, apply, card_for, parse, preview
 from barid.agent.diagnosis import Diagnosis
+from barid.agent.digest import digest
 from barid.agent.eval import evaluate, load_questions, summarise, write_report
+from barid.agent.inbox import read_cards
 from barid.agent.ledger import approve, grade, write_judgments
-from barid.agent.render import render_diagnosis, render_ledger, render_replay, render_trail, render_usage
+from barid.agent.render import (
+    render_diagnosis,
+    render_inbox,
+    render_ledger,
+    render_replay,
+    render_trail,
+    render_usage,
+)
 from barid.agent.replay import ReplayResult, replay, resolve_session, resolve_store
 from barid.agent.scope import saving_views
 from barid.agent.session import SessionRecord, load_session, save_session
@@ -457,3 +471,251 @@ def eval_command(
         record_command(store=store, out=out)
         return
     _evaluate(store, out)
+
+
+# --- The inbox and the audit ----------------------------------------------------------------------------
+
+inbox_app = typer.Typer(add_completion=False, no_args_is_help=True)
+audit_app = typer.Typer(add_completion=False, no_args_is_help=True)
+app.add_typer(inbox_app, name="inbox", help="The inbox: list the cards, preview and apply commands.")
+app.add_typer(audit_app, name="audit", help="Verify the hash-chained ledger; refresh the decisions clone.")
+
+CommandStore = Annotated[
+    Path, typer.Option(help="Folder store the command is applied to; a .rl bundle is read only by --preview.")
+]
+RoleOption = Annotated[str, typer.Option(help="The role that acts, never a person's name.")]
+AtOption = Annotated[str | None, typer.Option(help="When, as an instant with an offset (default: now).")]
+IdOption = Annotated[str | None, typer.Option("--id", help="Command id (default: derived from its content).")]
+PreviewOption = Annotated[
+    bool, typer.Option("--preview", help="Show what would change and the graph diff; write nothing.")
+]
+ReasonOption = Annotated[str | None, typer.Option(help="Why, in free text.")]
+
+
+def _fail(what: str, why: str, todo: str, *, code: int = 1) -> NoReturn:
+    """Three lines, as every Barid error reads: what failed, why, and what to do."""
+    console.print(f"[red]{what}[/red]\n{why}\n{todo}")
+    raise typer.Exit(code)
+
+
+@contextmanager
+def _command_store(store: Path, *, preview_only: bool) -> Generator[relate.Connection]:
+    """A writable connection: a scratch copy of a bundle for a preview, else the folder store itself."""
+    if not store.exists():
+        _fail(f"no store at {store}", "the path does not exist", "build it with `barid stores build`", code=3)
+    if store.suffix != ".rl" or not preview_only:
+        db = _harness(store, write=True)
+        try:
+            yield db
+        finally:
+            db.close()
+        return
+    with tempfile.TemporaryDirectory(prefix="barid-preview-") as scratch:
+        copy = Path(scratch) / store.name
+        shutil.copyfile(store, copy)
+        db = relate.connect(str(copy))
+        try:
+            yield db
+        finally:
+            db.close()
+
+
+def _issue(store: Path, data: dict[str, Any], *, preview_only: bool) -> None:
+    """Preview or apply one command given as its JSON object; a judgment id names its card."""
+    catalog = Catalog.load(QUERIES)
+    data = {k: v for k, v in data.items() if v is not None}
+    data.setdefault("at", dt.datetime.now(dt.UTC).astimezone().isoformat(timespec="seconds"))
+    data.setdefault("id", f"cmd-{data.get('kind')}-{digest(data).removeprefix('sha256:')[:12]}")
+    with _command_store(store, preview_only=preview_only) as db:
+        try:
+            if str(data.get("target", "")).startswith("J-"):
+                data["target"] = card_for(db, str(data["target"]))
+            command = parse(data)
+            outcome = preview(db, catalog, command) if preview_only else apply(db, catalog, command)
+        except CommandError as exc:
+            _fail(f"{data.get('kind')} {data.get('target')} was not applied", str(exc), _TODO)
+    if isinstance(outcome, Preview):
+        console.print(outcome.text(), highlight=False)
+        for change in outcome.changes:
+            console.print("\n".join(change.lines()), style="dim", highlight=False)
+        if outcome.refused:
+            raise typer.Exit(1)
+        return
+    event = outcome.event
+    console.print(
+        f"{command.kind} {command.target}: applied; ledger {event.id} {event.hash}", highlight=False
+    )
+    if outcome.follow_up is not None:
+        console.print("Expected use: this note would suppress the next card with a reason. Edit it, save it")
+        console.print("as a .json file and run `barid agent inbox apply <file>`:")
+        console.print_json(json.dumps(outcome.follow_up.payload()))
+
+
+_TODO = "Check the card's state with `barid agent inbox list`, then fix the command or pick another card."
+
+
+@inbox_app.command("list")
+def inbox_list_command(
+    store: StoreOption = CAMPUS_BUNDLE,
+    building: Annotated[str | None, typer.Option(help="Only this building's cards.")] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the cards as JSON.")] = False,
+) -> None:
+    """The inbox in rank order: electricity in kWh first, then why, what to do and what approval does."""
+    if not store.exists():
+        _fail(f"no store at {store}", "the path does not exist", "build it with `barid stores build`", code=3)
+    db = _harness(store, write=False)
+    try:
+        cards = read_cards(db, Catalog.load(QUERIES), building=building)
+    finally:
+        db.close()
+    if as_json:
+        console.print_json(json.dumps(cards, default=str))
+        return
+    render_inbox(console, cards)
+
+
+@inbox_app.command("approve")
+def inbox_approve_command(
+    card: Annotated[str, typer.Argument(help="Card id (C-...) or the judgment id that explains it.")],
+    *,
+    store: CommandStore,
+    role: RoleOption = "facility-manager",
+    at: AtOption = None,
+    command_id: IdOption = None,
+    reason: ReasonOption = None,
+    work_order: Annotated[str | None, typer.Option(help="Another work order than the card's.")] = None,
+    action: Annotated[str | None, typer.Option(help="What a new work order carries out.")] = None,
+    preview_only: PreviewOption = False,
+) -> None:
+    """Approve the card's recommended action: its work order is authorised and measured."""
+    data = {"kind": "approve", "target": card, "role": role, "at": at, "id": command_id, "reason": reason}
+    _issue(store, data | {"work_order": work_order, "action": action}, preview_only=preview_only)
+
+
+@inbox_app.command("dismiss")
+def inbox_dismiss_command(
+    card: Annotated[str, typer.Argument(help="Card id (C-...) or the judgment id that explains it.")],
+    *,
+    store: CommandStore,
+    reason_code: Annotated[str, typer.Option(help=f"One of: {', '.join(REASON_CODES)}.")],
+    role: RoleOption = "facility-manager",
+    at: AtOption = None,
+    command_id: IdOption = None,
+    reason: ReasonOption = None,
+    preview_only: PreviewOption = False,
+) -> None:
+    """Dismiss the card with a reason from the pick-list; expected use prefills a note."""
+    data = {"kind": "dismiss", "target": card, "role": role, "at": at, "id": command_id, "reason": reason}
+    _issue(store, data | {"reason_code": reason_code}, preview_only=preview_only)
+
+
+@inbox_app.command("withdraw")
+def inbox_withdraw_command(
+    card: Annotated[str, typer.Argument(help="An approved card's id.")],
+    *,
+    store: CommandStore,
+    reason: Annotated[str, typer.Option(help="Why the approval is undone.")],
+    role: RoleOption = "facility-manager",
+    at: AtOption = None,
+    command_id: IdOption = None,
+    preview_only: PreviewOption = False,
+) -> None:
+    """Undo an approval: a withdrawal supersedes it, and both stay in the graph."""
+    data = {"kind": "withdraw", "target": card, "role": role, "at": at, "id": command_id, "reason": reason}
+    _issue(store, data, preview_only=preview_only)
+
+
+@inbox_app.command("note")
+def inbox_note_command(
+    card: Annotated[str, typer.Argument(help="Card id (C-...) the note is written from.")],
+    *,
+    store: CommandStore,
+    reason: Annotated[str, typer.Option(help="The note's text.")],
+    scope: Annotated[str, typer.Option(help="site, building, zone or unit.")],
+    kind: Annotated[
+        str, typer.Option(help="note, expect (expected use) or confirm (a real fault).")
+    ] = "note",
+    review_at: Annotated[str | None, typer.Option(help="Date it asks 'still true?', YYYY-MM-DD.")] = None,
+    valid_to: Annotated[str | None, typer.Option(help="When it stops being in force.")] = None,
+    rule: Annotated[list[str] | None, typer.Option(help="A rule it silences; repeat for more.")] = None,
+    role: RoleOption = "facility-manager",
+    at: AtOption = None,
+    command_id: IdOption = None,
+    preview_only: PreviewOption = False,
+) -> None:
+    """Write a note about the card's entity, in force until an end or a review date."""
+    data = {"kind": kind, "target": card, "role": role, "at": at, "id": command_id, "reason": reason}
+    data |= {"scope": scope, "review_at": review_at, "valid_to": valid_to, "rule_ids": rule or None}
+    _issue(store, data, preview_only=preview_only)
+
+
+@inbox_app.command("retract")
+def inbox_retract_command(
+    note: Annotated[str, typer.Argument(help="The note's id (F-...).")],
+    *,
+    store: CommandStore,
+    reason: Annotated[str, typer.Option(help="Why the note no longer holds.")],
+    role: RoleOption = "facility-manager",
+    at: AtOption = None,
+    command_id: IdOption = None,
+    preview_only: PreviewOption = False,
+) -> None:
+    """Retract a note: it closes and stays in the graph; a card it suppressed opens again."""
+    data = {"kind": "retract", "target": note, "role": role, "at": at, "id": command_id, "reason": reason}
+    _issue(store, data, preview_only=preview_only)
+
+
+@inbox_app.command("apply")
+def inbox_apply_command(
+    files: Annotated[list[Path], typer.Argument(help="Command JSON files, applied in order.")],
+    *,
+    store: CommandStore,
+    preview_only: PreviewOption = False,
+) -> None:
+    """Apply command files (queries/contract/command.schema.json), as the browser's queue does."""
+    for path in files:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            _fail(f"cannot read the command {path}", str(exc), "Pass a command JSON file.", code=3)
+        _issue(store, dict(data), preview_only=preview_only)
+
+
+@audit_app.command("verify")
+def audit_verify_command(
+    stores: Annotated[
+        list[Path] | None, typer.Argument(help="Stores to verify (default: both campus bundles).")
+    ] = None,
+) -> None:
+    """Recompute each store's ledger chain from its genesis; name the first event that breaks it."""
+    failed = 0
+    for store in stores or list(CAMPUS_STORES):
+        if not store.exists():
+            _fail(
+                f"no store at {store}",
+                "the path does not exist",
+                "build it with `barid stores build`",
+                code=3,
+            )
+        db = relate.connect(str(store), read_only=True)
+        try:
+            verdict = verify(db)
+        finally:
+            db.close()
+        if not verdict.ok:
+            failed += 1
+            console.print(f"[red]FAIL[/red] {store}: first bad event {verdict.first_bad}: {verdict.problem}")
+            continue
+        if verdict.head is None:
+            console.print(f"ok {store}: no ledger events")
+            continue
+        last = verdict.head
+        published = {
+            None: "no published head (Bundle.ledger_head)",
+            last.hash: "the published head is the head",
+        }.get(verdict.published, "the published head is an earlier event")
+        console.print(
+            f"ok {store}: {verdict.events} events, head {last.id} {last.hash}; {published}", highlight=False
+        )
+    if failed:
+        raise typer.Exit(1)

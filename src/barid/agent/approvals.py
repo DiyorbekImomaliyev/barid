@@ -15,11 +15,17 @@ An approval has happened in a store only when its work was applied within the st
 horizon (:mod:`barid.agent.horizon`). The end-2025 snapshot therefore carries the judgment as
 proposed, and the campus through 2026-10-31 carries it approved under its work order and
 graded by that work order's M&V Outcome.
+
+Once the inbox is built, each applied approval also becomes an ``approve`` command on every
+card its judgment explains (:func:`approval_commands`), applied in file order through
+:mod:`barid.agent.commands`, so the approval is a ``Decision`` in the hash-chained ledger like
+any other person's.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -27,16 +33,18 @@ import relate
 import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from barid.agent.commands import Command, parse
 from barid.agent.digest import digest
 from barid.agent.ledger import approve, grade, judgment_id
 from barid.agent.session import SessionRecord
-from barid.schema import Label
+from barid.schema import Label, Rel
 
 __all__ = [
     "Approval",
     "ApprovalError",
     "Approvals",
     "apply_approvals",
+    "approval_commands",
     "claim_digest",
     "judgment_for",
     "load_approvals",
@@ -171,3 +179,40 @@ def apply_approvals(
         "agent_approvals_pending": pending,
         "agent_graded": sum(1 for g in graded if g.verdict is not None),
     }
+
+
+_EXPLAINED_AND_APPROVED = f"""
+MATCH (c:{Label.INBOX_ITEM})-[:{Rel.EXPLAINED_BY}]->(j:{Label.JUDGMENT} {{id: $judgment}})
+WHERE j.approved_at IS NOT NULL
+RETURN c.id AS card
+ORDER BY card
+LIMIT 50
+"""
+
+
+def approval_commands(
+    db: relate.Connection, approvals: Approvals, records: Mapping[str, SessionRecord]
+) -> list[Command]:
+    """The ``approve`` command of each card an applied approval's judgment explains, in file order.
+
+    An approval that did not apply in this store (its judgment is not approved) gives none. The
+    command id is derived from the claim and the card, so a rebuild issues the same commands.
+    """
+    commands: list[Command] = []
+    for approval in approvals.approvals:
+        record = records.get(approval.session)
+        if record is None:
+            continue
+        judgment = judgment_for(approval, record)
+        for row in db.execute(_EXPLAINED_AND_APPROVED, {"judgment": judgment}).fetchall():
+            card = str(row["card"])
+            command = {
+                "id": f"approval-{approval.claim}-{hashlib.sha256(card.encode()).hexdigest()[:8]}",
+                "kind": "approve",
+                "target": card,
+                "role": approval.by,
+                "at": approval.approved_at.isoformat(timespec="seconds"),
+                "work_order": approval.work_order,
+            }
+            commands.append(parse(command))
+    return commands
