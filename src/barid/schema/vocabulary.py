@@ -22,6 +22,7 @@ class Label(StrEnum):
     FLOOR = "Floor"
     ZONE = "Zone"
     ROOM = "Room"
+    GUEST_ROOM = "GuestRoom"  # a hotel guest room, always written with Room: (:GuestRoom:Room)
     WEATHER_STATION = "WeatherStation"
 
     # Cooling plant and HVAC equipment (Brick-aligned)
@@ -32,25 +33,39 @@ class Label(StrEnum):
     AHU = "AHU"
     VAV = "VAV"
     FCU = "FCU"
+    MAU = "MAU"  # make-up air: corridor fresh air, kitchen make-up air
     POINT = "Point"
     METER = "Meter"
 
     # Occupancy and calendar context
     COURSE = "Course"
     EVENT = "Event"
+    ROOM_STAY = "RoomStay"  # a hotel room's stay as the PMS states it: state and a count, no identity
 
     # Aggregated behaviour
     DAY_PROFILE = "DayProfile"
 
-    # Diagnostics
+    # Diagnostics: every finding carries Finding and its kind, e.g. (:Fault:Finding)
     RULE = "Rule"
+    FINDING = "Finding"
     FAULT = "Fault"
+    ANOMALY = "Anomaly"  # unexplained energy on a meter-day
+    DATA_GAP = "DataGap"  # a rule could not judge: an input was silent or rejected
 
     # Judgment ledger (agent decisions and their verification)
     JUDGMENT = "Judgment"
     QUERY_RUN = "QueryRun"
-    INTERVENTION = "Intervention"
+    INTERVENTION = "Intervention"  # also the work order
     OUTCOME = "Outcome"
+
+    # Inbox, decisions, memory and the hash-chained ledger
+    INBOX_ITEM = "InboxItem"  # one card per finding
+    DECISION = "Decision"
+    FEEDBACK = "Feedback"
+    LEDGER_EVENT = "LedgerEvent"
+
+    # Live operations
+    LIVE_STATE = "LiveState"
 
     # Federation store
     CLIENT = "Client"
@@ -69,6 +84,9 @@ class Label(StrEnum):
 
     # Provenance: one per packaged store, so a .rl file states its own licence and sources
     BUNDLE = "Bundle"
+
+    # The shared lookup label of every node with an id (the bundle aside)
+    ADDRESSABLE = "Addressable"
 
 
 class Rel(StrEnum):
@@ -89,30 +107,46 @@ class Rel(StrEnum):
     SUPPLIES_ETS = "SUPPLIES_ETS"  # CoolingPlant -> ETS
     SERVES_BUILDING = "SERVES_BUILDING"  # ETS -> Building
     BUFFERS = "BUFFERS"  # ThermalStorage -> CoolingPlant
-    CHW_SUPPLIES = "CHW_SUPPLIES"  # Chiller | ETS -> AHU | FCU
+    CHW_SUPPLIES = "CHW_SUPPLIES"  # Chiller | ETS -> AHU | FCU | MAU
     FEEDS = "FEEDS"  # AHU -> VAV
-    SERVES = "SERVES"  # VAV | FCU -> Zone
+    SERVES = "SERVES"  # VAV | FCU | MAU -> Zone
 
     # Telemetry (brick:hasPoint / brick:meters)
-    POINT_OF = "POINT_OF"  # Point -> equipment or space
+    POINT_OF = "POINT_OF"  # Point -> equipment, part or space
     METERS = "METERS"  # Meter -> Building | CoolingPlant | Chiller | ETS | AHU
     HAS_DAY = "HAS_DAY"  # Meter -> DayProfile
 
     # Context
     SCHEDULED_IN = "SCHEDULED_IN"  # Course -> Room {dow, start_min, end_min, term}
     AFFECTS = "AFFECTS"  # Event -> Site
+    BOOKS = "BOOKS"  # Event -> Room (a function-space or room booking)
+    IN_ROOM = "IN_ROOM"  # RoomStay -> Room
 
     # Diagnostics
-    DETECTED_BY = "DETECTED_BY"  # Fault -> Rule
-    ON = "ON"  # Fault -> equipment
+    DETECTED_BY = "DETECTED_BY"  # Finding -> Rule
+    ON = "ON"  # Finding -> equipment, Zone or Meter
+    ON_METER = "ON_METER"  # Anomaly -> Meter
     SYMPTOM_IN = "SYMPTOM_IN"  # Fault -> Zone
 
     # Judgment ledger
-    ABOUT = "ABOUT"  # Judgment -> any entity
+    ABOUT = "ABOUT"  # Judgment | Feedback -> any entity
     EVIDENCED_BY = "EVIDENCED_BY"  # Judgment -> QueryRun
     RECOMMENDS = "RECOMMENDS"  # Judgment -> Intervention
     APPLIED_TO = "APPLIED_TO"  # Intervention -> any entity
     VERIFIED_BY = "VERIFIED_BY"  # Intervention -> Outcome
+    MEASURED_ON = "MEASURED_ON"  # Outcome -> Meter
+    BOUNDED_BY = "BOUNDED_BY"  # Intervention -> Meter (the M&V boundary frozen with the plan)
+
+    # Inbox, decisions, memory and the ledger
+    RAISED_FOR = "RAISED_FOR"  # InboxItem -> Finding
+    EXPLAINED_BY = "EXPLAINED_BY"  # InboxItem -> Judgment
+    DECIDES = "DECIDES"  # Decision -> InboxItem
+    AUTHORISES = "AUTHORISES"  # Decision -> Intervention
+    SUPERSEDES = "SUPERSEDES"  # Decision -> Decision | Feedback -> Feedback (a correction, nothing deleted)
+    SILENCES = "SILENCES"  # Feedback -> Rule
+    PREV = "PREV"  # LedgerEvent -> LedgerEvent (seq - 1)
+    RECORDS = "RECORDS"  # LedgerEvent -> any entity
+    OF_SITE = "OF_SITE"  # LiveState -> Site
 
     # Federation
     INCLUDED = "INCLUDED"  # FedRound -> Client
@@ -141,6 +175,7 @@ BRICK_CLASS: dict[Label, str] = {
     Label.FLOOR: BRICK + "Floor",
     Label.ZONE: BRICK + "HVAC_Zone",
     Label.ROOM: BRICK + "Room",
+    Label.GUEST_ROOM: BARID + "Guest_Room",
     Label.COOLING_PLANT: BRICK + "Chilled_Water_Plant",
     Label.ETS: BARID + "Energy_Transfer_Station",
     Label.CHILLER: BRICK + "Chiller",
@@ -148,6 +183,7 @@ BRICK_CLASS: dict[Label, str] = {
     Label.AHU: BRICK + "AHU",
     Label.VAV: BRICK + "VAV",
     Label.FCU: BRICK + "FCU",
+    Label.MAU: BRICK + "Makeup_Air_Unit",
     Label.POINT: BRICK + "Point",
     Label.METER: BRICK + "Meter",
 }

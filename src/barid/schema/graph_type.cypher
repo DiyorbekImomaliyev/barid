@@ -1,4 +1,4 @@
-// Barid graph type: the Brick-aligned topology contract, enforced on every write.
+// Barid graph type 2.0.0: campus and hotel in one Brick-aligned contract, enforced on every write.
 //
 // * Every label's `id` is declared `IS KEY` (unique and present). This file is the single
 //   source of truth for keys: Relate's `ALTER CURRENT GRAPH TYPE SET` replaces standalone
@@ -6,16 +6,38 @@
 // * Graph types are open-world: undeclared labels, types and properties are still allowed.
 //   What is declared is enforced: property types, NOT NULL, and relationship endpoints.
 // * Relate allows one endpoint pair per relationship type, so each physical hop has its own
-//   type. Multi-endpoint types (CHW_SUPPLIES, SERVES, POINT_OF, METERS, ON, ABOUT, ...) are
-//   left undeclared here and checked by queries/checks/ in CI instead.
+//   type. Types with several pairs (CHW_SUPPLIES, SERVES, POINT_OF, METERS, ON, ABOUT,
+//   SUPERSEDES, RECORDS, ...) are left undeclared here; queries/checks/undeclared_endpoints
+//   states their allowed pairs and CI enforces them.
+// * A second label is written explicitly: a guest room is `:GuestRoom:Room`, a fault is
+//   `:Fault:Finding`. A declared endpoint matches a node's second label, so HAS_ROOM accepts
+//   a guest room and RAISED_FOR accepts every kind of finding. Implied labels stay out of
+//   this file (a preview feature); checks/guest_room_is_room and checks/finding_has_label
+//   prove the second label on every store.
+// * `Addressable` is the shared lookup label: every node with an id but the bundle carries
+//   it, and its key makes an id unique across labels and backs the id lookup. Every node also
+//   states its most specific label in `primary_label` (barid.schema.labels).
+// * Event times are ZONED DATETIME (named zone Asia/Qatar); calendar days are DATE.
+// * Two tightenings wait for every writer to meet them: DETECTED_BY is declared on Fault, the
+//   one finding kind written so far, and widens to `finding` once fault writers write
+//   `:Fault:Finding` (checks/finding_has_label holds them to it); Building.use_type is set by
+//   every store builder and becomes NOT NULL once the Brick import maps a building use too.
 
 ALTER CURRENT GRAPH TYPE SET {
+  (addressable:Addressable => {id :: STRING IS KEY}),
+
+  // Place
   (site:Site => {id :: STRING IS KEY, name :: STRING, tz :: STRING}),
-  (bldg:Building => {id :: STRING IS KEY, name :: STRING, use_type :: STRING, floor_area_m2 :: FLOAT}),
+  (bldg:Building => {id :: STRING IS KEY, name :: STRING, use_type :: STRING, floor_area_m2 :: FLOAT,
+    keys :: INTEGER, stars :: INTEGER}),
   (fl:Floor => {id :: STRING IS KEY, level :: INTEGER}),
   (zone:Zone => {id :: STRING IS KEY, setpoint_c :: FLOAT}),
   (room:Room => {id :: STRING IS KEY, area_m2 :: FLOAT, capacity :: INTEGER}),
+  // A hotel guest room is also a Room, whose key it shares; it has no key of its own.
+  (guest:GuestRoom => {number :: STRING NOT NULL, room_type :: STRING, has_balcony :: BOOLEAN}),
   (station:WeatherStation => {id :: STRING IS KEY}),
+
+  // Plant, equipment and telemetry. Stream health lives on the stream node (Point, Meter).
   (plant:CoolingPlant => {id :: STRING IS KEY, capacity_tr :: FLOAT}),
   (ets:ETS => {id :: STRING IS KEY, contracted_tr :: FLOAT}),
   (chiller:Chiller => {id :: STRING IS KEY, capacity_kw :: FLOAT}),
@@ -23,20 +45,20 @@ ALTER CURRENT GRAPH TYPE SET {
   (ahu:AHU => {id :: STRING IS KEY}),
   (vav:VAV => {id :: STRING IS KEY}),
   (fcu:FCU => {id :: STRING IS KEY}),
-  (point:Point => {id :: STRING IS KEY}),
-  (meter:Meter => {id :: STRING IS KEY, kind :: STRING NOT NULL, unit :: STRING NOT NULL}),
+  (mau:MAU => {id :: STRING IS KEY, serves_role :: STRING}),
+  (point:Point => {id :: STRING IS KEY, health :: STRING, health_since :: ZONED DATETIME,
+    last_ts :: ZONED DATETIME, late_count :: INTEGER, reject_count :: INTEGER}),
+  (meter:Meter => {id :: STRING IS KEY, kind :: STRING NOT NULL, unit :: STRING NOT NULL,
+    health :: STRING, health_since :: ZONED DATETIME, last_ts :: ZONED DATETIME,
+    late_count :: INTEGER, reject_count :: INTEGER}),
+
+  // Use and calendar
   (course:Course => {id :: STRING IS KEY}),
   (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL}),
+  // A hotel room night as the PMS states it: room state and a guest count, never a guest's identity.
+  (stay:RoomStay => {id :: STRING IS KEY, status :: STRING NOT NULL, arrive :: DATE NOT NULL,
+    depart :: DATE NOT NULL, guests :: INTEGER}),
   (day:DayProfile => {id :: STRING IS KEY, day :: DATE NOT NULL, kwh :: FLOAT, shape :: VECTOR<FLOAT32>(24) NOT NULL}),
-  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL}),
-  (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL}),
-  (judgment:Judgment => {id :: STRING IS KEY, model :: STRING NOT NULL, claim :: STRING NOT NULL}),
-  (qrun:QueryRun => {id :: STRING IS KEY, query_id :: STRING NOT NULL}),
-  (intervention:Intervention => {id :: STRING IS KEY, action :: STRING NOT NULL, status :: STRING NOT NULL, start :: DATE}),
-  (outcome:Outcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL}),
-  (client:Client => {id :: STRING IS KEY}),
-  (fround:FedRound => {id :: STRING IS KEY, round :: INTEGER NOT NULL}),
-  (model:ModelVersion => {id :: STRING IS KEY}),
   // Operating hours by day type, as minutes after midnight; `precedence` resolves a date's day type.
   (sched:OperatingSchedule => {id :: STRING IS KEY, name :: STRING NOT NULL, building :: STRING NOT NULL,
     precedence :: LIST<STRING NOT NULL> NOT NULL,
@@ -44,10 +66,67 @@ ALTER CURRENT GRAPH TYPE SET {
     saturday_start_min :: LIST<INTEGER NOT NULL> NOT NULL, saturday_end_min :: LIST<INTEGER NOT NULL> NOT NULL,
     ramadan_start_min :: LIST<INTEGER NOT NULL> NOT NULL, ramadan_end_min :: LIST<INTEGER NOT NULL> NOT NULL,
     term_start_min :: LIST<INTEGER NOT NULL> NOT NULL, term_end_min :: LIST<INTEGER NOT NULL> NOT NULL,
-    break_start_min :: LIST<INTEGER NOT NULL> NOT NULL, break_end_min :: LIST<INTEGER NOT NULL> NOT NULL}),
+    break_start_min :: LIST<INTEGER NOT NULL> NOT NULL, break_end_min :: LIST<INTEGER NOT NULL> NOT NULL,
+    setback :: LIST<STRING NOT NULL>}),
+
+  // Findings: every kind also carries Finding, and every finding is DETECTED_BY a rule.
+  // A safety-floor rule's findings may be ranked lower by feedback, never suppressed.
+  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL, safety_floor :: BOOLEAN}),
+  (finding:Finding => {id :: STRING IS KEY, status :: STRING NOT NULL}),
+  (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL}),
+  (anomaly:Anomaly => {id :: STRING IS KEY, day :: DATE NOT NULL, residual_kwh :: FLOAT NOT NULL,
+    status :: STRING NOT NULL, band_lo :: FLOAT, band_hi :: FLOAT, cusum :: FLOAT}),
+  (gap:DataGap => {id :: STRING IS KEY, status :: STRING NOT NULL, reason :: STRING NOT NULL}),
+
+  // Judgment ledger
+  (judgment:Judgment => {id :: STRING IS KEY, model :: STRING NOT NULL, claim :: STRING NOT NULL,
+    recommended_action :: STRING}),
+  (qrun:QueryRun => {id :: STRING IS KEY, query_id :: STRING NOT NULL}),
+  // An intervention is also the work order. The param_* and preview_* fields serve
+  // "edit then approve" and stay unused unless it ships.
+  (intervention:Intervention => {id :: STRING IS KEY, action :: STRING NOT NULL, status :: STRING NOT NULL,
+    start :: DATE, mv_option :: STRING, acts_on :: LIST<STRING NOT NULL>, plan_frozen_at :: ZONED DATETIME,
+    mds_kwh :: FLOAT,
+    param_name :: STRING, param_min :: FLOAT, param_max :: FLOAT, param_grid :: LIST<FLOAT NOT NULL>,
+    preview_kwh_grid :: LIST<FLOAT NOT NULL>, preview_worst_zone_c_grid :: LIST<FLOAT NOT NULL>,
+    external_id :: STRING, priority :: STRING, assigned_role :: STRING, due_date :: DATE,
+    failure_code :: STRING, cause_code :: STRING, actual_hours :: FLOAT, completed_at :: ZONED DATETIME}),
+  // The property contract is barid.mv.outcome.OUTCOME_CONTRACT; the meter is MEASURED_ON.
+  (outcome:Outcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL, option :: STRING,
+    interval_method :: STRING, ci_low_cal :: FLOAT, ci_high_cal :: FLOAT, n_calibration :: INTEGER}),
+
+  // Inbox, decisions and memory (bi-temporal: valid time and record time; SUPERSEDES corrects)
+  (inbox:InboxItem => {id :: STRING IS KEY, state :: STRING NOT NULL, opened_at :: ZONED DATETIME NOT NULL,
+    text_source :: STRING NOT NULL, rank :: INTEGER NOT NULL, updated_at :: ZONED DATETIME,
+    suppressed_by :: STRING, rank_lowered_by :: STRING, conflict :: BOOLEAN, review_due :: BOOLEAN,
+    effect_text :: STRING, cost_usd :: FLOAT}),
+  (decision:Decision => {id :: STRING IS KEY, kind :: STRING NOT NULL, role :: STRING NOT NULL,
+    at :: ZONED DATETIME NOT NULL, command_id :: STRING NOT NULL, reason :: STRING, reason_code :: STRING,
+    work_order :: STRING, param_name :: STRING, param_value :: FLOAT}),
+  (feedback:Feedback => {id :: STRING IS KEY, kind :: STRING NOT NULL, text :: STRING NOT NULL,
+    valid_from :: ZONED DATETIME NOT NULL, recorded_at :: ZONED DATETIME NOT NULL,
+    by_role :: STRING NOT NULL, scope :: STRING NOT NULL, source_command :: STRING NOT NULL,
+    valid_to :: ZONED DATETIME, review_at :: DATE, closed_at :: ZONED DATETIME, closed_reason :: STRING,
+    rule_ids :: LIST<STRING NOT NULL>}),
+  // The hash chain: hash = SHA-256 of the event's canonical JSON without hash, checked in Python.
+  (ledger:LedgerEvent => {id :: STRING IS KEY, seq :: INTEGER NOT NULL, kind :: STRING NOT NULL,
+    subject :: STRING NOT NULL, at :: ZONED DATETIME NOT NULL, payload_json :: STRING NOT NULL,
+    prev_hash :: STRING NOT NULL, hash :: STRING NOT NULL}),
+
+  // Live operations: one per site; the UI shows commit lag from it.
+  (live:LiveState => {id :: STRING IS KEY, watermark :: ZONED DATETIME, committed_at :: ZONED DATETIME,
+    readings :: INTEGER, rejects :: INTEGER, late :: INTEGER}),
+
+  // Federation store
+  (client:Client => {id :: STRING IS KEY}),
+  (fround:FedRound => {id :: STRING IS KEY, round :: INTEGER NOT NULL}),
+  (model:ModelVersion => {id :: STRING IS KEY, sigma :: FLOAT, clip :: FLOAT, epsilon :: FLOAT, delta :: FLOAT,
+    secagg :: BOOLEAN}),
+
   // Provenance of a packaged store, written by the store registry just before packaging.
   (bundle:Bundle => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,
-    sources :: LIST<STRING NOT NULL> NOT NULL, schema_version :: STRING NOT NULL}),
+    sources :: LIST<STRING NOT NULL> NOT NULL, schema_version :: STRING NOT NULL,
+    fingerprint :: STRING, relate_version :: STRING, ledger_head :: STRING}),
   // Imported Brick entities with no Barid-specific label keep their Brick category.
   (equipment:Equipment => {id :: STRING IS KEY}),
   (location:Location => {id :: STRING IS KEY}),
@@ -67,10 +146,22 @@ ALTER CURRENT GRAPH TYPE SET {
   (bldg)-[:HAS_OPERATING_SCHEDULE]->(sched),
   (course)-[:SCHEDULED_IN => {dow :: INTEGER NOT NULL, start_min :: INTEGER NOT NULL, end_min :: INTEGER NOT NULL}]->(room),
   (event)-[:AFFECTS]->(site),
+  (event)-[:BOOKS]->(room),
+  (stay)-[:IN_ROOM]->(room),
   (fault)-[:DETECTED_BY]->(rule),
+  (anomaly)-[:ON_METER]->(meter),
   (judgment)-[:EVIDENCED_BY]->(qrun),
   (judgment)-[:RECOMMENDS]->(intervention),
   (intervention)-[:VERIFIED_BY]->(outcome),
+  (intervention)-[:BOUNDED_BY]->(meter),
+  (outcome)-[:MEASURED_ON]->(meter),
+  (inbox)-[:RAISED_FOR]->(finding),
+  (inbox)-[:EXPLAINED_BY]->(judgment),
+  (decision)-[:DECIDES]->(inbox),
+  (decision)-[:AUTHORISES]->(intervention),
+  (feedback)-[:SILENCES]->(rule),
+  (ledger)-[:PREV]->(ledger),
+  (live)-[:OF_SITE]->(site),
   (fround)-[:INCLUDED]->(client),
   (model)-[:TRAINED_IN]->(fround),
   (model)-[:DERIVED_FROM]->(model),
