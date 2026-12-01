@@ -31,7 +31,7 @@ WITH e, coalesce(b, served, direct, CASE WHEN e:Building THEN e END) AS building
 RETURN e.id AS id,
        labels(e)[0] AS label,
        e.name AS name,
-       properties(e) AS properties,
+       {k IN keys(e) WHERE k <> 'primary_label' | k: e[k]} AS properties,
        COLLECT {
          MATCH (up)-[:SUPPLIES_ETS|SERVES_BUILDING|CHW_SUPPLIES|FEEDS|SERVES|HAS_ROOM*1..5]->(e)
          RETURN DISTINCT up.id ORDER BY up.id LIMIT 100
