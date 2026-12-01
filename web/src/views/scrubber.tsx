@@ -9,7 +9,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { clampTime, DAY, HOUR, localDay, setViewTime, timeWindow, useNow } from "@/data/time";
 
 import { cn } from "@/lib/cn";
-import { day, dayTime, time, weekday } from "@/lib/format";
+import { day, dayTime, dayYear, time, weekday } from "@/lib/format";
 import type { CampusData } from "@/data/source";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -47,8 +47,9 @@ function domain(range: Range, t: number): { t0: number; t1: number } {
 
 /**
  * The scrubber moves the one app time. Play advances it (1× = one hour a second); speed and range
- * are one menu each; the track is a slider (← → an hour, ⇧ a day, Home, End). The time can only stand inside the
- * hourly series (7 to 31 Dec 2025); the rest of the track is context.
+ * are one menu each; the track is a slider (← → an hour, ⇧ a day, Home, End). The time can stand anywhere in
+ * `timeWindow`; the rest of the track is context. The year view plays the whole window: the faults and the calendar
+ * it shows come from the store for every hour of it.
  */
 export function Scrubber({ data }: { data: CampusData }) {
   const [range, setRange] = useState<Range>("month");
@@ -93,7 +94,8 @@ export function Scrubber({ data }: { data: CampusData }) {
       setPlaying(false);
       return;
     }
-    if (latest) setViewTime(PLAY_FROM);
+    // At the latest data, Play replays: the year view its whole window, the others the break's evidence window.
+    if (latest) setViewTime(range === "year" ? win.min : Math.max(win.min, PLAY_FROM));
     setPlaying(true);
   };
 
@@ -137,7 +139,7 @@ export function Scrubber({ data }: { data: CampusData }) {
 
   return (
     <div className="relative flex h-(--scrubber-h) shrink-0 items-center gap-3 border-t border-border bg-surface px-4" role="group" aria-label="Time">
-      <IconButton label={playing ? "Pause" : latest ? "Play the break from 16 Dec" : "Play"} shortcut="Space" onClick={toggle}>
+      <IconButton label={playing ? "Pause" : latest ? (range === "year" ? "Play the year" : "Play the break from 16 Dec") : "Play"} shortcut="Space" onClick={toggle}>
         {playing ? <Pause className="size-(--icon)" /> : <Play className="size-(--icon)" />}
       </IconButton>
       <MenuSelect
@@ -213,7 +215,7 @@ export function Scrubber({ data }: { data: CampusData }) {
             ))}
           {/* Outside the hourly series the time cannot stand: hatched, with the reason on hover. */}
           {winL > 0 ? (
-            <Tooltip label="Hourly data starts on 7 Dec 2025.">
+            <Tooltip label={`The data starts on ${dayYear(new Date(win.min))}.`}>
               <span className="hatch absolute top-4 h-2 opacity-60" style={{ left: 0, width: `${String(winL)}%` }} />
             </Tooltip>
           ) : null}

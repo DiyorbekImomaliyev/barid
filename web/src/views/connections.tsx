@@ -434,6 +434,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
                   <button
                     type="button"
                     aria-pressed={isSel}
+                    data-lit={lit?.has(n.id) ? "" : undefined}
                     title={n.name}
                     onClick={() => {
                       if (n.other) onBuilding(n.other);
