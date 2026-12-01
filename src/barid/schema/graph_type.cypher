@@ -34,7 +34,10 @@ ALTER CURRENT GRAPH TYPE SET {
   (zone:Zone => {id :: STRING IS KEY, setpoint_c :: FLOAT}),
   (room:Room => {id :: STRING IS KEY, area_m2 :: FLOAT, capacity :: INTEGER}),
   // A hotel guest room is also a Room, whose key it shares; it has no key of its own.
-  (guest:GuestRoom => {number :: STRING NOT NULL, room_type :: STRING, has_balcony :: BOOLEAN}),
+  // stays_from to stays_until are the nights its stays are known for: inside them a night with no
+  // stay is vacant, outside them nothing is known.
+  (guest:GuestRoom => {number :: STRING NOT NULL, room_type :: STRING, has_balcony :: BOOLEAN,
+    stays_from :: DATE, stays_until :: DATE}),
   (station:WeatherStation => {id :: STRING IS KEY}),
 
   // Plant, equipment and telemetry. Stream health lives on the stream node (Point, Meter).
@@ -54,7 +57,7 @@ ALTER CURRENT GRAPH TYPE SET {
 
   // Use and calendar
   (course:Course => {id :: STRING IS KEY}),
-  (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL}),
+  (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL, attendance :: INTEGER}),
   // A hotel room night as the PMS states it: room state and a guest count, never a guest's identity.
   (stay:RoomStay => {id :: STRING IS KEY, status :: STRING NOT NULL, arrive :: DATE NOT NULL,
     depart :: DATE NOT NULL, guests :: INTEGER}),

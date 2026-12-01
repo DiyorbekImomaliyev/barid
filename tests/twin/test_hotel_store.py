@@ -147,6 +147,14 @@ def test_every_guest_room_has_its_number_and_its_stays(db: relate.Connection, re
     assert rooms == {"n": 300, "numbers": 300, "types": 300, "balconies": 300}
     stays = _one(db, "MATCH (s:RoomStay)-[:IN_ROOM]->(:GuestRoom) RETURN count(s) AS v")
     assert stays == len(stay_rows(result)) > 300
+    # Each room states the nights its stays are known for, so a night with no stay reads as vacant.
+    known = _rows(
+        db,
+        "MATCH (r:GuestRoom) "
+        "RETURN DISTINCT toString(r.stays_from) AS first, toString(r.stays_until) AS last",
+    )
+    hotel = result.hotel
+    assert known == [{"first": hotel.grms.trend_from.isoformat(), "last": hotel.end.isoformat()}]
 
 
 def test_the_plant_reaches_every_zone(db: relate.Connection) -> None:

@@ -294,9 +294,20 @@ class LocalHost:
 def _hotel_copy(tmp_path: Path) -> relate.Connection:
     if not HOTEL.exists():
         pytest.skip("the hotel store is not built")
-    copy = tmp_path / HOTEL.name
+    return relate.connect(str(_unstated(tmp_path / HOTEL.name)))  # the copy already carries the schema
+
+
+def _unstated(copy: Path) -> Path:
+    """A copy of the simulated hotel that has stated no night yet.
+
+    The simulated hotel knows its nights to the end of its period, weeks before the sample feed, and
+    the import refuses a feed that would leave the nights between unknown (``widen``).
+    """
     shutil.copyfile(HOTEL, copy)  # never open a committed store writable
-    return relate.connect(str(copy))  # the copy already carries the schema
+    db = relate.connect(str(copy))
+    db.execute("MATCH (r:GuestRoom) REMOVE r.stays_from, r.stays_until").consume()
+    db.close()
+    return copy
 
 
 ENVELOPE = {"file": str(ROOMS), "events": str(EVENTS), "building": ""}
@@ -516,8 +527,7 @@ def test_import_through_the_relate_host(tmp_path: Path) -> None:
     assert checked.returncode == 0, checked.stdout + checked.stderr
     installed = _relate("extension", "install", "hotel-import", "--from", str(PACKAGE), env=env)
     assert installed.returncode == 0, installed.stdout + installed.stderr
-    store = tmp_path / HOTEL.name
-    shutil.copyfile(HOTEL, store)
+    store = _unstated(tmp_path / HOTEL.name)
     for attempt in ("first", "again"):
         run = _relate("run", "hotel-import", str(ROOMS), "--events", str(EVENTS), "-d", str(store), env=env)
         assert run.returncode == 0, run.stdout + run.stderr

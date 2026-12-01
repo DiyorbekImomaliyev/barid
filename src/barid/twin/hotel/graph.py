@@ -60,6 +60,10 @@ _STAY_STATEMENT = (
     "UNWIND $rows AS r MERGE (s:RoomStay {id: r.id}) "
     "SET s.status = r.status, s.arrive = date(r.arrive), s.depart = date(r.depart), s.guests = r.guests"
 )
+_KNOWN_NIGHTS_STATEMENT = (
+    f"MATCH (r:{Label.GUEST_ROOM}) SET r.stays_from = date($first), r.stays_until = date($last)"
+)
+"""The nights a room's stays are known for: inside them a night with no stay is a vacant night."""
 _PROFILE_STATEMENT = (
     "UNWIND $rows AS r MERGE (d:DayProfile {id: r.id}) "
     "SET d += r.props, d.day = date(r.day), d.shape = vector(r.shape, 24, FLOAT32)"
@@ -690,6 +694,9 @@ def _stays(db: relate.Connection, result: HotelResult) -> dict[str, int]:
     merge_relationships(
         db, Rel.IN_ROOM, Label.ROOM_STAY, Label.ROOM, [{"src": r["id"], "dst": r["room"]} for r in rows]
     )
+    hotel = result.hotel
+    known = {"first": hotel.grms.trend_from.isoformat(), "last": hotel.end.isoformat()}
+    db.execute(_KNOWN_NIGHTS_STATEMENT, known).consume()
     return {"RoomStay": len(rows)}
 
 
