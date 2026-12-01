@@ -9,6 +9,7 @@ import { DataError, unreachableText } from "@/data/source";
 import { bundleFile } from "@/data/fields/bundle";
 import { forcedStateOf, type ForcedState } from "@/data/states";
 import { ScreenContext, setReady } from "@/data/use-data";
+import { dayYear } from "@/lib/format";
 import type { Row, RunResult } from "@/relate/types";
 
 /**
@@ -93,8 +94,25 @@ export function itemsOf(inbox: Pick<RunResult, "rows">, context: Pick<RunResult,
   });
 }
 
-/** "Needs you": a card nobody has decided and no note has put aside. */
-export const needsYou = (card: InboxCard): boolean => card.state === "new";
+/** A fault still running on the last day of data. */
+export const isRunning = (card: InboxCard): boolean => card.finding.status === "open";
+
+/** "Needs you": a fault still running that nobody has decided and no note has put aside. */
+export const needsYou = (card: InboxCard): boolean => card.state === "new" && isRunning(card);
+
+/** An undecided card whose fault has ended: listed under All, behind the running ones. */
+export const endedUndecided = (card: InboxCard): boolean => card.state === "new" && !isRunning(card);
+
+/** Where a card's fault stands, in a few words: "Running since 3 Oct 2026" or "Ended 8 Feb 2026". */
+export function standingOf(card: InboxCard): { running: boolean; text: string } {
+  const running = isRunning(card);
+  const at = storeTime(running ? card.finding.first_seen : card.finding.last_seen);
+  const date = at ? ` ${running ? "since " : ""}${dayYear(at)}` : "";
+  return { running, text: `${running ? "Running" : "Ended"}${date}` };
+}
+
+/** The one line a page says about approving; it is not repeated on the cards. */
+export const APPROVING_LINE = "Approving opens a work order and starts the measurement. Barid never touches equipment.";
 
 /** The one sentence the store wrote on what approving does. */
 export function effectLines(card: InboxCard): string[] {
@@ -138,7 +156,7 @@ export function frameOf(period: string | null): string | null {
 }
 
 /** A card's one headline figure: electricity in kWh, or why there is none. */
-export function figureOf(value: CardValue): Figure {
+export function figureOf(value: CardValue, running = true): Figure {
   if (value.basis === "none" || value.kwh === null) return { kind: "none", note: value.note };
   return {
     kind: "kwh",
@@ -148,7 +166,8 @@ export function figureOf(value: CardValue): Figure {
     low: value.low,
     high: value.high,
     qar: value.qar,
-    frame: frameOf(value.period),
+    // A fault that has ended is read as what it cost while it ran, not as a year ahead.
+    frame: running ? frameOf(value.period) : "while it ran",
     period: value.period,
     simulated: value.simulated,
     note: value.note,

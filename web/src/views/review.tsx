@@ -9,12 +9,11 @@ import { approveCard, dismissCard, expectCard, withdrawCard } from "@/components
 import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EvidencePath, ShowWhy } from "@/components/evidence-path";
-import { GraphChangeBlock, StoreFigure, StorePlace } from "@/components/finding-card";
+import { FaultMark, GraphChangeBlock, Standing, StoreFigure, StorePlace } from "@/components/finding-card";
 import { MeasuredPanel } from "@/components/measured-result";
 import { PlayCaption } from "@/components/play-caption";
 import { StoreQueryChip } from "@/components/query-chip";
 import { StaleBanner } from "@/components/stale-banner";
-import { StatusIcon } from "@/components/status";
 import { useTourState } from "@/components/tour-store";
 import { usePlay } from "@/components/use-play";
 import { Button } from "@/components/ui/button";
@@ -24,8 +23,10 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import type { CopyState } from "@/data/commands";
 import type { CardEvidence, InboxCard } from "@/data/contract";
 import {
+  APPROVING_LINE,
   effectLines,
   figureOf,
+  isRunning,
   needsYou,
   reasonWord,
   statusOf,
@@ -376,7 +377,7 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
       window.removeEventListener("keydown", onKey);
     };
   });
-  const figure = figureOf(card.value);
+  const figure = figureOf(card.value, isRunning(card));
   return (
     <aside aria-label="Decide" className="flex w-(--sheet-w) shrink-0 flex-col border-l border-border bg-surface max-tablet:w-full max-tablet:border-t max-tablet:border-l-0">
       <Tabs.Root value={stage} onValueChange={setStage} className="flex min-h-0 flex-1 flex-col">
@@ -407,6 +408,7 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
                 </li>
               ))}
             </ul>
+            <p className="type-copy-12 text-text-2">{APPROVING_LINE}</p>
             <Disclosure summary="Show the graph change" buttonClassName="type-copy-12">
               <GraphChangeBlock item={item} />
             </Disclosure>
@@ -546,7 +548,6 @@ function ReviewScreen() {
     );
 
   const { card } = item;
-  const since = storeTime(card.finding.first_seen);
   const valueChip = card.evidence.find((e) => e.fact === "value");
   const ready = detail.phase === "ready" ? detail.value : null;
   return (
@@ -593,7 +594,7 @@ function ReviewScreen() {
                 {card.state === "approved" ? (
                   <Clock aria-hidden className="mt-1 size-(--icon-lg) shrink-0 text-text-2" />
                 ) : (
-                  <StatusIcon status={needsYou(card) ? statusOf(card) : "verify"} size="lg" className="mt-1" />
+                  <FaultMark card={card} size="lg" className="mt-1" />
                 )}
                 <div className="flex min-w-0 flex-col gap-1">
                   <h1 className="type-heading-24 text-balance text-text">{card.title}</h1>
@@ -606,12 +607,12 @@ function ReviewScreen() {
                   .map((e) => (
                     <StoreQueryChip key={`${e.fact}:${e.query}`} query={e.query} params={e.params} label={FACT_LABEL[e.fact]} />
                   ))}
-                {since ? <span className="type-copy-12 text-text-2 tabular">since {dayYear(since)}</span> : null}
+                <Standing card={card} className="type-copy-12" />
               </div>
               <div className="pl-8">
                 <StoreFigure
                   card={card.id}
-                  figure={figureOf(card.value)}
+                  figure={figureOf(card.value, isRunning(card))}
                   size="lg"
                   chip={valueChip ? <StoreQueryChip query={valueChip.query} params={valueChip.params} label={FACT_LABEL.value} /> : undefined}
                 />

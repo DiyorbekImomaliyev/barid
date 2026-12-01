@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { needsYou, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
+import { APPROVING_LINE, endedUndecided, needsYou, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
 import type { CopyState } from "@/data/commands";
 import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
@@ -247,10 +247,33 @@ function TodayScreen() {
 
   const items = inbox.phase === "ready" ? inbox.value.items : [];
   const needs = items.filter((i) => needsYou(i.card));
-  const decided = items.filter((i) => !needsYou(i.card));
+  const ended = items.filter((i) => endedUndecided(i.card));
+  const decided = items.filter((i) => i.card.state !== "new");
   const toApply = decided.filter((i) => i.card.state === "approved");
   const others = decided.filter((i) => i.card.state !== "approved");
   const hovered = needs.find((i) => i.card.id === hover) ?? null;
+  const card = (item: TodayItem, tour?: string) => (
+    <StoreCard
+      key={item.card.id}
+      item={item}
+      tour={tour}
+      selected={hover === item.card.id}
+      onHover={(h) => {
+        setHover(h ? item.card.id : null);
+      }}
+      actions={
+        <div className="flex items-center gap-1">
+          <MoreMenu
+            title={item.card.title}
+            onDismiss={() => {
+              setDismissing(item);
+            }}
+          />
+          <ReviewLink card={item.card.id} />
+        </div>
+      }
+    />
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-first-cards-ms={inbox.phase === "ready" ? Math.round(inbox.value.at) : undefined}>
@@ -262,6 +285,7 @@ function TodayScreen() {
             <h1 className="type-heading-24 text-text">Today</h1>
             <CopyStrip copy={copy} />
           </header>
+          <p className="-mt-3 type-copy-13 text-text-2">{APPROVING_LINE}</p>
 
           <div className="grid grid-cols-12 gap-4 max-tablet:grid-cols-1">
             <div className="col-span-7 flex flex-col gap-3 max-tablet:col-span-full">
@@ -318,39 +342,22 @@ function TodayScreen() {
                     }
                   />
                 </div>
-              ) : needs.length ? (
-                needs.map((item, i) => (
-                  <StoreCard
-                    key={item.card.id}
-                    item={item}
-                    tour={i === 0 ? "needs" : undefined}
-                    selected={hover === item.card.id}
-                    onHover={(h) => {
-                      setHover(h ? item.card.id : null);
-                    }}
-                    actions={
-                      <div className="flex items-center gap-1">
-                        <MoreMenu
-                          title={item.card.title}
-                          onDismiss={() => {
-                            setDismissing(item);
-                          }}
-                        />
-                        <ReviewLink card={item.card.id} />
-                      </div>
-                    }
-                  />
-                ))
+              ) : needs.length || (all && ended.length) ? (
+                <>
+                  {needs.map((item, i) => card(item, i === 0 ? "needs" : undefined))}
+                  {all && ended.length ? (
+                    <h2 className="mt-2 flex h-8 items-center gap-2 type-label-14 text-text-2">
+                      Ended <span className="type-label-13 tabular text-text-3">{ended.length}</span>
+                    </h2>
+                  ) : null}
+                  {all ? ended.map((item) => card(item)) : null}
+                </>
               ) : (
                 <div className="rounded-(--radius-md) border border-border bg-surface">
                   <EmptyState
                     icon={CircleCheck}
-                    title="Nothing needs you this morning"
-                    body={
-                      items.length
-                        ? `Barid checked ${String(items.length)} findings on your copy. Each one is decided.`
-                        : "Barid checked the campus's findings on your copy. None is open."
-                    }
+                    title="Nothing is running that needs you"
+                    body={items.length ? "Faults that have ended are under All." : "Barid found nothing on your copy."}
                     action={
                       items.length ? (
                         <Button

@@ -13,7 +13,10 @@ import {
   approvalChange,
   changeLines,
   effectLines,
+  endedUndecided,
   expectFrom,
+  isRunning,
+  standingOf,
   figureOf,
   frameOf,
   itemsOf,
@@ -102,6 +105,39 @@ describe("Today's and Review's fields from the campus bundle", () => {
     expect(frameOf("measured from 2025-01-12 to 2025-12-31")).toBeNull();
   });
 
+  it("needs you is what is running and undecided; ended faults wait under All, open ones first", () => {
+    const running = items.filter((i) => i.card.finding.status === "open");
+    expect(running.length).toBeGreaterThan(0);
+    expect(items.filter((i) => needsYou(i.card)).map((i) => i.card.id)).toEqual(running.filter((i) => i.card.state === "new").map((i) => i.card.id));
+    const ended = items.filter((i) => i.card.finding.status !== "open");
+    expect(ended.length).toBeGreaterThan(0);
+    for (const { card } of ended) {
+      expect(needsYou(card), card.id).toBe(false);
+      expect(endedUndecided(card), card.id).toBe(card.state === "new");
+    }
+    const firstEnded = items.findIndex((i) => i.card.finding.status !== "open");
+    expect(items.slice(0, firstEnded).every((i) => i.card.finding.status === "open")).toBe(true);
+  });
+
+  it("says where a fault stands", () => {
+    const run = items.find((i) => i.card.finding.status === "open" && i.card.finding.first_seen);
+    expect(run && standingOf(run.card).running).toBe(true);
+    expect(run && standingOf(run.card).text).toMatch(/^Running since \d{1,2} \w{3} \d{4}$/);
+    const end = items.find((i) => i.card.finding.status !== "open" && i.card.finding.last_seen);
+    expect(end && standingOf(end.card).running).toBe(false);
+    expect(end && standingOf(end.card).text).toMatch(/^Ended \d{1,2} \w{3} \d{4}$/);
+  });
+
+  it("reads an ended fault's figure as what it cost while it ran, and never prints a zero estimate", () => {
+    const e = items.find((i) => i.card.finding.status !== "open" && i.card.value.basis !== "none");
+    expect(e && figureOf(e.card.value, false)).toMatchObject({ kind: "kwh", frame: "while it ran" });
+    for (const { card } of items) {
+      const f = figureOf(card.value, isRunning(card));
+      if (f.kind === "kwh") expect(f.kwh, card.id).toBeGreaterThan(0);
+      else expect(card.value.basis, card.id).toBe("none");
+    }
+  });
+
   it("previews an approval as the approve statement writes it", () => {
     const lines = approvalChange(item(CLASSROOMS), "facility manager").flatMap(changeLines);
     expect(lines).toContain("+ Decision D-<this approval>");
@@ -125,7 +161,7 @@ describe("Today's and Review's fields from the campus bundle", () => {
     });
     expect(expectFrom(card, { at: "2026-12-01T09:30:00Z", reason: "Exams" }).reason).toBe("Exams");
     expect(reasonWord("expected_use")).toBe("Expected use");
-    expect(needsYou(card)).toBe(true);
+    expect(card.state).toBe("new");
   });
 
   it("draws the evidence path from the cooling plant to the rooms, then the rule and the finding", async () => {
@@ -157,9 +193,11 @@ describe("Today's and Review's fields from the campus bundle", () => {
 
   it("colours the twin by the cards that need someone", () => {
     const twin = twinOf(items, new Date(0));
-    expect(twin.zoneStatus.get("LH-L1-Z4")).toBe("waste");
-    expect(twin.floorStatus.get("LH-L1")).toBeDefined();
-    expect(twin.buildingStatus.get("QA-DOH-LH")).toBeDefined();
+    const needing = items.filter((i) => needsYou(i.card));
+    expect(needing.length).toBeGreaterThan(0);
+    // The ended classroom card is not running, so the twin leaves its room group alone.
+    expect(twin.zoneStatus.has("LH-L1-Z4")).toBe(false);
+    for (const { card } of needing) for (const z of card.where.zones) expect(twin.zoneStatus.has(z), z).toBe(true);
   });
 });
 

@@ -1,4 +1,4 @@
-import { MessagesSquare } from "lucide-react";
+import { History, MessagesSquare, ShieldCheck } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 
@@ -11,7 +11,8 @@ import { Money, RateWords, Share, ValueFigure } from "@/components/value";
 import { DayBars, EvidenceButton, type DayBar } from "@/components/viz";
 import { moneyOf, type CampusState } from "@/data/campus";
 import { confidenceLabel, type Finding } from "@/data/model";
-import { approvalChange, changeLines, effectLines, figureOf, placeParts, statusOf, storeTime, type Figure, type TodayItem } from "@/data/fields/today";
+import type { InboxCard } from "@/data/contract";
+import { approvalChange, changeLines, effectLines, figureOf, isRunning, placeParts, standingOf, statusOf, type Figure, type TodayItem } from "@/data/fields/today";
 import { roleOf, usePrices, useRole } from "@/data/prefs";
 import { cn } from "@/lib/cn";
 import { day, dayYear, dollars, int, isoDay } from "@/lib/format";
@@ -470,6 +471,11 @@ export function StoreFigure({ figure, size = "md", chip, card }: { figure: Figur
             {figure.frame ? <span data-headline-frame="">{figure.frame}</span> : null} · {figure.basis}
             {figure.simulated ? ", simulated" : ""}
           </span>
+          {figure.low !== null && figure.high !== null ? (
+            <span className="type-copy-12 text-text-3 tabular">
+              range {int(figure.low)} to {int(figure.high)}
+            </span>
+          ) : null}
           <StoreMoney kwh={figure.kwh} qar={figure.qar} className="type-copy-12 text-text-3" />
         </>
       )}
@@ -506,6 +512,30 @@ export function StorePlace({ item, className }: { item: TodayItem; className?: s
   );
 }
 
+/** The card's mark: the status icon while its fault runs; a quiet, decorative one once it has ended. */
+export function FaultMark({ card, size = "md", className }: { card: InboxCard; size?: "md" | "lg"; className?: string }) {
+  if (isRunning(card)) return <StatusIcon status={statusOf(card)} size={size} {...(className ? { className } : {})} />;
+  return <History aria-hidden className={cn(size === "lg" ? "size-(--icon-lg)" : "size-(--icon)", "shrink-0 text-text-3", className)} />;
+}
+
+/** Where the fault stands: "Running since 3 Oct 2026" or "Ended 8 Feb 2026"; a safety-floor finding keeps its mark. */
+export function Standing({ card, className }: { card: InboxCard; className?: string }) {
+  const { running, text } = standingOf(card);
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap type-copy-13 tabular", running ? "text-text" : "text-text-3", className)}>
+      {text}
+      {card.finding.safety_floor ? (
+        <Tooltip label="A safety limit this rule protects">
+          <span tabIndex={0} className="inline-flex items-center gap-1 rounded-(--radius-sm) text-text-2">
+            <ShieldCheck aria-hidden className="size-(--icon-sm)" />
+            Safety floor
+          </span>
+        </Tooltip>
+      ) : null}
+    </span>
+  );
+}
+
 /** The graph change approving makes, as the preview prints it. */
 export function GraphChangeBlock({ item }: { item: TodayItem }) {
   const role = useRole();
@@ -535,40 +565,40 @@ export function StoreCard({
   tour?: string | undefined;
 }) {
   const { card } = item;
-  const since = storeTime(card.finding.first_seen);
+  const { running } = standingOf(card);
   const id = `card-${String(card.rank)}`;
   return (
     <article
       data-tour={tour}
       data-card={card.id}
+      data-running={running}
       aria-labelledby={id}
       aria-current={selected ? "true" : undefined}
       onMouseEnter={onHover ? () => onHover(true) : undefined}
       onMouseLeave={onHover ? () => onHover(false) : undefined}
-      className={cn("relative flex flex-col gap-2.5 rounded-(--radius-md) border bg-surface px-4 pt-3.5 pb-3", selected ? "border-border-strong" : "border-border")}
+      className={cn(
+        "relative flex flex-col gap-2.5 rounded-(--radius-md) border bg-surface px-4 pt-3.5 pb-3",
+        selected ? "border-border-strong" : running ? "border-border" : "border-border-subtle",
+      )}
     >
       {selected ? <span aria-hidden className="absolute inset-y-2 left-0 w-0.5 rounded-(--radius-full) bg-accent" /> : null}
       <header className="flex items-start gap-2.5">
-        <StatusIcon status={statusOf(card)} className="mt-0.5" />
+        <FaultMark card={card} className="mt-0.5" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 id={id} className="type-heading-16 text-balance text-text">
+          <h3 id={id} className={cn("type-heading-16 text-balance", running ? "text-text" : "text-text-2")}>
             {card.title}
           </h3>
           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
             <StorePlace item={item} />
-            {since ? (
-              <span className="type-copy-13 whitespace-nowrap text-text-2 tabular">
-                <span aria-hidden className="text-text-3">
-                  ·{" "}
-                </span>
-                since {dayYear(since)}
-              </span>
-            ) : null}
+            <span aria-hidden className="text-text-3">
+              ·
+            </span>
+            <Standing card={card} />
           </div>
         </div>
       </header>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pl-6.5">
-        <StoreFigure figure={figureOf(card.value)} card={card.id} />
+        <StoreFigure figure={figureOf(card.value, running)} card={card.id} />
         {actions ? (
           <>
             <span className="flex-1" />
@@ -576,7 +606,7 @@ export function StoreCard({
           </>
         ) : null}
       </div>
-      {/* `data-agent-text`: the store's own two lines, quoted as written, not product copy. */}
+      {/* `data-agent-text`: the store's own sentence, quoted as written, not product copy. */}
       <ul data-agent-text="" className="flex flex-col gap-0.5 pl-6.5" aria-label="What approving does">
         {effectLines(card).map((line) => (
           <li key={line} className="type-copy-13 text-pretty text-text-2">
@@ -585,6 +615,7 @@ export function StoreCard({
         ))}
       </ul>
       <Disclosure className="pl-6.5" summary="Show the graph change" buttonClassName="type-copy-12">
+        {card.finding.rule_title ? <p className="mt-1.5 type-copy-12 text-text-2">Rule: {card.finding.rule_title}</p> : null}
         <GraphChangeBlock item={item} />
       </Disclosure>
     </article>
