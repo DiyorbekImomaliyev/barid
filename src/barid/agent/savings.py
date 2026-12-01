@@ -53,6 +53,7 @@ from barid.fdd.schedule import DAY_TYPES, ScheduleVersion, read_versions, versio
 __all__ = [
     "MEASURE_OF_RULE",
     "NOT_ESTIMABLE",
+    "SCHEDULE_DAY_TYPES",
     "STANDBY_FRACTION",
     "EstimateError",
     "SavingEstimate",
@@ -81,10 +82,11 @@ STANDBY_RANGE = (0.5, 0.9)
 MIN_SEASON_DAYS = 5
 """Fewer comparison days than this in a season and the baseline pools every season."""
 
-_SCHEDULE_DAY_TYPES = {
+SCHEDULE_DAY_TYPES: dict[str, list[str]] = {
     "weekend_schedule": ["closed", "saturday"],
     "ramadan_schedule": ["ramadan"],
 }
+"""The schedule day types a schedule measure's estimate compares (``agent_saving_days``)."""
 
 
 class EstimateError(ValueError):
@@ -248,7 +250,7 @@ def _schedule(db: relate.Connection, catalog: Catalog, ids: list[str], measure: 
     rows: list[dict[str, Any]] = []
     for fault_id in ids:
         found = db.execute(
-            statement, {"fault": fault_id, "day_types": _SCHEDULE_DAY_TYPES[measure]}
+            statement, {"fault": fault_id, "day_types": SCHEDULE_DAY_TYPES[measure]}
         ).fetchall()
         if not found:
             msg = f"{fault_id} has no metered building to compare against"

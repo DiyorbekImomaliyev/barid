@@ -29,7 +29,7 @@ from zoneinfo import ZoneInfo
 
 import relate
 
-from barid.agent.savings import EstimateError, estimate
+from barid.agent.savings import SCHEDULE_DAY_TYPES, EstimateError, estimate
 from barid.catalog import Catalog
 from barid.mv.impact import MeterKind, impact
 from barid.schema import Label, Rel
@@ -61,8 +61,7 @@ EFFECT_LINE_2 = "This does not change the building by itself. Barid never touche
 
 _VALUE_QUERY: dict[str, tuple[str, list[str] | None]] = {
     "zone_standby": ("agent_saving_zone_inputs", None),
-    "weekend_schedule": ("agent_saving_days", ["closed", "saturday"]),
-    "ramadan_schedule": ("agent_saving_days", ["ramadan"]),
+    **{measure: ("agent_saving_days", day_types) for measure, day_types in SCHEDULE_DAY_TYPES.items()},
 }
 """The catalogue read behind each measure's estimate, with the day types the estimator compares."""
 
