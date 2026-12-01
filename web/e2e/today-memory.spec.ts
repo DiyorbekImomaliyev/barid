@@ -22,7 +22,7 @@ async function approveThenUndo(page: Page) {
   await page.getByRole("button", { name: /^Approve/ }).click();
   await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).first().click();
-  await expect(page.getByRole("status").filter({ hasText: "Approval withdrawn" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Approval withdrawn" }).first()).toBeVisible();
 }
 
 const axe = async (page: Page) =>
@@ -103,7 +103,7 @@ test.describe("A note on the copy keeps the next card quiet", () => {
     await expect(nextCard(page)).toBeVisible();
 
     // Undo says the note again: the card is quiet as before.
-    await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+    await page.getByRole("status").getByRole("button", { name: "Undo" }).last().click();
     await expect(nextCard(page)).toHaveCount(0);
     await expect(quiet(page)).toContainText(/“Expected use: .+”/);
   });
