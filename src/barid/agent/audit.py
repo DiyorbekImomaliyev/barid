@@ -20,22 +20,33 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import relate
 
 from barid.agent.digest import canonical, digest
+from barid.agent.settings import REPO_ROOT
 from barid.catalog import Catalog
 from barid.schema import SCHEMA_VERSION, Label
+from barid.store import relate_cli, transaction
 
 __all__ = [
+    "DECISIONS",
+    "DECISION_LABELS",
     "EVENT_KINDS",
     "GENESIS_HASH",
     "LedgerError",
     "LedgerEvent",
     "Verdict",
     "append",
+    "clone_decisions",
     "event_at",
     "events",
     "head",
@@ -82,6 +93,7 @@ ORDER BY seq
 LIMIT 1
 """
 _SITES = f"MATCH (s:{Label.SITE}) RETURN s.id AS id ORDER BY id LIMIT 2"
+_GENESIS = f"MATCH (e:{Label.LEDGER_EVENT} {{seq: 0}}) RETURN e.payload_json AS payload LIMIT 1"
 _PUBLISHED = f"MATCH (b:{Label.BUNDLE}) RETURN b.ledger_head AS head ORDER BY b.id LIMIT 1"
 
 
@@ -148,8 +160,11 @@ def event_at(value: str | dt.datetime) -> str:
 
 
 def site_of(db: relate.Connection) -> str:
-    """The one site a store's chain is for."""
+    """The one site a store's chain is for; a decisions clone holds no Site, so its genesis names it."""
     rows = db.execute(_SITES).fetchall()
+    if not rows:
+        genesis = db.execute(_GENESIS).fetchall()
+        rows = [{"id": json.loads(str(genesis[0]["payload"]))["site"]}] if genesis else []
     if len(rows) != 1:
         msg = f"a ledger chain needs exactly one site in the store, found {len(rows)}"
         raise LedgerError(msg)
@@ -295,3 +310,112 @@ def _event(row: dict[str, Any]) -> LedgerEvent:
         prev_hash=str(row["prev_hash"]),
         hash=str(row["hash"]),
     )
+
+
+# --- The decisions clone ----------------------------------------------------------------------------
+
+DECISION_LABELS = (
+    Label.JUDGMENT,
+    Label.INBOX_ITEM,
+    Label.DECISION,
+    Label.INTERVENTION,
+    Label.OUTCOME,
+    Label.FEEDBACK,
+    Label.LEDGER_EVENT,
+)
+"""What the decisions clone holds: the agent's judgments, the cards, the decisions and notes on
+them, the work orders and their outcomes, and the chain; with every relationship between two of them."""
+_SUBGRAPH = f"""
+MATCH (n:{Label.ADDRESSABLE})
+WHERE n.primary_label IN $labels
+RETURN n.id AS id, n.primary_label AS label, properties(n) AS props
+ORDER BY label, id
+LIMIT $limit
+"""
+_LINKS = f"""
+UNWIND $ids AS id
+MATCH (a:{Label.ADDRESSABLE} {{id: id}})-[r]->(b:{Label.ADDRESSABLE})
+WHERE b.id IN $ids
+RETURN a.id AS a, type(r) AS type, b.id AS b, properties(r) AS props
+ORDER BY type, a, b
+LIMIT $limit
+"""
+_MAX_NODES = 100_000
+DECISIONS = REPO_ROOT / "stores" / "decisions"
+"""Where the decisions clones are committed, one folder per site."""
+_KEY = re.compile(r"[a-z][a-z0-9_]*")
+
+
+def _split(props: dict[str, Any]) -> dict[str, Any]:
+    """A node's properties as parameters: a time in a named zone cannot be one, so it goes as its text."""
+    zoned = {key: value.text for key, value in props.items() if isinstance(value, relate.Temporal)}
+    if any(not _KEY.fullmatch(key) for key in zoned):
+        msg = f"unexpected property name in {sorted(zoned)}"
+        raise LedgerError(msg)
+    return {"props": {k: v for k, v in props.items() if k not in zoned}, "zoned": zoned}
+
+
+def clone_decisions(store: Path, root: Path) -> Path:
+    """Clone a store's decision subgraph with the json codec into ``root/<site>/``; returns that folder.
+
+    The subgraph is copied into a fresh store in a fixed order, so the same decisions give the
+    same files, byte for byte, and a replayed command changes nothing. With the ``jq .`` textconv
+    driver ``.gitattributes`` names, ``git diff`` then reads an approval as a few changed lines.
+    """
+    db = relate.connect(str(store), read_only=True)
+    try:
+        site = site_of(db)
+        labels = [str(label) for label in DECISION_LABELS]
+        nodes = [dict(r) for r in db.execute(_SUBGRAPH, {"labels": labels, "limit": _MAX_NODES}).fetchall()]
+        ids = [str(n["id"]) for n in nodes]
+        links = [dict(r) for r in db.execute(_LINKS, {"ids": ids, "limit": _MAX_NODES}).fetchall()]
+    finally:
+        db.close()
+    target = root / site
+    with tempfile.TemporaryDirectory(prefix="barid-decisions-") as scratch:
+        work = Path(scratch) / site
+        copy = relate.connect(str(work))
+        try:
+            with transaction(copy):
+                for label in DECISION_LABELS:
+                    rows = [_split(n["props"]) for n in nodes if n["label"] == label]
+                    if rows:
+                        create = (
+                            f"UNWIND $rows AS row CREATE (n:{label}:{Label.ADDRESSABLE}) SET n = row.props"
+                        )
+                        copy.execute(create, {"rows": rows}).consume()
+                    for key in sorted({key for row in rows for key in row["zoned"]}):
+                        zoned = [
+                            {"id": row["props"]["id"], "text": row["zoned"][key]}
+                            for row in rows
+                            if key in row["zoned"]
+                        ]
+                        stamp = (
+                            f"UNWIND $rows AS row MATCH (n:{label} {{id: row.id}}) "
+                            f"SET n.`{key}` = datetime(row.text)"
+                        )
+                        copy.execute(stamp, {"rows": zoned}).consume()
+                for rel in sorted({str(link["type"]) for link in links}):
+                    rows = [
+                        {"a": x["a"], "b": x["b"], "props": dict(x["props"] or {})}
+                        for x in links
+                        if x["type"] == rel
+                    ]
+                    copy.execute(
+                        f"UNWIND $rows AS row MATCH (a:{Label.ADDRESSABLE} {{id: row.a}}), "
+                        f"(b:{Label.ADDRESSABLE} {{id: row.b}}) CREATE (a)-[r:{rel}]->(b) SET r = row.props",
+                        {"rows": rows},
+                    ).consume()
+        finally:
+            copy.close()
+        if target.exists():
+            shutil.rmtree(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(  # noqa: S603 - fixed argv, no shell
+            [relate_cli(), "clone", "--to-snapshot-format", "json", str(work), str(target)],
+            check=True,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "DO_NOT_TRACK": "1"},
+        )
+    return target

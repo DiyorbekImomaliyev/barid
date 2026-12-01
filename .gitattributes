@@ -1,0 +1,5 @@
+# The decisions clone (`barid agent audit decisions`): one json-codec store per site. graph.json is
+# a single line, so a diff reads through jq once per clone:
+#   git config diff.relate-json.textconv "jq ."
+stores/decisions/**/graph.json diff=relate-json linguist-generated=true
+stores/decisions/** -text

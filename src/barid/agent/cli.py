@@ -27,7 +27,7 @@ from rich.console import Console
 from rich.table import Table
 
 from barid.agent.approvals import ApprovalError, claim_digest, judgment_for, load_approvals
-from barid.agent.audit import verify
+from barid.agent.audit import DECISIONS, clone_decisions, verify
 from barid.agent.commands import REASON_CODES, CommandError, Preview, apply, card_for, parse, preview
 from barid.agent.diagnosis import Diagnosis
 from barid.agent.digest import digest
@@ -679,6 +679,26 @@ def inbox_apply_command(
         except (OSError, json.JSONDecodeError) as exc:
             _fail(f"cannot read the command {path}", str(exc), "Pass a command JSON file.", code=3)
         _issue(store, dict(data), preview_only=preview_only)
+
+
+@audit_app.command("decisions")
+def audit_decisions_command(
+    stores: Annotated[
+        list[Path] | None, typer.Argument(help="Stores to clone (default: both campus bundles).")
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Where the clones go, one folder per site.")] = DECISIONS,
+) -> None:
+    """Refresh the decisions clone: each store's decision subgraph in the json codec, for `git diff`."""
+    for store in stores or list(CAMPUS_STORES):
+        if not store.exists():
+            _fail(
+                f"no store at {store}",
+                "the path does not exist",
+                "build it with `barid stores build`",
+                code=3,
+            )
+        target = clone_decisions(store, out)
+        console.print(f"cloned the decisions of {store} to {target}", highlight=False)
 
 
 @audit_app.command("verify")

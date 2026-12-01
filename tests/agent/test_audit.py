@@ -12,9 +12,10 @@ import relate
 from typer.testing import CliRunner
 
 from barid.agent.approvals import Approval, Approvals, approval_commands, claim_digest
-from barid.agent.audit import GENESIS_HASH, LedgerEvent, Verdict, event_at, events, verify
+from barid.agent.audit import GENESIS_HASH, LedgerEvent, Verdict, clone_decisions, event_at, events, verify
 from barid.agent.build import record_chain
 from barid.agent.cli import app
+from barid.agent.commands import apply, parse
 from barid.agent.inbox import build_cards, read_cards
 from barid.agent.ledger import judgment_id
 from barid.agent.session import load_session
@@ -243,3 +244,37 @@ def test_the_inbox_commands_preview_on_a_bundle_and_apply_to_a_folder_store(
     )
     assert again.exit_code == 1 and "was not applied" in again.output
     assert _verify(folder).ok
+
+
+def _clone(store: Path, root: Path) -> tuple[bytes, Verdict]:
+    folder = clone_decisions(store, root)
+    db = relate.connect(str(folder), read_only=True)
+    try:
+        return (folder / "graph.json").read_bytes(), verify(db)
+    finally:
+        db.close()
+
+
+def test_the_decisions_clone_is_stable_verifies_and_shows_a_decision(
+    chained: Path, catalog: Catalog, tmp_path: Path
+) -> None:
+    before, verdict = _clone(chained, tmp_path / "a")
+    assert verdict.ok and verdict.events > 1, "the clone carries the whole chain, and it verifies"
+    assert _clone(chained, tmp_path / "b")[0] == before, "the same decisions give the same bytes"
+
+    db = relate.connect(str(chained))
+    try:
+        card = read_cards(db, catalog)[0]["id"]
+        approve = {"id": "clone-1", "kind": "approve", "target": card, "role": "facility-manager"}
+        apply(db, catalog, parse(approve | {"at": "2026-12-03T09:00:00+03:00"}))
+    finally:
+        db.close()
+    after, verdict = _clone(chained, tmp_path / "a")
+    assert verdict.ok and after != before and b'"D-clone-1"' in after
+
+    db = relate.connect(str(chained))
+    try:
+        apply(db, catalog, parse(approve | {"at": "2026-12-03T09:00:00+03:00"}))
+    finally:
+        db.close()
+    assert _clone(chained, tmp_path / "a")[0] == after, "a replayed command leaves the clone unchanged"
