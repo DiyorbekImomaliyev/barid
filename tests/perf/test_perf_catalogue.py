@@ -55,6 +55,10 @@ PARAMS: dict[str, tuple[str, str]] = {
         CAMPUS,
         "RETURN {building: null, rule: null, status: null, since: null, until: null, limit: 500} AS p",
     ),
+    "agent_feedback_in_force": (
+        CAMPUS,
+        "RETURN {subject: null, at: '2026-12-03T09:00:00+03:00', known_at: null, limit: 500} AS p",
+    ),
     "agent_inbox": (CAMPUS, "RETURN {building: null, limit: 500} AS p"),
     "agent_hourly_profile": (
         CAMPUS,

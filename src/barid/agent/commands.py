@@ -463,11 +463,19 @@ def preview(db: relate.Connection, catalog: Catalog, command: Command) -> Previe
         stem = event.id.removesuffix(str(event.seq))
         appended = {f"{stem}{seq}" for seq in range(0 if last is None else last.seq + 1, event.seq + 1)}
         after = _snapshot(db, ids | appended | {str(v) for v in row.values() if isinstance(v, str)})
+        # a note closes the same role's earlier note on its subject: read it through the new link
+        superseded = (
+            sorted(_linked(after[f"F-{command.id}"], Rel.SUPERSEDES))
+            if command.kind in FEEDBACK_KINDS
+            else []
+        )
+        after |= _snapshot(db, set(superseded))
     finally:
         db.rollback()
         db.autocommit = True
+    before |= _snapshot(db, set(superseded) - set(before))
     changes = _changes(before, after)
-    words = _words(db, command, card, note, row)
+    words = _words(db, command, card, note, row, superseded=superseded)
     words.append(f"The ledger appends {event.kind} {event.subject} as {event.id}.")
     return Preview(command, words, changes)
 
@@ -478,6 +486,11 @@ def _snapshot(db: relate.Connection, ids: set[str]) -> dict[str, dict[str, Any]]
         str(r["id"]): {"label": r["label"], "props": dict(r["props"]), "links": list(r["links"])}
         for r in rows
     }
+
+
+def _linked(entity: dict[str, Any], rel: str) -> set[str]:
+    """The ids an entity of a snapshot links to by ``rel``."""
+    return {str(link).split(" ", 1)[1] for link in entity["links"] if str(link).startswith(f"{rel} ")}
 
 
 def _changes(before: dict[str, dict[str, Any]], after: dict[str, dict[str, Any]]) -> list[Change]:
@@ -499,6 +512,8 @@ def _words(
     card: dict[str, Any] | None,
     note: dict[str, Any] | None,
     row: dict[str, Any],
+    *,
+    superseded: list[str],
 ) -> list[str]:
     if command.kind == "retract":
         reopened = ", ".join(str(c) for c in row.get("reopened") or []) or "no card"
@@ -531,11 +546,20 @@ def _words(
         ]
     until = f"until {command.valid_to}" if command.valid_to else f"with a review on {command.review_at}"
     rules = f", for rules {', '.join(command.rule_ids)}" if command.rule_ids else ""
-    return [
+    lines = [
         f"A {command.kind} note F-{command.id} about the {command.scope} {row['about']} is in force from "
-        f"{event_at(command.at)} {until}{rules}.",
-        "Whether it suppresses a card is decided by memory, not by this note.",
+        f"{event_at(command.at)} {until}{rules}."
     ]
+    if superseded:
+        lines.append(
+            f"It supersedes {', '.join(superseded)}, the same role's earlier note on the same subject, "
+            "which closes and stays in the graph."
+        )
+    lines.append(
+        "Whether it suppresses a card is decided by memory when the inbox is next built; "
+        "a card on a safety-floor rule is ranked lower, never suppressed."
+    )
+    return lines
 
 
 def _shown(value: Any) -> str:

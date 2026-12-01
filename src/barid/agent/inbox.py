@@ -14,6 +14,10 @@ so the CLI and the browser show the same words and numbers:
 * the work order approval would open, and the two plain lines on what approval does;
 * the rank: severity, then value, then the newest finding.
 
+After the cards are posted, memory (:mod:`barid.agent.memory`) records on each open card what
+the notes in force say: suppressed, ranked lower, in conflict or due for review, with the notes
+the card then shows.
+
 The card is written by ``queries/commands/card_upsert`` and read by ``agent_inbox``, the same
 statements the browser runs; :data:`InboxCard` is the Python shape of
 ``queries/contract/inbox_card.schema.json``.
@@ -29,6 +33,7 @@ from zoneinfo import ZoneInfo
 
 import relate
 
+from barid.agent.memory import refresh
 from barid.agent.savings import SCHEDULE_DAY_TYPES, EstimateError, estimate
 from barid.catalog import Catalog
 from barid.mv.impact import MeterKind, impact
@@ -44,6 +49,7 @@ __all__ = [
     "CardEvidence",
     "CardFinding",
     "CardFlags",
+    "CardNote",
     "CardValue",
     "CardWhere",
     "InboxCard",
@@ -183,6 +189,19 @@ class CardFlags(TypedDict):
     review_due: bool
 
 
+class CardNote(TypedDict):
+    id: str
+    kind: str
+    text: str
+    by_role: str
+    scope: str
+    about: str
+    recorded_at: str
+    valid_to: str | None
+    review_at: str | None
+    closed_reason: str | None
+
+
 class CardEvidence(TypedDict):
     fact: Literal["finding", "reason", "value"]
     query: str
@@ -209,6 +228,7 @@ class InboxCard(TypedDict):
     value: CardValue
     decision: CardDecision | None
     flags: CardFlags
+    notes: list[CardNote]
     cost_usd: float | None
     evidence: list[CardEvidence]
 
@@ -351,13 +371,17 @@ def draft_cards(db: relate.Connection, catalog: Catalog) -> list[CardDraft]:
     return sorted(drafts, key=CardDraft.rank_key)
 
 
-def build_cards(db: relate.Connection, catalog: Catalog) -> list[str]:
-    """Post or refresh every card in one transaction; returns the card ids in rank order."""
+def build_cards(db: relate.Connection, catalog: Catalog, *, at: dt.datetime | None = None) -> list[str]:
+    """Post or refresh every card, then record memory's verdict on them as of ``at`` (default now).
+
+    Both happen in one transaction; returns the card ids in rank order.
+    """
     drafts = draft_cards(db, catalog)
     statement = catalog.get("card_upsert").statement
     with transaction(db):
         for rank, draft in enumerate(drafts, start=1):
             db.execute(statement, draft.params(rank)).consume()
+        refresh(db, catalog, at=at or dt.datetime.now(dt.UTC))
     return [d.card_id for d in drafts]
 
 

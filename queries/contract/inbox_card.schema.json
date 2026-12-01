@@ -11,7 +11,7 @@
       "type": "string",
       "enum": ["new", "suppressed", "approved", "dismissed", "withdrawn", "verified"]
     },
-    "rank": { "description": "Order in the inbox, 1 first: severity, then value, then the newest finding.", "type": "integer", "minimum": 1 },
+    "rank": { "description": "Order in the inbox, 1 first: severity, then value, then the newest finding. A card whose rank a note lowered comes after every card no note lowered.", "type": "integer", "minimum": 1 },
     "title": { "description": "One line in the building's words.", "type": "string", "minLength": 1 },
     "summary": { "description": "The reason in plain words: the judgment's claim, or the fallback text code wrote.", "type": "string", "minLength": 1 },
     "recommended_action": { "description": "The one action approval opens a work order for.", "type": "string", "minLength": 1 },
@@ -20,7 +20,7 @@
     "work_order": { "description": "The work order approval opens or approves: the judgment's proposal, or a new id.", "type": "string", "minLength": 1 },
     "effect_text": { "description": "Two plain lines: what approval does, and that it does not change the building by itself.", "type": "string", "pattern": "^[^\\n]+\\n[^\\n]+$" },
     "opened_at": { "description": "When the card was opened (event time).", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
-    "updated_at": { "description": "When a decision last changed the card; null until then.", "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
+    "updated_at": { "description": "When a decision or a note last changed the card's state; null until then.", "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})(\\[[A-Za-z_]+(/[A-Za-z0-9_+-]+)*\\])?$" },
     "finding": {
       "description": "The finding the card is raised for.",
       "type": "object",
@@ -101,6 +101,28 @@
       "required": ["suppressed_by", "rank_lowered_by", "conflict", "review_due"],
       "additionalProperties": false
     },
+    "notes": {
+      "description": "The notes in force on the card when memory last read it, oldest first: who said what, when, and until when. A note closed since (retracted) keeps its closed_reason.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "description": "F-<command id>.", "type": "string", "pattern": "^F-\\S+$" },
+          "kind": { "description": "expected, false_alarm, confirm (a real fault) or note.", "type": "string", "enum": ["expected", "false_alarm", "confirm", "note"] },
+          "text": { "description": "What the person said: why.", "type": "string", "minLength": 1 },
+          "by_role": { "description": "The role that said it: who.", "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" },
+          "scope": { "description": "The level of what it is about.", "type": "string", "enum": ["site", "building", "zone", "unit"] },
+          "about": { "description": "The entity it is about.", "type": "string", "minLength": 1 },
+          "recorded_at": { "description": "When it was said.", "type": "string" },
+          "valid_to": { "description": "Until when it holds, or null.", "type": ["string", "null"] },
+          "review_at": { "description": "The day it asks \"still true?\", or null.", "type": ["string", "null"] },
+          "closed_reason": { "description": "superseded or retracted once closed; null while in force.", "type": ["string", "null"], "enum": ["superseded", "retracted", null] }
+        },
+        "required": ["id", "kind", "text", "by_role", "scope", "about", "recorded_at", "valid_to", "review_at", "closed_reason"],
+        "additionalProperties": false
+      },
+      "maxItems": 10
+    },
     "cost_usd": { "description": "What the model call behind the text cost; null for a fallback card.", "type": ["number", "null"], "minimum": 0 },
     "evidence": {
       "description": "Query chips: each opens a catalogue read with its parameters, so every fact on the card has its rows.",
@@ -120,7 +142,8 @@
   },
   "required": [
     "id", "state", "rank", "title", "summary", "recommended_action", "text_source", "judgment", "work_order",
-    "effect_text", "opened_at", "updated_at", "finding", "where", "value", "decision", "flags", "cost_usd", "evidence"
+    "effect_text", "opened_at", "updated_at", "finding", "where", "value", "decision", "flags", "notes", "cost_usd",
+    "evidence"
   ],
   "additionalProperties": false
 }

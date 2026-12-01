@@ -94,6 +94,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_fault_severity: { ids: ids("Fault").slice(0, 10) },
     agent_expected_use: { limit: 500, space: taught, ...window },
     agent_faults: { building: null, limit: 1000, rule: null, since: null, status: null, until: null },
+    agent_feedback_in_force: { at: "2026-12-03T09:00:00+03:00", known_at: null, limit: 500, subject: null },
     agent_hourly_profile: { building, day_type: null, ...window },
     agent_inbox: { building: null, limit: 500 },
     agent_judgment_trace: { judgment: first("Judgment") },

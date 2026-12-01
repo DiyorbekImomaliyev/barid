@@ -7,8 +7,12 @@
 //   scope: the site, the building, the zone or the unit the card names; a scope the card has no
 //   entity for returns no row. It is in force from the command's time until valid_to, or until
 //   its review date. It SILENCES the rules it names (none named: every rule of its target).
-//   Whether a note suppresses a card is decided by memory, not here. Applying the same command
-//   again changes nothing and returns the same row. No row means refused.
+//   Whether a note suppresses a card is decided by memory, not here. A note supersedes the same
+//   role's earlier notes on the same subject (the same entity, scope and rules) that are still in
+//   force when it starts: each is closed at the note's time with closed_reason superseded, linked
+//   by SUPERSEDES and kept. Another role's note is never superseded, so a disagreement stays
+//   visible. Applying the same command again changes nothing and returns the same row. No row
+//   means refused.
 // commands: [note, expect, confirm]
 // params:
 //   id: STRING. The command id.
@@ -48,5 +52,17 @@ WITH c, x, fb
 OPTIONAL MATCH (r:Rule)
 WHERE r.id IN coalesce($rule_ids, [])
 FOREACH (_ IN CASE WHEN r IS NULL THEN [] ELSE [1] END | MERGE (fb)-[:SILENCES]->(r))
+WITH DISTINCT c, x, fb
+OPTIONAL MATCH (x)<-[:ABOUT]-(old:Feedback)
+WHERE old.id <> fb.id AND old.by_role = fb.by_role AND old.scope = fb.scope
+  AND old.recorded_at <= fb.recorded_at AND (old.valid_to IS NULL OR old.valid_to > fb.valid_from)
+  AND (old.closed_at IS NULL OR old.closed_by = fb.source_command)
+  AND size(coalesce(old.rule_ids, [])) = size(coalesce(fb.rule_ids, []))
+  AND all(rule IN coalesce(old.rule_ids, []) WHERE rule IN coalesce(fb.rule_ids, []))
+FOREACH (_ IN CASE WHEN old IS NULL THEN [] ELSE [1] END |
+  SET old.closed_at = coalesce(old.closed_at, fb.recorded_at),
+      old.closed_reason = coalesce(old.closed_reason, 'superseded'),
+      old.closed_by = coalesce(old.closed_by, fb.source_command)
+  MERGE (fb)-[:SUPERSEDES]->(old))
 WITH DISTINCT c, x, fb
 RETURN fb.id AS feedback, c.id AS card, x.id AS about

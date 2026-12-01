@@ -50,6 +50,7 @@ export const PARAMS = {
   agent_fault_detail: { fault: "string" },
   agent_fault_severity: { ids: "strings" },
   agent_faults: { building: "string?", limit: "int", rule: "string?", since: "date?", status: "string?", until: "date?" },
+  agent_feedback_in_force: { at: "string", known_at: "string?", limit: "int", subject: "string?" },
   agent_hourly_profile: { building: "string", day_type: "string?", since: "date", until: "date" },
   agent_inbox: { building: "string?", limit: "int" },
   agent_judgment_trace: { judgment: "string" },

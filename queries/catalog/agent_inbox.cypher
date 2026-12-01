@@ -8,14 +8,16 @@
 //   head of its SUPERSEDES chain) and the query chips behind each fact. The value is electricity
 //   in kWh. It reads measured only when the approved work order has an M&V outcome with verdict
 //   verified; otherwise it is the card's estimate, or none with a note. Filter states in the
-//   caller: new is "needs you"; the others are decided, suppressed or verified.
+//   caller: new is "needs you"; the others are decided, suppressed or verified. Memory's flags
+//   come with the notes behind them, so a suppressed card says who said what, when, and until
+//   when; a card whose rank a note lowered comes after every card no note lowered.
 // params:
 //   building: Building id, or null for the whole site.
 //   limit: Maximum number of cards to return.
 // returns:
 //   id: Card id (C-<finding id>).
 //   state: new, suppressed, approved, dismissed, withdrawn or verified.
-//   rank: Order in the inbox, 1 first.
+//   rank: Order in the inbox, 1 first; a lowered card's rank is moved past every other card.
 //   title: One line in the building's words.
 //   summary: The reason in plain words.
 //   recommended_action: The action approval opens a work order for.
@@ -24,12 +26,15 @@
 //   work_order: The work order approval opens or approves.
 //   effect_text: Two lines on what approval does and does not do.
 //   opened_at: When the card opened.
-//   updated_at: When a decision last changed it, or null.
+//   updated_at: When a decision or a note last changed its state, or null.
 //   finding: The finding (id, kind, status, rule, severity, safety_floor, first_seen, last_seen).
 //   where: site, building, zone, unit, meter and symptom zones.
 //   value: what, basis, kwh, low, high, qar, tco2, period, simulated, source, verdict, note.
 //   decision: The decision in force, or null.
 //   flags: suppressed_by, rank_lowered_by, conflict, review_due.
+//   notes: The notes in force on the card when memory last read it, oldest first, at most 10,
+//     each with who (by_role), when (recorded_at), why (kind, text), until when (valid_to or
+//     review_at) and, once closed, how (closed_reason).
 //   cost_usd: Cost of the model call behind the text, or null.
 //   evidence: Query chips (fact, query, params), at most 3.
 // ---
@@ -49,7 +54,7 @@ WITH c, f, r, j, d, prior, w, o, o IS NOT NULL AND o.verdict = 'verified' AS mea
      CASE WHEN o IS NULL OR o.saved_kwh = 0 THEN null ELSE o.saved_kwh_elec / o.saved_kwh END AS to_elec
 RETURN c.id AS id,
        c.state AS state,
-       c.rank AS rank,
+       c.rank + CASE WHEN c.rank_lowered_by IS NULL THEN 0 ELSE COUNT { MATCH (:InboxItem) } END AS rank,
        c.title AS title,
        c.summary AS summary,
        c.recommended_action AS recommended_action,
@@ -87,6 +92,13 @@ RETURN c.id AS id,
        END AS decision,
        {suppressed_by: c.suppressed_by, rank_lowered_by: c.rank_lowered_by,
         conflict: coalesce(c.conflict, false), review_due: coalesce(c.review_due, false)} AS flags,
+       COLLECT {
+         MATCH (n:Feedback)-[:ABOUT]->(x)
+         WHERE n.id IN coalesce(c.note_ids, [])
+         RETURN {id: n.id, kind: n.kind, text: n.text, by_role: n.by_role, scope: n.scope, about: x.id,
+                 recorded_at: toString(n.recorded_at), valid_to: toString(n.valid_to),
+                 review_at: toString(n.review_at), closed_reason: n.closed_reason}
+         ORDER BY n.recorded_at, n.id LIMIT 10 } AS notes,
        c.cost_usd AS cost_usd,
        [chip IN [
           CASE WHEN f:Fault THEN {fact: 'finding', query: 'agent_fault_detail', params: {fault: f.id}} END,
