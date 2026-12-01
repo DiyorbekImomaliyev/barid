@@ -61,7 +61,9 @@ export interface YourCopy {
 /** The contract's role for each "View as" role. */
 const ROLES: Record<Role, string> = { fm: "facility-manager", em: "energy-manager", ce: "chief-engineer", auditor: "auditor" };
 
-type Fields<K extends Command["kind"]> = Omit<Extract<Command, { kind: K }>, "id" | "kind" | "target" | "role" | "at">;
+/** The command shape whose kinds include `K` (a note, an expectation and a confirmation share one). */
+type CommandOf<K extends Command["kind"]> = Command extends infer C ? (C extends { kind: infer Kinds } ? (K extends Kinds ? C : never) : never) : never;
+type Fields<K extends Command["kind"]> = Omit<CommandOf<K>, "id" | "kind" | "target" | "role" | "at">;
 
 /** An instant as the contract writes it: seconds, UTC. */
 export function instant(date: Date): string {
@@ -69,8 +71,8 @@ export function instant(date: Date): string {
 }
 
 /** A command with a new id, the role being viewed as and the time now; `fields` are what its kind adds. */
-export function newCommand<K extends Command["kind"]>(kind: K, target: string, fields: Fields<K>, role: Role = currentRole()): Extract<Command, { kind: K }> {
-  return { ...fields, id: `web-${crypto.randomUUID()}`, kind, target, role: ROLES[role], at: instant(new Date()) } as Extract<Command, { kind: K }>;
+export function newCommand<K extends Command["kind"]>(kind: K, target: string, fields: Fields<K>, role: Role = currentRole()): CommandOf<K> {
+  return { ...fields, id: `web-${crypto.randomUUID()}`, kind, target, role: ROLES[role], at: instant(new Date()) } as unknown as CommandOf<K>;
 }
 
 const INBOX = { building: null, limit: 500 } as const;

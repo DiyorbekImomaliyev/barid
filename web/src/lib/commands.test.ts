@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { ContractError, eventHash, parseCommand, type Command, type LedgerEvent } from "@/data/contract";
 import { bundle, newDb } from "@/test/relate";
+import { COPY_LABEL, copyNote, instant, newCommand, type CopyStatus } from "@/data/commands";
 import { rowsDigest } from "@/relate/digest";
 import { countGraph, Engine, prepareStore, ReadOnlyError } from "@/relate/engine";
 import { run, runWire, type Database } from "@/relate/loader";
@@ -81,11 +82,14 @@ describe("the ledger hash", () => {
   });
 });
 
-describe("applyCommand on your copy", () => {
+/** Each test below loads the campus graph (about 2 s alone), some twice; leave room for a busy machine. */
+const LOADS = { timeout: 120_000 };
+
+describe("applyCommand on your copy", LOADS, () => {
   let db: Database;
   beforeEach(() => {
     db = copy();
-  });
+  }, LOADS.timeout);
 
   it("applies each scripted command with its statement and records it in the ledger", async () => {
     const results = [];
@@ -164,7 +168,7 @@ describe("applyCommand on your copy", () => {
 
 const catalogue = (read(`web/public/data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries;
 
-describe("parity with Python", () => {
+describe("parity with Python", LOADS, () => {
   /** Written by scripts/command_parity.py from Python applying the same commands to a copy of the store. */
   const parity = read("tests/agent/fixtures/command_parity.json") as {
     commands: Command[];
@@ -193,7 +197,7 @@ describe("parity with Python", () => {
   });
 });
 
-describe("your copy", () => {
+describe("your copy", LOADS, () => {
   const source = (manifest: Manifest = campus.manifest): CopySource => ({ manifest, catalogue, commands: statements, graph: () => Promise.resolve(campus.graph) });
   const newer = { ...campus.manifest, digest: "sha256:" + "1".repeat(64) };
 
@@ -279,5 +283,24 @@ describe("your copy", () => {
   it("reads only through the catalogue, and refuses a statement outside it", async () => {
     const copy = await YourCopy.open(disk(), source());
     await expect(copy.run("CREATE (:Site {id: 'X'})", {})).rejects.toThrow(/not in this bundle's catalogue/);
+  });
+});
+
+describe("the views' API", () => {
+  const status: CopyStatus = { dataset: SITE, persistent: true, fallbackReason: null, base: "a", bundle: "a", outdated: false, applied: [], opened: "restored" };
+
+  it("builds commands the contract accepts, as the role being viewed as", () => {
+    const approve = newCommand("approve", "C-x:1", { reason: "Seen on site." }, "ce");
+    expect(parseCommand(approve)).toMatchObject({ kind: "approve", target: "C-x:1", role: "chief-engineer", reason: "Seen on site." });
+    expect(approve.id).toMatch(/^web-[0-9a-f-]{36}$/);
+    expect(parseCommand(newCommand("expect", "C-x:1", { reason: "Exam week.", scope: "building", review_at: "2027-03-01" }, "fm")).role).toBe("facility-manager");
+    expect(instant(new Date("2026-12-01T09:00:00.123Z"))).toBe("2026-12-01T09:00:00Z");
+  });
+
+  it("says where the copy is kept, and what a new version did", () => {
+    expect(COPY_LABEL).toBe("Your copy: not the committed ledger");
+    expect(copyNote(status)).toMatch(/^Kept in this browser only/);
+    expect(copyNote({ ...status, persistent: false, fallbackReason: "x" })).toMatch(/^Kept in memory only/);
+    expect(copyNote({ ...status, outdated: true, applied: ["a", "b"] })).toMatch(/keeps the 2 changes you made here/);
   });
 });
