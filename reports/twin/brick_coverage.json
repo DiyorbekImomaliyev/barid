@@ -151,6 +151,10 @@
           "models_failing": 0,
           "rows": 0
         },
+        "check_schedule_versions": {
+          "models_failing": 0,
+          "rows": 0
+        },
         "check_vav_without_zone": {
           "models_failing": 29,
           "rows": 1596
@@ -323,6 +327,10 @@
           "models_failing": 2,
           "rows": 110
         },
+        "check_schedule_versions": {
+          "models_failing": 0,
+          "rows": 0
+        },
         "check_vav_without_zone": {
           "models_failing": 1,
           "rows": 50
@@ -490,6 +498,10 @@
           "rows": 30
         },
         "check_room_without_zone": {
+          "models_failing": 0,
+          "rows": 0
+        },
+        "check_schedule_versions": {
           "models_failing": 0,
           "rows": 0
         },

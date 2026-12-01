@@ -5,34 +5,60 @@
   "simulated": true,
   "sample": false,
   "provenance": {
-    "source": "Fictional campus authored by Barid. Topology, timetable and planted faults come from src/barid/twin/scenarios/doha_campus.yaml; meters and points are simulated hourly for 2024-2025 by barid.twin.simulate from ERA5 reanalysis for Doha (Copernicus Climate Change Service, via Open-Meteo, CC BY 4.0). Not measured data.",
-    "licence": "Apache-2.0 (Barid-authored twin); ERA5 weather inputs CC BY 4.0",
-    "store": "qa-doh-campus.rl"
+    "source": "Fictional campus authored by Barid. Topology, timetable and planted faults come from src/barid/twin/scenarios/doha_campus.yaml; meters and points are simulated hourly from 2024-01-01 to 2026-10-31 by barid.twin.simulate from ERA5 reanalysis for Doha (Copernicus Climate Change Service, via Open-Meteo, CC BY 4.0). Not measured data.",
+    "licence": "CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)",
+    "licence_from": "bundle",
+    "store": "qa-doh-campus.rl",
+    "sources": [
+      {
+        "id": "src/barid/twin/scenarios/doha_campus.yaml",
+        "kind": "file"
+      },
+      {
+        "id": "D005",
+        "kind": "dataset",
+        "title": "Doha hourly weather (Open-Meteo ERA5, NASA POWER cross-check)",
+        "homepage": "https://open-meteo.com/en/docs/historical-weather-api",
+        "citation": "Hersbach H. et al. (2023). ERA5 hourly data on single levels from 1940 to present. Copernicus Climate Change Service (C3S) Climate Data Store, doi:10.24381/cds.adbb2d47; served by Open-Meteo (Zippenfenig P., 2023, doi:10.5281/zenodo.7970649). NASA POWER, https://power.larc.nasa.gov/",
+        "licence": "CC BY 4.0 (Open-Meteo) + Copernicus ERA5 licence; NASA POWER open data",
+        "attributions": [
+          "Weather data by Open-Meteo.com",
+          "Contains modified Copernicus Climate Change Service information"
+        ]
+      }
+    ],
+    "attributions": [
+      "Weather data by Open-Meteo.com",
+      "Contains modified Copernicus Climate Change Service information"
+    ]
   },
   "versions": {
     "barid": "0.1.0",
-    "schema": "1.0.0",
-    "relate": "1.2.0"
+    "schema": "1.1.0",
+    "relate": "1.4.0"
   },
   "counts": {
-    "nodes": 875,
-    "relationships": 2138,
+    "nodes": 988,
+    "relationships": 2464,
     "labels": {
       "AHU": 7,
       "Building": 4,
+      "Bundle": 1,
       "CoolingPlant": 1,
       "Course": 234,
       "DayProfile": 150,
       "ETS": 4,
-      "Event": 28,
+      "Event": 39,
       "FCU": 6,
-      "Fault": 153,
+      "Fault": 174,
       "Floor": 9,
-      "Intervention": 1,
+      "Intervention": 11,
+      "Judgment": 24,
       "Meter": 10,
-      "OperatingSchedule": 8,
-      "Outcome": 1,
+      "OperatingSchedule": 9,
+      "Outcome": 2,
       "Point": 110,
+      "QueryRun": 44,
       "Room": 82,
       "Rule": 6,
       "Site": 1,
@@ -42,48 +68,54 @@
       "Zone": 32
     },
     "types": {
-      "AFFECTS": 28,
-      "APPLIED_TO": 2,
+      "ABOUT": 134,
+      "AFFECTS": 39,
+      "APPLIED_TO": 61,
       "BUFFERS": 1,
       "CHW_SUPPLIES": 13,
-      "DETECTED_BY": 153,
+      "DETECTED_BY": 174,
+      "EVIDENCED_BY": 56,
       "FEEDS": 26,
-      "FOLLOWS_SCHEDULE": 13,
+      "FOLLOWS_SCHEDULE": 15,
       "HAS_DAY": 150,
       "HAS_FLOOR": 9,
-      "HAS_OPERATING_SCHEDULE": 8,
+      "HAS_OPERATING_SCHEDULE": 9,
       "HAS_ROOM": 82,
       "HAS_ZONE": 32,
       "LOCATED_AT": 4,
       "METERS": 10,
       "NEAREST_STATION": 1,
-      "ON": 153,
+      "ON": 174,
       "POINT_OF": 110,
+      "RECOMMENDS": 9,
       "SCHEDULED_IN": 1122,
       "SERVES": 32,
       "SERVES_BUILDING": 4,
       "SUPPLIES_ETS": 4,
-      "SYMPTOM_IN": 180,
-      "VERIFIED_BY": 1
+      "SYMPTOM_IN": 191,
+      "VERIFIED_BY": 2
     }
   },
   "store_counts": {
     "labels": {
       "AHU": 7,
       "Building": 4,
+      "Bundle": 1,
       "CoolingPlant": 1,
       "Course": 234,
-      "DayProfile": 3655,
+      "DayProfile": 5175,
       "ETS": 4,
-      "Event": 28,
+      "Event": 39,
       "FCU": 6,
-      "Fault": 153,
+      "Fault": 174,
       "Floor": 9,
-      "Intervention": 1,
+      "Intervention": 11,
+      "Judgment": 24,
       "Meter": 10,
-      "OperatingSchedule": 8,
-      "Outcome": 1,
+      "OperatingSchedule": 9,
+      "Outcome": 2,
       "Point": 110,
+      "QueryRun": 44,
       "Room": 82,
       "Rule": 6,
       "Site": 1,
@@ -93,34 +125,37 @@
       "Zone": 32
     },
     "types": {
-      "AFFECTS": 28,
-      "APPLIED_TO": 2,
+      "ABOUT": 134,
+      "AFFECTS": 39,
+      "APPLIED_TO": 61,
       "BUFFERS": 1,
       "CHW_SUPPLIES": 13,
-      "DETECTED_BY": 153,
+      "DETECTED_BY": 174,
+      "EVIDENCED_BY": 56,
       "FEEDS": 26,
-      "FOLLOWS_SCHEDULE": 13,
-      "HAS_DAY": 3655,
+      "FOLLOWS_SCHEDULE": 15,
+      "HAS_DAY": 5175,
       "HAS_FLOOR": 9,
-      "HAS_OPERATING_SCHEDULE": 8,
+      "HAS_OPERATING_SCHEDULE": 9,
       "HAS_ROOM": 82,
       "HAS_ZONE": 32,
       "LOCATED_AT": 4,
       "METERS": 10,
       "NEAREST_STATION": 1,
-      "ON": 153,
+      "ON": 174,
       "POINT_OF": 110,
+      "RECOMMENDS": 9,
       "SCHEDULED_IN": 1122,
       "SERVES": 32,
       "SERVES_BUILDING": 4,
       "SUPPLIES_ETS": 4,
-      "SYMPTOM_IN": 180,
-      "VERIFIED_BY": 1
+      "SYMPTOM_IN": 191,
+      "VERIFIED_BY": 2
     }
   },
   "subset": {
     "core": {
-      "exported": 615,
+      "exported": 728,
       "budget": 3000
     },
     "points": {
@@ -129,7 +164,7 @@
     },
     "day_profiles": {
       "exported": 150,
-      "total": 3655,
+      "total": 5175,
       "days_per_meter": 30
     }
   },
@@ -138,15 +173,23 @@
       "shape": 24
     },
     "dates": [
+      "as_of",
       "day",
+      "effective_from",
+      "effective_until",
       "first_day",
-      "last_day"
+      "from",
+      "last_day",
+      "until"
     ],
     "datetimes": [
+      "at",
+      "created_at",
       "detected_at",
       "end",
       "first_seen",
-      "last_seen"
+      "last_seen",
+      "resolved_at"
     ],
     "durations": [],
     "local_datetimes": [],
@@ -163,6 +206,7 @@
       "actual_kwh",
       "area_m2",
       "baseline_kwh",
+      "break_setback_c",
       "capacity_kwh_th",
       "capacity_tr",
       "capacity_tr_h",
@@ -175,6 +219,9 @@
       "design_delta_t_c",
       "design_flow_m3_s",
       "design_supply_c",
+      "estimated_kwh",
+      "estimated_kwh_high",
+      "estimated_kwh_low",
       "floor_area_m2",
       "fsu",
       "fsu_68",
@@ -205,7 +252,7 @@
     ]
   },
   "schema": [
-    "ALTER CURRENT GRAPH TYPE SET {\n  (site:Site => {id :: STRING IS KEY, name :: STRING, tz :: STRING}),\n  (bldg:Building => {id :: STRING IS KEY, name :: STRING, use_type :: STRING, floor_area_m2 :: FLOAT}),\n  (fl:Floor => {id :: STRING IS KEY, level :: INTEGER}),\n  (zone:Zone => {id :: STRING IS KEY, setpoint_c :: FLOAT}),\n  (room:Room => {id :: STRING IS KEY, area_m2 :: FLOAT, capacity :: INTEGER}),\n  (station:WeatherStation => {id :: STRING IS KEY}),\n  (plant:CoolingPlant => {id :: STRING IS KEY, capacity_tr :: FLOAT}),\n  (ets:ETS => {id :: STRING IS KEY, contracted_tr :: FLOAT}),\n  (chiller:Chiller => {id :: STRING IS KEY, capacity_kw :: FLOAT}),\n  (tes:ThermalStorage => {id :: STRING IS KEY, capacity_tr_h :: FLOAT}),\n  (ahu:AHU => {id :: STRING IS KEY}),\n  (vav:VAV => {id :: STRING IS KEY}),\n  (fcu:FCU => {id :: STRING IS KEY}),\n  (point:Point => {id :: STRING IS KEY}),\n  (meter:Meter => {id :: STRING IS KEY, kind :: STRING NOT NULL, unit :: STRING NOT NULL}),\n  (course:Course => {id :: STRING IS KEY}),\n  (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL}),\n  (day:DayProfile => {id :: STRING IS KEY, day :: DATE NOT NULL, kwh :: FLOAT, shape :: VECTOR<FLOAT32>(24) NOT NULL}),\n  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL}),\n  (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL}),\n  (judgment:Judgment => {id :: STRING IS KEY, model :: STRING NOT NULL, claim :: STRING NOT NULL}),\n  (qrun:QueryRun => {id :: STRING IS KEY, query_id :: STRING NOT NULL}),\n  (intervention:Intervention => {id :: STRING IS KEY, action :: STRING NOT NULL, status :: STRING NOT NULL}),\n  (outcome:Outcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL}),\n  (client:Client => {id :: STRING IS KEY}),\n  (fround:FedRound => {id :: STRING IS KEY, round :: INTEGER NOT NULL}),\n  (model:ModelVersion => {id :: STRING IS KEY}),\n\n  (bldg)-[:LOCATED_AT]->(site),\n  (site)-[:NEAREST_STATION]->(station),\n  (bldg)-[:HAS_FLOOR]->(fl),\n  (fl)-[:HAS_ZONE]->(zone),\n  (zone)-[:HAS_ROOM]->(room),\n  (plant)-[:SUPPLIES_ETS]->(ets),\n  (ets)-[:SERVES_BUILDING]->(bldg),\n  (tes)-[:BUFFERS]->(plant),\n  (ahu)-[:FEEDS]->(vav),\n  (meter)-[:HAS_DAY]->(day),\n  (course)-[:SCHEDULED_IN => {dow :: INTEGER NOT NULL, start_min :: INTEGER NOT NULL, end_min :: INTEGER NOT NULL}]->(room),\n  (event)-[:AFFECTS]->(site),\n  (fault)-[:DETECTED_BY]->(rule),\n  (judgment)-[:EVIDENCED_BY]->(qrun),\n  (judgment)-[:RECOMMENDS]->(intervention),\n  (intervention)-[:VERIFIED_BY]->(outcome),\n  (fround)-[:INCLUDED]->(client),\n  (model)-[:TRAINED_IN]->(fround),\n  (model)-[:DERIVED_FROM]->(model),\n  (client)-[:USES_MODEL]->(model),\n  (client)-[:SIMILAR_TO => {score :: FLOAT NOT NULL}]->(client)\n}",
+    "ALTER CURRENT GRAPH TYPE SET {\n  (site:Site => {id :: STRING IS KEY, name :: STRING, tz :: STRING}),\n  (bldg:Building => {id :: STRING IS KEY, name :: STRING, use_type :: STRING, floor_area_m2 :: FLOAT}),\n  (fl:Floor => {id :: STRING IS KEY, level :: INTEGER}),\n  (zone:Zone => {id :: STRING IS KEY, setpoint_c :: FLOAT}),\n  (room:Room => {id :: STRING IS KEY, area_m2 :: FLOAT, capacity :: INTEGER}),\n  (station:WeatherStation => {id :: STRING IS KEY}),\n  (plant:CoolingPlant => {id :: STRING IS KEY, capacity_tr :: FLOAT}),\n  (ets:ETS => {id :: STRING IS KEY, contracted_tr :: FLOAT}),\n  (chiller:Chiller => {id :: STRING IS KEY, capacity_kw :: FLOAT}),\n  (tes:ThermalStorage => {id :: STRING IS KEY, capacity_tr_h :: FLOAT}),\n  (ahu:AHU => {id :: STRING IS KEY}),\n  (vav:VAV => {id :: STRING IS KEY}),\n  (fcu:FCU => {id :: STRING IS KEY}),\n  (point:Point => {id :: STRING IS KEY}),\n  (meter:Meter => {id :: STRING IS KEY, kind :: STRING NOT NULL, unit :: STRING NOT NULL}),\n  (course:Course => {id :: STRING IS KEY}),\n  (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL}),\n  (day:DayProfile => {id :: STRING IS KEY, day :: DATE NOT NULL, kwh :: FLOAT, shape :: VECTOR<FLOAT32>(24) NOT NULL}),\n  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL}),\n  (fault:Fault => {id :: STRING IS KEY, severity :: FLOAT, status :: STRING NOT NULL}),\n  (judgment:Judgment => {id :: STRING IS KEY, model :: STRING NOT NULL, claim :: STRING NOT NULL}),\n  (qrun:QueryRun => {id :: STRING IS KEY, query_id :: STRING NOT NULL}),\n  (intervention:Intervention => {id :: STRING IS KEY, action :: STRING NOT NULL, status :: STRING NOT NULL, start :: DATE}),\n  (outcome:Outcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL}),\n  (client:Client => {id :: STRING IS KEY}),\n  (fround:FedRound => {id :: STRING IS KEY, round :: INTEGER NOT NULL}),\n  (model:ModelVersion => {id :: STRING IS KEY}),\n  (sched:OperatingSchedule => {id :: STRING IS KEY, name :: STRING NOT NULL, building :: STRING NOT NULL,\n    precedence :: LIST<STRING NOT NULL> NOT NULL,\n    closed_start_min :: LIST<INTEGER NOT NULL> NOT NULL, closed_end_min :: LIST<INTEGER NOT NULL> NOT NULL,\n    saturday_start_min :: LIST<INTEGER NOT NULL> NOT NULL, saturday_end_min :: LIST<INTEGER NOT NULL> NOT NULL,\n    ramadan_start_min :: LIST<INTEGER NOT NULL> NOT NULL, ramadan_end_min :: LIST<INTEGER NOT NULL> NOT NULL,\n    term_start_min :: LIST<INTEGER NOT NULL> NOT NULL, term_end_min :: LIST<INTEGER NOT NULL> NOT NULL,\n    break_start_min :: LIST<INTEGER NOT NULL> NOT NULL, break_end_min :: LIST<INTEGER NOT NULL> NOT NULL}),\n  (bundle:Bundle => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,\n    sources :: LIST<STRING NOT NULL> NOT NULL, schema_version :: STRING NOT NULL}),\n  (equipment:Equipment => {id :: STRING IS KEY}),\n  (location:Location => {id :: STRING IS KEY}),\n  (collection:Collection => {id :: STRING IS KEY}),\n  (entity:Entity => {id :: STRING IS KEY}),\n\n  (bldg)-[:LOCATED_AT]->(site),\n  (site)-[:NEAREST_STATION]->(station),\n  (bldg)-[:HAS_FLOOR]->(fl),\n  (fl)-[:HAS_ZONE]->(zone),\n  (zone)-[:HAS_ROOM]->(room),\n  (plant)-[:SUPPLIES_ETS]->(ets),\n  (ets)-[:SERVES_BUILDING]->(bldg),\n  (tes)-[:BUFFERS]->(plant),\n  (ahu)-[:FEEDS]->(vav),\n  (meter)-[:HAS_DAY]->(day),\n  (bldg)-[:HAS_OPERATING_SCHEDULE]->(sched),\n  (course)-[:SCHEDULED_IN => {dow :: INTEGER NOT NULL, start_min :: INTEGER NOT NULL, end_min :: INTEGER NOT NULL}]->(room),\n  (event)-[:AFFECTS]->(site),\n  (fault)-[:DETECTED_BY]->(rule),\n  (judgment)-[:EVIDENCED_BY]->(qrun),\n  (judgment)-[:RECOMMENDS]->(intervention),\n  (intervention)-[:VERIFIED_BY]->(outcome),\n  (fround)-[:INCLUDED]->(client),\n  (model)-[:TRAINED_IN]->(fround),\n  (model)-[:DERIVED_FROM]->(model),\n  (client)-[:USES_MODEL]->(model),\n  (client)-[:SIMILAR_TO => {score :: FLOAT NOT NULL}]->(client)\n}",
     "CREATE INDEX point_stream IF NOT EXISTS FOR (n:Point) ON (n.stream_id)",
     "CREATE INDEX meter_stream IF NOT EXISTS FOR (n:Meter) ON (n.stream_id)",
     "CREATE INDEX day_profile_day IF NOT EXISTS FOR (n:DayProfile) ON (n.day)",
@@ -221,5 +268,5 @@
     "catalog": "catalog.json",
     "series": "series.json"
   },
-  "digest": "sha256:f01a06c6d9812aab67196734cf60c46e6d75445524c93179fc0a18e72b4b30bf"
+  "digest": "sha256:898eb6386486ac83af8b62d705662f4dc66a3584219f4774e85eb8e6f53987ed"
 }

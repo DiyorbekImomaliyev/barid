@@ -134,5 +134,6 @@ Why a rule cannot run (AHUs lacking each point, the two most common), and what m
 | check_meter_unattached | 0 / 0 | 3 / 173 | 0 / 0 |
 | check_point_without_stream | 40 / 1307 | 1 / 100 | 1 / 30 |
 | check_room_without_zone | 0 / 0 | 2 / 110 | 0 / 0 |
+| check_schedule_versions | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_vav_without_zone | 29 / 1596 | 1 / 50 | 0 / 0 |
 | check_zone_without_supply | 0 / 0 | 2 / 34 | 1 / 5 |

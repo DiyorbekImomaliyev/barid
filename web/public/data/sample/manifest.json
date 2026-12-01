@@ -20,7 +20,7 @@
   "versions": {
     "barid": "0.1.0",
     "schema": "1.1.0",
-    "relate": "1.2.0"
+    "relate": "1.4.0"
   },
   "counts": {
     "nodes": 305,
@@ -207,5 +207,5 @@
     "catalog": "catalog.json",
     "series": "series.json"
   },
-  "digest": "sha256:6b059cce30d1b0c4c252a86f290c9df267a39cd4d7afc44e1ac61806070e352e"
+  "digest": "sha256:d26eea56515a72b4ed4f783576c2689641a90fa762e36a5a2d8514805c1bf2d2"
 }
