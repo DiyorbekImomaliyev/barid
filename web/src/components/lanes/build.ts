@@ -44,8 +44,13 @@ export interface ValueLane {
   clipNote?: string;
   /** Fill the area between the line and the reference inside waste bands. */
   extraArea?: boolean;
-  /** Charts: a second place's values on the same row, in `series-3`, named in the gutter with its value. */
-  compare?: { values: (number | null)[]; label: string };
+  /**
+   * A second line on the same row, named in the gutter with its value: another place's in `series-3` (Charts), or with
+   * `dashed` the row's own target, drawn like a reference line.
+   */
+  compare?: { values: (number | null)[]; label: string; dashed?: boolean };
+  /** What the row shows, as a sentence ("Cooled to 21.5 °C with no class"), written on the row itself. */
+  point?: string;
 }
 
 export interface StateLane {
@@ -72,6 +77,8 @@ export interface LaneSet {
   times: number[];
   calendar: Segment[];
   waste: { from: number; to: number }[];
+  /** Hours a class is booked, shaded behind the value lanes. */
+  shade?: { from: number; to: number }[];
   /** One label for the extra area, from the same fact as the cards. */
   extraLabel: string | null;
   lanes: Lane[];

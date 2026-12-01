@@ -174,7 +174,11 @@ function ValuePlot({ lane, set, width, height }: { lane: ValueLane; set: LaneSet
           ? Plot.areaY(extra, { x: "t", y1: "lo", y2: "hi", fill: token("waste-fill"), fillOpacity: tokenNumber("area-extra-opacity"), curve: "step-after" })
           : null,
         ref0 !== undefined ? Plot.ruleY([ref0], { stroke: expected, strokeWidth: tokenNumber("line-expected"), strokeDasharray: dash }) : null,
-        cmp.length ? Plot.lineY(cmp, { x: "t", y: "v", stroke: third, strokeWidth: tokenNumber("line-actual"), curve: "step-after" }) : null,
+        cmp.length
+          ? lane.compare?.dashed
+            ? Plot.lineY(cmp, { x: "t", y: "v", stroke: expected, strokeWidth: tokenNumber("line-expected"), strokeDasharray: dash, curve: "step-after" })
+            : Plot.lineY(cmp, { x: "t", y: "v", stroke: third, strokeWidth: tokenNumber("line-actual"), curve: "step-after" })
+          : null,
         Plot.lineY(pts, { x: "t", y: "v", stroke: actual, strokeWidth: tokenNumber("line-actual"), curve: "step-after" }),
       ],
     });
@@ -260,7 +264,7 @@ function CompareValue({ lane, idx }: { lane: ValueLane; idx: number }) {
   const v = lane.compare?.values[idx];
   return (
     <span className="flex items-baseline gap-1.5">
-      <span aria-hidden className="inline-block w-3 -translate-y-0.5 border-t-2 border-series-3" />
+      <span aria-hidden className={cn("inline-block w-3 -translate-y-0.5 border-t-2", lane.compare?.dashed ? "border-dashed border-text-2" : "border-series-3")} />
       <span className="min-w-0 truncate">{lane.compare?.label}</span>
       <span className="ml-auto text-text-2">
         {v === null || v === undefined ? "–" : lane.format(v)} {lane.suffix}
@@ -459,6 +463,11 @@ export function EvidenceLanes({
               <Gutter title={lane.title} value={ready ? stateAt(lane) : "\u2013"} h={stateH} />
             )}
             <div className={cn("relative flex-1", lane.kind === "value" ? valueH : stateH)}>
+              {ready && lane.kind === "value" && lane.point ? (
+                <p className="pointer-events-none absolute top-0.5 left-2 z-(--z-labels) max-w-[calc(100%-1rem)] rounded-(--radius-sm) bg-surface px-1 type-label-13 text-text">
+                  {lane.point}
+                </p>
+              ) : null}
               {ready && lane.kind === "value" && (lane.clipNote ?? (lane.extraArea && set.extraLabel)) ? (
                 <div className="pointer-events-none absolute top-0.5 right-2 left-10 z-(--z-labels) flex justify-between gap-3 type-copy-12">
                   {lane.clipNote ? <span className="rounded-(--radius-sm) bg-surface px-1 text-text-3">{lane.clipNote}</span> : <span />}
@@ -473,6 +482,14 @@ export function EvidenceLanes({
                 <div className="absolute inset-x-2 top-1/2 h-2 -translate-y-1/2 skeleton" />
               ) : lane.kind === "value" ? (
                 <>
+                  {(set.shade ?? []).map((w) => (
+                    <span
+                      key={w.from}
+                      aria-hidden
+                      className="absolute inset-y-0"
+                      style={{ left: x(w.from), width: Math.max(1, x(w.to) - x(w.from)), background: "color-mix(in srgb, var(--text) var(--calendar-mix-strong), transparent)" }}
+                    />
+                  ))}
                   {set.waste.map((w) => (
                     <span
                       key={w.from}

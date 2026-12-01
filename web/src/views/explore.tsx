@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { useFlags } from "@/app/flags";
 import { setAsk, useAsk } from "@/components/ask-store";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { LaneStrip } from "@/components/lane-strip";
 import { StaleBanner } from "@/components/stale-banner";
 import { PlayCaption } from "@/components/play-caption";
 import { usePlay } from "@/components/use-play";
@@ -250,7 +251,7 @@ function ExploreReady() {
     return affectsLine(data.campus, running, selectedNode, tNow);
   })();
   const pathRooms = finding ? data.campus.rooms.filter((r) => finding.zones.includes(r.zone)).length : 0;
-  const strip = empty ? "No open findings" : cs.inbox.phase === "loading" ? "Reading your copy" : !finding ? "Select a finding" : "No hourly lanes yet";
+  const strip = empty ? "No open findings" : cs.inbox.phase === "loading" ? "Reading your copy" : "Select a finding";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -411,9 +412,13 @@ function ExploreReady() {
               </TwinView>
             </div>
           )}
-          <section aria-label="Evidence" className="flex h-(--lanes-header-h) shrink-0 items-center gap-3 border-t border-border bg-surface pr-2 pl-4">
-            <h2 className="min-w-0 flex-1 truncate type-label-14 text-text-2">{strip}</h2>
-          </section>
+          {finding ? (
+            <LaneStrip data={data} episode={finding} now={tNow} />
+          ) : (
+            <section aria-label="Evidence" className="flex h-(--lanes-header-h) shrink-0 items-center gap-3 border-t border-border bg-surface pr-2 pl-4">
+              <h2 className="min-w-0 flex-1 truncate type-label-14 text-text-2">{strip}</h2>
+            </section>
+          )}
         </div>
 
         <aside
