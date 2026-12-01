@@ -37,6 +37,16 @@
           "ADM-L1-Z2"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-10-03T07:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T14:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "cooling on a closed day",
+          "rule": "ahu_cooling_on_weekend"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 9943.1,
@@ -82,78 +92,10 @@
       ]
     },
     {
-      "id": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
-      "state": "new",
-      "rank": 2,
-      "title": "Classrooms 102–107 cooled while empty",
-      "summary": "CTX-UNSCHED Zone cooled below its setpoint while none of its rooms is scheduled on ENG-L1-Z2: the zone was cooled below its comfort setpoint while no class was scheduled in any of its rooms. Beyond the threshold by 0.79 degC on average (peak 1.37) for 115.0 h over 62 episode(s), 2026-09-06 18:00 to 2026-10-29 20:00. Likely causes: zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date. Zones showing symptoms: ENG-L1-Z2. Diagnosis: overcooling.",
-      "recommended_action": "Check ENG-L1-Z2; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date.",
-      "text_source": "fallback",
-      "judgment": null,
-      "work_order": "WO-f4d5f2b4b44a",
-      "effect_text": "If you approve, work order WO-f4d5f2b4b44a opens and Barid starts measuring the saving.",
-      "opened_at": "2026-09-06T18:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2026-09-06T18:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
-        "kind": "fault",
-        "last_seen": "2026-10-29T20:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "high",
-        "status": "open"
-      },
-      "where": {
-        "building": "QA-DOH-ENG",
-        "meter": null,
-        "place": "Classrooms 102–107",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z2",
-        "zones": [
-          "ENG-L1-Z2"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 4798.4,
-        "kwh": 3732.1,
-        "low": 2665.8,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Carried to a year by the seasonal use of ENG-AHU-2-M-CHW.",
-        "period": "per year if it continues, at its rate since 06 Sep 2026",
-        "qar": 486.0,
-        "simulated": true,
-        "source": "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
-        "tco2": 1.71,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800"
-          },
-          "query": "agent_fault_detail"
-        }
-      ]
-    },
-    {
       "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
       "state": "new",
-      "rank": 3,
-      "title": "Classrooms 102–107 too cold",
+      "rank": 2,
+      "title": "Classrooms 102–107 cooled while empty and too cold",
       "summary": "ZONE-COLD Zone colder than its setpoint while served on ENG-L1-Z2: the zone stayed colder than its lower setpoint while its air handler was running. Beyond the threshold by 0.11 degC on average (peak 0.40) for 125.0 h over 84 episode(s), 2026-09-06 16:00 to 2026-10-29 20:00. Likely causes: supply air too cold for the load; terminal damper stuck open; setpoint mis-set; zone sensor bias. Zones showing symptoms: ENG-L1-Z2. Diagnosis: overcooling.",
       "recommended_action": "Check ENG-L1-Z2; the likely causes are supply air too cold for the load; terminal damper stuck open; setpoint mis-set.",
       "text_source": "fallback",
@@ -170,7 +112,7 @@
         "rule": "zone_too_cold",
         "rule_title": "Zone colder than its setpoint while served",
         "safety_floor": true,
-        "severity": "medium",
+        "severity": "high",
         "status": "open"
       },
       "where": {
@@ -184,17 +126,35 @@
           "ENG-L1-Z2"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-09-06T16:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-29T20:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "too cold",
+          "rule": "zone_too_cold"
+        },
+        {
+          "findings": 1,
+          "first_seen": "2026-09-06T18:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-29T20:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        }
+      ],
       "value": {
         "basis": "estimate",
-        "high": 1257.7,
-        "kwh": 978.3,
-        "low": 698.9,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Carried to a year by the seasonal use of ENG-AHU-2-M-CHW.",
+        "high": 4798.4,
+        "kwh": 3732.1,
+        "low": 2665.8,
+        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Carried to a year by the seasonal use of ENG-AHU-2-M-CHW. Its symptoms price the same hours (too cold 978 kWh and cooled while empty 3,732 kWh), so the card carries the larger, not their sum.",
         "period": "per year if it continues, at its rate since 06 Sep 2026",
-        "qar": 127.0,
+        "qar": 486.0,
         "simulated": true,
-        "source": "zone_too_cold:ENG-L1-Z2:20260906T1600",
-        "tco2": 0.45,
+        "source": "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
+        "tco2": 1.71,
         "verdict": null,
         "what": "saving"
       },
@@ -220,7 +180,7 @@
     {
       "id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
       "state": "new",
-      "rank": 4,
+      "rank": 3,
       "title": "Library air unit 1 cannot cool its supply air",
       "summary": "APAR-R19 Supply air too warm with the cooling valve fully open on LIB-AHU-1: supply air stayed above its setpoint while the cooling valve was fully open. Beyond the threshold by 6.99 degC on average (peak 16.00) for 341.0 h over 53 episode(s), 2026-07-19 09:00 to 2026-10-31 14:00. Likely causes: insufficient chilled-water flow or temperature; fouled or undersized cooling coil; cooling valve stuck part-closed; supply-air sensor reading high. Zones showing symptoms: LIB-L0-Z1, LIB-L0-Z2, LIB-L1-Z1, LIB-L1-Z2. Diagnosis: cooling capacity.",
       "recommended_action": "Check LIB-AHU-1; the likely causes are insufficient chilled-water flow or temperature; fouled or undersized cooling coil; cooling valve stuck part-closed.",
@@ -255,6 +215,16 @@
           "LIB-L1-Z2"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-07-19T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T14:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "cannot cool its supply air",
+          "rule": "ahu_sat_high_cooling_saturated"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -291,7 +261,7 @@
     {
       "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
       "state": "new",
-      "rank": 5,
+      "rank": 4,
       "title": "Library cooling station chilled-water delta-T too low",
       "summary": "DC-LOWDT Low chilled-water temperature difference at the energy transfer station on ETS-LIB: chilled water returned too little warmer than it was supplied while under load. Beyond the threshold by 1.75 degC on average (peak 2.21) for 1580.0 h over 115 episode(s), 2026-06-14 07:00 to 2026-10-31 16:00. Likely causes: coil valves bypassing or three-way valves left open; fouled heat exchanger; supply-air setpoints set too low. Zones showing symptoms: LIB-L0-Z1, LIB-L0-Z2, LIB-L0-Z3, LIB-L1-Z1, LIB-L1-Z2, LIB-L2-Z1, LIB-L2-Z2, LIB-L2-Z3. Diagnosis: low delta t.",
       "recommended_action": "Check ETS-LIB; the likely causes are coil valves bypassing or three-way valves left open; fouled heat exchanger; supply-air setpoints set too low.",
@@ -330,6 +300,16 @@
           "LIB-L2-Z3"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-06-14T07:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T16:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "chilled-water delta-T too low",
+          "rule": "ets_low_delta_t"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -364,17 +344,17 @@
       ]
     },
     {
-      "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+      "id": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
       "state": "new",
-      "rank": 6,
-      "title": "Classrooms 110–112 cooled while empty",
+      "rank": 5,
+      "title": "Lecture Hall air unit 2: 4 zones cooled while empty and too cold",
       "summary": "The standby on LH-L1-Z3 and LH-L1-Z4 seems to have stopped holding. Since 2025-12-21 both zones again have open faults for being overcooled with nothing scheduled, and for being too cold. Their six classrooms (LH-R107 to LH-R112) have no weekly meetings in the timetable. These zones have racked up about 3,443 and 3,449 overcooled hours over the two years, far more than any other zone on campus.",
       "recommended_action": "Fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones.",
       "text_source": "model",
       "judgment": "J-e8ced5148a09",
       "work_order": "INT-e8ced5148a09",
       "effect_text": "If you approve, work order INT-e8ced5148a09 opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
+      "opened_at": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
         "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
@@ -390,25 +370,46 @@
       "where": {
         "building": "QA-DOH-LH",
         "meter": null,
-        "place": "Classrooms 110–112",
+        "place": "Lecture Hall air unit 2",
         "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z4",
+        "unit": "LH-AHU-2",
+        "zone": null,
         "zones": [
+          "LH-L1-Z1",
+          "LH-L1-Z2",
+          "LH-L1-Z3",
           "LH-L1-Z4"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 4,
+          "first_seen": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-08T09:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        },
+        {
+          "findings": 4,
+          "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-01T12:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "too cold",
+          "rule": "zone_too_cold"
+        }
+      ],
       "value": {
         "basis": "estimate",
-        "high": 65.5,
-        "kwh": 50.9,
-        "low": 36.4,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 318 unscheduled hours, 21 Dec 2025 to 08 Feb 2026",
-        "qar": 7.0,
+        "high": 144.3,
+        "kwh": 112.2,
+        "low": 80.3,
+        "note": "The sum over the 4 zones with an estimate, each zone counted once by the larger of its symptoms' estimates: zones are separate floor-area shares of their unit's meter, while two symptoms on one zone price the same hours.",
+        "period": "each zone's own flagged hours, 17 Dec 2025 to 8 Feb 2026",
+        "qar": 16.0,
         "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-        "tco2": 0.02,
+        "source": null,
+        "tco2": 0.04,
         "verdict": null,
         "what": "saving"
       },
@@ -439,85 +440,10 @@
       ]
     },
     {
-      "id": "C-zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-      "state": "new",
-      "rank": 7,
-      "title": "Classrooms 107–109 cooled while empty",
-      "summary": "The standby on LH-L1-Z3 and LH-L1-Z4 seems to have stopped holding. Since 2025-12-21 both zones again have open faults for being overcooled with nothing scheduled, and for being too cold. Their six classrooms (LH-R107 to LH-R112) have no weekly meetings in the timetable. These zones have racked up about 3,443 and 3,449 overcooled hours over the two years, far more than any other zone on campus.",
-      "recommended_action": "Fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones.",
-      "text_source": "model",
-      "judgment": "J-e8ced5148a09",
-      "work_order": "INT-e8ced5148a09",
-      "effect_text": "If you approve, work order INT-e8ced5148a09 opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-        "kind": "fault",
-        "last_seen": "2026-02-08T08:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 107–109",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z3",
-        "zones": [
-          "LH-L1-Z3"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 66.0,
-        "kwh": 51.4,
-        "low": 36.7,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 319 unscheduled hours, 21 Dec 2025 to 08 Feb 2026",
-        "qar": 7.0,
-        "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700",
-        "tco2": 0.02,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:LH-L1-Z3:20251221T0700"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-e8ced5148a09"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
       "id": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600",
       "state": "new",
-      "rank": 8,
-      "title": "Classrooms 102–107 cooled while empty",
+      "rank": 6,
+      "title": "Engineering Laboratories air unit 2: 2 zones cooled while empty and too cold",
       "summary": "Engineering has the same winter-break pattern on a smaller scale. Overcooling faults are open on ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4, and ENG-L1-Z2 is also too cold. Barid's standby estimate for these zones is 0 kWh_th, because all their rooms are timetabled in term.",
       "recommended_action": "Apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall.",
       "text_source": "model",
@@ -540,20 +466,39 @@
       "where": {
         "building": "QA-DOH-ENG",
         "meter": null,
-        "place": "Classrooms 102–107",
+        "place": "Engineering Laboratories air unit 2",
         "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z2",
+        "unit": "ENG-AHU-2",
+        "zone": null,
         "zones": [
-          "ENG-L1-Z2"
+          "ENG-L1-Z2",
+          "ENG-L1-Z4"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 2,
+          "first_seen": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-08T07:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        },
+        {
+          "findings": 1,
+          "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-01T09:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "too cold",
+          "rule": "zone_too_cold"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 31.9,
         "kwh": 24.8,
         "low": 17.7,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
+        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Its symptoms price the same hours (cooled while empty 25 kWh and too cold 5 kWh), so the card carries the larger, not their sum.",
         "period": "the finding's 143 unscheduled hours, 17 Dec 2025 to 08 Feb 2026",
         "qar": 3.0,
         "simulated": true,
@@ -589,10 +534,10 @@
       ]
     },
     {
-      "id": "C-zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
+      "id": "C-zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
       "state": "new",
-      "rank": 9,
-      "title": "Auditorium B cooled while empty",
+      "rank": 7,
+      "title": "Lecture Hall air unit 1: 3 zones cooled while empty",
       "summary": "Since winter break began (term ended 2025-12-18, break from 2025-12-21), every classroom zone on both floors has open overcooling faults. The teaching schedule that LH-AHU-2 follows keeps it running 07:00-15:00 on break days, when nothing is timetabled. With low winter loads, the supply air drives the rooms below setpoint.",
       "recommended_action": "Change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks.",
       "text_source": "model",
@@ -615,25 +560,37 @@
       "where": {
         "building": "QA-DOH-LH",
         "meter": null,
-        "place": "Auditorium B",
+        "place": "Lecture Hall air unit 1",
         "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L0-Z2",
+        "unit": "LH-AHU-1",
+        "zone": null,
         "zones": [
-          "LH-L0-Z2"
+          "LH-L0-Z1",
+          "LH-L0-Z2",
+          "LH-L0-Z4"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 3,
+          "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-08T07:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        }
+      ],
       "value": {
         "basis": "estimate",
-        "high": 10.6,
-        "kwh": 8.3,
-        "low": 5.9,
-        "note": "Estimated from the cooling LH-AHU-1-M-CHW delivered in this finding's unscheduled hours, 18% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 115 unscheduled hours, 21 Dec 2025 to 08 Feb 2026",
-        "qar": 1.0,
+        "high": 31.9,
+        "kwh": 24.9,
+        "low": 17.7,
+        "note": "The sum over the 3 zones with an estimate, each zone counted once by the larger of its symptoms' estimates: zones are separate floor-area shares of their unit's meter, while two symptoms on one zone price the same hours.",
+        "period": "each zone's own flagged hours, 21 Dec 2025 to 8 Feb 2026",
+        "qar": 3.0,
         "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L0-Z2:20251221T0700",
-        "tco2": 0.0,
+        "source": null,
+        "tco2": 0.01,
         "verdict": null,
         "what": "saving"
       },
@@ -664,759 +621,9 @@
       ]
     },
     {
-      "id": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-      "state": "new",
-      "rank": 10,
-      "title": "Classrooms 101–103 cooled while empty",
-      "summary": "Since winter break began (term ended 2025-12-18, break from 2025-12-21), every classroom zone on both floors has open overcooling faults. The teaching schedule that LH-AHU-2 follows keeps it running 07:00-15:00 on break days, when nothing is timetabled. With low winter loads, the supply air drives the rooms below setpoint.",
-      "recommended_action": "Change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks.",
-      "text_source": "model",
-      "judgment": "J-9de99687037a",
-      "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve, work order INT-9de99687037a opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-        "kind": "fault",
-        "last_seen": "2026-02-08T07:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 101–103",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z1",
-        "zones": [
-          "LH-L1-Z1"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 7.1,
-        "kwh": 5.5,
-        "low": 4.0,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 153 unscheduled hours, 17 Dec 2025 to 08 Feb 2026",
-        "qar": 1.0,
-        "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-        "tco2": 0.0,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-9de99687037a"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-      "state": "new",
-      "rank": 11,
-      "title": "Classrooms 104–106 cooled while empty",
-      "summary": "Since winter break began (term ended 2025-12-18, break from 2025-12-21), every classroom zone on both floors has open overcooling faults. The teaching schedule that LH-AHU-2 follows keeps it running 07:00-15:00 on break days, when nothing is timetabled. With low winter loads, the supply air drives the rooms below setpoint.",
-      "recommended_action": "Change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks.",
-      "text_source": "model",
-      "judgment": "J-9de99687037a",
-      "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve, work order INT-9de99687037a opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-17T07:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-17T07:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-        "kind": "fault",
-        "last_seen": "2026-02-08T07:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 104–106",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z2",
-        "zones": [
-          "LH-L1-Z2"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 5.7,
-        "kwh": 4.4,
-        "low": 3.2,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 139 unscheduled hours, 17 Dec 2025 to 08 Feb 2026",
-        "qar": 1.0,
-        "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700",
-        "tco2": 0.0,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:LH-L1-Z2:20251217T0700"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-9de99687037a"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-      "state": "new",
-      "rank": 12,
-      "title": "Classrooms 004–006 cooled while empty",
-      "summary": "Since winter break began (term ended 2025-12-18, break from 2025-12-21), every classroom zone on both floors has open overcooling faults. The teaching schedule that LH-AHU-2 follows keeps it running 07:00-15:00 on break days, when nothing is timetabled. With low winter loads, the supply air drives the rooms below setpoint.",
-      "recommended_action": "Change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks.",
-      "text_source": "model",
-      "judgment": "J-9de99687037a",
-      "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve, work order INT-9de99687037a opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-        "kind": "fault",
-        "last_seen": "2026-02-05T07:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 004–006",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L0-Z4",
-        "zones": [
-          "LH-L0-Z4"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 6.5,
-        "kwh": 5.1,
-        "low": 3.6,
-        "note": "Estimated from the cooling LH-AHU-1-M-CHW delivered in this finding's unscheduled hours, 16% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 98 unscheduled hours, 21 Dec 2025 to 05 Feb 2026",
-        "qar": 1.0,
-        "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700",
-        "tco2": 0.0,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:LH-L0-Z4:20251221T0700"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-9de99687037a"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
-      "state": "new",
-      "rank": 13,
-      "title": "Computer laboratory cooled while empty",
-      "summary": "Engineering has the same winter-break pattern on a smaller scale. Overcooling faults are open on ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4, and ENG-L1-Z2 is also too cold. Barid's standby estimate for these zones is 0 kWh_th, because all their rooms are timetabled in term.",
-      "recommended_action": "Apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall.",
-      "text_source": "model",
-      "judgment": "J-32793b7bbe65",
-      "work_order": "INT-32793b7bbe65",
-      "effect_text": "If you approve, work order INT-32793b7bbe65 opens and Barid starts measuring the effect on the meter.",
-      "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700",
-        "kind": "fault",
-        "last_seen": "2026-02-03T07:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-ENG",
-        "meter": null,
-        "place": "Computer laboratory",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z4",
-        "zones": [
-          "ENG-L1-Z4"
-        ]
-      },
-      "value": {
-        "basis": "none",
-        "high": null,
-        "kwh": null,
-        "low": null,
-        "note": "Its unit metered almost no cooling in this finding's 55 unscheduled hours: the rooms were cool because the weather was, not because they were cooled.",
-        "period": null,
-        "qar": null,
-        "simulated": true,
-        "source": null,
-        "tco2": null,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:ENG-L1-Z4:20251221T0700"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-32793b7bbe65"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-      "state": "new",
-      "rank": 14,
-      "title": "Auditorium A cooled while empty",
-      "summary": "Since winter break began (term ended 2025-12-18, break from 2025-12-21), every classroom zone on both floors has open overcooling faults. The teaching schedule that LH-AHU-2 follows keeps it running 07:00-15:00 on break days, when nothing is timetabled. With low winter loads, the supply air drives the rooms below setpoint.",
-      "recommended_action": "Change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks.",
-      "text_source": "model",
-      "judgment": "J-9de99687037a",
-      "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve, work order INT-9de99687037a opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-        "kind": "fault",
-        "last_seen": "2026-02-03T07:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Auditorium A",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L0-Z1",
-        "zones": [
-          "LH-L0-Z1"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 14.8,
-        "kwh": 11.5,
-        "low": 8.2,
-        "note": "Estimated from the cooling LH-AHU-1-M-CHW delivered in this finding's unscheduled hours, 24% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 126 unscheduled hours, 21 Dec 2025 to 03 Feb 2026",
-        "qar": 1.0,
-        "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700",
-        "tco2": 0.01,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-9de99687037a"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_too_cold:LH-L1-Z4:20251221T0900",
-      "state": "new",
-      "rank": 15,
-      "title": "Classrooms 110–112 too cold",
-      "summary": "The standby on LH-L1-Z3 and LH-L1-Z4 seems to have stopped holding. Since 2025-12-21 both zones again have open faults for being overcooled with nothing scheduled, and for being too cold. Their six classrooms (LH-R107 to LH-R112) have no weekly meetings in the timetable. These zones have racked up about 3,443 and 3,449 overcooled hours over the two years, far more than any other zone on campus.",
-      "recommended_action": "Fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones.",
-      "text_source": "model",
-      "judgment": "J-e8ced5148a09",
-      "work_order": "INT-e8ced5148a09",
-      "effect_text": "If you approve, work order INT-e8ced5148a09 opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-        "id": "zone_too_cold:LH-L1-Z4:20251221T0900",
-        "kind": "fault",
-        "last_seen": "2026-02-01T12:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_too_cold",
-        "rule_title": "Zone colder than its setpoint while served",
-        "safety_floor": true,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 110–112",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z4",
-        "zones": [
-          "LH-L1-Z4"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 26.4,
-        "kwh": 20.5,
-        "low": 14.7,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 172 unscheduled hours, 21 Dec 2025 to 01 Feb 2026",
-        "qar": 3.0,
-        "simulated": true,
-        "source": "zone_too_cold:LH-L1-Z4:20251221T0900",
-        "tco2": 0.01,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_too_cold:LH-L1-Z4:20251221T0900"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-e8ced5148a09"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_too_cold:LH-L1-Z3:20251221T0900",
-      "state": "new",
-      "rank": 16,
-      "title": "Classrooms 107–109 too cold",
-      "summary": "The standby on LH-L1-Z3 and LH-L1-Z4 seems to have stopped holding. Since 2025-12-21 both zones again have open faults for being overcooled with nothing scheduled, and for being too cold. Their six classrooms (LH-R107 to LH-R112) have no weekly meetings in the timetable. These zones have racked up about 3,443 and 3,449 overcooled hours over the two years, far more than any other zone on campus.",
-      "recommended_action": "Fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones.",
-      "text_source": "model",
-      "judgment": "J-e8ced5148a09",
-      "work_order": "INT-e8ced5148a09",
-      "effect_text": "If you approve, work order INT-e8ced5148a09 opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-        "id": "zone_too_cold:LH-L1-Z3:20251221T0900",
-        "kind": "fault",
-        "last_seen": "2026-02-01T11:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_too_cold",
-        "rule_title": "Zone colder than its setpoint while served",
-        "safety_floor": true,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 107–109",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z3",
-        "zones": [
-          "LH-L1-Z3"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 25.5,
-        "kwh": 19.8,
-        "low": 14.1,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 177 unscheduled hours, 21 Dec 2025 to 01 Feb 2026",
-        "qar": 3.0,
-        "simulated": true,
-        "source": "zone_too_cold:LH-L1-Z3:20251221T0900",
-        "tco2": 0.01,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_too_cold:LH-L1-Z3:20251221T0900"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-e8ced5148a09"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_too_cold:ENG-L1-Z2:20251221T0900",
-      "state": "new",
-      "rank": 17,
-      "title": "Classrooms 102–107 too cold",
-      "summary": "Engineering has the same winter-break pattern on a smaller scale. Overcooling faults are open on ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4, and ENG-L1-Z2 is also too cold. Barid's standby estimate for these zones is 0 kWh_th, because all their rooms are timetabled in term.",
-      "recommended_action": "Apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall.",
-      "text_source": "model",
-      "judgment": "J-32793b7bbe65",
-      "work_order": "INT-32793b7bbe65",
-      "effect_text": "If you approve, work order INT-32793b7bbe65 opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-        "id": "zone_too_cold:ENG-L1-Z2:20251221T0900",
-        "kind": "fault",
-        "last_seen": "2026-02-01T09:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_too_cold",
-        "rule_title": "Zone colder than its setpoint while served",
-        "safety_floor": true,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-ENG",
-        "meter": null,
-        "place": "Classrooms 102–107",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z2",
-        "zones": [
-          "ENG-L1-Z2"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 6.6,
-        "kwh": 5.1,
-        "low": 3.7,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 42 unscheduled hours, 21 Dec 2025 to 01 Feb 2026",
-        "qar": 1.0,
-        "simulated": true,
-        "source": "zone_too_cold:ENG-L1-Z2:20251221T0900",
-        "tco2": 0.0,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_too_cold:ENG-L1-Z2:20251221T0900"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-32793b7bbe65"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_too_cold:LH-L1-Z1:20251221T0900",
-      "state": "new",
-      "rank": 18,
-      "title": "Classrooms 101–103 too cold",
-      "summary": "Since winter break began (term ended 2025-12-18, break from 2025-12-21), every classroom zone on both floors has open overcooling faults. The teaching schedule that LH-AHU-2 follows keeps it running 07:00-15:00 on break days, when nothing is timetabled. With low winter loads, the supply air drives the rooms below setpoint.",
-      "recommended_action": "Change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks.",
-      "text_source": "model",
-      "judgment": "J-9de99687037a",
-      "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve, work order INT-9de99687037a opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-        "id": "zone_too_cold:LH-L1-Z1:20251221T0900",
-        "kind": "fault",
-        "last_seen": "2026-02-01T09:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_too_cold",
-        "rule_title": "Zone colder than its setpoint while served",
-        "safety_floor": true,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 101–103",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z1",
-        "zones": [
-          "LH-L1-Z1"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 2.3,
-        "kwh": 1.8,
-        "low": 1.3,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 48 unscheduled hours, 21 Dec 2025 to 01 Feb 2026",
-        "qar": 0.0,
-        "simulated": true,
-        "source": "zone_too_cold:LH-L1-Z1:20251221T0900",
-        "tco2": 0.0,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_too_cold:LH-L1-Z1:20251221T0900"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-9de99687037a"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_too_cold:LH-L1-Z2:20251221T0900",
-      "state": "new",
-      "rank": 19,
-      "title": "Classrooms 104–106 too cold",
-      "summary": "Since winter break began (term ended 2025-12-18, break from 2025-12-21), every classroom zone on both floors has open overcooling faults. The teaching schedule that LH-AHU-2 follows keeps it running 07:00-15:00 on break days, when nothing is timetabled. With low winter loads, the supply air drives the rooms below setpoint.",
-      "recommended_action": "Change the 'break' hours of schedule QA-DOH-LH:SCHEDULE:teaching so the air-handling units run only when rooms are booked (or shorten the 07:00-15:00 window), and set unbooked zones to their 28 degC unoccupied setpoint during breaks.",
-      "text_source": "model",
-      "judgment": "J-9de99687037a",
-      "work_order": "INT-9de99687037a",
-      "effect_text": "If you approve, work order INT-9de99687037a opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
-        "id": "zone_too_cold:LH-L1-Z2:20251221T0900",
-        "kind": "fault",
-        "last_seen": "2026-02-01T09:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_too_cold",
-        "rule_title": "Zone colder than its setpoint while served",
-        "safety_floor": true,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-LH",
-        "meter": null,
-        "place": "Classrooms 104–106",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z2",
-        "zones": [
-          "LH-L1-Z2"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 2.2,
-        "kwh": 1.7,
-        "low": 1.2,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 42 unscheduled hours, 21 Dec 2025 to 01 Feb 2026",
-        "qar": 0.0,
-        "simulated": true,
-        "source": "zone_too_cold:LH-L1-Z2:20251221T0900",
-        "tco2": 0.0,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_too_cold:LH-L1-Z2:20251221T0900"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-9de99687037a"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
       "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
       "state": "new",
-      "rank": 20,
+      "rank": 8,
       "title": "Chemistry laboratory cooled while empty",
       "summary": "Engineering has the same winter-break pattern on a smaller scale. Overcooling faults are open on ENG-L1-Z1, ENG-L1-Z2 and ENG-L1-Z4, and ENG-L1-Z2 is also too cold. Barid's standby estimate for these zones is 0 kWh_th, because all their rooms are timetabled in term.",
       "recommended_action": "Apply the same break-time setback to ENG-AHU-2 and its zones when you fix the Lecture Hall. This comes after the Lecture Hall.",
@@ -1448,6 +655,16 @@
           "ENG-L1-Z1"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-01T06:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 3.9,
@@ -1491,7 +708,7 @@
     {
       "id": "C-ets_low_delta_t:ETS-ADM:20250803T0600",
       "state": "new",
-      "rank": 21,
+      "rank": 9,
       "title": "Administration cooling station chilled-water delta-T too low",
       "summary": "The Administration building's ETS had a long low delta-T fault from August to October 2025, 650 hours in total, now resolved. Low delta-T costs pumping energy and uses up contracted capacity rather than cooling energy. Barid has no estimator for it.",
       "recommended_action": "Ask the district cooling operator to check that delta-T at ETS-ADM held after the fix, and watch it when summer load returns.",
@@ -1528,6 +745,16 @@
           "ADM-L1-Z3"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2025-08-03T06:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2025-10-30T15:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "chilled-water delta-T too low",
+          "rule": "ets_low_delta_t"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1571,7 +798,7 @@
     {
       "id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900",
       "state": "new",
-      "rank": 22,
+      "rank": 10,
       "title": "Library air unit 2 cannot cool its supply air",
       "summary": "LIB-AHU-2 (the second-floor reading and study unit) could not cool enough on summer 2025 mornings. The rule flagged supply air above its target with the cooling valve fully open for 45 h over 10 episodes between 2025-06-11 and 2025-07-13, by 4.56 degC on average and up to 11.47 degC, with symptoms in all three second-floor zones LIB-L2-Z1, LIB-L2-Z2 and LIB-L2-Z3. This matches the staff complaint (simulated data).",
       "recommended_action": "Treat this as a comfort and capacity problem that is likely to return each summer, even though the fault is marked resolved. Use the fixes in the next two findings.",
@@ -1605,6 +832,16 @@
           "LIB-L2-Z3"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2025-06-11T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2025-07-13T10:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cannot cool its supply air",
+          "rule": "ahu_sat_high_cooling_saturated"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1648,7 +885,7 @@
     {
       "id": "C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400",
       "state": "new",
-      "rank": 23,
+      "rank": 11,
       "title": "Administration air unit 1 cooling outside Ramadan hours",
       "summary": "ADM-AHU-1 cooled outside the Ramadan working hours of 09:00–14:00 for 68 h over 33 episodes between 2025-03-03 and 2025-03-27. It started up to 3 h before 09:00 on 15 days and ran up to 2 h past 14:00 on 18 days. The rule judged it against schedule QA-DOH-ADM:SCHEDULE:office, which has a Ramadan entry of 09:00–14:00. Symptoms appeared in zones ADM-L0-Z1 (reception), ADM-L0-Z2 (student services hall) and ADM-L1-Z2 (board room).",
       "recommended_action": "Before Ramadan 2026, check that the BMS/controller for ADM-AHU-1 has the Ramadan day type (09:00–14:00, with at most a 30 min pre-cool) loaded and set to switch on automatically with the calendar. Then check the first few Ramadan days against the hourly profile.",
@@ -1682,6 +919,16 @@
           "ADM-L1-Z2"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2025-03-03T14:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2025-03-27T15:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooling outside Ramadan hours",
+          "rule": "ahu_cooling_ramadan_offhours"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 860.1,
@@ -1735,7 +982,7 @@
     {
       "id": "C-zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200",
       "state": "new",
-      "rank": 24,
+      "rank": 12,
       "title": "Classrooms 107–109 cooled while empty",
       "summary": "Zones LH-L1-Z3 (LH-R107 to R109) and LH-L1-Z4 (LH-R110 to R112) on LH-AHU-2 have no class at all in the timetable, yet the rules found about 3,445 h of overcooling while unoccupied and about 2,565 h too cold in each zone (simulated). Their neighbours with classes have about 280-310 h. Open faults have returned in both zones since 2025-12-21. These are most likely the 'freezing on days with no classes' rooms.",
       "recommended_action": "Check in the building management system that Z3/Z4 are in unoccupied standby (26-28 degC setpoint, minimum airflow, outdoor air closed) whenever their rooms have no booking, including break days, and fix any override. If the rooms are truly unused, make the standby permanent.",
@@ -1767,6 +1014,16 @@
           "LH-L1-Z3"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2024-06-23T12:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2025-03-05T11:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 13671.7,
@@ -1810,7 +1067,7 @@
     {
       "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
       "state": "new",
-      "rank": 25,
+      "rank": 13,
       "title": "Classrooms 110–112 cooled while empty",
       "summary": "Zones LH-L1-Z3 (LH-R107 to R109) and LH-L1-Z4 (LH-R110 to R112) on LH-AHU-2 have no class at all in the timetable, yet the rules found about 3,445 h of overcooling while unoccupied and about 2,565 h too cold in each zone (simulated). Their neighbours with classes have about 280-310 h. Open faults have returned in both zones since 2025-12-21. These are most likely the 'freezing on days with no classes' rooms.",
       "recommended_action": "Check in the building management system that Z3/Z4 are in unoccupied standby (26-28 degC setpoint, minimum airflow, outdoor air closed) whenever their rooms have no booking, including break days, and fix any override. If the rooms are truly unused, make the standby permanent.",
@@ -1842,6 +1099,16 @@
           "LH-L1-Z4"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2024-06-23T12:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2025-03-05T10:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 13805.9,
@@ -1885,8 +1152,8 @@
     {
       "id": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600",
       "state": "new",
-      "rank": 26,
-      "title": "Classrooms 102–107 cooled while empty",
+      "rank": 14,
+      "title": "Engineering Laboratories air unit 2: 2 zones cooled while empty and too cold",
       "summary": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
       "recommended_action": "Check ENG-L1-Z2; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date.",
       "text_source": "model",
@@ -1909,20 +1176,39 @@
       "where": {
         "building": "QA-DOH-ENG",
         "meter": null,
-        "place": "Classrooms 102–107",
+        "place": "Engineering Laboratories air unit 2",
         "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z2",
+        "unit": "ENG-AHU-2",
+        "zone": null,
         "zones": [
-          "ENG-L1-Z2"
+          "ENG-L1-Z2",
+          "ENG-L1-Z4"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 2,
+          "first_seen": "2024-12-01T06:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2025-02-27T07:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        },
+        {
+          "findings": 1,
+          "first_seen": "2024-12-19T08:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2024-12-26T14:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "too cold",
+          "rule": "zone_too_cold"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 17.4,
         "kwh": 13.5,
         "low": 9.7,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
+        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Its symptoms price the same hours (cooled while empty 14 kWh and too cold 5 kWh), so the card carries the larger, not their sum.",
         "period": "the finding's 161 unscheduled hours, 01 Dec 2024 to 27 Feb 2025",
         "qar": 2.0,
         "simulated": true,
@@ -1958,159 +1244,9 @@
       ]
     },
     {
-      "id": "C-zone_too_cold:ENG-L1-Z2:20241219T0800",
-      "state": "new",
-      "rank": 27,
-      "title": "Classrooms 102–107 too cold",
-      "summary": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
-      "recommended_action": "Check ENG-L1-Z2; the likely causes are supply air too cold for the load; terminal damper stuck open; setpoint mis-set.",
-      "text_source": "model",
-      "judgment": "J-b2490bdcdf25",
-      "work_order": "WO-ea54d171d36e",
-      "effect_text": "If you approve, work order WO-ea54d171d36e opens and Barid starts measuring the saving.",
-      "opened_at": "2024-12-19T08:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2024-12-19T08:00:00+03:00[Asia/Qatar]",
-        "id": "zone_too_cold:ENG-L1-Z2:20241219T0800",
-        "kind": "fault",
-        "last_seen": "2024-12-26T14:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_too_cold",
-        "rule_title": "Zone colder than its setpoint while served",
-        "safety_floor": true,
-        "severity": "high",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-ENG",
-        "meter": null,
-        "place": "Classrooms 102–107",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z2",
-        "zones": [
-          "ENG-L1-Z2"
-        ]
-      },
-      "value": {
-        "basis": "estimate",
-        "high": 6.1,
-        "kwh": 4.8,
-        "low": 3.4,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 30 unscheduled hours, 19 Dec 2024 to 26 Dec 2024",
-        "qar": 1.0,
-        "simulated": true,
-        "source": "zone_too_cold:ENG-L1-Z2:20241219T0800",
-        "tco2": 0.0,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_too_cold:ENG-L1-Z2:20241219T0800"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-b2490bdcdf25"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
-      "id": "C-zone_overcooled_unscheduled:ENG-L1-Z4:20241216T0600",
-      "state": "new",
-      "rank": 28,
-      "title": "Computer laboratory cooled while empty",
-      "summary": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
-      "recommended_action": "Check ENG-L1-Z4; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date.",
-      "text_source": "model",
-      "judgment": "J-b2490bdcdf25",
-      "work_order": "WO-5843afb50ee6",
-      "effect_text": "If you approve, work order WO-5843afb50ee6 opens and Barid starts measuring the effect on the meter.",
-      "opened_at": "2024-12-16T06:00:00+03:00[Asia/Qatar]",
-      "updated_at": null,
-      "finding": {
-        "first_seen": "2024-12-16T06:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:ENG-L1-Z4:20241216T0600",
-        "kind": "fault",
-        "last_seen": "2024-12-26T09:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
-        "severity": "medium",
-        "status": "resolved"
-      },
-      "where": {
-        "building": "QA-DOH-ENG",
-        "meter": null,
-        "place": "Computer laboratory",
-        "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z4",
-        "zones": [
-          "ENG-L1-Z4"
-        ]
-      },
-      "value": {
-        "basis": "none",
-        "high": null,
-        "kwh": null,
-        "low": null,
-        "note": "Its unit metered almost no cooling in this finding's 24 unscheduled hours: the rooms were cool because the weather was, not because they were cooled.",
-        "period": null,
-        "qar": null,
-        "simulated": true,
-        "source": null,
-        "tco2": null,
-        "verdict": null,
-        "what": "saving"
-      },
-      "decision": null,
-      "flags": {
-        "conflict": false,
-        "rank_lowered_by": null,
-        "review_due": false,
-        "suppressed_by": null
-      },
-      "notes": [],
-      "cost_usd": null,
-      "evidence": [
-        {
-          "fact": "finding",
-          "params": {
-            "fault": "zone_overcooled_unscheduled:ENG-L1-Z4:20241216T0600"
-          },
-          "query": "agent_fault_detail"
-        },
-        {
-          "fact": "reason",
-          "params": {
-            "judgment": "J-b2490bdcdf25"
-          },
-          "query": "agent_judgment_trace"
-        }
-      ]
-    },
-    {
       "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
       "state": "new",
-      "rank": 29,
+      "rank": 15,
       "title": "Chemistry laboratory cooled while empty",
       "summary": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
       "recommended_action": "Check ENG-L1-Z1; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date.",
@@ -2142,6 +1278,16 @@
           "ENG-L1-Z1"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2024-12-16T06:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2024-12-26T08:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -2185,7 +1331,7 @@
     {
       "id": "C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700",
       "state": "new",
-      "rank": 30,
+      "rank": 16,
       "title": "Engineering Laboratories air unit 1 cooling on a closed day",
       "summary": "ENG-AHU-1 (the teaching-lab unit, 100% outdoor air) cooled on 26 Fridays and Saturdays from 2024-09-06 to 2024-11-30, for 325 h in total, while no room it serves had a class. Its laboratory schedule QA-DOH-ENG:SCHEDULE:laboratory gives it no hours on closed or Saturday days. On those closed days the building's simulated hourly load jumps from about 7 to about 480 kWh_th at 07:00 and drops back at 20:00, which looks like a weekday run pattern being applied to the weekend.",
       "recommended_action": "In the BMS, check that ENG-AHU-1's weekly time program has no Friday/Saturday occupied periods, that the campus holiday calendar is loaded, and that no manual override is left on. Make this part of the start-of-term commissioning checklist so it can't come back next autumn.",
@@ -2220,6 +1366,16 @@
           "ENG-L1-Z1"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2024-09-06T07:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2024-11-30T14:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooling on a closed day",
+          "rule": "ahu_cooling_on_weekend"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 35560.8,
@@ -2274,7 +1430,7 @@
     {
       "id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100",
       "state": "new",
-      "rank": 31,
+      "rank": 17,
       "title": "Library air unit 2 cannot cool its supply air",
       "summary": "The unit itself may be delivering less cooling. Summer Saturday peaks were lower in 2025 (about 1,250-1,384 kWh/h) than in 2024 (about 1,578-1,890 kWh/h), yet the unit hit its limit on 10 days in 2025 against 1 hour in 2024, and that 2024 case followed an eight-day closure. Less cooling delivered with the valve wide open points to a fouled coil, a valve not truly opening fully, low chilled-water flow, or a supply-air sensor reading high.",
       "recommended_action": "Check LIB-AHU-2; the likely causes are insufficient chilled-water flow or temperature; fouled or undersized cooling coil; cooling valve stuck part-closed.",
@@ -2308,6 +1464,16 @@
           "LIB-L2-Z3"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2024-06-22T11:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2024-06-22T11:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cannot cool its supply air",
+          "rule": "ahu_sat_high_cooling_saturated"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -2353,7 +1519,7 @@
     {
       "id": "cmd-0001",
       "kind": "approve",
-      "target": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+      "target": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
       "role": "facility-manager",
       "at": "2026-12-03T09:00:00+03:00"
     },
@@ -2368,7 +1534,7 @@
     {
       "id": "cmd-0003",
       "kind": "dismiss",
-      "target": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
+      "target": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
       "role": "facility-manager",
       "at": "2026-12-03T09:10:00+03:00",
       "reason_code": "expected_use",
@@ -2377,7 +1543,7 @@
     {
       "id": "cmd-0004",
       "kind": "expect",
-      "target": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
+      "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
       "role": "facility-manager",
       "at": "2026-12-03T09:15:00+03:00",
       "reason": "Expected: \"Iftar\" events run late in Ramadan.\n\tبارد ✓ 22 °C 🌡\\ \u0001",
@@ -2404,7 +1570,7 @@
   "decisions": [
     {
       "at": "2026-12-03T09:00:00+03:00",
-      "card": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+      "card": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
       "command_id": "cmd-0001",
       "id": "D-cmd-0001",
       "kind": "approve",
@@ -2428,7 +1594,7 @@
     },
     {
       "at": "2026-12-03T09:10:00+03:00",
-      "card": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
+      "card": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
       "command_id": "cmd-0003",
       "id": "D-cmd-0003",
       "kind": "dismiss",
@@ -2489,6 +1655,16 @@
           "ADM-L1-Z2"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-10-03T07:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T14:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "cooling on a closed day",
+          "rule": "ahu_cooling_on_weekend"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 9943.1,
@@ -2545,26 +1721,26 @@
       ]
     },
     {
-      "id": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
+      "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
       "state": "dismissed",
       "rank": 2,
-      "title": "Classrooms 102–107 cooled while empty",
-      "summary": "CTX-UNSCHED Zone cooled below its setpoint while none of its rooms is scheduled on ENG-L1-Z2: the zone was cooled below its comfort setpoint while no class was scheduled in any of its rooms. Beyond the threshold by 0.79 degC on average (peak 1.37) for 115.0 h over 62 episode(s), 2026-09-06 18:00 to 2026-10-29 20:00. Likely causes: zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date. Zones showing symptoms: ENG-L1-Z2. Diagnosis: overcooling.",
-      "recommended_action": "Check ENG-L1-Z2; the likely causes are zone left in occupied mode with a lowered setpoint; terminal unit not following the timetable; occupancy schedule out of date.",
+      "title": "Classrooms 102–107 cooled while empty and too cold",
+      "summary": "ZONE-COLD Zone colder than its setpoint while served on ENG-L1-Z2: the zone stayed colder than its lower setpoint while its air handler was running. Beyond the threshold by 0.11 degC on average (peak 0.40) for 125.0 h over 84 episode(s), 2026-09-06 16:00 to 2026-10-29 20:00. Likely causes: supply air too cold for the load; terminal damper stuck open; setpoint mis-set; zone sensor bias. Zones showing symptoms: ENG-L1-Z2. Diagnosis: overcooling.",
+      "recommended_action": "Check ENG-L1-Z2; the likely causes are supply air too cold for the load; terminal damper stuck open; setpoint mis-set.",
       "text_source": "fallback",
       "judgment": null,
-      "work_order": "WO-f4d5f2b4b44a",
-      "effect_text": "If you approve, work order WO-f4d5f2b4b44a opens and Barid starts measuring the saving.",
-      "opened_at": "2026-09-06T18:00:00+03:00[Asia/Qatar]",
+      "work_order": "WO-91522e6b5f9d",
+      "effect_text": "If you approve, work order WO-91522e6b5f9d opens and Barid starts measuring the saving.",
+      "opened_at": "2026-09-06T16:00:00+03:00[Asia/Qatar]",
       "updated_at": "2026-12-03T09:10:00+03:00",
       "finding": {
-        "first_seen": "2026-09-06T18:00:00+03:00[Asia/Qatar]",
-        "id": "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
+        "first_seen": "2026-09-06T16:00:00+03:00[Asia/Qatar]",
+        "id": "zone_too_cold:ENG-L1-Z2:20260906T1600",
         "kind": "fault",
         "last_seen": "2026-10-29T20:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_overcooled_unscheduled",
-        "rule_title": "Zone cooled below its setpoint while none of its rooms is scheduled",
-        "safety_floor": false,
+        "rule": "zone_too_cold",
+        "rule_title": "Zone colder than its setpoint while served",
+        "safety_floor": true,
         "severity": "high",
         "status": "open"
       },
@@ -2579,12 +1755,30 @@
           "ENG-L1-Z2"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-09-06T16:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-29T20:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "too cold",
+          "rule": "zone_too_cold"
+        },
+        {
+          "findings": 1,
+          "first_seen": "2026-09-06T18:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-29T20:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 4798.4,
         "kwh": 3732.1,
         "low": 2665.8,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Carried to a year by the seasonal use of ENG-AHU-2-M-CHW.",
+        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Carried to a year by the seasonal use of ENG-AHU-2-M-CHW. Its symptoms price the same hours (too cold 978 kWh and cooled while empty 3,732 kWh), so the card carries the larger, not their sum.",
         "period": "per year if it continues, at its rate since 06 Sep 2026",
         "qar": 486.0,
         "simulated": true,
@@ -2595,7 +1789,7 @@
       },
       "decision": {
         "at": "2026-12-03T09:10:00+03:00",
-        "card": "C-zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800",
+        "card": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
         "command_id": "cmd-0003",
         "id": "D-cmd-0003",
         "kind": "dismiss",
@@ -2617,58 +1811,71 @@
         {
           "fact": "finding",
           "params": {
-            "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800"
+            "fault": "zone_too_cold:ENG-L1-Z2:20260906T1600"
           },
           "query": "agent_fault_detail"
         }
       ]
     },
     {
-      "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
+      "id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
       "state": "new",
       "rank": 3,
-      "title": "Classrooms 102–107 too cold",
-      "summary": "ZONE-COLD Zone colder than its setpoint while served on ENG-L1-Z2: the zone stayed colder than its lower setpoint while its air handler was running. Beyond the threshold by 0.11 degC on average (peak 0.40) for 125.0 h over 84 episode(s), 2026-09-06 16:00 to 2026-10-29 20:00. Likely causes: supply air too cold for the load; terminal damper stuck open; setpoint mis-set; zone sensor bias. Zones showing symptoms: ENG-L1-Z2. Diagnosis: overcooling.",
-      "recommended_action": "Check ENG-L1-Z2; the likely causes are supply air too cold for the load; terminal damper stuck open; setpoint mis-set.",
+      "title": "Library air unit 1 cannot cool its supply air",
+      "summary": "APAR-R19 Supply air too warm with the cooling valve fully open on LIB-AHU-1: supply air stayed above its setpoint while the cooling valve was fully open. Beyond the threshold by 6.99 degC on average (peak 16.00) for 341.0 h over 53 episode(s), 2026-07-19 09:00 to 2026-10-31 14:00. Likely causes: insufficient chilled-water flow or temperature; fouled or undersized cooling coil; cooling valve stuck part-closed; supply-air sensor reading high. Zones showing symptoms: LIB-L0-Z1, LIB-L0-Z2, LIB-L1-Z1, LIB-L1-Z2. Diagnosis: cooling capacity.",
+      "recommended_action": "Check LIB-AHU-1; the likely causes are insufficient chilled-water flow or temperature; fouled or undersized cooling coil; cooling valve stuck part-closed.",
       "text_source": "fallback",
       "judgment": null,
-      "work_order": "WO-91522e6b5f9d",
-      "effect_text": "If you approve, work order WO-91522e6b5f9d opens and Barid starts measuring the saving.",
-      "opened_at": "2026-09-06T16:00:00+03:00[Asia/Qatar]",
+      "work_order": "WO-1ce08122ad2f",
+      "effect_text": "If you approve, work order WO-1ce08122ad2f opens and Barid starts measuring the effect on the meter.",
+      "opened_at": "2026-07-19T09:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
-        "first_seen": "2026-09-06T16:00:00+03:00[Asia/Qatar]",
-        "id": "zone_too_cold:ENG-L1-Z2:20260906T1600",
+        "first_seen": "2026-07-19T09:00:00+03:00[Asia/Qatar]",
+        "id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
         "kind": "fault",
-        "last_seen": "2026-10-29T20:00:00+03:00[Asia/Qatar]",
-        "rule": "zone_too_cold",
-        "rule_title": "Zone colder than its setpoint while served",
-        "safety_floor": true,
-        "severity": "medium",
+        "last_seen": "2026-10-31T14:00:00+03:00[Asia/Qatar]",
+        "rule": "ahu_sat_high_cooling_saturated",
+        "rule_title": "Supply air too warm with the cooling valve fully open",
+        "safety_floor": false,
+        "severity": "critical",
         "status": "open"
       },
       "where": {
-        "building": "QA-DOH-ENG",
+        "building": "QA-DOH-LIB",
         "meter": null,
-        "place": "Classrooms 102–107",
+        "place": "Library air unit 1",
         "site": "QA-DOH",
-        "unit": null,
-        "zone": "ENG-L1-Z2",
+        "unit": "LIB-AHU-1",
+        "zone": null,
         "zones": [
-          "ENG-L1-Z2"
+          "LIB-L0-Z1",
+          "LIB-L0-Z2",
+          "LIB-L1-Z1",
+          "LIB-L1-Z2"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-07-19T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T14:00:00+03:00[Asia/Qatar]",
+          "open": 1,
+          "phrase": "cannot cool its supply air",
+          "rule": "ahu_sat_high_cooling_saturated"
+        }
+      ],
       "value": {
-        "basis": "estimate",
-        "high": 1257.7,
-        "kwh": 978.3,
-        "low": 698.9,
-        "note": "Estimated from the cooling ENG-AHU-2-M-CHW delivered in this finding's unscheduled hours, 38% of it by floor area, times the 70% (50%-90%) a standby setting avoids. Carried to a year by the seasonal use of ENG-AHU-2-M-CHW.",
-        "period": "per year if it continues, at its rate since 06 Sep 2026",
-        "qar": 127.0,
+        "basis": "none",
+        "high": null,
+        "kwh": null,
+        "low": null,
+        "note": "A saturated coil is a capacity and comfort fault; repairing it can raise cooling use, so there is no saving to estimate.",
+        "period": null,
+        "qar": null,
         "simulated": true,
-        "source": "zone_too_cold:ENG-L1-Z2:20260906T1600",
-        "tco2": 0.45,
+        "source": null,
+        "tco2": null,
         "verdict": null,
         "what": "saving"
       },
@@ -2685,24 +1892,24 @@
         {
           "fact": "finding",
           "params": {
-            "fault": "zone_too_cold:ENG-L1-Z2:20260906T1600"
+            "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
           },
           "query": "agent_fault_detail"
         }
       ]
     },
     {
-      "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+      "id": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
       "state": "approved",
-      "rank": 6,
-      "title": "Classrooms 110–112 cooled while empty",
+      "rank": 5,
+      "title": "Lecture Hall air unit 2: 4 zones cooled while empty and too cold",
       "summary": "The standby on LH-L1-Z3 and LH-L1-Z4 seems to have stopped holding. Since 2025-12-21 both zones again have open faults for being overcooled with nothing scheduled, and for being too cold. Their six classrooms (LH-R107 to LH-R112) have no weekly meetings in the timetable. These zones have racked up about 3,443 and 3,449 overcooled hours over the two years, far more than any other zone on campus.",
       "recommended_action": "Fix this first. Check that the VAV boxes LH-L1-Z3-VAV and LH-L1-Z4-VAV are still in unoccupied mode with the standby setpoint and outdoor air closed, and look for a manual override or a schedule reset around 2025-12-21. Then lock the standby in so a timetable change or a BMS reset can't undo it. Barid estimates that restoring standby here avoids 119,145 kWh_th a year (range 85,104 to 153,186), simulated. The estimate comes entirely from these two zones.",
       "text_source": "model",
       "judgment": "J-e8ced5148a09",
       "work_order": "INT-e8ced5148a09",
       "effect_text": "If you approve, work order INT-e8ced5148a09 opens and Barid starts measuring the saving.",
-      "opened_at": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
+      "opened_at": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
       "updated_at": "2026-12-03T09:00:00+03:00",
       "finding": {
         "first_seen": "2025-12-21T07:00:00+03:00[Asia/Qatar]",
@@ -2718,31 +1925,52 @@
       "where": {
         "building": "QA-DOH-LH",
         "meter": null,
-        "place": "Classrooms 110–112",
+        "place": "Lecture Hall air unit 2",
         "site": "QA-DOH",
-        "unit": null,
-        "zone": "LH-L1-Z4",
+        "unit": "LH-AHU-2",
+        "zone": null,
         "zones": [
+          "LH-L1-Z1",
+          "LH-L1-Z2",
+          "LH-L1-Z3",
           "LH-L1-Z4"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 4,
+          "first_seen": "2025-12-17T06:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-08T09:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled while empty",
+          "rule": "zone_overcooled_unscheduled"
+        },
+        {
+          "findings": 4,
+          "first_seen": "2025-12-21T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-01T12:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "too cold",
+          "rule": "zone_too_cold"
+        }
+      ],
       "value": {
         "basis": "estimate",
-        "high": 65.5,
-        "kwh": 50.9,
-        "low": 36.4,
-        "note": "Estimated from the cooling LH-AHU-2-M-CHW delivered in this finding's unscheduled hours, 17% of it by floor area, times the 70% (50%-90%) a standby setting avoids.",
-        "period": "the finding's 318 unscheduled hours, 21 Dec 2025 to 08 Feb 2026",
-        "qar": 7.0,
+        "high": 144.3,
+        "kwh": 112.2,
+        "low": 80.3,
+        "note": "The sum over the 4 zones with an estimate, each zone counted once by the larger of its symptoms' estimates: zones are separate floor-area shares of their unit's meter, while two symptoms on one zone price the same hours.",
+        "period": "each zone's own flagged hours, 17 Dec 2025 to 8 Feb 2026",
+        "qar": 16.0,
         "simulated": true,
-        "source": "zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
-        "tco2": 0.02,
+        "source": null,
+        "tco2": 0.04,
         "verdict": null,
         "what": "saving"
       },
       "decision": {
         "at": "2026-12-03T09:00:00+03:00",
-        "card": "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700",
+        "card": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
         "command_id": "cmd-0001",
         "id": "D-cmd-0001",
         "kind": "approve",

@@ -1,8 +1,12 @@
-"""The inbox: one card per finding, built from the graph by code and read back by one query.
+"""The inbox: one card per cause, built from the graph by code and read back by one query.
 
 The ambient agent posts a card for every finding that is open or that a recorded judgment is
-about; a card already in the inbox is refreshed. Everything on a card is computed here, once,
-so the CLI and the browser show the same words and numbers:
+about; a card already in the inbox is refreshed. Findings that are symptoms of one cause share
+a card (:func:`barid.fdd.groups.group_by_cause`): those of one diagnosis on the same place over
+the same weeks, or on most of the zones one air unit serves. Such a card is raised for its lead
+finding and COVERS the rest; its value counts the same hours once (:func:`cause_value`).
+Everything on a card is computed here, once, so the CLI and the browser show the same words
+and numbers:
 
 * the title: the place's name as the graph gives it (the rooms a zone serves, by kind and
   number; an air unit with its building) and the rule's short phrase, with no ids;
@@ -38,7 +42,8 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import re
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Literal, NotRequired, TypedDict
 from zoneinfo import ZoneInfo
@@ -55,7 +60,7 @@ from barid.agent.savings import (
     estimate,
 )
 from barid.catalog import Catalog
-from barid.fdd.groups import FindingGroup, group_room_findings
+from barid.fdd.groups import CauseGroup, FindingGroup, Symptom, group_by_cause, group_room_findings
 from barid.mv.impact import MeterKind, impact
 from barid.schema import Label, Rel
 from barid.store import run, transaction
@@ -69,10 +74,12 @@ __all__ = [
     "CardFinding",
     "CardFlags",
     "CardNote",
+    "CardSymptom",
     "CardValue",
     "CardWhere",
     "InboxCard",
     "build_cards",
+    "cause_value",
     "draft_cards",
     "effect_text",
     "place_name",
@@ -116,6 +123,7 @@ RETURN f.id AS id,
        r.title AS rule_title,
        r.phrase AS phrase,
        r.causes AS causes,
+       r.diagnosis AS diagnosis,
        coalesce(r.safety_floor, false) AS safety_floor,
        toString(coalesce(f.first_seen, f.`from`)) AS first_seen,
        f.unscheduled_cooling_kwh AS cooling_kwh,
@@ -224,6 +232,17 @@ class CardWhere(TypedDict):
     shared: NotRequired[list[str]]
 
 
+class CardSymptom(TypedDict):
+    """One rule among a card's findings: a symptom of the card's cause."""
+
+    rule: str
+    phrase: str | None
+    first_seen: str | None
+    last_seen: str | None
+    findings: int
+    open: int
+
+
 class CardValue(TypedDict):
     what: Literal["saving", "excess"]
     basis: Literal["measured", "estimate", "none"]
@@ -295,6 +314,8 @@ class InboxCard(TypedDict):
     updated_at: str | None
     finding: CardFinding
     where: CardWhere
+    symptoms: NotRequired[list[CardSymptom]]
+    """Added after version 1 of the contract; the read always returns it."""
     value: CardValue
     decision: CardDecision | None
     flags: CardFlags
@@ -370,6 +391,8 @@ class CardDraft:
     room_names: list[str] | None = None
     shared: list[str] | None = None
     """What the rooms share that the card is about (floors, building, riser, fresh-air unit)."""
+    opens: bool = True
+    """Approval opens the work order (a new or a proposed one) rather than joining an open one."""
 
     @property
     def card_id(self) -> str:
@@ -483,8 +506,9 @@ def rank_cards(drafts: Sequence[CardDraft], *, safety_first: bool = False) -> li
 
 
 def draft_cards(db: relate.Connection, catalog: Catalog, *, by_cause: bool = False) -> list[CardDraft]:
-    """Render the card of every finding that gets one, in rank order.
+    """Render the card of every cause that gets one, in rank order.
 
+    Findings that are symptoms of one cause share a card (:func:`barid.fdd.groups.group_by_cause`).
     ``by_cause`` is a hotel's inbox: every finding gets a card, and the findings on guest rooms
     share one card per rule, episode and shared cause (:func:`barid.fdd.groups.group_room_findings`).
     """
@@ -493,14 +517,42 @@ def draft_cards(db: relate.Connection, catalog: Catalog, *, by_cause: bool = Fal
         msg = f"more than {MAX_CARDS} findings to card; check the detectors before building the inbox"
         raise RuntimeError(msg)
     places = _places(db)
-    if not by_cause:
-        return rank_cards([_draft(db, catalog, dict(row), places) for row in rows])
     by_id = {str(row["id"]): dict(row) for row in rows}
-    groups = group_room_findings(db, catalog)
-    grouped = {f.id for group in groups for f in group.findings}
-    drafts = [_draft(db, catalog, row, places) for finding, row in by_id.items() if finding not in grouped]
-    drafts += [_room_draft(group, [by_id[f.id] for f in group.findings], places) for group in groups]
-    return rank_cards(drafts, safety_first=True)
+    drafts: list[CardDraft] = []
+    if by_cause:
+        rooms = group_room_findings(db, catalog)
+        drafts += [_room_draft(group, [by_id[f.id] for f in group.findings], places) for group in rooms]
+        in_rooms = {f.id for group in rooms for f in group.findings}
+        by_id = {finding: row for finding, row in by_id.items() if finding not in in_rooms}
+    symptoms = [s for s in map(_symptom, by_id.values()) if s is not None]
+    causes = [g for g in group_by_cause(db, catalog, symptoms) if len(g.findings) > 1]
+    grouped = {f.id for group in causes for f in group.findings}
+    drafts += [_draft(db, catalog, row, places) for finding, row in by_id.items() if finding not in grouped]
+    drafts += [_cause_draft(db, catalog, group, by_id, places) for group in causes]
+    return rank_cards(drafts, safety_first=by_cause)
+
+
+def _symptom(row: Mapping[str, Any]) -> Symptom | None:
+    """A fault on a place, as :func:`group_by_cause` reads it; None for any other finding."""
+    if (
+        row["anomaly"]
+        or row["gap"]
+        or row["rule"] is None
+        or row["on_id"] is None
+        or row["first_seen"] is None
+    ):
+        return None
+    return Symptom(
+        id=str(row["id"]),
+        rule=str(row["rule"]),
+        diagnosis=None if row["diagnosis"] is None else str(row["diagnosis"]),
+        status=str(row["status"]),
+        safety_floor=bool(row["safety_floor"]),
+        first_seen=_instant(str(row["first_seen"])),
+        last_seen=_instant(str(row["last_seen"])),
+        on=str(row["on_id"]),
+        zone=bool(row["on_zone"]),
+    )
 
 
 def build_cards(
@@ -606,6 +658,7 @@ def _draft(
     proposal = judgment["work_order"] if judgment else None
     work_order = str(proposal) if proposal else "WO-" + hashlib.sha256(finding.encode()).hexdigest()[:12]
     action = judgment["action"] if judgment and judgment["action"] else fallback_action
+    opens = judgment is None or judgment["status"] in (None, "proposed")
     return CardDraft(
         finding=finding,
         status=str(row["status"]),
@@ -618,11 +671,7 @@ def _draft(
         summary=str(judgment["claim"]) if judgment else fallback,
         recommended_action=str(action),
         work_order=work_order,
-        effect_text=effect_text(
-            work_order,
-            sized=bool(value.kwh),
-            opens=judgment is None or judgment["status"] in (None, "proposed"),
-        ),
+        effect_text=effect_text(work_order, sized=bool(value.kwh), opens=opens),
         severity=None if row["severity"] is None else str(row["severity"]),
         site=place.site if place else None,
         building=buildings[0] if buildings else None,
@@ -632,6 +681,7 @@ def _draft(
         zones=[str(z) for z in row["zones"]],
         simulated=simulated,
         value=value,
+        opens=opens,
     )
 
 
@@ -732,6 +782,153 @@ def _among(kind: str, name: str) -> str:
 
 def _date(at: dt.datetime) -> str:
     return f"{at.day} {at:%b %Y}"
+
+
+def _and(parts: Sequence[str]) -> str:
+    """Words in a list: "a", "a and b", "a, b and c"."""
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def _cause_draft(
+    db: relate.Connection,
+    catalog: Catalog,
+    group: CauseGroup,
+    rows: Mapping[str, dict[str, Any]],
+    places: dict[str | None, _Place],
+) -> CardDraft:
+    """The card of a cause with several symptoms: about its place, or about the unit serving its zones.
+
+    Each symptom is first rendered as a card of its own; the cause's card then takes the lead's
+    place and status, the judgment that explains the most of its symptoms (the lead's first),
+    the larger estimate per place (:func:`cause_value`) and a title that leads with its main
+    symptom, the one whose estimate is largest (else the lead's).
+    """
+    own = {f.id: _draft(db, catalog, rows[f.id], places) for f in group.findings}
+    phrase = {f.id: str(rows[f.id]["phrase"] or rows[f.id]["rule_title"] or "fault") for f in group.findings}
+    lead, first = own[group.lead.id], own[group.first.id]
+    value = cause_value(
+        [(f, phrase[f.id], own[f.id].value) for f in group.findings],
+        lead=lead.value,
+        still_open=group.is_open,
+        span=f"{_date(group.first.first_seen)} to {_date(max(f.last_seen for f in group.findings))}",
+    )
+    sized = [f for f in group.findings if own[f.id].value.kwh is not None]
+    main = max(sized, key=lambda f: own[f.id].value.kwh or 0.0) if sized else group.lead
+    phrases = list(dict.fromkeys([phrase[main.id], *(phrase[f.id] for f in group.findings)]))
+    judged = Counter(d.judgment for d in own.values() if d.judgment is not None)
+    told = max(judged, key=lambda j: (judged[j], j == lead.judgment)) if judged else None
+    voice = next((own[f.id] for f in (group.lead, *group.findings) if own[f.id].judgment == told), None)
+    spans = _and(
+        [
+            f"{p} from {_date(min(f.first_seen for f in fs))} to {_date(max(f.last_seen for f in fs))}"
+            for p in phrases
+            if (fs := [f for f in group.findings if phrase[f.id] == p])
+        ]
+    )
+    still = [f for f in group.findings if f.status == "open"]
+    running = ", still seen in the last week of data" if still else ""
+    unit = group.unit
+    if unit is not None:
+        where = places.get(lead.building) or places.get(None)
+        building = (where.name or where.building) if where else None
+        name = place_name(Label.AHU, unit.ids[0], building=building)
+        zones = group.places
+        title = f"{name}: {len(zones)} zones {_and(phrases)}"
+        summary = (
+            f"{len(zones)} of the {unit.judged} zones {name} serves were {_and(phrases)} over the same "
+            f"weeks: {spans}{running}. So many zones failing together points to the unit, not to each zone."
+        )
+        causes = "; ".join(str(c) for c in (rows[main.id]["causes"] or [])[:3])
+        action = f"Check {unit.ids[0]}" + (f"; the likely causes are {causes}." if causes else ".")
+    else:
+        name = lead.place or lead.title
+        zones = list(dict.fromkeys(z for d in own.values() for z in d.zones))
+        title = f"{name} {_and(phrases)}"
+        summary = (
+            f"{name} showed {len(phrases)} symptoms of one cause over the same weeks: {spans}{running}. "
+            f"{own[main.id].summary}"
+        )
+        action = own[main.id].recommended_action
+    work_order = voice.work_order if voice else first.work_order
+    opens = voice.opens if voice else True
+    severities = [d.severity for d in own.values() if d.severity is not None]
+    return replace(
+        lead,
+        opened_at=min((d.opened_at for d in own.values()), key=_instant),
+        judgment=voice.judgment if voice else None,
+        title=title,
+        place=name,
+        summary=voice.summary if voice else summary,
+        recommended_action=voice.recommended_action if voice else action,
+        work_order=work_order,
+        effect_text=effect_text(work_order, sized=bool(value.kwh), opens=opens),
+        severity=max(severities, key=lambda s: SEVERITY_ORDER.get(s, 0)) if severities else None,
+        zone=None if unit is not None else lead.zone,
+        unit=unit.ids[0] if unit is not None else lead.unit,
+        zones=zones[:50],
+        value=value,
+        card=f"C-{group.first.id}",
+        covers=tuple(sorted(f.id for f in group.findings if f.id != group.lead.id)),
+        opens=opens,
+    )
+
+
+def cause_value(
+    parts: Sequence[tuple[Symptom, str, _Value]], *, lead: _Value, still_open: bool, span: str
+) -> _Value:
+    """One value for a cause from its symptoms' own: per place the larger estimate, summed over places.
+
+    Two rules on one place over the same weeks price the same cooling of the same hours (a zone's
+    floor-area share of its unit's meter, in the hours no class covered), so adding them would
+    count those hours twice: the place counts once, by its larger estimate. Different zones are
+    separate floor-area shares of their unit's meter, so the places add up. While the cause is
+    open only its open symptoms count, each a year's worth; ``parts`` are (finding, its rule's
+    phrase, its own value). With no estimate among them the value is ``lead``'s, which says why.
+    """
+    counted = [
+        part
+        for part in parts
+        if part[2].basis == "estimate" and part[2].kwh and (part[0].status == "open" or not still_open)
+    ]
+    if not counted:
+        return lead
+    best: dict[str, tuple[Symptom, str, _Value]] = {}
+    for part in counted:
+        place = part[0].on
+        if place not in best or (part[2].kwh or 0.0) > (best[place][2].kwh or 0.0):
+            best[place] = part
+    picks = [v for _, _, v in best.values()]
+    if len(counted) == 1:
+        return picks[0]
+    if len(picks) == 1:
+        each = _and([f"{phrase} {v.kwh:,.0f} kWh" for _, phrase, v in counted])
+        why = f"Its symptoms price the same hours ({each}), so the card carries the larger, not their sum."
+        return replace(picks[0], note=f"{picks[0].note} {why}")
+
+    def total(numbers: Sequence[float | None], digits: int) -> float | None:
+        return None if any(n is None for n in numbers) else round(sum(n or 0.0 for n in numbers), digits)
+
+    per_year = all(v.per_year for v in picks)
+    return _Value(
+        what="saving",
+        basis="estimate",
+        kwh=total([v.kwh for v in picks], 1),
+        low=total([v.low for v in picks], 1),
+        high=total([v.high for v in picks], 1),
+        qar=total([v.qar for v in picks], 0),
+        tco2=total([v.tco2 for v in picks], 2),
+        period=(
+            f"per year if it continues, at the zones' rate from {span}"
+            if per_year
+            else f"each zone's own flagged hours, {span}"
+        ),
+        note=(
+            f"The sum over the {len(picks)} zones with an estimate, each zone counted once by the larger "
+            "of its symptoms' estimates: zones are separate floor-area shares of their unit's meter, "
+            "while two symptoms on one zone price the same hours."
+        ),
+        per_year=per_year,
+    )
 
 
 # --- Place names: what a facility manager calls the thing, from the graph ----------------------

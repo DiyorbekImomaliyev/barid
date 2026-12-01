@@ -74,6 +74,16 @@
           "HTL-Z907"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 49,
+          "first_seen": "2026-09-25T02:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T07:00:00+03:00[Asia/Qatar]",
+          "open": 15,
+          "phrase": "too humid",
+          "rule": "guest_room_humidity_high"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -225,6 +235,16 @@
           "HTL-Z2408"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 62,
+          "first_seen": "2026-09-22T20:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T09:00:00+03:00[Asia/Qatar]",
+          "open": 11,
+          "phrase": "too humid",
+          "rule": "guest_room_humidity_high"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -367,6 +387,16 @@
           "HTL-Z2205"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 176,
+          "first_seen": "2026-08-09T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T23:30:00+03:00[Asia/Qatar]",
+          "open": 69,
+          "phrase": "fully cooled while guests are out",
+          "rule": "guest_room_rented_setback"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -449,6 +479,16 @@
           "HTL-Z2311"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 3,
+          "first_seen": "2026-10-27T20:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-29T17:50:00+03:00[Asia/Qatar]",
+          "open": 3,
+          "phrase": "cooling with the balcony door open",
+          "rule": "guest_room_door_open_cooling"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -529,6 +569,16 @@
           "HTL-Z1705"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 2,
+          "first_seen": "2026-10-27T15:30:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-28T19:10:00+03:00[Asia/Qatar]",
+          "open": 2,
+          "phrase": "fully cooled while guests are out",
+          "rule": "guest_room_rented_setback"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -632,6 +682,16 @@
           "HTL-Z2412"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 33,
+          "first_seen": "2026-08-17T11:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-14T21:50:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooling with the balcony door open",
+          "rule": "guest_room_door_open_cooling"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -712,6 +772,16 @@
           "HTL-Z1208"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 2,
+          "first_seen": "2026-10-09T15:40:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-13T17:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "fully cooled while guests are out",
+          "rule": "guest_room_rented_setback"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -789,6 +859,16 @@
           "HTL-Z1005"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-09-28T15:30:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-09-28T19:10:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "fully cooled while guests are out",
+          "rule": "guest_room_rented_setback"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -945,6 +1025,16 @@
           "HTL-Z702"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 391,
+          "first_seen": "2026-09-06T00:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-09-24T23:50:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "fully cooled while unrented",
+          "rule": "guest_room_unrented_setback"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1062,6 +1152,16 @@
           "HTL-Z1201"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-09-06T01:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-09-24T04:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "at full speed in reduced hours",
+          "rule": "mau_reduction_lost"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 1464.9,
@@ -1179,6 +1279,16 @@
           "HTL-Z1104"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-06-14T00:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-09-15T23:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "chilled-water delta-T too low",
+          "rule": "ets_low_delta_t"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1256,6 +1366,16 @@
           "HTL-Z2711"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-09-14T20:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-09-14T23:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "too humid",
+          "rule": "guest_room_humidity_high"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1333,6 +1453,16 @@
           "HTL-Z1701"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-09-05T08:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-09-05T11:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "too humid",
+          "rule": "guest_room_humidity_high"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1466,6 +1596,16 @@
           "HTL-Z2710"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 34,
+          "first_seen": "2026-08-03T20:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-08-27T23:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "too humid",
+          "rule": "guest_room_humidity_high"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1543,6 +1683,16 @@
           "HTL-Z812"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-08-26T15:30:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-08-26T17:20:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "fully cooled while guests are out",
+          "rule": "guest_room_rented_setback"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1611,6 +1761,16 @@
           "HTL-L01-BALL"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-05-03T08:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-06-30T23:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cooled with no booking",
+          "rule": "function_space_unbooked_cooling"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 34664.7,
@@ -1680,6 +1840,16 @@
           "HTL-L01-SPECIALTY"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2026-01-18T07:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-04-16T23:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "heating and cooling at once",
+          "rule": "ahu_simultaneous_heating_cooling"
+        }
+      ],
       "value": {
         "basis": "estimate",
         "high": 20282.2,
@@ -1797,6 +1967,16 @@
           "HTL-Z1201"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2025-10-12T01:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-02-26T04:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "at full speed in reduced hours",
+          "rule": "mau_reduction_lost"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -1923,6 +2103,16 @@
           "HTL-Z907"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 49,
+          "first_seen": "2026-09-25T02:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T07:00:00+03:00[Asia/Qatar]",
+          "open": 15,
+          "phrase": "too humid",
+          "rule": "guest_room_humidity_high"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,
@@ -2041,6 +2231,16 @@
           "HTL-Z907"
         ]
       },
+      "symptoms": [
+        {
+          "findings": 49,
+          "first_seen": "2026-09-25T02:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2026-10-31T07:00:00+03:00[Asia/Qatar]",
+          "open": 15,
+          "phrase": "too humid",
+          "rule": "guest_room_humidity_high"
+        }
+      ],
       "value": {
         "basis": "none",
         "high": null,

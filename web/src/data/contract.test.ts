@@ -85,6 +85,16 @@ describe("the campus fixture holds to the contract", () => {
       expect(card.effect_text.split("\n")).toHaveLength(1);
     }
   });
+
+  it("every card lists its cause's symptoms, each rule once, and one card holds several", () => {
+    const cards = session.cards.map(parseCard);
+    expect(cards.some((c) => (c.symptoms?.length ?? 0) > 1)).toBe(true);
+    for (const card of cards) {
+      const rules = (card.symptoms ?? []).map((s) => s.rule);
+      expect(new Set(rules).size).toBe(rules.length);
+      if (card.finding.rule !== null) expect(rules).toContain(card.finding.rule);
+    }
+  });
 });
 
 describe("the hotel fixture holds to the contract", () => {
@@ -120,6 +130,7 @@ describe("validation refuses what the schemas refuse", () => {
     ["a missing key", Object.fromEntries(Object.entries(card).filter(([key]) => key !== "value"))],
     ["a fractional rank", { ...card, rank: 1.5 }],
     ["an effect on two lines", { ...card, effect_text: "If you approve, nothing.\nTwo." }],
+    ["a symptom with no finding", { ...card, symptoms: [{ rule: "r", phrase: null, first_seen: null, last_seen: null, findings: 0, open: 0 }] }],
   ])("a card with %s", (_, bad) => {
     expect(() => parseCard(bad)).toThrow(ContractError);
   });

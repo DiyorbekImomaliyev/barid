@@ -58,6 +58,24 @@
       "required": ["site", "building", "zone", "unit", "meter", "zones"],
       "additionalProperties": false
     },
+    "symptoms": {
+      "description": "The cause's symptoms: the card's findings (RAISED_FOR and COVERS) by rule, earliest first, at most 10; one entry on a card about one finding or about one rule's rooms. Optional: added after version 1.",
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule": { "type": "string", "minLength": 1 },
+          "phrase": { "description": "The rule's short phrase, as titles use it.", "type": ["string", "null"], "minLength": 1 },
+          "first_seen": { "description": "When the first of its findings began.", "type": ["string", "null"], "minLength": 1 },
+          "last_seen": { "description": "When any of its findings was last seen.", "type": ["string", "null"], "minLength": 1 },
+          "findings": { "description": "How many of the card's findings it is.", "type": "integer", "minimum": 1 },
+          "open": { "description": "Of them, how many are still open.", "type": "integer", "minimum": 0 }
+        },
+        "required": ["rule", "phrase", "first_seen", "last_seen", "findings", "open"],
+        "additionalProperties": false
+      }
+    },
     "value": {
       "description": "The value, headline first. kwh is plant electricity. basis is measured only when an M&V outcome with verdict verified backs it; an estimate is a screening number, never zero, with its method in note, and a year's worth for an open finding (period says so); none means code cannot size it (note says why in one sentence).",
       "type": "object",

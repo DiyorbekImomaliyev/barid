@@ -1,6 +1,6 @@
 // ---
 // id: agent_inbox
-// title: The inbox in rank order, one card per finding or per cause, with its value, decision and evidence
+// title: The inbox in rank order, one card per cause, with its symptoms, value, decision and evidence
 // description: >
 //   One row per inbox card, in rank order (open findings first, by kWh a year with a safety floor
 //   never below a lower-severity finding and, in a hotel, before every waste card; then the
@@ -35,6 +35,9 @@
 //     groups guest rooms (a hotel's, one per cause) adds its rooms, how many are still open, their
 //     floors, a few of them by name and what they share that the card is about. The card's
 //     findings, all of them, are its RAISED_FOR and COVERS edges (fdd_room_findings).
+//   symptoms: The card's findings by rule (the cause's symptoms), earliest first, at most 10, each
+//     with its rule, its phrase, the first and last time any of its findings was seen, how many
+//     findings and how many still open. One entry on a card about one finding or one rule's rooms.
 //   value: what, basis, kwh, low, high, qar, tco2, period, simulated, source, verdict, note.
 //   decision: The decision in force, or null.
 //   flags: suppressed_by, rank_lowered_by, conflict, review_due.
@@ -87,6 +90,13 @@ RETURN c.id AS id,
                floors: coalesce(c.floors, []), room_names: coalesce(c.room_names, []),
                shared: coalesce(c.shared, [])}
        END AS where,
+       COLLECT {
+         MATCH (c)-[:RAISED_FOR|COVERS]->(s:Finding)-[:DETECTED_BY]->(sr:Rule)
+         WITH sr, min(s.first_seen) AS since, max(s.last_seen) AS last, count(s) AS findings,
+              count(CASE WHEN s.status = 'open' THEN 1 END) AS still
+         RETURN {rule: sr.id, phrase: sr.phrase, first_seen: toString(since), last_seen: toString(last),
+                 findings: findings, open: still} AS symptom
+         ORDER BY symptom.first_seen, symptom.rule LIMIT 10 } AS symptoms,
        CASE WHEN measured
          THEN {what: 'saving', basis: 'measured', kwh: o.saved_kwh_elec,
                low: round(coalesce(o.ci_low_cal, o.ci_low) * to_elec, 1),

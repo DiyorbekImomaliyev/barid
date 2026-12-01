@@ -266,8 +266,8 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
         "MATCH (c:InboxItem) RETURN {card: c.id, limit: 5000} AS p",
     ),
     "fdd_shared_cause": (
-        (HOTEL,),
-        "MATCH (r:Rule)<-[:DETECTED_BY]-(f:Finding)-[:ON]->(:Zone)-[:HAS_ROOM]->(:GuestRoom) "
+        (HOTEL, CAMPUS),
+        "MATCH (r:Rule)<-[:DETECTED_BY]-(f:Finding)-[:ON]->(:Zone) "
         "WITH r, collect(f.id) AS ids RETURN {findings: ids, scope: null, limit: 1000} AS p",
     ),
     "fl_contamination": ((FEDERATION,), "MATCH (c:Client) RETURN {client: c.id, round: 1} AS p"),

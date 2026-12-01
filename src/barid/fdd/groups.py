@@ -1,4 +1,8 @@
-"""Group a hotel's guest-room findings by cause: one group per rule, episode and shared cause.
+"""Group findings by cause, so that one inbox card stands for one cause.
+
+A hotel's guest-room findings (:func:`group_room_findings`) group by rule, episode and what the
+rooms share; a campus's carded findings (:func:`group_by_cause`) group by place, diagnosis and
+episode, and zones by the air unit that serves them.
 
 A guest-room rule judges each room on its own, so one fault upstream (a setting pushed to a
 floor, a fresh-air unit that stops drying the air) shows as dozens of room findings. A night
@@ -17,6 +21,19 @@ manager acts on causes, not rooms, so the findings are grouped in three steps:
    of adjacent floors), and the rest are asked again. Rooms nothing explains form one group per
    episode of their own, about the rooms themselves.
 
+A campus rule judges a zone or a unit, and one cause can trip two rules on the same place over
+the same weeks (a zone cooled while no class is booked is also too cold). Its findings group in
+three steps too:
+
+1. **By diagnosis.** Rules that point to the same diagnosis can be symptoms of one cause; rules
+   that point to different ones are not merged.
+2. **By episode**, as above.
+3. **By the unit that serves the zones.** ``fdd_shared_cause`` also walks from a zone to the air
+   unit that feeds its terminal box; a unit *explains* its zones by the same majority as above,
+   counted over the zones any of the episode's rules judges, and its zones' findings become one
+   group about the unit (:data:`UPSTREAM_KINDS`). Every other finding groups with the findings
+   on its own place in the same episode: the symptoms of one cause on one place.
+
 Every finding ends in exactly one group. No threshold here is fitted to the planted faults:
 the episode gap is the fault engine's own and the majority is a majority.
 """
@@ -26,7 +43,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 import relate
 
@@ -40,10 +57,14 @@ __all__ = [
     "CONTROL_KINDS",
     "MAX_FINDINGS",
     "SHARED_KINDS",
+    "UPSTREAM_KINDS",
+    "CauseGroup",
     "FindingGroup",
     "RoomFinding",
     "Shared",
+    "Symptom",
     "episodes",
+    "group_by_cause",
     "group_room_findings",
 ]
 
@@ -64,10 +85,28 @@ open with the door open, so a control fault is the building's or its floors'. A 
 listed takes :data:`CONTROL_KINDS`.
 """
 
+UPSTREAM_KINDS: tuple[str, ...] = (Label.AHU,)
+"""What may explain a campus's zone findings: the air unit that feeds the zones' terminal boxes.
+
+A zone's air comes from one unit, so when most of the zones it serves show the same fault in
+the same weeks, the unit (its schedule, its supply air) is the likely cause, not each zone.
+"""
+
 MAX_FINDINGS = 5_000
 """More guest-room findings than this to group at once means a detector misfired; grouping stops."""
 
 _EN_DASH = "\N{EN DASH}"
+
+
+class _Spanned(Protocol):
+    """A finding as :func:`episodes` needs it: an id and the span it was seen over."""
+
+    @property
+    def id(self) -> str: ...
+    @property
+    def first_seen(self) -> dt.datetime: ...
+    @property
+    def last_seen(self) -> dt.datetime: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,9 +198,9 @@ def _finding(row: Mapping[str, Any]) -> RoomFinding:
     )
 
 
-def episodes(findings: Iterable[RoomFinding], gap: dt.timedelta) -> list[tuple[RoomFinding, ...]]:
+def episodes[T: _Spanned](findings: Iterable[T], gap: dt.timedelta) -> list[tuple[T, ...]]:
     """Findings split where none of them was seen for longer than ``gap``, each part in order."""
-    parts: list[list[RoomFinding]] = []
+    parts: list[list[T]] = []
     end: dt.datetime | None = None
     for f in sorted(findings, key=lambda f: (f.first_seen, f.id)):
         if end is None or f.first_seen - end > gap:
@@ -293,3 +332,123 @@ def group_room_findings(
                 key=lambda g: (g.first.first_seen, g.first.id),
             )
     return groups
+
+
+# --- A campus: one group per place and episode, or per unit that serves the zones ---------------
+
+
+@dataclass(frozen=True, slots=True)
+class Symptom:
+    """A carded finding on a campus, as :func:`group_by_cause` groups it."""
+
+    id: str
+    rule: str
+    diagnosis: str | None
+    status: str
+    safety_floor: bool
+    first_seen: dt.datetime
+    last_seen: dt.datetime
+    on: str
+    """The zone or unit the finding is on."""
+    zone: bool
+    """``on`` is a zone, which the air unit serving it may explain."""
+
+
+@dataclass(frozen=True, slots=True)
+class CauseGroup:
+    """Findings that are symptoms of one cause: on one place, or on the zones one unit serves."""
+
+    findings: tuple[Symptom, ...]
+    """Ordered by when each began, then by id."""
+    unit: Shared | None = None
+    """The air unit that explains the zones; None when the group is about one place."""
+
+    @property
+    def first(self) -> Symptom:
+        """The finding that opened the group; it stays first while the episode grows."""
+        return self.findings[0]
+
+    @property
+    def lead(self) -> Symptom:
+        """The finding the card is raised for: open whenever the group is, a safety floor first.
+
+        While the group is open an open safety-floor finding leads, so a note may lower the card
+        but never hide the symptom that guards comfort; an ended group's lead is the finding seen last.
+        """
+        return max(
+            self.findings,
+            key=lambda f: (
+                f.status == "open",
+                f.status == "open" and f.safety_floor,
+                f.last_seen,
+                f.first_seen,
+                f.id,
+            ),
+        )
+
+    @property
+    def is_open(self) -> bool:
+        return any(f.status == "open" for f in self.findings)
+
+    @property
+    def places(self) -> list[str]:
+        """The places of its findings, in the order they first showed a symptom."""
+        return list(dict.fromkeys(f.on for f in self.findings))
+
+
+def group_by_cause(
+    db: relate.Connection,
+    catalog: Catalog,
+    symptoms: Iterable[Symptom],
+    *,
+    gap: dt.timedelta | None = None,
+) -> list[CauseGroup]:
+    """Carded findings grouped by diagnosis and episode, then by unit or place; in the order they began."""
+    gap = gap if gap is not None else dt.timedelta(hours=FddConfig().case_gap_hours)
+    by_diagnosis: dict[str, list[Symptom]] = {}
+    for symptom in symptoms:
+        by_diagnosis.setdefault(symptom.diagnosis or symptom.rule, []).append(symptom)
+    scopes: dict[str, list[str] | None] = {}
+    groups: list[CauseGroup] = []
+    for _, found in sorted(by_diagnosis.items()):
+        for episode in episodes(found, gap):
+            by_unit, rest = _by_unit(db, catalog, episode, scopes)
+            groups += by_unit
+            by_place: dict[str, list[Symptom]] = {}
+            for f in rest:
+                by_place.setdefault(f.on, []).append(f)
+            groups += [CauseGroup(part) for place in by_place.values() for part in episodes(place, gap)]
+    return sorted(groups, key=lambda g: (g.first.first_seen, g.first.id))
+
+
+def _by_unit(
+    db: relate.Connection,
+    catalog: Catalog,
+    episode: Sequence[Symptom],
+    scopes: dict[str, list[str] | None],
+) -> tuple[list[CauseGroup], list[Symptom]]:
+    """One group per unit that explains the episode's zones, and the findings no unit explains.
+
+    A unit's judged zones are those any of the episode's zone rules judges (``scopes`` caches
+    each rule's); a rule without a binding to say which leaves the zones to their places.
+    """
+    zones = [f for f in episode if f.zone]
+    if len({f.on for f in zones}) < 2:
+        return [], list(episode)
+    for rule in dict.fromkeys(f.rule for f in zones):
+        if rule not in scopes:
+            scopes[rule] = _judged(db, catalog, rule)
+    judged = [scopes[rule] for rule in dict.fromkeys(f.rule for f in zones)]
+    if any(scope is None for scope in judged):
+        return [], list(episode)
+    scope = sorted({zone for found in judged for zone in found or ()})
+    params = {"findings": [f.id for f in zones], "scope": scope, "limit": 1000}
+    units = [t for t in map(_thing, run(db, catalog.get("fdd_shared_cause"), params)) if t.explains]
+    groups: list[CauseGroup] = []
+    rest = list(episode)
+    for unit in sorted((t for t in units if t.kind in UPSTREAM_KINDS), key=lambda t: t.id):
+        taken = tuple(f for f in rest if f.zone and f.on in unit.zones)
+        if taken:
+            groups.append(CauseGroup(taken, _shared([unit])))
+            rest = [f for f in rest if f not in taken]
+    return groups, rest

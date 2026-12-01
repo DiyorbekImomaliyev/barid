@@ -79,6 +79,21 @@ export interface CardWhere {
   shared?: string[];
 }
 
+/** One rule among a card's findings: a symptom of the card's cause. */
+export interface CardSymptom {
+  rule: string;
+  /** The rule's short phrase, as titles use it. */
+  phrase: string | null;
+  /** When the first of its findings began. */
+  first_seen: string | null;
+  /** When any of its findings was last seen. */
+  last_seen: string | null;
+  /** How many of the card's findings it is. */
+  findings: number;
+  /** Of them, how many are still open. */
+  open: number;
+}
+
 /** The value, headline first: `kwh` is plant electricity; money and CO₂ are secondary. */
 export interface CardValue {
   what: (typeof VALUE_WHATS)[number];
@@ -154,6 +169,8 @@ export interface InboxCard {
   updated_at: string | null;
   finding: CardFinding;
   where: CardWhere;
+  /** The cause's symptoms, the card's findings by rule, earliest first; absent from bundles built before it. */
+  symptoms?: CardSymptom[];
   value: CardValue;
   decision: DecisionRecord | null;
   flags: CardFlags;
@@ -319,6 +336,17 @@ const CARD = obj<InboxCard>({
     room_names: arr(text, { maxItems: 5 }),
     shared: arr(text, { maxItems: 200 }),
   }, { optional: ["place", "rooms", "rooms_open", "floors", "room_names", "shared"] }),
+  symptoms: arr(
+    obj<CardSymptom>({
+      rule: text,
+      phrase: nul(text),
+      first_seen: nul(text),
+      last_seen: nul(text),
+      findings: int(1),
+      open: int(0),
+    }),
+    { maxItems: 10 },
+  ),
   value: obj<CardValue>({
     what: str({ enum: VALUE_WHATS }),
     basis: str({ enum: VALUE_BASES }),
@@ -354,7 +382,7 @@ const CARD = obj<InboxCard>({
   evidence: arr(obj<CardEvidence>({ fact: str({ enum: FACTS }), query: str({ pattern: "^[a-z][a-z0-9_]*$" }), params: { t: "map" } }), {
     maxItems: 3,
   }),
-});
+}, { optional: ["symptoms"] });
 
 const base = {
   id: str({ pattern: COMMAND_ID }),

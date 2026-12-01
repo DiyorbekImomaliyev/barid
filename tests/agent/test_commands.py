@@ -299,6 +299,39 @@ def test_undo_withdraws_an_approval_and_retracts_a_note(campus: relate.Connectio
     assert verify(campus).ok
 
 
+_GROUPED = "MATCH (c:InboxItem) WHERE EXISTS { (c)-[:COVERS]->() } RETURN c.id AS id ORDER BY c.rank LIMIT 10"
+_COVERED = "MATCH (:InboxItem)-[r:COVERS]->() RETURN count(r) AS n"
+
+
+def test_a_card_for_several_symptoms_is_approved_undone_and_dismissed(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    grouped = [str(r["id"]) for r in campus.execute(_GROUPED).fetchall()]
+    assert len(grouped) >= 2, "the campus inbox groups the symptoms of one cause"
+    cards = {c["id"]: c for c in _cards(campus, catalog)}
+    one, two = cards[grouped[0]], cards[grouped[1]]
+    assert len(one.get("symptoms", [])) > 1 or one["where"]["unit"], "a cause card lists its symptoms"
+    covered = campus.execute(_COVERED).fetchall()[0]["n"]
+
+    approval = _command("approve", one["id"], n=7)
+    shown = preview(campus, catalog, approval)
+    assert shown.refused is None and shown.lines[1] == one["effect_text"]
+    assert apply(campus, catalog, approval).event.kind == "decided"
+    assert _state(campus, one["id"]) == "approved"
+    back = undo(approval, role="engineer", at="2026-12-03T10:00:00+03:00", reason="Wrong cause.")
+    assert "is superseded and kept" in preview(campus, catalog, back).text()
+    apply(campus, catalog, back)
+    assert _state(campus, one["id"]) == "withdrawn"
+
+    dismissal = _command("dismiss", two["id"], n=7, reason_code="wrong")
+    assert preview(campus, catalog, dismissal).lines[0].endswith("moves from new to dismissed: wrong.")
+    apply(campus, catalog, dismissal)
+    assert _state(campus, two["id"]) == "dismissed"
+    kept = campus.execute(_COVERED).fetchall()[0]["n"]
+    assert kept == covered, "a decision keeps every symptom on its card"
+    assert verify(campus).ok
+
+
 # --- One writer --------------------------------------------------------------------------------------
 
 _WRITES_DECISION = re.compile(r"\b(MERGE|CREATE)\s*\(\s*\w*\s*:\s*`?(Decision|\{Label\.DECISION\})\b")
