@@ -12,7 +12,7 @@ import type { TowerLook } from "@/scene/tower-control";
 
 /**
  * Tonight: the hotel tower in the campus's lift-off language. Floors are slabs with a facade
- * band; a floor with a finding carries a sill band; the selected floor opens and shows its 20 rooms as tiles.
+ * band; a floor with a finding carries a sill band; the selected floor opens and shows its rooms as tiles.
  * A floor label column, a tight fit by projected corners, and an open floor framed alone at 35°.
  */
 const T = SCENE.tower;

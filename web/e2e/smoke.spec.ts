@@ -37,7 +37,10 @@ test.describe("route smoke", () => {
   });
 
   test("a screen fed by sample data says so", async ({ page }) => {
-    await open(page, "/tonight");
+    // Charts still reads the sample fixtures; Tonight no longer does.
+    await open(page, "/charts");
     await expect(page.getByTestId("sample-pill").first()).toBeVisible();
+    await open(page, "/tonight");
+    await expect(page.getByTestId("sample-pill")).toHaveCount(0);
   });
 });
