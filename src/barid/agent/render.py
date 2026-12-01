@@ -1,4 +1,4 @@
-"""Rich terminal rendering of a Diagnosis and of a replay.
+"""Rich terminal rendering of a Diagnosis, a replay and the inbox.
 
 Each finding shows the claim with what code attached to it: the rule-derived severity, the
 graph path from the cooling plant, the query runs that back it (catalogue id, row count,
@@ -6,6 +6,10 @@ digest), the estimate and any measured Outcome, each with its label, so a reader
 the model's judgment from the graph's facts at a glance. An estimate reads as
 :mod:`barid.agent.scope` decides: a number only where it is quantified for that finding,
 with its scope when it covers fewer zones than it was asked about.
+
+An inbox card leads with electricity in kWh and its basis (measured, estimate or none, and
+simulated where it is); money follows, small. The words come from the card as code rendered
+it, so the terminal shows what the browser shows.
 """
 
 from __future__ import annotations
@@ -19,11 +23,20 @@ from rich.text import Text
 
 from barid.agent.diagnosis import Diagnosis, Finding
 from barid.agent.digest import canonical
+from barid.agent.inbox import CardValue, InboxCard
 from barid.agent.replay import ReplayResult
 from barid.agent.scope import SavingView, saving_views
 from barid.agent.session import SessionRecord
 
-__all__ = ["render_diagnosis", "render_ledger", "render_replay", "render_usage"]
+__all__ = [
+    "card_text",
+    "render_diagnosis",
+    "render_inbox",
+    "render_ledger",
+    "render_replay",
+    "render_usage",
+    "value_line",
+]
 
 _LEVEL_STYLE = {"critical": "bold red", "high": "red", "medium": "yellow", "low": "green"}
 
@@ -149,6 +162,9 @@ def render_replay(console: Console, result: ReplayResult) -> None:
             str(check.n), check.tool, check.note, "yes" if check.ok else Text("NO", style="bold red")
         )
     console.print(table)
+    if result.text_changed:
+        calls = ", ".join(f"#{c.n} {c.tool}" for c in result.text_changed)
+        console.print(Text(f"Statement text changed since recording, same rows: {calls}.", style="yellow"))
     verdict = "matches" if result.diagnosis_matches else "DIFFERS from"
     style = "green" if result.ok else "bold red"
     console.print(Text(f"Re-resolved diagnosis {verdict} the recording.", style=style))
@@ -203,3 +219,71 @@ def render_ledger(console: Console, rows: list[dict[str, object]]) -> None:
     for row in rows:
         table.add_row(*("" if row.get(c) is None else str(row.get(c)) for c in _LEDGER_COLUMNS))
     console.print(table)
+
+
+def value_line(value: CardValue) -> tuple[str, str]:
+    """The headline in kWh of electricity with its basis, and the money line that follows it."""
+    kwh = value["kwh"]
+    if value["basis"] == "none" or kwh is None:
+        return f"No kWh value: {value['note'] or 'code cannot size this finding.'}", ""
+    verb = "saved" if value["what"] == "saving" else "above expected"
+    tags = [value["basis"]]
+    low, high = value["low"], value["high"]
+    if low is not None and high is not None:
+        tags.append(f"range {min(low, high):,.0f} to {max(low, high):,.0f}")
+    if value["simulated"]:
+        tags.append("simulated")
+    period = f", {value['period']}" if value["period"] else ""
+    head = f"{kwh:,.0f} kWh electricity {verb}{period} ({'; '.join(tags)})"
+    if value["note"]:
+        head += f". {value['note']}"
+    money = "" if value["qar"] is None else f"about QAR {value['qar']:,.0f}"
+    if value["tco2"] is not None:
+        money += f"{', ' if money else ''}{value['tco2']:,.2f} t CO2"
+    return head, money
+
+
+def card_text(card: InboxCard) -> str:
+    """One card as plain text: what the inbox shows, in the order a person reads it."""
+    head, money = value_line(card["value"])
+    where = card["where"]
+    place = " / ".join(
+        p for p in (where["site"], where["building"], where["zone"] or where["unit"] or where["meter"]) if p
+    )
+    lines = [
+        f"#{card['rank']} {card['title']} [{card['state']}]",
+        f"  {head}" + (f" · {money}" if money else ""),
+        f"  Why: {card['summary']}",
+        f"  Do: {card['recommended_action']}",
+        *(f"  {line}" for line in card["effect_text"].splitlines()),
+        f"  Where: {place}",
+    ]
+    decision = card["decision"]
+    if decision is not None:
+        why = decision["reason_code"] or decision["reason"]
+        lines.append(
+            f"  Decided: {decision['kind']} by {decision['role']} at {decision['at']}"
+            + (f" ({why})" if why else "")
+        )
+    source = f"model, {card['judgment']}" if card["judgment"] else card["text_source"]
+    chips = ", ".join(e["query"] for e in card["evidence"])
+    lines.append(f"  Text: {source}. Evidence: {chips or 'none'}")
+    return "\n".join(lines)
+
+
+def render_inbox(console: Console, cards: list[InboxCard]) -> None:
+    """The inbox in rank order; the kWh headline in bold, the money after it in dim."""
+    if not cards:
+        console.print(Text("The inbox is empty.", style="dim"))
+        return
+    for card in cards:
+        head, money = value_line(card["value"])
+        rest = card_text(card).splitlines()
+        console.print(Text(rest[0], style="bold"))
+        line = Text("  ") + Text(head, style="bold" if card["value"]["basis"] != "none" else "")
+        if money:
+            line += Text(f" · {money}", style="dim")
+        console.print(line)
+        for text in rest[2:]:
+            console.print(Text(text))
+        console.print()
