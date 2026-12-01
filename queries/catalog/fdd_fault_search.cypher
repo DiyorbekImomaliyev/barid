@@ -23,7 +23,7 @@
 //   severity: Severity 0 to 1.
 //   equipment: Id of the equipment or zone the fault is on.
 //   equipment_label: Its label.
-//   upstream: Ids of units upstream of it (at most four hops), at most 100.
+//   upstream: Ids of units upstream of it (at most four hops), the farthest first, at most 100.
 //   buildings: Buildings whose zones show the symptoms, at most 100.
 //   zones: Zones showing symptoms, at most 1000 (a site's zones).
 //   open_on_same_equipment: Other open faults on the same equipment.
@@ -48,8 +48,9 @@ RETURN f.id AS fault,
        eq.id AS equipment,
        labels(eq)[0] AS equipment_label,
        COLLECT {
-         MATCH (up) (()-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]->()){1,4} (eq)
-         RETURN DISTINCT up.id LIMIT 100
+         MATCH p = (eq) (()<-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]-()){1,4} (up)
+         WITH up, max(length(p)) AS hops
+         RETURN up.id ORDER BY hops DESC, up.id LIMIT 100
        } AS upstream,
        buildings,
        COLLECT { MATCH (f)-[:SYMPTOM_IN]->(z:Zone) RETURN z.id ORDER BY z.id LIMIT 1000 } AS zones,

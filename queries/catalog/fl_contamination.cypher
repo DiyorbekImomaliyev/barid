@@ -20,7 +20,7 @@
 //   deployed_by: Clients whose USES_MODEL points at this version, at most 1000.
 // ---
 MATCH (:Client {id: $client})<-[:INCLUDED]-(bad:FedRound {round: $round})<-[:TRAINED_IN]-(origin:ModelVersion)
-MATCH (affected:ModelVersion)-[:DERIVED_FROM*0..300]->(origin)
+MATCH (origin)<-[:DERIVED_FROM*0..300]-(affected:ModelVersion)
 OPTIONAL MATCH (affected)-[:TRAINED_IN]->(r:FedRound)
 WITH affected, r, collect(DISTINCT bad.id) AS contaminated_at
 RETURN affected.id AS model,
