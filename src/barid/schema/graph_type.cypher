@@ -96,10 +96,19 @@ ALTER CURRENT GRAPH TYPE SET {
     interval_method :: STRING, ci_low_cal :: FLOAT, ci_high_cal :: FLOAT, n_calibration :: INTEGER}),
 
   // Inbox, decisions and memory (bi-temporal: valid time and record time; SUPERSEDES corrects)
+  // A card's text, place and value are what queries/commands/card_upsert writes. Its text,
+  // zones, simulated and value_what/value_basis are always set there and become NOT NULL once
+  // every writer of a card sets them.
   (inbox:InboxItem => {id :: STRING IS KEY, state :: STRING NOT NULL, opened_at :: ZONED DATETIME NOT NULL,
     text_source :: STRING NOT NULL, rank :: INTEGER NOT NULL, updated_at :: ZONED DATETIME,
     suppressed_by :: STRING, rank_lowered_by :: STRING, conflict :: BOOLEAN, review_due :: BOOLEAN,
-    effect_text :: STRING, cost_usd :: FLOAT}),
+    effect_text :: STRING, cost_usd :: FLOAT,
+    title :: STRING, summary :: STRING, recommended_action :: STRING, work_order :: STRING,
+    severity :: STRING, site :: STRING, building :: STRING, zone :: STRING, unit :: STRING, meter :: STRING,
+    zones :: LIST<STRING NOT NULL>, simulated :: BOOLEAN,
+    value_what :: STRING, value_basis :: STRING, value_kwh :: FLOAT, value_low :: FLOAT, value_high :: FLOAT,
+    value_qar :: FLOAT, value_tco2 :: FLOAT, value_period :: STRING, value_source :: STRING,
+    value_note :: STRING, value_query :: STRING, value_day_types :: LIST<STRING NOT NULL>}),
   (decision:Decision => {id :: STRING IS KEY, kind :: STRING NOT NULL, role :: STRING NOT NULL,
     at :: ZONED DATETIME NOT NULL, command_id :: STRING NOT NULL, reason :: STRING, reason_code :: STRING,
     work_order :: STRING, param_name :: STRING, param_value :: FLOAT}),
@@ -107,7 +116,7 @@ ALTER CURRENT GRAPH TYPE SET {
     valid_from :: ZONED DATETIME NOT NULL, recorded_at :: ZONED DATETIME NOT NULL,
     by_role :: STRING NOT NULL, scope :: STRING NOT NULL, source_command :: STRING NOT NULL,
     valid_to :: ZONED DATETIME, review_at :: DATE, closed_at :: ZONED DATETIME, closed_reason :: STRING,
-    rule_ids :: LIST<STRING NOT NULL>}),
+    closed_by :: STRING, rule_ids :: LIST<STRING NOT NULL>}),
   // The hash chain: hash = SHA-256 of the event's canonical JSON without hash, checked in Python.
   (ledger:LedgerEvent => {id :: STRING IS KEY, seq :: INTEGER NOT NULL, kind :: STRING NOT NULL,
     subject :: STRING NOT NULL, at :: ZONED DATETIME NOT NULL, payload_json :: STRING NOT NULL,
