@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { APPROVING_LINE, endedUndecided, runningNew, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
+import { APPROVING_LINE, endedUndecided, isRunning, runningNew, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
 import type { CopyState } from "@/data/commands";
 import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
@@ -63,12 +63,15 @@ function MoreMenu({ title, onDismiss }: { title: string; onDismiss: () => void }
   );
 }
 
-/** The card's Review link: a verb, the primary action. */
-function ReviewLink({ card }: { card: string }) {
+/** The card's Review link: a verb. It is the primary action while the fault runs, a quiet one once it has ended. */
+function ReviewLink({ card, running }: { card: string; running: boolean }) {
   return (
     <Link
       to={`/findings/${encodeURIComponent(card)}/review`}
-      className="inline-flex h-(--control) items-center gap-2 rounded-(--radius-md) bg-accent-solid px-3 type-label-14 text-on-solid transition-colors duration-(--dur-1) hover:bg-accent-solid-hover"
+      className={cn(
+        "inline-flex h-(--control) items-center gap-2 rounded-(--radius-md) px-3 type-label-14 transition-colors duration-(--dur-1)",
+        running ? "bg-accent-solid text-on-solid hover:bg-accent-solid-hover" : "border border-border-strong bg-surface text-text hover:bg-hover",
+      )}
     >
       Review
     </Link>
@@ -269,7 +272,7 @@ function TodayScreen() {
               setDismissing(item);
             }}
           />
-          <ReviewLink card={item.card.id} />
+          <ReviewLink card={item.card.id} running={isRunning(item.card)} />
         </div>
       }
     />
