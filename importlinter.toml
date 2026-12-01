@@ -21,7 +21,8 @@ layers = [
   "fdd | mv | federated",                      # analytics
   "twin | data | (ingest)",                    # data sources
   "features | stats",                          # shared libraries
-  "store : schema : catalog : paths : (obs)",  # graph access
+  "store : schema : catalog : paths",         # graph access
+  "obs",                                       # logs and traces: every package uses it, it imports none
 ]
 
 [[tool.importlinter.contracts]]

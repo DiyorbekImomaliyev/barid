@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 import relate
 
+from barid import obs
 from barid.agent import runner
 from barid.agent.guard import ALLOWED_TOOLS, ESTIMATE_SAVING, GET_SCHEMA, LIST_QUERIES, READ_CYPHER, Guard
 from barid.agent.horizon import store_horizon
@@ -92,6 +93,33 @@ def session(
         )
     )
     return record, model
+
+
+def test_a_session_logs_its_cost_and_traces_each_catalogue_query(
+    bundle: Path,
+    bundle_db: relate.Connection,
+    catalog: Catalog,
+    scripted: Callable[..., Any],
+    fault_of: Callable[..., str],
+) -> None:
+    fault = fault_of("ahu_cooling_on_weekend", "ENG-AHU-1")
+    with obs.capture() as seen:
+        record = asyncio.run(
+            run_session(
+                "Was anything running while Engineering was closed?",
+                store=bundle,
+                db=bundle_db,
+                catalog=catalog,
+                settings=AgentSettings(model="claude-haiku-5-5"),
+                backend=scripted(_steps(fault), _report(fault)),
+                question_id="scripted",
+            )
+        )
+    (event,) = seen.named("agent.session")
+    assert event["cost_usd"] == record.usage.cost_usd and event["model"] == "claude-haiku-5-5"
+    assert [t.query_id for t in seen.traces] == ["agent_faults", "agent_fault_detail"]
+    assert all(t.surface == "mcp" and t.ms >= 0 for t in seen.traces)
+    assert "params_digest" not in record.model_dump_json(), "traces stay out of the record"
 
 
 def test_the_record_holds_every_call_and_decision(

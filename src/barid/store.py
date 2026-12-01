@@ -13,14 +13,19 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import time
 from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import relate
 
+from barid.obs import TIMED_OUT, QueryTrace, emit, params_digest
 from barid.schema import Label, Rel, apply_schema
+
+if TYPE_CHECKING:
+    from barid.catalog import Query
 
 __all__ = [
     "BATCH_SIZE",
@@ -31,6 +36,7 @@ __all__ = [
     "merge_relationships",
     "open_store",
     "relate_cli",
+    "run",
     "transaction",
 ]
 
@@ -126,6 +132,47 @@ def merge_relationships(
         db.execute(statement, {"rows": list(batch)}).consume()
         written += len(batch)
     return written
+
+
+def run(
+    db: relate.Connection,
+    query: Query,
+    params: Mapping[str, Any] | None = None,
+    *,
+    surface: str = "python",
+    timeout_s: float | None = None,
+) -> list[Any]:
+    """Run one catalogue query and emit its ``QueryTrace`` (rows and wall time, timed out or not).
+
+    ``timeout_s`` sets the connection's statement timeout for this call only. A timeout is traced
+    (``timed_out``, and a ``query.timeout`` log event) and then re-raised.
+    """
+    bound = dict(params or {})
+    previous = db.statement_timeout
+    if timeout_s is not None:
+        db.statement_timeout = timeout_s
+    started = time.perf_counter()
+    rows: list[Any] = []
+    timed_out = False
+    try:
+        rows = db.execute(query.statement, bound).fetchall()
+    except relate.OperationalError as exc:
+        timed_out = TIMED_OUT in str(exc)
+        raise
+    finally:
+        if timeout_s is not None:
+            db.statement_timeout = previous
+        emit(
+            QueryTrace(
+                query_id=query.id,
+                params_digest=params_digest(bound),
+                rows=len(rows),
+                ms=round((time.perf_counter() - started) * 1000, 3),
+                surface=surface,
+                timed_out=timed_out,
+            )
+        )
+    return rows
 
 
 def count_rows(store: str | Path, statement: str) -> int:

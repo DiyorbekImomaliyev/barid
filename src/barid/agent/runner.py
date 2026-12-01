@@ -22,6 +22,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -50,6 +51,7 @@ from barid.agent.session import SessionRecord, ToolCall, Usage, result_facts
 from barid.agent.settings import AgentSettings, store_label
 from barid.agent.tools import ESTIMATE_DESCRIPTION, ESTIMATE_INPUT, LIST_DESCRIPTION, LIST_INPUT, Toolbox
 from barid.catalog import Catalog
+from barid.obs import TIMED_OUT, QueryTrace, emit, log, params_digest
 from barid.store import relate_cli
 
 __all__ = [
@@ -72,7 +74,10 @@ class Recorder:
     def __init__(self, guard: Guard) -> None:
         self.guard = guard
         self.calls: list[ToolCall] = []
+        self.traces: list[QueryTrace] = []
+        """One trace per catalogue query; outside the record, so timing never changes a digest."""
         self._by_id: dict[str, ToolCall] = {}
+        self._started: dict[str, float] = {}
 
     def before(self, tool_use_id: str, tool: str, tool_input: dict[str, Any]) -> dict[str, Any]:
         """PreToolUse: decide, record, and return the hook output."""
@@ -92,6 +97,7 @@ class Recorder:
             )
             self.calls.append(call)
             self._by_id[tool_use_id] = call
+            self._started[tool_use_id] = time.perf_counter()
         output: dict[str, Any] = {
             "hookEventName": "PreToolUse",
             "permissionDecision": "allow" if decision.allow else "deny",
@@ -108,6 +114,7 @@ class Recorder:
             return {}
         facts = result_facts(tool, response)
         call.row_count, call.digest, call.error = facts.row_count, facts.digest, facts.error
+        self._trace(tool_use_id, call, rows=facts.row_count or 0, error=facts.error)
         if facts.model_text is None:
             return {}
         return {
@@ -122,7 +129,26 @@ class Recorder:
         call = self._by_id.get(tool_use_id)
         if call is not None:
             call.error = error
+            self._trace(tool_use_id, call, rows=0, error=error)
         return {}
+
+    def _trace(self, tool_use_id: str, call: ToolCall, *, rows: int, error: str | None) -> None:
+        """Emit the ``QueryTrace`` of an allowed catalogue call (wall time of the MCP round trip)."""
+        started = self._started.pop(tool_use_id, None)
+        if call.query_id is None or call.decision != "allow" or started is None:
+            return
+        self.traces.append(
+            emit(
+                QueryTrace(
+                    query_id=call.query_id,
+                    params_digest=params_digest(call.params),
+                    rows=rows,
+                    ms=round((time.perf_counter() - started) * 1000, 3),
+                    surface="mcp",
+                    timed_out=error is not None and TIMED_OUT in error,
+                )
+            )
+        )
 
 
 def _hooks(recorder: Recorder) -> dict[Any, Any]:
@@ -164,9 +190,7 @@ def build_options(
     store: Path, settings: AgentSettings, recorder: Recorder, toolbox: Toolbox, *, system: str
 ) -> Any:
     """The locked-down SDK options of one session; ``system`` is its system prompt."""
-    relate_server = McpStdioServerConfig(
-        type="stdio", command=relate_cli(), args=server_args(store, explore=settings.explore), env=ENV
-    )
+    relate_server = McpStdioServerConfig(type="stdio", command=relate_cli(), args=server_args(store), env=ENV)
     servers: dict[str, McpServerConfig] = {"relate": relate_server, "barid": _barid_server(toolbox)}
     return ClaudeAgentOptions(
         model=settings.model,
@@ -227,6 +251,19 @@ async def run_session(
         model=settings.model,
         report_error=report_error,
     )
+    usage = _usage(result)
+    log(
+        "agent.session",
+        question_id=question_id,
+        model=settings.model,
+        cost_usd=usage.cost_usd,
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cache_read_tokens=usage.cache_read_tokens,
+        duration_ms=usage.duration_ms,
+        tool_calls=len(recorder.calls),
+        queries=len(recorder.traces),
+    )
     return SessionRecord(
         id=question_id or f"ask-{created:%Y%m%dT%H%M%S}",
         question_id=question_id,
@@ -243,7 +280,7 @@ async def run_session(
         report=report,
         report_error=report_error,
         diagnosis=diagnosis,
-        usage=_usage(result),
+        usage=usage,
         stop_reason=result.subtype,
     )
 
