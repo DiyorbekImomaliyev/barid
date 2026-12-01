@@ -14,7 +14,8 @@ import { bundle, newDb } from "@/test/relate";
 
 const SITE = "qa-doh-campus";
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/${path}`, import.meta.url)), "utf8"));
-const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+/** The Lecture Hall unit's card: its four first-floor room groups, the classrooms among them. */
+const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 /** A fault with only what the helpers read. */
 const fault = (rule: string, equipment: string, zones: string[], from: string, to: string | null): Fault =>
@@ -37,7 +38,7 @@ describe("Explore's findings from the visitor's copy", () => {
 
   it("places each card on its building, floors and room groups, by the card id Today uses", () => {
     const classrooms = all.find((f) => f.id === CLASSROOMS);
-    expect(classrooms).toMatchObject({ building: "QA-DOH-LH", floors: ["LH-L1"], zones: ["LH-L1-Z4"], unit: null, status: "waste" });
+    expect(classrooms).toMatchObject({ building: "QA-DOH-LH", floors: ["LH-L1"], zones: ["LH-L1-Z1", "LH-L1-Z2", "LH-L1-Z3", "LH-L1-Z4"], unit: null, status: "waste" });
     for (const f of all) expect(f.id).toBe(f.item.card.id);
   });
 

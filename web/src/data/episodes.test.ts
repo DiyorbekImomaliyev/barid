@@ -17,7 +17,8 @@ const SITE = "qa-doh-campus";
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/${path}`, import.meta.url)), "utf8"));
 const at = (iso: string) => new Date(iso).getTime();
 const LATEST = at("2026-10-31T23:00:00+03:00");
-const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z4:20251221T0700";
+/** The Lecture Hall unit's card: its four first-floor room groups, the classrooms among them. */
+const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 describe("findings in time, on the store", () => {
   let episodes: Episode[];
@@ -41,7 +42,7 @@ describe("findings in time, on the store", () => {
     expect(episodes.length).toBeGreaterThan(cards.length);
     expect(episodes.filter((e) => e.card).length).toBe(cards.length);
     const classrooms = episodes.find((e) => e.id === CLASSROOMS);
-    expect(classrooms).toMatchObject({ title: "Classrooms 110–112 cooled while empty", building: "QA-DOH-LH", zones: ["LH-L1-Z4"] });
+    expect(classrooms).toMatchObject({ title: "Lecture Hall air unit 2: 4 zones cooled while empty and too cold", building: "QA-DOH-LH", zones: ["LH-L1-Z1", "LH-L1-Z2", "LH-L1-Z3", "LH-L1-Z4"] });
   });
 
   it("names a finding without a card by its place and its rule's phrase, never an id", () => {
@@ -73,7 +74,7 @@ describe("findings in time, on the store", () => {
 
   it("marks an ended finding while it was running, and not after", () => {
     const e = episodes.find((x) => x.id === CLASSROOMS);
-    if (!e?.to) throw new Error("the classroom finding should have ended");
+    if (!e?.to) throw new Error("the classroom card's finding should have ended");
     const during = twinAtTime(episodes, new Date(e.from), e.from + 3_600_000);
     expect(during.zoneStatus.has("LH-L1-Z4")).toBe(true);
     expect(during.buildingStatus.has("QA-DOH-LH")).toBe(true);
