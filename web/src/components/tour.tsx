@@ -157,7 +157,13 @@ export function Tour() {
   let top: number;
   let left: number;
   let arrow: "left" | "top" | "bottom" | null = null;
-  if (s.place === "right") {
+  // On a narrow screen there is no room beside the control: the card goes below it instead of over it.
+  const beside = box.left + box.width + gap + size.w + pad <= window.innerWidth;
+  if (s.place === "right" && !beside) {
+    top = box.top + box.height + gap;
+    left = box.left + box.width - size.w;
+    arrow = "top";
+  } else if (s.place === "right") {
     top = box.top;
     left = box.left + box.width + gap;
     arrow = "left";

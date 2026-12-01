@@ -36,3 +36,19 @@ for (const route of ["/explore", "/charts", "/audit", "/tonight"]) {
     await noSidewaysScroll(page, route);
   });
 }
+
+test("the first tour step keeps the card it points at in view", async ({ page }) => {
+  await page.goto("/#/today?tour=1&theme=dark");
+  const step = page.locator("[data-tour-card]");
+  await expect(step).toBeVisible();
+  const target = page.locator('[data-tour="needs"]');
+  await expect(target).toBeVisible();
+  const [s, t] = [await step.boundingBox(), await target.boundingBox()];
+  if (!s || !t) throw new Error("the step and its target both need a box");
+  const overlaps = s.x < t.x + t.width && t.x < s.x + s.width && s.y < t.y + t.height && t.y < s.y + s.height;
+  expect(overlaps, `the step ${JSON.stringify(s)} covers its target ${JSON.stringify(t)}`).toBe(false);
+  const view = page.viewportSize();
+  expect(s.x).toBeGreaterThanOrEqual(0);
+  expect(s.x + s.width).toBeLessThanOrEqual(view?.width ?? 0);
+  expect(s.y + s.height).toBeLessThanOrEqual(view?.height ?? 0);
+});
