@@ -1,0 +1,92 @@
+# What a facility or hotel engineering manager would type into Barid's search, and the entries
+# they mean. Written by the authors from the stores' rooms, equipment, rules and cards, before
+# the search was tuned, and phrased in a manager's words, not the ids'. `relevant` lists every
+# entry that answers the words; recall@5 is the share of them (up to five) in the first five hits.
+campus:
+  - text: board room
+    relevant: [ADM-R102]
+  - text: the district cooling plant
+    relevant: [DCP-1]
+  - text: thermal storage tank
+    relevant: [DCP-1-TES]
+  - text: Administration cooling station
+    relevant: [ETS-ADM]
+  - text: air handler for the first-floor classrooms in the lecture hall
+    relevant: [LH-AHU-2]
+  - text: library second floor air unit
+    relevant: [LIB-AHU-2]
+  - text: engineering lab AHU cooling on the weekend
+    relevant:
+      - ahu_cooling_on_weekend
+      - ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700
+      - C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700
+  - text: cooling outside Ramadan working hours
+    relevant:
+      - ahu_cooling_ramadan_offhours
+      - ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400
+      - C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400
+  - text: chilled water delta T too low
+    relevant:
+      - ets_low_delta_t
+      - ets_low_delta_t:ETS-ADM:20250803T0600
+      - C-ets_low_delta_t:ETS-ADM:20250803T0600
+  - text: classroom 101
+    relevant: [LH-R101]
+  - text: mechanical lab
+    relevant: [ENG-R001]
+  - text: chemistry laboratory cooled while nobody is in it
+    relevant:
+      - C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700
+      - C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600
+  - text: auditorium B
+    relevant: [LH-R002]
+  - text: supply air too warm with the valve wide open
+    relevant:
+      - ahu_sat_high_cooling_saturated
+      - ahu_sat_high_cooling_saturated:LIB-AHU-1:20240622T1100
+      - ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100
+      - ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900
+hotel:
+  - text: ballroom air handler
+    relevant: [HTL-AHU-BALL]
+  - text: room 1108
+    relevant: [HTL-R1108]
+  - text: fan coil in 1108
+    relevant: [HTL-Z1108-FCU]
+  - text: corridor fresh air unit
+    relevant: [HTL-MAU-CORR]
+  - text: kitchen makeup air unit
+    relevant: [HTL-MAU-KITCHEN]
+  - text: balcony door left open
+    relevant: [guest_room_door_open_cooling]
+  - text: guest rooms too humid on levels 8 and 9
+    relevant: [C-guest_room_humidity_high:HTL-Z906:20260925T0200]
+  - text: pool dehumidification unit
+    relevant: [HTL-AHU-POOL]
+  - text: east riser
+    relevant: [HTL-RISER-E]
+  - text: restaurant AHU heating and cooling at the same time
+    relevant:
+      - ahu_simultaneous_heating_cooling
+      - ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700
+      - C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700
+  - text: unrented rooms not set back
+    relevant: [guest_room_unrented_setback, C-guest_room_unrented_setback:HTL-Z1001:20260906T0000]
+  - text: grand ballroom
+    relevant: [HTL-BALLROOM]
+  - text: low delta T at the energy transfer station
+    relevant: [ets_low_delta_t, ets_low_delta_t:HTL-ETS:20260614T0000, C-ets_low_delta_t:HTL-ETS:20260614T0000]
+  - text: corridor unit on full fresh air at night
+    relevant:
+      - mau_reduction_lost
+      - mau_reduction_lost:HTL-MAU-CORR:20251012T0100
+      - mau_reduction_lost:HTL-MAU-CORR:20260906T0100
+      - C-mau_reduction_lost:HTL-MAU-CORR:20251012T0100
+      - C-mau_reduction_lost:HTL-MAU-CORR:20260906T0100
+  - text: meeting room 3
+    relevant: [HTL-MEET-3]
+  - text: ballroom cooled with no booking
+    relevant:
+      - function_space_unbooked_cooling
+      - function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
+      - C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800

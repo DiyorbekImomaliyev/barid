@@ -17,7 +17,9 @@ list it is in, ranks counted from 1, and equal fused scores order by id.
 The stores hold a full-text index on ``Fault(code, note)`` only and no text embeddings, so the
 two lists are computed here, over the documents the catalogue query ``agent_search_corpus``
 reads from the store. Each document also carries the building trade's words for its label
-(:data:`TRADE_WORDS`), so "fan coil" finds an FCU whose own text says only ``FCU``.
+(:data:`TRADE_WORDS`), so "fan coil" finds an FCU whose own text says only ``FCU``. Its vector
+is made of its name (title, id and those words) and BM25 reads all its words, so a card's long
+summary helps the words list without blurring the vector.
 """
 
 from __future__ import annotations
@@ -196,20 +198,27 @@ def fuse(lists: Iterable[Sequence[str]]) -> dict[str, float]:
 
 @dataclass(frozen=True, slots=True)
 class Document:
-    """One searchable entry: what it is, its id, a title to show and the text to search."""
+    """One searchable entry: what it is, its id, a title to show and the text to search.
+
+    ``name``, when given, is what the vector is made of instead of ``text``: a short name keeps
+    a long description from diluting it, while BM25 still reads every word of ``text``.
+    """
 
     kind: str
     id: str
     label: str
     title: str
     text: str
+    name: str | None = None
 
     @classmethod
     def of(cls, row: Mapping[str, Any]) -> Document:
-        """A row of ``agent_search_corpus``, with the trade's words for its label added to its text."""
-        label = str(row["label"] or "")
-        text = f"{row['text']} {TRADE_WORDS.get(label, '')}".strip()
-        return cls(str(row["kind"]), str(row["id"]), label, str(row["title"]), text)
+        """A row of ``agent_search_corpus``: the trade's words for its label are added to its text, and its
+        vector is made of its title, id and those words."""
+        label, title, key = str(row["label"] or ""), str(row["title"]), str(row["id"])
+        trade = TRADE_WORDS.get(label, "")
+        text = f"{row['text']} {trade}".strip()
+        return cls(str(row["kind"]), key, label, title, text, name=f"{title} {key} {trade}".strip())
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,7 +255,7 @@ class Index:
             self._lengths.append(sum(counts.values()))
             for term, tf in counts.items():
                 self._postings.setdefault(term, []).append((n, tf))
-            for bucket, value in sparse(doc.text).items():
+            for bucket, value in sparse(doc.text if doc.name is None else doc.name).items():
                 self._buckets.setdefault(bucket, []).append((n, value))
 
     def _ranked(self, scores: dict[int, float], kinds: frozenset[str] | None, depth: int) -> list[str]:
