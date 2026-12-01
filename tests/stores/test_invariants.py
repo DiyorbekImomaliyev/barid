@@ -8,13 +8,15 @@ import pytest
 import relate
 
 from barid.catalog import Catalog
+from barid.schema import stamp_labels
 from barid.store import open_store
 
 REPO = Path(__file__).resolve().parents[2]
 CHECKS = {c.id: c for c in Catalog.load(REPO / "queries").of_kind("checks")}
 
 HEALTHY = """
-CREATE (site:Site {id: 'S'}), (b:Building {id: 'B'}), (f:Floor {id: 'F'}), (z:Zone {id: 'Z'}),
+CREATE (site:Site {id: 'S'}), (b:Building {id: 'B', use_type: 'office'}), (f:Floor {id: 'F'}),
+       (z:Zone {id: 'Z'}),
        (r:Room {id: 'R'}), (ets:ETS {id: 'E'}), (ahu:AHU {id: 'A'}), (vav:VAV {id: 'V'}),
        (p:Point {id: 'A.SAT', stream_id: 'A.SAT'}), (m:Meter {id: 'M', kind: 'chilledwater', unit: 'kWh_th'})
 CREATE (b)-[:LOCATED_AT]->(site), (b)-[:HAS_FLOOR]->(f), (f)-[:HAS_ZONE]->(z), (z)-[:HAS_ROOM]->(r),
@@ -31,6 +33,7 @@ def db() -> relate.Connection:
         "CREATE (d:DayProfile {id: 'M:2024-01-01', day: date('2024-01-01'), "
         "shape: vector([x IN range(1, 24) | 1.0 / 24], 24, FLOAT32)})"
     ).consume()
+    stamp_labels(conn)
     return conn
 
 
