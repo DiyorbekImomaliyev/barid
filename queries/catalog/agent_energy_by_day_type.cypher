@@ -7,9 +7,17 @@
 //   Comparing the same window across two years, or weekdays with Fridays and Saturdays,
 //   shows whether a building cooled when it should have been closed.
 // params:
-//   building: Building id.
-//   since: First local date (YYYY-MM-DD).
-//   until: Last local date (YYYY-MM-DD).
+//   building:
+//     type: string
+//     description: Building id.
+//   since:
+//     type: date
+//     example: '2025-03-01'
+//     description: First local date (YYYY-MM-DD).
+//   until:
+//     type: date
+//     example: '2025-03-01'
+//     description: Last local date (YYYY-MM-DD).
 // returns:
 //   day_type: Campus day type.
 //   dow: ISO day of week.

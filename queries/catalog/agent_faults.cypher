@@ -8,12 +8,26 @@
 //   quoted, never re-estimated. `hours` is the time the fault condition held; `days` the local
 //   days it touched. Zones are the zones downstream of the equipment that show its symptoms.
 // params:
-//   building: Building id, or null for the whole site.
-//   rule: Rule id, or null for every rule.
-//   status: open, resolved, or null for both.
-//   since: First local date of the window (YYYY-MM-DD), or null.
-//   until: Last local date of the window (YYYY-MM-DD), or null.
-//   limit: Maximum number of faults to return.
+//   building:
+//     type: string?
+//     description: Building id, or null for the whole site.
+//   rule:
+//     type: string?
+//     description: Rule id, or null for every rule.
+//   status:
+//     type: string?
+//     values: [open, resolved]
+//     description: open, resolved, or null for both.
+//   since:
+//     type: date?
+//     description: First local date of the window (YYYY-MM-DD), or null.
+//   until:
+//     type: date?
+//     description: Last local date of the window (YYYY-MM-DD), or null.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of faults to return.
 // returns:
 //   fault: Fault id.
 //   rule: Rule id.

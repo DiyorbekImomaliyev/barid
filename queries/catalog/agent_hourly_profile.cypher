@@ -8,10 +8,21 @@
 //   and daily total of each DayProfile. Shows, for example, whether cooling started at 06:00
 //   on Ramadan working days that only run from 09:00 to 14:00.
 // params:
-//   building: Building id.
-//   since: First local date (YYYY-MM-DD).
-//   until: Last local date (YYYY-MM-DD).
-//   day_type: Campus day type (term, break, ramadan, saturday, closed), or null for every day.
+//   building:
+//     type: string
+//     description: Building id.
+//   since:
+//     type: date
+//     example: '2025-03-01'
+//     description: First local date (YYYY-MM-DD).
+//   until:
+//     type: date
+//     example: '2025-03-01'
+//     description: Last local date (YYYY-MM-DD).
+//   day_type:
+//     type: string?
+//     values: [term, break, ramadan, saturday, closed]
+//     description: Campus day type (term, break, ramadan, saturday, closed), or null for every day.
 // returns:
 //   year: Calendar year.
 //   hour: Local hour of the day, 0 to 23.

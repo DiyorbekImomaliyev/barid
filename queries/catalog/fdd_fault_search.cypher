@@ -10,10 +10,20 @@
 //   building and status filters apply after the search, to its best `limit` matches, so a
 //   narrow filter can return fewer rows than `limit`.
 // params:
-//   text: Full-text query in Lucene syntax.
-//   building: Building id, or null for every building.
-//   status: open, resolved, or null for both.
-//   limit: Number of best matches to search, and the most rows returned.
+//   text:
+//     type: string
+//     description: Full-text query in Lucene syntax.
+//   building:
+//     type: string?
+//     description: Building id, or null for every building.
+//   status:
+//     type: string?
+//     values: [open, resolved]
+//     description: open, resolved, or null for both.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Number of best matches to search, and the most rows returned.
 // returns:
 //   fault: Fault id.
 //   score: Full-text relevance (higher is better).

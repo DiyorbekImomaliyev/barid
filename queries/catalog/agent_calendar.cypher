@@ -7,8 +7,14 @@
 //   summer midday outdoor-work ban. Use it to tell an operating fault from a calendar day the
 //   building was meant to run differently.
 // params:
-//   since: First local date (YYYY-MM-DD).
-//   until: Last local date (YYYY-MM-DD).
+//   since:
+//     type: date
+//     example: '2025-03-01'
+//     description: First local date (YYYY-MM-DD).
+//   until:
+//     type: date
+//     example: '2025-03-01'
+//     description: Last local date (YYYY-MM-DD).
 // returns:
 //   event: Event id.
 //   kind: ramadan, eid, public_holiday, holiday, academic_term or outdoor_work_ban.

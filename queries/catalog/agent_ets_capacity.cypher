@@ -10,9 +10,17 @@
 //   that delivers its load at a third of its design delta-T needs about three times the flow,
 //   which looks like a capacity shortage without being one.
 // params:
-//   ets: ETS id, or null for every station.
-//   since: First local date (YYYY-MM-DD).
-//   until: Last local date (YYYY-MM-DD).
+//   ets:
+//     type: string?
+//     description: ETS id, or null for every station.
+//   since:
+//     type: date
+//     example: '2025-03-01'
+//     description: First local date (YYYY-MM-DD).
+//   until:
+//     type: date
+//     example: '2025-03-01'
+//     description: Last local date (YYYY-MM-DD).
 // returns:
 //   ets: ETS id.
 //   building: Building it serves.

@@ -14,6 +14,24 @@ a ``.cypher`` file with a YAML header written in ``//`` comments::
 
 One file therefore serves three readers: the agent (which may only run catalogue
 statements), CI (which runs the checks) and the documentation (which renders headers).
+
+A parameter is declared either by its description alone (the first format) or, for every entry
+the agent can call, with its type and the values it accepts::
+
+    // params:
+    //   status:
+    //     type: string?
+    //     values: [open, resolved]
+    //     description: open, resolved, or null for both.
+    //   limit:
+    //     type: int
+    //     range: [1, 500]
+    //     description: Maximum number of faults to return.
+
+``type`` is one of :data:`PARAM_TYPES`, the kinds the browser's catalogue uses, with a trailing
+``?`` when the parameter also accepts null. ``values`` (allowed values), ``range`` (inclusive
+bounds), ``pattern`` (a regular expression a string must match), ``unit`` and ``example`` are
+optional. The description stays what :attr:`Query.params` holds, so both formats read the same.
 """
 
 from __future__ import annotations
@@ -23,14 +41,21 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import yaml
 
-__all__ = ["Catalog", "CatalogError", "Query", "normalise"]
+__all__ = ["PARAM_TYPES", "Catalog", "CatalogError", "Param", "Query", "normalise", "statement_params"]
 
 _HEADER = re.compile(r"\A(?://[^\n]*\n)*?//\s*---\s*\n(?P<body>(?://[^\n]*\n)*?)//\s*---\s*\n", re.MULTILINE)
 _WS = re.compile(r"\s+")
+_LITERAL = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|`[^`]*`|//[^\n]*")
+_PARAM = re.compile(r"\$([A-Za-z_][A-Za-z0-9_]*)")
+
+PARAM_TYPES = ("string", "date", "int", "number", "strings", "numbers")
+"""Parameter kinds: a string, a local date ``YYYY-MM-DD``, an integer, a number, and lists of strings
+or numbers."""
+_SPEC_KEYS = frozenset({"type", "description", "values", "range", "pattern", "unit", "example"})
 
 
 class CatalogError(ValueError):
@@ -42,9 +67,103 @@ def normalise(statement: str) -> str:
     return _WS.sub(" ", statement).strip().rstrip(";").strip()
 
 
+def statement_params(statement: str) -> set[str]:
+    """The ``$name`` parameters a statement reads, outside string literals, quoted names and comments."""
+    return set(_PARAM.findall(_LITERAL.sub(" ", statement)))
+
+
+@dataclass(frozen=True, slots=True)
+class Param:
+    """One declared parameter: its type and the values it accepts."""
+
+    name: str
+    type: str
+    nullable: bool
+    description: str
+    values: tuple[str, ...] = ()
+    range: tuple[float, float] | None = None
+    pattern: str | None = None
+    unit: str | None = None
+    example: Any = None
+
+    @property
+    def kind(self) -> str:
+        """The type as the browser's catalogue writes it: ``string``, or ``string?`` when null is accepted."""
+        return f"{self.type}?" if self.nullable else self.type
+
+    def summary(self) -> str:
+        """What the parameter accepts, as a phrase: ``an integer from 1 to 500``, ``one of 'open', 'resolved',
+        or null``."""
+        if self.values:
+            text = "a list of " if self.type == "strings" else ""
+            text += "one of " + ", ".join(map(repr, self.values))
+        else:
+            text = _NOUNS[self.type]
+        if self.range is not None:
+            low, high = (int(b) if float(b).is_integer() else b for b in self.range)
+            text += f" from {low} to {high}"
+        if self.pattern:
+            text += f" matching {self.pattern}"
+        if self.unit:
+            text += f", in {self.unit}"
+        if self.nullable:
+            text += ", or null"
+        if self.example is not None:
+            text += f" (e.g. {self.example!r})"
+        return text
+
+
+_NOUNS = {
+    "string": "a string",
+    "date": "a local date YYYY-MM-DD",
+    "int": "an integer",
+    "number": "a number",
+    "strings": "a list of strings",
+    "numbers": "a list of numbers",
+}
+
+
+def _param(path: Path, name: str, spec: Any) -> Param | None:
+    """A typed declaration, None for a description-only one, or a CatalogError naming the file."""
+    if not isinstance(spec, dict):
+        return None
+    spec = cast("dict[str, Any]", spec)
+    kind = str(spec.get("type", ""))
+    base = kind.removesuffix("?")
+    bounds = spec.get("range")
+    problems = [
+        f"has unknown keys {sorted(set(spec) - _SPEC_KEYS)}" if set(spec) - _SPEC_KEYS else "",
+        "" if base in PARAM_TYPES else f"has type {kind!r}, not one of {', '.join(PARAM_TYPES)} (? for null)",
+        "" if spec.get("description") else "has no description",
+        ""
+        if bounds is None
+        or (isinstance(bounds, list) and len(cast("list[Any]", bounds)) == 2 and base in ("int", "number"))
+        else "has a range that is not [low, high] on an int or number",
+    ]
+    if any(problems):
+        msg = f"{path}: parameter {name!r} " + "; ".join(p for p in problems if p)
+        raise CatalogError(msg)
+    values = [str(v) for v in cast("list[Any]", spec.get("values") or [])]
+    return Param(
+        name=name,
+        type=base,
+        nullable=kind.endswith("?"),
+        description=str(spec["description"]).strip(),
+        values=tuple(values),
+        range=None if bounds is None else (float(bounds[0]), float(bounds[1])),
+        pattern=None if spec.get("pattern") is None else str(spec["pattern"]),
+        unit=None if spec.get("unit") is None else str(spec["unit"]),
+        example=spec.get("example"),
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class Query:
-    """One catalogue entry."""
+    """One catalogue entry.
+
+    ``params`` maps each parameter to its description, in both header formats; ``types`` holds the
+    typed declarations, empty for an entry that declares descriptions only.
+    """
 
     id: str
     title: str
@@ -54,11 +173,17 @@ class Query:
     kind: str
     params: dict[str, str] = field(default_factory=dict[str, str])
     meta: dict[str, Any] = field(default_factory=dict[str, Any])
+    types: dict[str, Param] = field(default_factory=dict[str, Param])
 
     @property
     def fingerprint(self) -> str:
         """SHA-256 of the normalised statement; identifies the exact query text."""
         return hashlib.sha256(normalise(self.statement).encode()).hexdigest()
+
+    @property
+    def typed(self) -> bool:
+        """True when every parameter declares its type."""
+        return set(self.types) == set(self.params)
 
 
 def _parse(path: Path, kind: str) -> Query:
@@ -80,7 +205,9 @@ def _parse(path: Path, kind: str) -> Query:
     if not statement:
         msg = f"{path}: empty statement"
         raise CatalogError(msg)
-    params = {str(k): str(v) for k, v in (meta.pop("params", None) or {}).items()}
+    declared: dict[Any, Any] = meta.pop("params", None) or {}
+    types = {str(k): p for k, v in declared.items() if (p := _param(path, str(k), v)) is not None}
+    params = {str(k): types[str(k)].description if str(k) in types else str(v) for k, v in declared.items()}
     return Query(
         id=str(meta.pop("id")),
         title=str(meta.pop("title")),
@@ -90,6 +217,7 @@ def _parse(path: Path, kind: str) -> Query:
         kind=kind,
         params=params,
         meta=meta,
+        types=types,
     )
 
 

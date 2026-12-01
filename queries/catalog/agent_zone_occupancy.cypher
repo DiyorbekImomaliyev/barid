@@ -9,8 +9,13 @@
 //   setpoint (overcooled while unscheduled, or too cold). A zone that is cooled for thousands
 //   of hours while none of its rooms has a class is being cooled with nobody in it.
 // params:
-//   building: Building id.
-//   limit: Maximum number of zones to return.
+//   building:
+//     type: string
+//     description: Building id.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of zones to return.
 // returns:
 //   zone: Zone id.
 //   served_by: AHU or FCU that serves the zone.

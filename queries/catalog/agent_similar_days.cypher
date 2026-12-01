@@ -7,8 +7,14 @@
 //   same building whose hourly shape is most alike, with their day type and energy. A Friday
 //   whose closest matches are teaching days was run like a teaching day.
 // params:
-//   day: DayProfile id, '<meter>:<YYYY-MM-DD>', e.g. 'ENG-M-CHW:2024-09-06'.
-//   k: Number of similar days to return (the day itself comes first).
+//   day:
+//     type: string
+//     pattern: ^.+:[0-9]{4}-[0-9]{2}-[0-9]{2}$
+//     description: DayProfile id, '<meter>:<YYYY-MM-DD>', e.g. 'ENG-M-CHW:2024-09-06'.
+//   k:
+//     type: int
+//     range: [1, 50]
+//     description: Number of similar days to return (the day itself comes first).
 // returns:
 //   day: DayProfile id.
 //   date: Local date.

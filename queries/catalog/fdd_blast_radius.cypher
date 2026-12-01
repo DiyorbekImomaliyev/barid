@@ -12,9 +12,16 @@
 //   zone faults. Each candidate's own open faults are listed, since a unit that is both
 //   upstream of the symptoms and faulty itself is the likeliest cause.
 // params:
-//   building: Building id, or null for every building.
-//   rules: List of zone rule ids whose faults count as symptoms, or null for any rule.
-//   limit: Maximum number of candidates to return.
+//   building:
+//     type: string?
+//     description: Building id, or null for every building.
+//   rules:
+//     type: strings?
+//     description: List of zone rule ids whose faults count as symptoms, or null for any rule.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of candidates to return.
 // returns:
 //   candidate: Id of the upstream unit.
 //   label: Its label (VAV, FCU, AHU, ETS or CoolingPlant).

@@ -7,7 +7,10 @@
 //   many air-handling units, zones and rooms it has, how many of its rooms are timetabled, and
 //   how many open and resolved faults the rules have recorded on equipment or zones inside it.
 // params:
-//   limit: Maximum number of buildings to return.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of buildings to return.
 // returns:
 //   building: Building id.
 //   name: Building name.

@@ -10,10 +10,19 @@
 //   running, or a CUSUM drift; it is not a diagnosis, so follow it with agent_meter_subtree.
 //   Quote `simulated` with every number: on the campus twin the data are simulated.
 // params:
-//   meter: Meter id, or null for every meter.
-//   since: First local date (YYYY-MM-DD), or null.
-//   until: Last local date (YYYY-MM-DD), or null.
-//   limit: Maximum number of anomalies to return.
+//   meter:
+//     type: string?
+//     description: Meter id, or null for every meter.
+//   since:
+//     type: date?
+//     description: First local date (YYYY-MM-DD), or null.
+//   until:
+//     type: date?
+//     description: Last local date (YYYY-MM-DD), or null.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of anomalies to return.
 // returns:
 //   anomaly: Anomaly id (A-<meter>-<day>).
 //   meter: Meter id.

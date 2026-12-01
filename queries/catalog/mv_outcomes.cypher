@@ -10,7 +10,10 @@
 //   saving whose verdict is not `verified` is not a compliant result, and a simulated saving
 //   is not a measured one. Field meanings and units: barid.mv.outcome.OUTCOME_CONTRACT.
 // params:
-//   limit: Maximum number of outcomes to return.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of outcomes to return.
 // returns:
 //   intervention: Intervention id.
 //   action: What was done.

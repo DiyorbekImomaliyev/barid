@@ -9,10 +9,21 @@
 //   known nights (known_from to known_until); outside them nothing has been imported. A campus
 //   store has no stays and returns no rows.
 // params:
-//   space: Room, Zone, Floor or Building id.
-//   since: First night (local date, YYYY-MM-DD).
-//   until: Last night (local date, YYYY-MM-DD).
-//   limit: Maximum number of stays to return.
+//   space:
+//     type: string
+//     description: Room, Zone, Floor or Building id.
+//   since:
+//     type: date
+//     example: '2025-03-01'
+//     description: First night (local date, YYYY-MM-DD).
+//   until:
+//     type: date
+//     example: '2025-03-01'
+//     description: Last night (local date, YYYY-MM-DD).
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of stays to return.
 // returns:
 //   room: Guest room id.
 //   number: Room number, as the hotel and its PMS name it.

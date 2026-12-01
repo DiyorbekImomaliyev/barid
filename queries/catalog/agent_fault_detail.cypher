@@ -11,7 +11,10 @@
 //   order can change a unit's schedule from a date: each version is in force from its `from` to
 //   its `until` date, and only the versions in force at some time during the fault are shown.
 // params:
-//   fault: Fault id.
+//   fault:
+//     type: string
+//     pattern: ^[a-z0-9_]+:.+:[0-9]{8}T[0-9]{4}$
+//     description: Fault id.
 // returns:
 //   fault: Fault id.
 //   rule: The rule, with its source, symptom and likely causes.

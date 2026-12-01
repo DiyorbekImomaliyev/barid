@@ -11,8 +11,13 @@
 //   the stream (open while it is still silent), listed where the graph lets a gap sit on the
 //   stream's equipment, zone or meter.
 // params:
-//   id: A Point or Meter id, or the id of the equipment or space whose streams to list.
-//   limit: Maximum number of rows to return.
+//   id:
+//     type: string
+//     description: A Point or Meter id, or the id of the equipment or space whose streams to list.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of rows to return.
 // returns:
 //   stream: The Point or Meter id.
 //   kind: point or meter.

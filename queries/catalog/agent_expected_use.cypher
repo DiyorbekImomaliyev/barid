@@ -17,10 +17,21 @@
 //   check_out_min, 15:00 and 12:00 when it states none. Time with no row has no class, booking or
 //   stay stated for it.
 // params:
-//   space: Room, Zone, Floor or Building id.
-//   since: First local date (YYYY-MM-DD).
-//   until: Last local date (YYYY-MM-DD).
-//   limit: Maximum number of rows to return.
+//   space:
+//     type: string
+//     description: Room, Zone, Floor or Building id.
+//   since:
+//     type: date
+//     example: '2025-03-01'
+//     description: First local date (YYYY-MM-DD).
+//   until:
+//     type: date
+//     example: '2025-03-01'
+//     description: Last local date (YYYY-MM-DD).
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of rows to return.
 // returns:
 //   space: The room the row is about (the space itself, or a room of the zone, floor or building given).
 //   starts_at: Local date-time the interval begins (ISO 8601, no offset), clipped to the window.

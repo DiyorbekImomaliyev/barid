@@ -12,8 +12,13 @@
 //   ones. Open faults are counted on the unit itself, not on what is below it. Follow with
 //   fdd_fault_context for a unit's faults.
 // params:
-//   meter: Meter id.
-//   limit: Maximum number of units to return.
+//   meter:
+//     type: string
+//     description: Meter id.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of units to return.
 // returns:
 //   meter: The meter asked about.
 //   unit: Id of the unit or room below the meter (the metered entity itself is depth 0).

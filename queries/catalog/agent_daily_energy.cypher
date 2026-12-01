@@ -8,10 +8,21 @@
 //   saturday, closed) and the season. Day profiles are aggregates kept in the graph; the
 //   hourly series behind them stay in Parquet.
 // params:
-//   building: Building id.
-//   since: First local date (YYYY-MM-DD).
-//   until: Last local date (YYYY-MM-DD).
-//   limit: Maximum number of days to return.
+//   building:
+//     type: string
+//     description: Building id.
+//   since:
+//     type: date
+//     example: '2025-03-01'
+//     description: First local date (YYYY-MM-DD).
+//   until:
+//     type: date
+//     example: '2025-03-01'
+//     description: Last local date (YYYY-MM-DD).
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of days to return.
 // returns:
 //   day: Local date.
 //   dow: ISO day of week.

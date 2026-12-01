@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 import relate
 
-from barid.catalog import Catalog, CatalogError, normalise
+from barid.catalog import Catalog, CatalogError, normalise, statement_params
 
 REPO = Path(__file__).resolve().parents[1]
 STORES = REPO / "stores"
@@ -87,6 +87,108 @@ def test_duplicate_ids_are_rejected(tmp_path: Path) -> None:
 
 def test_normalise() -> None:
     assert normalise("  MATCH (n)\n\tRETURN n ; ") == "MATCH (n) RETURN n"
+
+
+TYPED = """// ---
+// id: faults_of
+// title: Faults of a building
+// description: Faults by status.
+// params:
+//   building:
+//     type: string?
+//     example: QA-DOH-LH
+//     description: Building id, or null for the site.
+//   status:
+//     type: string?
+//     values: [open, resolved]
+//     description: open, resolved, or null.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Most rows.
+// ---
+MATCH (f:Fault) WHERE $building IS NULL OR f.status = coalesce($status, f.status)
+RETURN f.id AS fault LIMIT $limit
+"""
+
+
+def test_typed_parameters_parse_beside_their_descriptions(tmp_path: Path) -> None:
+    _write(tmp_path, "catalog/faults_of.cypher", TYPED)
+    query = Catalog.load(tmp_path).get("faults_of")
+    assert query.params == {
+        "building": "Building id, or null for the site.",
+        "status": "open, resolved, or null.",
+        "limit": "Most rows.",
+    }
+    assert query.typed
+    status, limit = query.types["status"], query.types["limit"]
+    assert (status.type, status.nullable, status.kind, status.values) == (
+        "string",
+        True,
+        "string?",
+        ("open", "resolved"),
+    )
+    assert (limit.kind, limit.range) == ("int", (1.0, 500.0))
+    assert query.types["building"].example == "QA-DOH-LH"
+    assert limit.summary() == "an integer from 1 to 500"
+    assert status.summary() == "one of 'open', 'resolved', or null"
+    assert query.types["building"].summary() == "a string, or null (e.g. 'QA-DOH-LH')"
+
+
+def test_a_description_only_header_is_untyped(tmp_path: Path) -> None:
+    _write(tmp_path, "catalog/zones_of_ahu.cypher", GOOD)
+    query = Catalog.load(tmp_path).get("zones_of_ahu")
+    assert query.types == {} and not query.typed
+
+
+@pytest.mark.parametrize(
+    ("spec", "problem"),
+    [
+        ("type: integer", "has type 'integer'"),
+        ("type: int\n//     range: 5", "has a range that is not [low, high]"),
+        ("type: string\n//     range: [1, 2]", "has a range that is not [low, high]"),
+        ("type: int\n//     maximum: 5", "has unknown keys ['maximum']"),
+        ("type: int", "has no description"),
+    ],
+)
+def test_a_malformed_typed_parameter_is_rejected(tmp_path: Path, spec: str, problem: str) -> None:
+    described = "" if problem == "has no description" else "\n//     description: Most rows."
+    text = GOOD.replace("//   ahu: AHU id", f"//   ahu:\n//     {spec}{described}")
+    _write(tmp_path, "catalog/zones_of_ahu.cypher", text)
+    with pytest.raises(CatalogError, match=re.escape(problem)):
+        Catalog.load(tmp_path)
+
+
+def test_statement_params_skips_strings_names_and_comments() -> None:
+    statement = (
+        "MATCH (n {id: $id}) // not $this\nWHERE n.x = '$not' AND n.`$no` = $limit RETURN n LIMIT $limit"
+    )
+    assert statement_params(statement) == {"id", "limit"}
+
+
+def test_every_query_declares_exactly_the_parameters_its_cypher_uses() -> None:
+    """Rules, checks and the catalogue. A command's parameters are its payload, which its ledger event
+    also keeps, so a command may declare more than its statement reads."""
+    mismatched = {
+        q.id: sorted(set(q.params) ^ statement_params(q.statement))
+        for q in Catalog.load(REPO / "queries")
+        if q.kind != "commands" and set(q.params) != statement_params(q.statement)
+    }
+    assert mismatched == {}
+
+
+_WEB_ENTRY = re.compile(r"^  (\w+): \{(.*)\},$", re.MULTILINE)
+_WEB_KIND = re.compile(r'(\w+): "([\w?]+)"')
+
+
+def test_declared_types_are_the_kinds_the_browser_checks() -> None:
+    """The browser's catalogue types the same parameters the same way (web/src/relate/catalogue.ts)."""
+    source = (REPO / "web" / "src" / "relate" / "catalogue.ts").read_text(encoding="utf-8")
+    block = source[source.index("export const PARAMS = {") : source.index("} as const satisfies")]
+    web = {m[1]: dict(_WEB_KIND.findall(m[2])) for m in _WEB_ENTRY.finditer(block)}
+    typed = {q.id: {n: p.kind for n, p in q.types.items()} for q in Catalog.load(REPO / "queries") if q.types}
+    assert typed, "no typed catalogue entry"
+    assert {i: web.get(i) for i in typed} == typed
 
 
 def test_repository_catalogue_is_valid() -> None:

@@ -8,7 +8,9 @@
 //   also lists the entity's points by Brick class (no readings: raw series stay in Parquet),
 //   the chilled-water meter of its building, and the faults recorded on it.
 // params:
-//   id: Id of the equipment, zone or room.
+//   id:
+//     type: string
+//     description: Id of the equipment, zone or room.
 // returns:
 //   id: The entity's id.
 //   label: Its label.
