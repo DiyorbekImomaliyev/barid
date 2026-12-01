@@ -1,6 +1,10 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4173;
+// Each checkout serves its own build on its own port and never reuses a server it did not start:
+// a preview left running by another checkout would otherwise answer these tests with its build.
+let checkout = 0;
+for (const c of process.cwd()) checkout += c.charCodeAt(0);
+const PORT = Number(process.env.BARID_E2E_PORT) || 4173 + (checkout % 800);
 
 // The tests run against the production build served by `vite preview`; build first (`npm run build`).
 export default defineConfig({
@@ -24,7 +28,7 @@ export default defineConfig({
   webServer: {
     command: `npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
   projects: [

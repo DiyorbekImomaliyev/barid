@@ -106,10 +106,11 @@ function storeName(manifest: Manifest): string {
 /** Remove stores left by earlier bundles of the same dataset; best effort. */
 async function pruneStores(keep: string) {
   try {
-    const root = await navigator.storage.getDirectory();
+    // Relate keeps `opfs://<name>` in the directory `relate/<name>`.
+    const stores = await (await navigator.storage.getDirectory()).getDirectoryHandle("relate");
     const prefix = keep.slice(0, keep.lastIndexOf("-") + 1);
-    for await (const name of root.keys()) {
-      if (name.startsWith(prefix) && name !== keep) await root.removeEntry(name, { recursive: true });
+    for await (const name of stores.keys()) {
+      if (name.startsWith(prefix) && name !== keep) await stores.removeEntry(name, { recursive: true });
     }
   } catch {
     // Storage cleanup never blocks loading.
