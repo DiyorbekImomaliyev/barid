@@ -32,8 +32,10 @@ __all__ = [
     "calibration",
     "cut_weather",
     "ground_truth",
+    "long_frame",
     "read_weather",
     "weather_stream_info",
+    "write_parquet",
     "write_timeseries",
     "write_weather",
 ]
@@ -77,7 +79,8 @@ def weather_stream_info(station: str) -> list[StreamInfo]:
     ]
 
 
-def _long(index: pd.DatetimeIndex, streams: dict[str, FloatArray]) -> pd.DataFrame:
+def long_frame(index: pd.DatetimeIndex, streams: dict[str, FloatArray]) -> pd.DataFrame:
+    """Streams on one index in the long form every twin Parquet file uses."""
     ids = sorted(streams)
     utc = index.tz_convert("UTC").tz_localize(None).to_numpy()
     stamps = pd.DatetimeIndex(np.tile(utc, len(ids))).tz_localize("UTC").tz_convert(index.tz)
@@ -90,7 +93,8 @@ def _long(index: pd.DatetimeIndex, streams: dict[str, FloatArray]) -> pd.DataFra
     )
 
 
-def _write_parquet(frame: pd.DataFrame, path: Path) -> int:
+def write_parquet(frame: pd.DataFrame, path: Path) -> int:
+    """Write a long-form frame as every twin store does (zstd level 12); return its size in bytes."""
     frame.to_parquet(path, index=False, compression="zstd", compression_level=12)
     return path.stat().st_size
 
@@ -105,8 +109,8 @@ def write_timeseries(result: SimulationResult, out_dir: Path) -> dict[str, int]:
     meters = {k: v for k, v in result.streams.items() if result.stream_info[k].kind in meter_kinds}
     points = {k: v for k, v in result.streams.items() if k not in meters}
     sizes = {
-        "meters.parquet": _write_parquet(_long(result.index, meters), out_dir / "meters.parquet"),
-        "points.parquet": _write_parquet(_long(result.index, points), out_dir / "points.parquet"),
+        "meters.parquet": write_parquet(long_frame(result.index, meters), out_dir / "meters.parquet"),
+        "points.parquet": write_parquet(long_frame(result.index, points), out_dir / "points.parquet"),
     }
     infos = [*result.stream_info.values(), *weather_stream_info(result.campus.weather_station.id)]
     table = pd.DataFrame([asdict(i) for i in sorted(infos, key=lambda i: i.stream_id)])
@@ -121,7 +125,7 @@ def write_weather(station: str, weather: Weather, path: Path) -> int:
     streams = {
         f"{station}.{w.suffix}": np.round(getattr(weather, w.field), w.decimals) for w in WEATHER_STREAMS
     }
-    return _write_parquet(_long(weather.index, streams), path)
+    return write_parquet(long_frame(weather.index, streams), path)
 
 
 def cut_weather(source: Path, target: Path, horizon: dt.date) -> int:
@@ -134,7 +138,7 @@ def cut_weather(source: Path, target: Path, horizon: dt.date) -> int:
     stamps = pd.DatetimeIndex(frame["timestamp"])
     target.parent.mkdir(parents=True, exist_ok=True)
     kept = frame.loc[stamps.date <= horizon].reset_index(drop=True)
-    return _write_parquet(pd.DataFrame(kept), target)
+    return write_parquet(pd.DataFrame(kept), target)
 
 
 def read_weather(path: Path, station: str) -> Weather:
