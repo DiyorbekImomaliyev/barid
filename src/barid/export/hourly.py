@@ -25,16 +25,18 @@ __all__ = ["HOURLY_DAYS", "POINT_SUFFIXES", "hourly_readings"]
 HOURLY_DAYS = 31
 """Days of hourly readings in the bundle, to the store's last day of data: a month view of them is whole."""
 
-POINT_SUFFIXES = (".ZN_T", ".ZN_SP", ".FAN_STATUS", ".SAT")
-"""Room-group air temperature and setpoint, and each air unit's fan status and supply air temperature."""
+POINT_SUFFIXES = (".ZN_T", ".ZN_SP", ".FAN_STATUS", ".SAT", ".SAT_SP", ".CHWS_T", ".CHWR_T")
+"""Room-group air temperature and setpoint; each air unit's fan status, supply air temperature and its
+target; each cooling station's chilled-water supply and return: the readings behind a finding's lanes."""
 
 _FILES = ("points.parquet", "meters.parquet")
 
 _SITE_TZ = f"MATCH (s:`{Label.SITE}`) RETURN s.tz AS tz ORDER BY tz LIMIT 1"
-# Each building's own chilled-water meter: what its cooling station draws in the hour.
-_BUILDING_METERS = (
-    f"MATCH (m:`{Label.METER}` {{kind: 'chilledwater'}})-[:`{Rel.METERS}`]->(:`{Label.BUILDING}`) "
-    "RETURN m.id AS id ORDER BY id LIMIT 1000"
+# Each building's own chilled-water meter (what its cooling station draws in the hour) and each air
+# unit's (what its coil draws): the cooling a finding on a building or a unit is read against.
+_CHW_METERS = (
+    f"MATCH (m:`{Label.METER}` {{kind: 'chilledwater'}})-[:`{Rel.METERS}`]->(t) "
+    f"WHERE t:`{Label.BUILDING}` OR t:`{Label.AHU}` RETURN m.id AS id ORDER BY id LIMIT 1000"
 )
 
 
@@ -59,7 +61,7 @@ def hourly_readings(
         raise ExportError(msg)
     tz_row = db.execute(_SITE_TZ).fetchall()
     tz = ZoneInfo(str(tz_row[0]["tz"]) if tz_row and tz_row[0]["tz"] else "UTC")
-    meters = {str(row["id"]) for row in db.execute(_BUILDING_METERS).fetchall()}
+    meters = {str(row["id"]) for row in db.execute(_CHW_METERS).fetchall()}
     start = dt.datetime.combine(end - dt.timedelta(days=days - 1), dt.time(), tzinfo=tz)
     hours = pd.date_range(start, periods=days * 24, freq="h")
     window = [("timestamp", ">=", hours[0]), ("timestamp", "<=", hours[-1])]

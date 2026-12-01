@@ -2,7 +2,8 @@ import { Plus } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { StatusIcon } from "@/components/status";
-import { coldWhileEmptyAt, wastingZonesAt, type ExploreFinding, type ExploreState } from "@/data/explore";
+import type { FindingPlace } from "@/data/episodes";
+import { coldWhileEmptyAt, wastingZonesAt, type ExploreState } from "@/data/explore";
 import type { Status } from "@/data/model";
 import { scheduleWords, type Hop } from "@/data/paths";
 import { tempText, zoneReading } from "@/data/readings";
@@ -65,13 +66,13 @@ const HOP_COL: Readonly<Record<string, number>> = { CoolingPlant: 0, ETS: 1, AHU
 const hopCol = (hop: Pick<Hop, "role">): number | null => HOP_COL[hop.role] ?? null;
 
 /** The units a finding is on: its own unit, or the units of its room groups. */
-function findingUnits(c: Campus, finding: Pick<ExploreFinding, "zones" | "unit">): string[] {
+function findingUnits(c: Campus, finding: Pick<FindingPlace, "zones" | "unit">): string[] {
   const units = finding.zones.map((z) => unitOf(c, z)).filter((x): x is string => Boolean(x));
   return finding.unit && kindOf(c, finding.unit) !== "ets" ? [finding.unit, ...units] : units;
 }
 
 /** The ids on the path: the selection's supply and reach, or the finding's units and room groups, with their stations. */
-function pathKeep(c: Campus, selected: string | null, finding: ExploreFinding | null, day: string): Set<string> | null {
+function pathKeep(c: Campus, selected: string | null, finding: FindingPlace | null, day: string): Set<string> | null {
   let ids: string[];
   if (selected) {
     const reach = affectedBy(c, selected, day);
@@ -87,7 +88,7 @@ export interface ConnectionsProps {
   cs: Pick<ExploreState, "data" | "names" | "twin">;
   /** The building followed down to its rooms (Explore's selection). */
   building: string | null;
-  finding: ExploreFinding | null;
+  finding: FindingPlace | null;
   hops: Hop[];
   /** The step "Show why" is on, if it is playing. */
   activeHop: number | null;

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { activeZonesAt, coldWhileEmptyAt, faultZonesAt, findingOf, pickFinding, traceOf, wastingZonesAt, type ExploreFinding } from "@/data/explore";
+import { coldWhileEmptyAt, faultZonesAt, findingOf, pickFinding, traceOf, wastingZonesAt, type ExploreFinding } from "@/data/explore";
 import { itemsOf, needsYou } from "@/data/fields/today";
 import { timeWindow, clampTime } from "@/data/time";
 import type { Fault } from "@/data/types";
@@ -95,13 +95,6 @@ describe("what lights at the app time", () => {
 
   it("calls a room group too cold while empty only when a waste rule holds there too", () => {
     expect([...coldWhileEmptyAt(faults, t)]).toEqual(["LH-L1-Z4"]);
-  });
-
-  it("lights a finding's room groups where its own rule is open, or all of them when the store has no such fault", () => {
-    const finding = (rule: string, zones: string[]) => ({ zones, item: { card: { finding: { rule } } } }) as unknown as ExploreFinding;
-    expect(activeZonesAt(faults, finding("zone_overcooled_unscheduled", ["LH-L1-Z4", "LH-L1-Z2"]), t)).toEqual(["LH-L1-Z4"]);
-    expect(activeZonesAt(faults, finding("chiller_low_delta_t", ["LH-L1-Z4"]), t)).toBeNull();
-    expect(activeZonesAt(faults, finding("zone_overcooled_unscheduled", []), t)).toBeNull();
   });
 });
 

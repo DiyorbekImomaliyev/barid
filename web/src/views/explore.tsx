@@ -14,9 +14,9 @@ import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
-import { activeZonesAt, coldWhileEmptyAt, pickFinding, useExplore } from "@/data/explore";
+import { isActive } from "@/data/episodes";
+import { coldWhileEmptyAt, pickEpisode, useExplore, useHops } from "@/data/explore";
 import { useCardDetail } from "@/data/fields/today";
-import { hopsOf } from "@/data/fields/today-path";
 import { buildingOf } from "@/data/model";
 import { affectsLine, kindOf, type NodeKind } from "@/data/topology";
 import { tempText, zoneReading } from "@/data/readings";
@@ -74,14 +74,20 @@ function ExploreReady() {
   const cs = useExplore();
   const { data, names } = cs;
   const flags = useFlags();
+  // One time: the values and the tints in 3D are the readings of the hour that ends at the app time.
+  const now = useNow(data);
+  const tNow = now.t.getTime();
   const [params, setParams] = useSearchParams();
   const empty = cs.inbox.phase === "ready" && cs.needs.length === 0;
+  const running = useMemo(() => cs.episodes.filter((e) => isActive(e, tNow)), [cs.episodes, tNow]);
   const site = useMemo(() => buildSite(data.campus, cs.twin), [data, cs.twin]);
   const floorOfZone = (z: string | undefined) => (z ? (data.campus.zones.find((x) => x.id === z)?.floor ?? null) : null);
 
-  // One selection, held in the URL. Today's links name a card; a link without one opens on the first card that needs you.
+  // One selection, held in the URL. Today's links name a card; a link without one opens on the first card that needs you
+  // and is running. The finding may be an ended one, or one without a card.
   const floorParam = params.get("floor");
-  const finding = pickFinding(cs, params.get("finding"), floorParam);
+  const finding = pickEpisode(cs, params.get("finding"), floorParam, tNow);
+  const card = finding?.card ?? null;
   const siteLevel = params.get("level") === "site";
   const findingFloor = finding ? (floorOfZone(finding.zones[0]) ?? finding.floors[0] ?? null) : null;
   const floor = siteLevel || floorParam === "none" ? null : (floorParam ?? findingFloor ?? (finding ? null : "LH-L1"));
@@ -115,9 +121,9 @@ function ExploreReady() {
   const [hoverHop] = useState<number | null>(null);
 
   // The finding's path from the cooling plant, read on the copy (`web_today_path`), the same steps Review plays.
-  const detail = useCardDetail(finding?.id ?? null);
+  const detail = useCardDetail(card?.id ?? null);
   const steps = detail.phase === "ready" ? detail.value.path : null;
-  const hops = useMemo(() => (finding && steps ? hopsOf(steps, finding.item) : []), [finding, steps]);
+  const hops = useHops(card?.item, steps);
   const play = usePlay(hops.length);
 
   const update = (patch: Record<string, string | null>) => {
@@ -129,7 +135,7 @@ function ExploreReady() {
     setParams(next, { replace: true });
   };
   const selectFinding = (id: string) => {
-    const f = cs.needs.find((x) => x.id === id);
+    const f = cs.episodes.find((x) => x.id === id);
     play.stop();
     update({
       finding: id,
@@ -151,7 +157,7 @@ function ExploreReady() {
       update({ zone: null, node: null });
       return;
     }
-    const owner = finding?.zones.includes(z) ? finding : cs.needs.find((f) => f.zones.includes(z));
+    const owner = finding?.zones.includes(z) ? finding : cs.episodes.find((f) => f.zones.includes(z) && isActive(f, tNow));
     update({ zone: z, node: null, floor: floorOfZone(z), level: null, ...(owner ? { finding: owner.id } : {}) });
     setTab("inspector");
     setDockOpen(true);
@@ -173,9 +179,6 @@ function ExploreReady() {
       }
     : null;
 
-  // One time: the values and the tints in 3D are the readings of the hour that ends at the app time.
-  const now = useNow(data);
-  const tNow = now.t.getTime();
   const zoneValues = useMemo(() => {
     const m = new Map<string, ZoneValue>();
     // "Below target while empty" only in hours a waste rule holds there; with the unit off nobody is cooling the room.
@@ -186,9 +189,8 @@ function ExploreReady() {
     }
     return m;
   }, [data, tNow]);
-  // At the latest data the open card lights all its room groups, as its status says; a replayed hour lights only those
-  // where its rule held then.
-  const activeZones = useMemo(() => (finding && !now.latest ? activeZonesAt(data.faults, finding, tNow) : null), [data, finding, tNow, now.latest]);
+  // The selected finding lights its room groups only while it runs; an ended one is outlined but not marked.
+  const activeZones = finding && !isActive(finding, tNow) ? [] : null;
 
   const building = data.campus.buildings.find((b) => b.id === buildingId);
   const floorObj = data.campus.floors.find((f) => f.id === floor);
@@ -198,7 +200,7 @@ function ExploreReady() {
     ...(floorObj ? [{ label: names.floor(floorObj.id), onClick: () => update({ zone: null }) }] : []),
     ...(zone ? [{ label: names.zone(zone) }] : []),
   ];
-  const ariaLabel = `3D model of QA-DOH Campus. ${String(data.campus.buildings.length)} buildings, ${String(cs.needs.length)} findings.${
+  const ariaLabel = `3D model of QA-DOH Campus. ${String(data.campus.buildings.length)} buildings, ${String(running.length)} running findings.${
     finding ? ` Selected finding: ${finding.title}.` : ""
   }${floorObj && building ? ` Open floor: ${building.name}, ${names.floor(floorObj.id)}.` : ""}`;
   // Overlays the camera must frame around: the dock sheet at 1024, the finding banner, the play caption.
@@ -210,9 +212,8 @@ function ExploreReady() {
     left: play.active !== null ? tokenNumber("caption-w") + tokenNumber("space-unit") * 8 : 0,
   };
   // The panel lists the cards that need someone, and the selected card even once it is decided.
-  const listed = finding && !cs.needs.includes(finding) ? [finding, ...cs.needs] : cs.needs;
-  const common = { cs: { ...cs, needs: listed }, finding: finding?.id ?? null, onFinding: selectFinding };
-  const review = finding ? `/findings/${encodeURIComponent(finding.id)}/review` : null;
+  const common = { cs, finding: finding?.id ?? null, onFinding: selectFinding };
+  const review = card ? `/findings/${encodeURIComponent(card.id)}/review` : null;
   // A node picked in Connections: a room group or a room selects its room group; equipment keeps its building in view.
   const selectNode = (id: string, kind: NodeKind) => {
     play.stop();
@@ -246,7 +247,7 @@ function ExploreReady() {
       const name = k === "room" ? (data.campus.rooms.find((r) => r.id === selectedNode)?.name ?? "") : names.zone(selectedNode);
       return `${name} · cooled by ${u?.ahu ? names.ahu(u.ahu).toLowerCase() : "its own fan coil"}, ${names.ets(u?.ets ?? data.campus.ets.find((e) => e.building === buildingOf(data, z ?? "")?.id)?.id ?? "")}`;
     }
-    return affectsLine(data.campus, cs.needs, selectedNode, tNow);
+    return affectsLine(data.campus, running, selectedNode, tNow);
   })();
   const pathRooms = finding ? data.campus.rooms.filter((r) => finding.zones.includes(r.zone)).length : 0;
   const strip = empty ? "No open findings" : cs.inbox.phase === "loading" ? "Reading your copy" : !finding ? "Select a finding" : "No hourly lanes yet";
@@ -472,7 +473,7 @@ function ExploreReady() {
               )}
             </Tabs.Content>
             <Tabs.Content value="agent" className="min-h-0 flex-1">
-              <StoreQuestions finding={finding} names={names} />
+              <StoreQuestions finding={card} names={names} />
             </Tabs.Content>
           </Tabs.Root>
         </aside>

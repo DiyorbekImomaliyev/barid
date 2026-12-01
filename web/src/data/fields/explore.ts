@@ -67,11 +67,26 @@ export function campusOf({ rows }: Pick<RunResult, "rows">): Campus {
   return campus as unknown as Campus;
 }
 
-/** `web_explore_faults`: each fault's properties, the unit or zone it is on, and the zones its symptoms show in. */
+const HOUR_MS = 3_600_000;
+
+/**
+ * When a fault ended. The store marks a finished fault `status: "resolved"` and keeps the last hour it was seen; it ended
+ * when that hour did. A running fault has no end. A fault that already carries `resolved_at` (the fixtures) keeps it.
+ */
+export function endOf(props: Props): string | null {
+  if (typeof props.resolved_at === "string") return props.resolved_at;
+  if (props.status !== "resolved") return null;
+  const last = typeof props.last_seen === "string" ? new Date(props.last_seen.replace(/\[.*\]$/, "")).getTime() : Number.NaN;
+  if (Number.isNaN(last)) throw new Error(`the resolved fault ${String(props.id)} has no last hour seen`);
+  return new Date(last + HOUR_MS).toISOString();
+}
+
+/** `web_explore_faults`: each fault's properties, when it ended, the unit or zone it is on, and the zones its symptoms show in. */
 export function faultsOf({ rows }: Pick<RunResult, "rows">): Fault[] {
   return rows.map((row: Row) => {
     if (!Array.isArray(row.zones)) throw new Error("a fault's zones are not a list");
-    return { ...propsOf(row.props), equipment: row.equipment, equipment_kind: row.equipment_kind, zones: row.zones } as unknown as Fault;
+    const props = propsOf(row.props);
+    return { ...props, resolved_at: endOf(props), equipment: row.equipment, equipment_kind: row.equipment_kind, zones: row.zones } as unknown as Fault;
   });
 }
 

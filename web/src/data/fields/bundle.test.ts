@@ -25,7 +25,15 @@ describe("the bundle's hourly readings", () => {
     expect(ids.filter((id) => id.endsWith(".ZN_T"))).toHaveLength(32);
     expect(ids.filter((id) => id.endsWith(".ZN_SP"))).toHaveLength(32);
     expect(ids.filter((id) => id.endsWith(".FAN_STATUS"))).toHaveLength(7);
-    expect(ids.filter((id) => id.endsWith("-M-CHW")).sort()).toEqual(["ADM-M-CHW", "ENG-M-CHW", "LH-M-CHW", "LIB-M-CHW"]);
+    expect(ids.filter((id) => /^[A-Z]+-M-CHW$/.test(id)).sort()).toEqual(["ADM-M-CHW", "ENG-M-CHW", "LH-M-CHW", "LIB-M-CHW"]);
+  });
+
+  it("carry what a finding's lanes read: each air unit's own cooling and supply-air target, each station's supply and return", () => {
+    const ids = Object.keys(series.streams);
+    expect(ids.filter((id) => /-AHU-\d-M-CHW$/.test(id))).toHaveLength(7);
+    expect(ids.filter((id) => id.endsWith(".SAT_SP"))).toHaveLength(7);
+    expect(ids.filter((id) => id.endsWith(".CHWS_T"))).toHaveLength(4);
+    expect(ids.filter((id) => id.endsWith(".CHWR_T"))).toHaveLength(4);
   });
 
   it("refuse a file whose streams do not follow its hours", () => {

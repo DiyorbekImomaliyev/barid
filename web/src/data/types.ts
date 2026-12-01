@@ -144,6 +144,8 @@ export interface Rule {
   id: string;
   code: string;
   title: string;
+  /** The rule in a few words ("cooled while empty"); the store's rules carry one. */
+  phrase?: string;
   symptom: string;
   causes: string[];
   source: string;

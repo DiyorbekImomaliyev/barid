@@ -45,6 +45,10 @@ def test_hourly_readings_cover_the_last_days_and_equal_the_parquet(campus: relat
     assert (hourly["start"], hourly["hours"], hourly["step"]) == ("2026-10-30T00:00:00+03:00", 48, "PT1H")
     streams = cast("dict[str, list[float | None]]", hourly["streams"])
     assert {"LH-M-CHW", "ENG-M-CHW", "ADM-M-CHW", "LIB-M-CHW"} <= set(streams)
+    # The readings behind a finding's lanes: each air unit's own cooling meter and supply-air target, each
+    # cooling station's chilled-water supply and return.
+    lanes = {"ADM-AHU-1-M-CHW", "LIB-AHU-2-M-CHW", "LIB-AHU-1.SAT_SP", "ETS-LIB.CHWS_T", "ETS-LIB.CHWR_T"}
+    assert lanes <= set(streams)
     assert all(s.endswith(POINT_SUFFIXES) or s.endswith("-M-CHW") for s in streams)
     assert all(len(values) == 48 for values in streams.values())
 

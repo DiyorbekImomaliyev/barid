@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { openYourCopy } from "@/data/commands";
-import { needsYou, statusOf, twinOf, useInbox, type Read, type TodayItem } from "@/data/fields/today";
-import { faultStatus, isOpenAt, type Status, type Twin } from "@/data/model";
+import { episodesOf, isActive, twinAtTime, type Episode, type FindingPlace } from "@/data/episodes";
+import { needsYou, statusOf, useInbox, type PathStep, type Read, type TodayItem } from "@/data/fields/today";
+import { hopsOf } from "@/data/fields/today-path";
+import type { Hop } from "@/data/paths";
+import { faultStatus, isOpenAt, type Twin } from "@/data/model";
 import { namesOf, type Names } from "@/data/names";
 import { coldZonesAt } from "@/data/readings";
 import { EXPLORE_FIELDS, type ExploreData } from "@/data/source";
 import type { Fault } from "@/data/types";
+import { useNow } from "@/data/time";
 import { useData } from "@/data/use-data";
 import type { RunResult } from "@/relate/types";
 
@@ -17,16 +21,8 @@ import type { RunResult } from "@/relate/types";
  */
 
 /** A card, where it is on the campus. */
-export interface ExploreFinding {
+export interface ExploreFinding extends FindingPlace {
   /** The card id ("C-<finding id>"), the id Today and Review use. */
-  id: string;
-  title: string;
-  status: Status;
-  building: string | null;
-  floors: string[];
-  zones: string[];
-  /** The air unit or cooling station the card's finding is on; null for a finding on its room groups. */
-  unit: string | null;
   item: TodayItem;
 }
 
@@ -54,7 +50,9 @@ export interface ExploreState {
   needs: readonly ExploreFinding[];
   /** Every card in the copy, decided ones too: a link may name a card already approved. */
   all: readonly ExploreFinding[];
-  /** The campus coloured by those cards. */
+  /** Every finding the detectors raised, running or ended, with its card when it has one. */
+  episodes: readonly Episode[];
+  /** The campus at the app time: a place is marked only by a finding running then. */
   twin: Twin;
   retry: () => void;
 }
@@ -77,22 +75,31 @@ export function pickFinding(
   return explained.find((f) => floor !== null && f.floors.includes(floor)) ?? explained[0] ?? null;
 }
 
+/**
+ * The finding a link names, running or ended, with a card or without: a card id, a fault id, or (from an older link) a
+ * judgment id. With none named, the first card that needs someone and is running at `t`, else the first that needs
+ * someone; "none" is none.
+ */
+export function pickEpisode(
+  { needs, all, episodes }: Pick<ExploreState, "needs" | "all" | "episodes">,
+  param: string | null,
+  floor: string | null,
+  t: number,
+): Episode | null {
+  if (param === "none") return null;
+  const byId = (id: string) => episodes.find((e) => e.id === id) ?? null;
+  if (!param) {
+    const own = needs.map((n) => byId(n.id));
+    return own.find((e) => e && isActive(e, t)) ?? own[0] ?? null;
+  }
+  const card = pickFinding({ needs, all }, param, floor);
+  return byId(card?.id ?? param);
+}
+
 /** The room groups a fault open at `t` is on, or (for a unit's fault) the room groups it serves. */
 export function faultZonesAt(faults: readonly Fault[], t: number): Set<string> {
   const at = new Date(t);
   return new Set(faults.filter((f) => isOpenAt(f, at)).flatMap((f) => (f.equipment_kind === "Zone" ? [f.equipment, ...f.zones] : f.zones)));
-}
-
-/**
- * The finding's room groups where its own rule's fault is open at `t`: the 3D lights only those while the time stands
- * there. Null when the store holds no fault of that rule on room groups (the finding lights all of its room groups).
- */
-export function activeZonesAt(faults: readonly Fault[], finding: Pick<ExploreFinding, "zones" | "item">, t: number): string[] | null {
-  const rule = finding.item.card.finding.rule;
-  const own = rule ? faults.filter((f) => f.rule_id === rule) : [];
-  if (!own.length || !finding.zones.length) return null;
-  const open = faultZonesAt(own, t);
-  return finding.zones.filter((z) => open.has(z));
 }
 
 /** Room groups a waste fault is open on at `t`: the hours the 3D and the graph light a finding's room groups. */
@@ -109,6 +116,11 @@ export const wastingZonesAt = (faults: readonly Fault[], t: number): Set<string>
 export function coldWhileEmptyAt(faults: readonly Fault[], t: number): Set<string> {
   const wasting = wastingZonesAt(faults, t);
   return new Set([...coldZonesAt({ faults }, t)].filter((z) => wasting.has(z)));
+}
+
+/** The steps of a card's path as hops on the graph and the model; none for a finding without a card. */
+export function useHops(item: TodayItem | undefined, steps: readonly PathStep[] | null): Hop[] {
+  return useMemo(() => (item && steps ? hopsOf(steps, item) : []), [item, steps]);
 }
 
 // --- The judgment behind a card, on the copy ---------------------------------------------------------------------
@@ -193,7 +205,9 @@ export function useExplore(): ExploreState {
   const items = read.phase === "ready" ? read.value.items : null;
   const all = useMemo(() => (items ?? []).map(findingOf), [items]);
   const needs = useMemo(() => all.filter((f) => needsYou(f.item.card)), [all]);
-  const twin = useMemo(() => twinOf(items ?? [], base.asOf), [items, base.asOf]);
+  const episodes = useMemo(() => episodesOf(data, base.names, all), [data, base.names, all]);
+  const t = useNow(data).t.getTime();
+  const twin = useMemo(() => twinAtTime(episodes, base.asOf, t), [episodes, base.asOf, t]);
   const inbox: Read<readonly TodayItem[]> = read.phase === "ready" ? { phase: "ready", value: read.value.items } : read;
-  return { data, asOf: base.asOf, names: base.names, inbox, needs, all, twin, retry };
+  return { data, asOf: base.asOf, names: base.names, inbox, needs, all, episodes, twin, retry };
 }

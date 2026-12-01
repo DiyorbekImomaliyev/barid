@@ -1,23 +1,20 @@
 import { ArrowLeft, Building2, CalendarDays, ChevronRight, Factory, Fan, Gauge, Layers, MapPin, SquareDashed } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
-import { Link } from "react-router";
 
-import { StoreMoney } from "@/components/finding-card";
-import { StoreQueryChip } from "@/components/query-chip";
 import { Term } from "@/components/term";
 import { Disclosure, InfoMark } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
 import { StatusIcon, StatusPill } from "@/components/status";
-import type { CardEvidence } from "@/data/contract";
-import { coldWhileEmptyAt, useJudgment, wastingZonesAt, type ExploreFinding, type ExploreState } from "@/data/explore";
-import { figureOf, needsYou } from "@/data/fields/today";
-import { buildingOf, type Status } from "@/data/model";
+import { runningAt, type Episode } from "@/data/episodes";
+import { coldWhileEmptyAt, type ExploreState } from "@/data/explore";
+import { buildingOf } from "@/data/model";
 import { affectedBy, kindOf } from "@/data/topology";
 import { cn } from "@/lib/cn";
 import { activeSchedule, scheduleWords } from "@/data/paths";
 import { hourWords, spText, tempText, zoneReading } from "@/data/readings";
 import { localDay, readingIndex, useNow } from "@/data/time";
 import { dayTime, int } from "@/lib/format";
+import { FindingGroups } from "@/views/finding-groups";
 
 /** The panel's headlines are electricity; it says so once, beside the list. */
 const UNIT = <span className="type-copy-12 text-text-2">kWh of electricity</span>;
@@ -46,20 +43,6 @@ function Header({ icon: Icon, title, sub, right }: { icon: typeof Layers; title:
         <span className="ml-auto shrink-0">{right}</span>
       </div>
     </header>
-  );
-}
-
-/**
- * While replaying, a place whose waste rule does not hold at that hour keeps its open finding
- * but says so, instead of showing "Wasting" for an hour that was not.
- */
-function PillAt({ cs, status, zones, now }: { cs: ExploreState; status: Status; zones: string[]; now: { t: Date; latest: boolean } }) {
-  const wasting = wastingZonesAt(cs.data.faults, now.t.getTime());
-  if (now.latest || zones.some((z) => wasting.has(z))) return <StatusPill status={status} />;
-  return (
-    <span className="inline-flex h-5 items-center rounded-(--radius-full) bg-overlay px-2 type-label-12 whitespace-nowrap text-text-2">
-      Not wasting at this hour
-    </span>
   );
 }
 
@@ -116,141 +99,40 @@ function CoolingFrom({ cs, ahus, building, zones = [] }: { cs: ExploreState; ahu
   );
 }
 
-const FACT_LABEL: Readonly<Record<CardEvidence["fact"], string>> = { finding: "The finding", reason: "The reasoning", value: "The figure" };
-
-/** A card's figure on one line: kWh and its basis lead, money small. */
-function RowFigure({ finding }: { finding: ExploreFinding }) {
-  const f = figureOf(finding.item.card.value);
-  if (f.kind === "none") return <span className="type-copy-12 text-text-2">No saving estimated</span>;
-  return (
-    <span className="flex flex-wrap items-baseline gap-x-1.5 type-copy-12 text-text-2">
-      <span className="type-label-13 tabular text-text">{int(f.kwh)}</span>
-      <span>
-        kWh{f.frame ? ` ${f.frame}` : ""} · {f.basis}
-        {f.simulated ? ", simulated" : ""}
-      </span>
-      <StoreMoney kwh={f.kwh} qar={f.qar} className="text-text-3" />
-    </span>
-  );
-}
-
-/** The selected card's record in the store: the judgment that explains it, its work order and the queries behind it. */
-function FindingRecord({ finding }: { finding: ExploreFinding }) {
-  const { card, place } = finding.item;
-  const judgment = useJudgment(card.judgment);
-  const trace = judgment.phase === "ready" ? judgment.value : null;
-  const order = place?.workOrder ?? { id: card.work_order, status: null };
-  return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 type-copy-12">
-      <dt className="text-text-2">Judgment</dt>
-      <dd className="min-w-0 text-text">
-        {!card.judgment ? (
-          <span className="text-text-2">None yet</span>
-        ) : judgment.phase === "loading" ? (
-          <span className="text-text-2">Reading…</span>
-        ) : judgment.phase === "error" ? (
-          <span className="text-text-2">{judgment.error.message}</span>
-        ) : trace ? (
-          <>
-            {/* `data-agent-text`: the judgment's claim, quoted as the store holds it. */}
-            <span data-agent-text="" className="line-clamp-3 text-pretty">
-              {trace.claim}
-            </span>
-            <span className="block text-text-2 tabular" title={trace.id}>
-              {trace.confidence ? `${String(Math.round(trace.confidence * 100))}% sure` : trace.id}
-            </span>
-          </>
-        ) : (
-          <span className="text-text-2">Not in your copy</span>
-        )}
-      </dd>
-      <dt className="text-text-2">Work order</dt>
-      <dd className="min-w-0 text-text">
-        <span className="type-mono-12">{order.id}</span>
-        <span className="text-text-2"> · {order.status ?? "opens when approved"}</span>
-      </dd>
-      <dt className="text-text-2">Evidence</dt>
-      <dd className="flex min-w-0 flex-wrap gap-1.5">
-        {card.evidence.map((e) => (
-          <StoreQueryChip key={`${e.fact}:${e.query}`} query={e.query} params={e.params} label={FACT_LABEL[e.fact]} />
-        ))}
-      </dd>
-    </dl>
-  );
-}
-
-function FindingList({ cs, findings, selected, onSelect }: { cs: ExploreState; findings: readonly ExploreFinding[]; selected: string | null; onSelect: (id: string) => void }) {
-  // The amounts stand on the latest data, so a replay leaves them out rather than show them at the wrong hour.
-  const { latest } = useNow(cs.data);
-  if (cs.inbox.phase === "loading") return <p className="type-copy-13 text-text-2">Reading your copy…</p>;
-  if (cs.inbox.phase === "error") return <p className="type-copy-13 text-text-2">{cs.inbox.error.message}</p>;
-  if (!findings.length) return <p className="type-copy-13 text-text-2">No open findings here.</p>;
-  return (
-    <div className="flex flex-col gap-2">
-      {findings.map((f) => {
-        const line = (
-          <>
-            <StatusIcon status={f.status} className="mt-0.5" />
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span id={`f-${f.id}`} className="type-label-13 text-balance text-text">
-                {f.title}
-              </span>
-              {latest ? <RowFigure finding={f} /> : null}
-            </span>
-          </>
-        );
-        if (f.id !== selected)
-          return (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => {
-                onSelect(f.id);
-              }}
-              className="flex w-full items-start gap-2.5 rounded-(--radius-md) border border-border-subtle bg-surface px-3 py-2.5 text-left hover:border-border-strong"
-            >
-              {line}
-            </button>
-          );
-        return (
-          <article
-            key={f.id}
-            data-card={f.id}
-            aria-labelledby={`f-${f.id}`}
-            aria-current="true"
-            className="relative flex flex-col gap-2.5 rounded-(--radius-md) border border-border-strong bg-surface px-3 py-2.5"
-          >
-            <span aria-hidden className="absolute inset-y-2 left-0 w-0.5 rounded-(--radius-full) bg-accent" />
-            <div className="flex items-start gap-2.5">{line}</div>
-            <div className="pl-6.5">
-              <FindingRecord finding={f} />
-            </div>
-            <div className="flex items-center justify-end">
-              <Link
-                to={`/findings/${encodeURIComponent(f.id)}/review`}
-                className="inline-flex h-(--control-sm) items-center rounded-(--radius-md) bg-accent-solid px-3 type-label-13 text-on-solid hover:bg-accent-solid-hover"
-              >
-                Review
-              </Link>
-            </div>
-          </article>
-        );
-      })}
-    </div>
-  );
-}
-
 interface Common {
   cs: ExploreState;
   finding: string | null;
   onFinding: (id: string) => void;
 }
 
+/** A place's findings: the count is what runs at the app time; the rows are grouped by `FindingGroups`. */
+function Findings({
+  cs,
+  episodes,
+  selected,
+  onSelect,
+}: {
+  cs: ExploreState;
+  episodes: readonly Episode[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const t = useNow(cs.data).t.getTime();
+  return (
+    <Section title={`Findings · ${String(runningAt(episodes, t))}`} action={UNIT}>
+      <FindingGroups cs={cs} episodes={episodes} selected={selected} onSelect={onSelect} />
+    </Section>
+  );
+}
+
+const countWord = (n: number) => (n ? `${String(n)} ${n === 1 ? "finding" : "findings"}` : "");
+
 /**
  * Site: the campus, its findings in Today's order, and its buildings as rows. The per-building
  * "extra cooling" bars are gone from the default view; buildings with no finding showed large numbers no card explained.
  */
 export function SiteInspector({ cs, finding, onFinding, onBuilding }: Common & { onBuilding: (id: string) => void }) {
+  const t = useNow(cs.data).t.getTime();
   return (
     <div className="flex flex-col gap-6 p-4">
       <Header
@@ -264,16 +146,17 @@ export function SiteInspector({ cs, finding, onFinding, onBuilding }: Common & {
             </Term>
           </>
         }
-        right={<span>{cs.needs.filter((f) => needsYou(f.item.card)).length} need you</span>}
+        right={<span>{runningAt(cs.episodes, t)} open</span>}
       />
-      <Section title={`Findings · ${String(cs.needs.length)}`} action={UNIT}>
-        <FindingList cs={cs} findings={cs.needs} selected={finding} onSelect={onFinding} />
-      </Section>
+      <Findings cs={cs} episodes={cs.episodes} selected={finding} onSelect={onFinding} />
       <Section title="Buildings">
         <ul className="-mx-2 flex flex-col">
           {cs.data.campus.buildings.map((b) => {
             const st = cs.twin.buildingStatus.get(b.id) ?? null;
-            const n = cs.needs.filter((f) => f.building === b.id).length;
+            const n = runningAt(
+              cs.episodes.filter((f) => f.building === b.id),
+              t,
+            );
             return (
               <li key={b.id}>
                 <button
@@ -287,7 +170,7 @@ export function SiteInspector({ cs, finding, onFinding, onBuilding }: Common & {
                     {st ? <StatusIcon status={st} size="sm" /> : <Building2 aria-hidden className="size-(--icon-sm) text-text-3" />}
                   </span>
                   <span className="min-w-0 flex-1 truncate type-copy-13 text-text">{b.name}</span>
-                  <span className="type-copy-12 text-text-2">{n ? `${String(n)} ${n === 1 ? "finding" : "findings"}` : ""}</span>
+                  <span className="type-copy-12 text-text-2">{countWord(n)}</span>
                 </button>
               </li>
             );
@@ -307,7 +190,7 @@ export function BuildingInspector({ cs, buildingId, finding, onFinding, onFloor 
   const floors = cs.data.campus.floors.filter((f) => f.building === b.id).sort((p, q) => q.level - p.level);
   const zones = cs.data.campus.zones.filter((z) => floors.some((f) => f.id === z.floor));
   const ahus = [...new Set(zones.map((z) => z.ahu).filter((x): x is string => Boolean(x)))].sort();
-  const findings = cs.needs.filter((f) => f.building === b.id);
+  const findings = cs.episodes.filter((f) => f.building === b.id);
   const st = cs.twin.buildingStatus.get(b.id) ?? null;
   return (
     <div className="flex flex-col gap-6 p-4">
@@ -315,13 +198,16 @@ export function BuildingInspector({ cs, buildingId, finding, onFinding, onFloor 
         icon={Building2}
         title={b.name}
         sub={`${String(floors.length)} floors · ${String(zones.length)} room groups · ${int(b.floor_area_m2)} m²`}
-        right={st ? <PillAt cs={cs} status={st} zones={zones.map((z) => z.id)} now={now} /> : <span>No open findings</span>}
+        right={st ? <StatusPill status={st} /> : <span>No open finding</span>}
       />
       <Section title="Floors" action={<span className="type-copy-12 text-text-2">Coldest, {hourWords(tNow)}</span>}>
         <ul className="-mx-2 flex flex-col">
           {floors.map((f) => {
             const fs = cs.twin.floorStatus.get(f.id) ?? null;
-            const n = findings.filter((x) => x.floors.includes(f.id)).length;
+            const n = runningAt(
+              findings.filter((x) => x.floors.includes(f.id)),
+              tNow,
+            );
             const temps = cs.data.campus.zones
               .filter((z) => z.floor === f.id)
               .map((z) => zoneReading(cs.data, z.id, tNow).temp)
@@ -339,7 +225,7 @@ export function BuildingInspector({ cs, buildingId, finding, onFinding, onFloor 
                     {fs ? <StatusIcon status={fs} size="sm" /> : <Layers aria-hidden className="size-(--icon-sm) text-text-3" />}
                   </span>
                   <span className="min-w-0 flex-1 truncate type-copy-13 text-text">{cs.names.floor(f.id)}</span>
-                  <span className="type-copy-12 text-text-2">{n ? `${String(n)} ${n === 1 ? "finding" : "findings"}` : ""}</span>
+                  <span className="type-copy-12 text-text-2">{countWord(n)}</span>
                   <span className="w-16 text-right type-label-13 tabular text-text">{temps.length ? `${Math.min(...temps).toFixed(1)}\u00a0°C` : "–"}</span>
                 </button>
               </li>
@@ -347,9 +233,7 @@ export function BuildingInspector({ cs, buildingId, finding, onFinding, onFloor 
           })}
         </ul>
       </Section>
-      <Section title={`Findings · ${String(findings.length)}`} action={UNIT}>
-        <FindingList cs={cs} findings={findings} selected={finding} onSelect={onFinding} />
-      </Section>
+      <Findings cs={cs} episodes={findings} selected={finding} onSelect={onFinding} />
       <CoolingFrom cs={cs} ahus={ahus} building={b.id} />
     </div>
   );
@@ -374,13 +258,13 @@ export function FloorInspector({
   const zones = cs.data.campus.zones.filter((z) => z.floor === floorId).sort((x, y) => x.id.localeCompare(y.id));
   const status = cs.twin.floorStatus.get(floorId) ?? null;
   const ahus = [...new Set(zones.map((z) => z.ahu).filter((x): x is string => Boolean(x)))].sort();
-  const findings = cs.needs.filter((f) => f.floors.includes(floorId));
+  const findings = cs.episodes.filter((f) => f.floors.includes(floorId));
   const z = zones.find((x) => x.id === zone);
 
   if (z) {
     const r = zoneReading(cs.data, z.id, tNow);
     const rooms = cs.data.campus.rooms.filter((r) => r.zone === z.id);
-    const cited = cs.needs.filter((f) => f.zones.includes(z.id));
+    const cited = cs.episodes.filter((f) => f.zones.includes(z.id));
     const on = z.ahu ? (reading(cs, tNow, `${z.ahu}.FAN_STATUS`) ?? 0) > 0.5 : false;
     const isCold = cold.has(z.id);
     const today = localDay(tNow - 1);
@@ -441,9 +325,7 @@ export function FloorInspector({
             </p>
           ) : null}
         </Section>
-        <Section title={`Findings · ${String(cited.length)}`} action={UNIT}>
-          <FindingList cs={cs} findings={cited} selected={finding} onSelect={onFinding} />
-        </Section>
+        <Findings cs={cs} episodes={cited} selected={finding} onSelect={onFinding} />
         <Section title="Rooms">
           <ul className="flex flex-col gap-1 type-copy-13 text-text">
             {rooms.map((r) => (
@@ -469,7 +351,7 @@ export function FloorInspector({
         icon={Layers}
         title={`${building.name} · ${cs.names.floor(floor.id)}`}
         sub={`${String(zones.length)} room groups`}
-        right={status ? <PillAt cs={cs} status={status} zones={zones.map((x) => x.id)} now={now} /> : <span>No open findings</span>}
+        right={status ? <StatusPill status={status} /> : <span>No open finding</span>}
       />
       <Section title={nowTitle(now)}>
         <ul className="flex flex-col gap-1.5 type-copy-13">
@@ -489,9 +371,7 @@ export function FloorInspector({
           })}
         </ul>
       </Section>
-      <Section title={`Findings · ${String(findings.length)}`} action={UNIT}>
-        <FindingList cs={cs} findings={findings} selected={finding} onSelect={onFinding} />
-      </Section>
+      <Findings cs={cs} episodes={findings} selected={finding} onSelect={onFinding} />
       <Section
         title={
           <Term k="room group" className="text-text-2">
@@ -550,7 +430,7 @@ export function EquipmentInspector({ cs, nodeId, finding, onFinding, onNode }: C
   const kind = kindOf(c, nodeId);
   if (!kind || kind === "zone" || kind === "room") return null;
   const reach = affectedBy(c, nodeId, day);
-  const findings = cs.needs.filter((f) => f.zones.some((z) => reach.zones.includes(z)));
+  const findings = cs.episodes.filter((f) => f.zones.some((z) => reach.zones.includes(z)));
   const ets = c.ets.find((e) => e.id === nodeId);
   const ahu = c.ahus.find((a) => a.id === nodeId);
   const fcuZone = c.zones.find((z) => z.terminal === nodeId && !z.ahu);
@@ -645,9 +525,7 @@ export function EquipmentInspector({ cs, nodeId, finding, onFinding, onNode }: C
           </ul>
         </Section>
       ) : null}
-      <Section title={`Findings · ${String(findings.length)}`} action={UNIT}>
-        <FindingList cs={cs} findings={findings} selected={finding} onSelect={onFinding} />
-      </Section>
+      <Findings cs={cs} episodes={findings} selected={finding} onSelect={onFinding} />
       {children.length ? (
         <Section title="Feeds">
           <ul className="-mx-2 flex flex-col">

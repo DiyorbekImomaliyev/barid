@@ -9,7 +9,7 @@ import { Engine, prepareStore } from "@/relate/engine";
 import type { CatalogQuery, Manifest } from "@/relate/types";
 import { bundle, newDb } from "@/test/relate";
 
-import { campusOf, EXPLORE_READ, faultsOf, metaOf, rulesOf } from "./explore";
+import { campusOf, endOf, EXPLORE_READ, faultsOf, metaOf, rulesOf } from "./explore";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/${path}`, import.meta.url)), "utf8"));
 
@@ -102,6 +102,13 @@ describe("Explore's fields from the campus bundle", () => {
     expect(shared.map(without("thresholds")).map(without("safety_floor")).map(without("phrase"))).toEqual(sample);
     expect(rules.filter((rule) => !inSample.has(rule.id)).map((rule) => rule.id)).toEqual(["ets_energy_balance"]);
     expect(rules.filter((rule) => (rule as Rule & { safety_floor?: boolean }).safety_floor).map((rule) => rule.id)).toEqual(["zone_too_cold"]);
+  });
+
+  it("ends a resolved fault with the hour after the last it was seen, and leaves a running one without an end", () => {
+    expect(endOf({ status: "resolved", last_seen: "2026-10-29T20:00+03:00[Asia/Qatar]" })).toBe("2026-10-29T18:00:00.000Z");
+    expect(endOf({ status: "open", last_seen: "2026-10-31T16:00+03:00[Asia/Qatar]" })).toBeNull();
+    expect(endOf({ status: "resolved", resolved_at: "2025-12-23T09:00+03:00", last_seen: "2025-12-22T10:00+03:00" })).toBe("2025-12-23T09:00+03:00");
+    expect(() => endOf({ id: "F", status: "resolved" })).toThrow(/last hour seen/);
   });
 
   it("refuses rows that do not make the field", () => {
