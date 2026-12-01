@@ -70,7 +70,6 @@ def verify_campus_interventions(ctx: BuildContext) -> dict[str, int]:
             store=ctx.work_dir,
             series=series,
             ground_truth=truth,
-            scenario=ctx.root / CAMPUS_SCENARIO,
             plan_source=source,
             out=ctx.reports_dir / "mv",
         )
