@@ -21,11 +21,13 @@ from barid.live.workspace import Workspace
 
 CHILD = Path(__file__).with_name("_crashable.py")
 KILLS = 20
+SPEED = 7200.0
+"""Two event hours a second: twenty kills, 0.6 s apart on average, land across the 32-hour night."""
 
 
 def start(space: Workspace, replay: Path) -> subprocess.Popen[str]:
     child = subprocess.Popen(
-        [sys.executable, str(CHILD), str(space.root), str(replay)],
+        [sys.executable, str(CHILD), str(space.root), str(replay), str(SPEED)],
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
