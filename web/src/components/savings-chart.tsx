@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Fix, FixSeries, Shade } from "@/data/fields/savings";
 import { dateFormat, int, isoDay, one } from "@/lib/format";
+import { monthsIn } from "@/components/month-ticks";
 import { token, tokenNumber } from "@/lib/tokens";
 import { useThemeName } from "@/lib/use-theme";
 
@@ -28,14 +29,6 @@ function useWidth() {
     };
   }, []);
   return [ref, w] as const;
-}
-
-/** The first of each month inside [x0, x1], for the time axis. */
-function monthsIn(x0: Date, x1: Date) {
-  const out: Date[] = [];
-  for (let d = new Date(Date.UTC(x0.getUTCFullYear(), x0.getUTCMonth() + 1, 1)); d < x1; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)))
-    out.push(d);
-  return out;
 }
 
 /** The measured days with a run number, so a line never crosses the days the window skips. */
