@@ -84,6 +84,7 @@ _CAMPUS_HOOKS = (
     "barid.mv.hooks:verify_campus_interventions",
     "barid.mv.hooks:detect_unexplained_energy",
     "barid.agent.build:write_agent_ledger",
+    "barid.agent.build:write_inbox_cards",
 )
 _CAMPUS_LICENCE = "CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)"
 _CAMPUS_SOURCES = ("src/barid/twin/scenarios/doha_campus.yaml", "D005")

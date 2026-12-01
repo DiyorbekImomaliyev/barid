@@ -1,10 +1,11 @@
-"""Ship the recorded sessions' judgments inside the campus stores.
+"""Ship the recorded sessions' judgments and the inbox inside the campus stores.
 
 The campus ships as two bundles cut from one simulation (``barid stores build``): the
 end-2025 snapshot ``qa-doh-campus-2025``, which the sessions are recorded against, and
 ``qa-doh-campus``, which carries on to 2026-10-31. Each is the twin, then fault detection,
-then M&V, each a post-build hook on the working folder store. :func:`write_agent_ledger` is
-the agent's hook, run last.
+then M&V, each a post-build hook on the working folder store. The agent has two hooks:
+:func:`write_agent_ledger`, then :func:`write_inbox_cards`, which runs last of all because a
+card reads the findings, outcomes and judgments every other hook writes.
 
 It replays every packaged session and writes the ledger only of the sessions that verify. A
 session is verified against the store it was recorded against: the working store when that is
@@ -27,6 +28,7 @@ import relate
 
 from barid.agent.approvals import apply_approvals, load_approvals
 from barid.agent.horizon import store_horizon
+from barid.agent.inbox import build_cards
 from barid.agent.ledger import clear_agent_ledger, write_judgments
 from barid.agent.mcp import McpExecutor
 from barid.agent.replay import replay
@@ -36,7 +38,7 @@ from barid.catalog import Catalog
 from barid.paths import BuildContext, bundle_path
 from barid.store import open_store
 
-__all__ = ["ledger_from_sessions", "write_agent_ledger"]
+__all__ = ["ledger_from_sessions", "write_agent_ledger", "write_inbox_cards"]
 
 
 def ledger_from_sessions(
@@ -113,3 +115,17 @@ def write_agent_ledger(ctx: BuildContext) -> dict[str, int]:
     """Post-build hook: the packaged sessions' judgments and approvals, after fault detection and M&V."""
     label = bundle_path(ctx.root, ctx.store_id).relative_to(ctx.root).as_posix()
     return ledger_from_sessions(ctx.work_dir, SESSIONS, label=label, root=ctx.root)
+
+
+def write_inbox_cards(ctx: BuildContext) -> dict[str, int]:
+    """Post-build hook, run last: one inbox card per finding that gets one (:mod:`barid.agent.inbox`).
+
+    A build starts from an empty working store and :func:`build_cards` renders every card from
+    the graph alone, so building a store twice writes the same cards.
+    """
+    db = open_store(ctx.work_dir)
+    try:
+        cards = build_cards(db, Catalog.load(QUERIES))
+    finally:
+        db.close()
+    return {"InboxItem": len(cards)}
