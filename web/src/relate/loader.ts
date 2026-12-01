@@ -36,10 +36,16 @@ export class CypherError extends Error {
   }
 }
 
-export function run(db: Database, statement: string, params?: Params): Envelope {
-  const envelope = JSON.parse(db.execute(statement, params ? JSON.stringify(params) : null)) as Envelope;
+/** Run one statement; the envelope parsed, and its wire text for a digest that keeps each number as written. */
+export function runWire(db: Database, statement: string, params?: Params): { envelope: Envelope; wire: string } {
+  const wire = db.execute(statement, params ? JSON.stringify(params) : null);
+  const envelope = JSON.parse(wire) as Envelope;
   if (envelope.error) throw new CypherError(envelope.error, statement);
-  return envelope;
+  return { envelope, wire };
+}
+
+export function run(db: Database, statement: string, params?: Params): Envelope {
+  return runWire(db, statement, params).envelope;
 }
 
 /** Temporary label so relationship endpoints are matched through one index. */
@@ -114,9 +120,53 @@ export interface LoadResult {
   ms: number;
 }
 
+/** One statement of a load; a batch step carries its rows as the `$rows` parameter. */
+export interface LoadStep {
+  statement: string;
+  params?: { rows: Record<string, unknown>[] };
+}
+
+/**
+ * The statements that load `graph`, in order: a staging index, the node batches, the relationship batches, then
+ * the cleanup. Any Relate surface can run them; the parity test replays the same steps through the CLI, so the
+ * browser copy and the CLI copy of a bundle are built by identical statements.
+ */
+export function* loadSteps(graph: Graph, types: LoaderTypes): Generator<LoadStep> {
+  const typed = typedKeys(types);
+  yield { statement: `CREATE INDEX baridLoadId IF NOT EXISTS FOR (n:${STAGING}) ON (n.id)` };
+
+  const createNodes = `UNWIND $rows AS row
+CREATE (x:${STAGING}:$(row.labels))
+SET x = row.props
+${typedSet("x", types)}`;
+  for (let i = 0; i < graph.nodes.length; i += BATCH) {
+    const rows = graph.nodes.slice(i, i + BATCH).map((node) => {
+      const { plain, tp } = split(node.props, typed);
+      return { labels: node.labels, props: plain, tp };
+    });
+    yield { statement: createNodes, params: { rows } };
+  }
+
+  const createRels = `UNWIND $rows AS row
+MATCH (a:${STAGING} {id: row.s}), (b:${STAGING} {id: row.t})
+CREATE (a)-[r:$(row.type)]->(b)
+SET r = row.props
+${typedSet("r", types)}`;
+  for (let i = 0; i < graph.rels.length; i += BATCH) {
+    const rows = graph.rels.slice(i, i + BATCH).map((rel) => {
+      const { plain, tp } = split(rel.props, typed);
+      return { s: rel.s, t: rel.t, type: rel.type, props: plain, tp };
+    });
+    yield { statement: createRels, params: { rows } };
+  }
+
+  yield { statement: `MATCH (x:${STAGING}) REMOVE x:${STAGING}` };
+  yield { statement: "DROP INDEX baridLoadId IF EXISTS" };
+}
+
 /**
  * Create every node and relationship of `graph` in `db`.
- * `onProgress(done, total)` counts nodes plus relationships written so far.
+ * `onProgress(done, total)` counts nodes plus relationships written so far, after each batch.
  */
 export function loadGraph(
   db: Database,
@@ -125,41 +175,15 @@ export function loadGraph(
   onProgress?: (done: number, total: number) => void,
 ): LoadResult {
   const started = performance.now();
-  const typed = typedKeys(types);
   const total = graph.nodes.length + graph.rels.length;
-  run(db, `CREATE INDEX baridLoadId IF NOT EXISTS FOR (n:${STAGING}) ON (n.id)`);
-
-  const createNodes = `UNWIND $rows AS row
-CREATE (x:${STAGING}:$(row.labels))
-SET x = row.props
-${typedSet("x", types)}`;
   let nodes = 0;
-  for (let i = 0; i < graph.nodes.length; i += BATCH) {
-    const rows = graph.nodes.slice(i, i + BATCH).map((node) => {
-      const { plain, tp } = split(node.props, typed);
-      return { labels: node.labels, props: plain, tp };
-    });
-    nodes += run(db, createNodes, { rows }).stats.nodes_created ?? 0;
-    onProgress?.(nodes, total);
-  }
-
-  const createRels = `UNWIND $rows AS row
-MATCH (a:${STAGING} {id: row.s}), (b:${STAGING} {id: row.t})
-CREATE (a)-[r:$(row.type)]->(b)
-SET r = row.props
-${typedSet("r", types)}`;
   let relationships = 0;
-  for (let i = 0; i < graph.rels.length; i += BATCH) {
-    const rows = graph.rels.slice(i, i + BATCH).map((rel) => {
-      const { plain, tp } = split(rel.props, typed);
-      return { s: rel.s, t: rel.t, type: rel.type, props: plain, tp };
-    });
-    relationships += run(db, createRels, { rows }).stats.relationships_created ?? 0;
-    onProgress?.(nodes + relationships, total);
+  for (const step of loadSteps(graph, types)) {
+    const { stats } = run(db, step.statement, step.params);
+    nodes += stats.nodes_created ?? 0;
+    relationships += stats.relationships_created ?? 0;
+    if (step.params) onProgress?.(nodes + relationships, total);
   }
-
-  run(db, `MATCH (x:${STAGING}) REMOVE x:${STAGING}`);
-  run(db, "DROP INDEX baridLoadId IF EXISTS");
   return { nodes, relationships, ms: performance.now() - started };
 }
 

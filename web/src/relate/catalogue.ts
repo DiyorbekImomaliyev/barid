@@ -1,0 +1,133 @@
+/**
+ * The catalogue as the browser runs it: queries by id with typed parameters, never free text.
+ *
+ * The statements come from the bundle's `catalog.json`, which `barid export` writes from `queries/catalog/*.cypher`
+ * with the store it read. This module types their parameters. `PARAMS` gives each parameter a kind; the TypeScript
+ * types follow from it, and every run is checked against those kinds and against the names the bundle declares.
+ * A test keeps `PARAMS` and the committed bundles' catalogues in step.
+ */
+import { rowsDigest } from "./digest";
+import type { Engine } from "./engine";
+import type { CatalogQuery, Params, RunResult } from "./types";
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** What each parameter kind accepts. A kind with a trailing `?` also accepts null. */
+const KINDS = {
+  string: (v: unknown) => typeof v === "string",
+  /** A local date, `YYYY-MM-DD`. */
+  date: (v: unknown) => typeof v === "string" && DAY.test(v),
+  int: (v: unknown) => Number.isSafeInteger(v),
+  number: (v: unknown) => typeof v === "number" && Number.isFinite(v),
+  strings: (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "string"),
+  numbers: (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === "number" && Number.isFinite(x)),
+} as const;
+
+type Kind = keyof typeof KINDS;
+type ParamKind = Kind | `${Kind}?`;
+
+interface KindValue {
+  string: string;
+  date: string;
+  int: number;
+  number: number;
+  strings: readonly string[];
+  numbers: readonly number[];
+}
+
+type ValueOf<K> = K extends `${infer B extends Kind}?` ? KindValue[B] | null : K extends Kind ? KindValue[K] : never;
+
+/** Every catalogue query's parameters, by kind. */
+export const PARAMS = {
+  agent_calendar: { since: "date", until: "date" },
+  agent_campus_overview: { limit: "int" },
+  agent_daily_energy: { building: "string", limit: "int", since: "date", until: "date" },
+  agent_energy_by_day_type: { building: "string", since: "date", until: "date" },
+  agent_entity_lookup: { ids: "strings" },
+  agent_equipment: { id: "string" },
+  agent_ets_capacity: { ets: "string?", since: "date", until: "date" },
+  agent_fault_detail: { fault: "string" },
+  agent_fault_severity: { ids: "strings" },
+  agent_faults: { building: "string?", limit: "int", rule: "string?", since: "date?", status: "string?", until: "date?" },
+  agent_hourly_profile: { building: "string", day_type: "string?", since: "date", until: "date" },
+  agent_judgment_trace: { judgment: "string" },
+  agent_ledger_accuracy: { model: "string?" },
+  agent_observability: { ids: "strings" },
+  agent_outcome_lookup: { ids: "strings" },
+  agent_saving_days: { day_types: "strings", fault: "string" },
+  agent_saving_zone_inputs: { fault: "string" },
+  agent_similar_days: { day: "string", k: "int" },
+  agent_store_horizon: {},
+  agent_zone_occupancy: { building: "string", limit: "int" },
+  fdd_blast_radius: { building: "string?", limit: "int", rules: "strings?" },
+  fdd_fault_context: { fault: "string" },
+  fdd_fault_search: { building: "string?", limit: "int", status: "string?", text: "string" },
+  fdd_open_faults: { building: "string?", limit: "int", min_severity: "number?" },
+  fl_client_signature: { use_groups: "strings" },
+  fl_contamination: { client: "string", round: "int" },
+  fl_model_lineage: { model: "string" },
+  fl_similar_clients: { k: "int", signature: "numbers" },
+  mv_outcomes: { limit: "int" },
+  mv_unverified_interventions: { limit: "int" },
+} as const satisfies Record<string, Record<string, ParamKind>>;
+
+export type QueryId = keyof typeof PARAMS;
+
+/** The parameters of one catalogue query, typed; every one is required (a nullable one takes null). */
+export type QueryParams<Id extends QueryId> = { -readonly [P in keyof (typeof PARAMS)[Id]]: ValueOf<(typeof PARAMS)[Id][P]> };
+
+export function isQueryId(id: string): id is QueryId {
+  return Object.hasOwn(PARAMS, id);
+}
+
+/** A run the catalogue refuses before it reaches the engine: an unknown id or a wrong parameter. */
+export class CatalogueError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CatalogueError";
+  }
+}
+
+function accepts(kind: ParamKind, value: unknown): boolean {
+  if (kind.endsWith("?")) return value === null || KINDS[kind.slice(0, -1) as Kind](value);
+  return KINDS[kind as Kind](value);
+}
+
+/** Refuse a run whose parameters differ from what the query declares, by name or by kind. */
+export function checkParams(query: Pick<CatalogQuery, "id" | "params">, params: Params): void {
+  if (!isQueryId(query.id)) throw new CatalogueError(`The explorer has no parameter types for "${query.id}".`);
+  const kinds: Readonly<Record<string, ParamKind>> = PARAMS[query.id];
+  const declared = Object.keys(query.params).sort();
+  if (declared.join() !== Object.keys(kinds).sort().join()) {
+    throw new CatalogueError(`"${query.id}" takes ${declared.join(", ") || "no parameters"} in this bundle, which the explorer does not expect.`);
+  }
+  for (const name of Object.keys(params)) {
+    if (!Object.hasOwn(kinds, name)) throw new CatalogueError(`"${query.id}" has no parameter "${name}".`);
+  }
+  for (const [name, kind] of Object.entries(kinds)) {
+    if (!Object.hasOwn(params, name)) throw new CatalogueError(`"${query.id}" needs "${name}" (pass null for none).`);
+    if (!accepts(kind, params[name])) throw new CatalogueError(`"${query.id}" needs "${name}" as ${kind.replace("?", " or null")}.`);
+  }
+}
+
+/** Runs the bundle's catalogue queries over a loaded engine, by id. */
+export class Catalogue {
+  private readonly engine: Engine;
+  private readonly queries: ReadonlyMap<string, CatalogQuery>;
+
+  constructor(engine: Engine, queries: readonly CatalogQuery[]) {
+    this.engine = engine;
+    this.queries = new Map(queries.map((q) => [q.id, q]));
+  }
+
+  /** Rows by column name, the digest of the columns and rows, and the time the engine took, in ms. */
+  async run(id: string, params: Params): Promise<RunResult> {
+    const query = this.queries.get(id);
+    if (!query) throw new CatalogueError(`"${id}" is not in this bundle's catalogue.`);
+    checkParams(query, params);
+    const started = performance.now();
+    const { result, wire } = this.engine.read(query.statement, params);
+    const ms = performance.now() - started;
+    return { id, columns: result.columns, rows: result.rows, digest: await rowsDigest(wire), ms };
+  }
+}

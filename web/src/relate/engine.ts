@@ -6,7 +6,7 @@
  * spliced into the text.
  */
 import { checkReadOnly } from "./guard";
-import { CypherError, loadGraph, run, type Database, type LoadResult } from "./loader";
+import { CypherError, loadGraph, run, runWire, type Database, type LoadResult } from "./loader";
 import type { Graph, LoaderTypes, Params, QueryResult, StorageMode } from "./types";
 
 /** Write counters in a Relate result envelope; any non-zero value means the graph changed. */
@@ -65,20 +65,21 @@ export class Engine {
   }
 
   query(statement: string, params: Params = {}): QueryResult {
+    return this.read(statement, params).result;
+  }
+
+  /** A read with its wire text, which a digest needs (see `digest.ts`). */
+  read(statement: string, params: Params = {}): { result: QueryResult; wire: string } {
     if (this.mode === "memory") {
       const verdict = checkReadOnly(statement);
       if (!verdict.ok) throw new ReadOnlyError(verdict.reason ?? "this statement would write", statement);
     }
-    const envelope = run(this.db, statement, params);
+    const { envelope, wire } = runWire(this.db, statement, params);
     if (this.mode === "memory" && WRITE_COUNTERS.some((key) => (envelope.stats[key] ?? 0) > 0)) {
       this.restore();
       throw new ReadOnlyError("the statement changed the graph, so it was reloaded from the bundle", statement);
     }
-    return {
-      columns: envelope.columns,
-      columnTypes: envelope.columnTypes,
-      rows: envelope.rows,
-      elapsedMs: envelope.elapsed_ms,
-    };
+    const result = { columns: envelope.columns, columnTypes: envelope.columnTypes, rows: envelope.rows, elapsedMs: envelope.elapsed_ms };
+    return { result, wire };
   }
 }

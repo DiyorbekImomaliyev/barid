@@ -192,6 +192,19 @@ export interface QueryResult {
   elapsedMs: number;
 }
 
+/** A catalogue query's result as the explorer uses it. */
+export interface RunResult {
+  /** The catalogue id that ran. */
+  id: string;
+  columns: string[];
+  /** Rows keyed by column name; read them by name, since a query may gain columns. */
+  rows: Row[];
+  /** `sha256:` over the canonical JSON of the columns and rows, equal to the Python side's `rows_digest`. */
+  digest: string;
+  /** Time the engine took to run the statement and return its rows, in ms. */
+  ms: number;
+}
+
 export type Params = Record<string, unknown>;
 
 export type LoadPhase = "engine" | "download" | "schema" | "load" | "seal" | "ready";

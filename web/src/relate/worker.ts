@@ -9,15 +9,19 @@
  *    digest reopens that store directly and skips the load.
  * 2. If OPFS is unavailable (a private window, or another tab holding the store), load into
  *    an in-memory store and guard it in `Engine` instead.
+ *
+ * Screens read through the bundle's catalogue: a `run` names a query id and its typed
+ * parameters (`catalogue.ts`), and gets rows, their digest and the time taken.
  */
 import init, { RelateDb } from "@relate/relate-wasm";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
 import wasmUrl from "@relate/relate-wasm/relate_bg.wasm?url";
 
+import { Catalogue } from "./catalogue";
 import { countGraph, Engine, prepareStore } from "./engine";
 import { CypherError, parseJsonl, run } from "./loader";
 import type { WorkerFailure, WorkerRequest, WorkerResponse } from "./protocol";
-import type { EngineInfo, Graph, GraphNode, GraphRel, LoadPhase, Manifest } from "./types";
+import type { CatalogQuery, EngineInfo, Graph, GraphNode, GraphRel, LoadPhase, Manifest } from "./types";
 
 /** The parts of the dedicated worker scope used here (the app compiles against the DOM lib). */
 interface WorkerScope {
@@ -27,7 +31,16 @@ interface WorkerScope {
 
 const scope = self as unknown as WorkerScope;
 let engine: Engine | null = null;
+let catalogue: Catalogue | null = null;
 let ready: Promise<unknown> | null = null;
+
+/** A bundle file the worker could not fetch: the page reports it as unreachable, not as bad data. */
+class FetchError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = "FetchError";
+  }
+}
 
 function post(message: WorkerResponse) {
   scope.postMessage(message);
@@ -48,9 +61,18 @@ function failure(err: unknown): WorkerFailure {
 }
 
 async function fetchText(url: URL): Promise<string> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Could not fetch ${url.pathname} (HTTP ${String(response.status)})`);
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch (cause) {
+    throw new FetchError(`Could not fetch ${url.pathname}.`, { cause });
+  }
+  if (!response.ok) throw new FetchError(`Could not fetch ${url.pathname} (HTTP ${String(response.status)}).`);
   return response.text();
+}
+
+async function fetchCatalogue(manifest: Manifest, base: string): Promise<CatalogQuery[]> {
+  return (JSON.parse(await fetchText(new URL(manifest.files.catalog, base))) as { queries: CatalogQuery[] }).queries;
 }
 
 async function fetchGraph(id: number, manifest: Manifest, base: string): Promise<Graph> {
@@ -146,6 +168,9 @@ async function openMemory(id: number, manifest: Manifest, base: string): Promise
 async function open(id: number, manifest: Manifest, base: string): Promise<EngineInfo> {
   const started = performance.now();
   progress(id, "engine");
+  const queries = fetchCatalogue(manifest, base);
+  // A failed fetch is read below, after the engine starts; until then it is not an unhandled rejection.
+  queries.catch(() => undefined);
   ready ??= init({ module_or_path: wasmUrl });
   await ready;
 
@@ -155,7 +180,7 @@ async function open(id: number, manifest: Manifest, base: string): Promise<Engin
     engine = new Engine(durable.db, "opfs");
     info = { mode: "opfs", restored: durable.restored, loadMs: durable.loadMs, fallbackReason: null };
   } catch (err) {
-    if (isWasmTrap(err)) throw err;
+    if (isWasmTrap(err) || err instanceof FetchError) throw err;
     const reason = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
     console.warn(`Barid: browser storage (OPFS) unavailable, using an in-memory store. ${reason}`);
     const memory = await openMemory(id, manifest, base);
@@ -163,6 +188,7 @@ async function open(id: number, manifest: Manifest, base: string): Promise<Engin
     info = { mode: "memory", restored: false, loadMs: memory.loadMs, fallbackReason: reason };
   }
 
+  catalogue = new Catalogue(engine, await queries);
   const counts = engine.query("MATCH (n) WITH count(n) AS nodes OPTIONAL MATCH ()-[r]->() RETURN nodes, count(r) AS relationships").rows[0];
   progress(id, "ready", 1, 1);
   return {
@@ -176,11 +202,17 @@ async function open(id: number, manifest: Manifest, base: string): Promise<Engin
 
 async function handle(request: WorkerRequest) {
   try {
-    if (request.kind === "open") {
-      post({ kind: "opened", id: request.id, info: await open(request.id, request.manifest, request.base) });
-    } else {
-      if (!engine) throw new Error("The store is not loaded yet.");
-      post({ kind: "result", id: request.id, result: engine.query(request.statement, request.params) });
+    switch (request.kind) {
+      case "open":
+        post({ kind: "opened", id: request.id, info: await open(request.id, request.manifest, request.base) });
+        return;
+      case "run":
+        if (!catalogue) throw new Error("The store is not loaded yet.");
+        post({ kind: "ran", id: request.id, result: await catalogue.run(request.query, request.params) });
+        return;
+      case "query":
+        if (!engine) throw new Error("The store is not loaded yet.");
+        post({ kind: "result", id: request.id, result: engine.query(request.statement, request.params) });
     }
   } catch (err) {
     post({ kind: "error", id: request.id, error: failure(err) });
