@@ -156,12 +156,12 @@ def _reduction_lost(inp: RuleInput) -> Verdict:
     index = _index(inp)
     hour = pd.Series(local_index(index, inp.text("tz", inp.config.context.timezone)).hour, index=index)
     development = development_mask(index, learned.development_days) & speed.notna()
-    profile = speed[development].groupby(hour[development]).median()
+    profile = speed.loc[development].groupby(hour.loc[development]).median()
     never = pd.Series(False, index=index)
     if profile.empty or float(profile.median()) - float(profile.min()) <= learned.speed_band:
         return verdict(never, speed)
     floor = float(profile.min())
-    reduced_hours = profile.index[profile <= floor + learned.speed_band]
+    reduced_hours = profile.index[(profile <= floor + learned.speed_band).to_numpy()]
     evaluable = ~development & hour.isin(reduced_hours) & speed.notna()
     return verdict(evaluable, speed - floor - learned.speed_band)
 

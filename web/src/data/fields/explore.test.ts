@@ -82,10 +82,14 @@ describe("Explore's fields from the campus bundle", () => {
     expect(same(faults.map(without("note")))).toEqual(same(sorted));
   });
 
-  it("lists the detection rules the fixture lists", async () => {
+  it("lists the detection rules the fixture lists, and the rules the store has gained since", async () => {
     const rules = await read("rules");
     const sample = (json("fixtures/faults.json") as { rules: Rule[] }).rules;
-    expect(rules.map(without("thresholds"))).toEqual(sample);
+    const inSample = new Set(sample.map((rule) => rule.id));
+    const shared = rules.filter((rule) => inSample.has(rule.id));
+    expect(shared.map(without("thresholds")).map(without("safety_floor"))).toEqual(sample);
+    expect(rules.filter((rule) => !inSample.has(rule.id)).map((rule) => rule.id)).toEqual(["ets_energy_balance"]);
+    expect(rules.filter((rule) => (rule as Rule & { safety_floor?: boolean }).safety_floor).map((rule) => rule.id)).toEqual(["zone_too_cold"]);
   });
 
   it("refuses rows that do not make the field", () => {

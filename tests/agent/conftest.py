@@ -171,7 +171,7 @@ def scripted(direct: DirectExecutor) -> Callable[..., Scripted]:
 LEDGER_GRAPH = """
 CREATE (s:Site {id: 'S', simulated: true}), (b:Building {id: 'B'})-[:LOCATED_AT]->(s),
        (z:Zone {id: 'Z1'}), (a:AHU {id: 'A1'}), (r:Rule {id: 'zone_overcooled_unscheduled', title: 't'}),
-       (f:Fault {id: 'zone_overcooled_unscheduled:Z1:1', status: 'resolved', severity: 0.7,
+       (f:Fault:Finding {id: 'zone_overcooled_unscheduled:Z1:1', status: 'resolved', severity: 0.7,
                  severity_level: 'high'}),
        (f)-[:ON]->(z), (f)-[:DETECTED_BY]->(r),
        (i:Intervention {id: 'I1', action: 'standby', status: 'approved'}),

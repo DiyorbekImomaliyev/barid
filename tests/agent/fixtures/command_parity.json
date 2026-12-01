@@ -153,7 +153,7 @@
         "building": null,
         "limit": 500
       },
-      "digest": "sha256:73ff0fc8ac75c2e3fe7e82ddc1721edb75f03ed2fcdeed0d5481f30c0c29aead"
+      "digest": "sha256:310e640b61a7f0b306115c04142dc5a09b293340e63721734b43ed0f77aa76b6"
     },
     "decisions": {
       "statement": "MATCH (d:Decision)\nOPTIONAL MATCH (d)-[:DECIDES]->(c:InboxItem)\nOPTIONAL MATCH (d)-[:SUPERSEDES]->(p:Decision)\nOPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)\nRETURN d.id AS id, d.kind AS kind, d.role AS role, toString(d.at) AS at, d.command_id AS command_id,\n       c.id AS card, c.state AS card_state, d.reason AS reason, d.reason_code AS reason_code,\n       d.work_order AS work_order, p.id AS supersedes, w.status AS work_order_status,\n       toString(w.plan_frozen_at) AS plan_frozen_at\nORDER BY id",

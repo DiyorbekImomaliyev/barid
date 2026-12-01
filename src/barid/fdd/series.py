@@ -156,7 +156,7 @@ class StreamSource:
                 clock = _cov_clock(index[held_rows])
                 for stream_id, group in long.groupby("stream_id", sort=False):
                     values = pd.Series(group["value"].to_numpy(dtype=float), index=group.index)
-                    values = values[~values.index.duplicated(keep="first")].sort_index()
+                    values = values.loc[~values.index.duplicated(keep="first")].sort_index()
                     name = str(stream_id)
                     if name in cov:
                         streams[name] = _Stream(values, clock, end)

@@ -659,7 +659,7 @@
         "kind": "fault",
         "last_seen": "2026-02-01T12:00:00+03:00[Asia/Qatar]",
         "rule": "zone_too_cold",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },
@@ -739,7 +739,7 @@
         "kind": "fault",
         "last_seen": "2026-02-01T11:00:00+03:00[Asia/Qatar]",
         "rule": "zone_too_cold",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },
@@ -1379,7 +1379,7 @@
         "kind": "fault",
         "last_seen": "2026-02-01T09:00:00+03:00[Asia/Qatar]",
         "rule": "zone_too_cold",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },
@@ -1459,7 +1459,7 @@
         "kind": "fault",
         "last_seen": "2026-02-01T09:00:00+03:00[Asia/Qatar]",
         "rule": "zone_too_cold",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },
@@ -1539,7 +1539,7 @@
         "kind": "fault",
         "last_seen": "2026-02-01T09:00:00+03:00[Asia/Qatar]",
         "rule": "zone_too_cold",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },
@@ -1619,7 +1619,7 @@
         "kind": "fault",
         "last_seen": "2024-12-26T14:00:00+03:00[Asia/Qatar]",
         "rule": "zone_too_cold",
-        "safety_floor": false,
+        "safety_floor": true,
         "severity": "high",
         "status": "resolved"
       },

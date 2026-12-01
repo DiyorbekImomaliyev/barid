@@ -18,10 +18,10 @@
 //   it, and its key makes an id unique across labels and backs the id lookup. Every node also
 //   states its most specific label in `primary_label` (barid.schema.labels).
 // * Event times are ZONED DATETIME (named zone Asia/Qatar); calendar days are DATE.
-// * Two tightenings wait for every writer to meet them: DETECTED_BY is declared on Fault, the
-//   one finding kind written so far, and widens to `finding` once fault writers write
-//   `:Fault:Finding` (checks/finding_has_label holds them to it); Building.use_type is set by
-//   every store builder and becomes NOT NULL once the Brick import maps a building use too.
+// * DETECTED_BY is declared on Finding: every kind of finding (a fault, a data gap) is written
+//   with its kind's label and `Finding` (checks/finding_has_label holds writers to it).
+// * One tightening waits for every writer to meet it: Building.use_type is set by every store
+//   builder and becomes NOT NULL once the Brick import maps a building use too.
 
 ALTER CURRENT GRAPH TYPE SET {
   (addressable:Addressable => {id :: STRING IS KEY}),
@@ -161,7 +161,7 @@ ALTER CURRENT GRAPH TYPE SET {
   (event)-[:AFFECTS]->(site),
   (event)-[:BOOKS]->(room),
   (stay)-[:IN_ROOM]->(room),
-  (fault)-[:DETECTED_BY]->(rule),
+  (finding)-[:DETECTED_BY]->(rule),
   (anomaly)-[:ON_METER]->(meter),
   (judgment)-[:EVIDENCED_BY]->(qrun),
   (judgment)-[:RECOMMENDS]->(intervention),
