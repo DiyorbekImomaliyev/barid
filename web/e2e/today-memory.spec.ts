@@ -46,7 +46,7 @@ test.describe("Withdraw keeps the decision's history", () => {
     await expect(row.getByRole("list", { name: "History" }).getByRole("listitem")).toHaveText(review);
     expect(await axe(page)).toEqual([]);
 
-    await page.getByRole("link", { name: "Audit", exact: true }).first().click();
+    await open(page, "/audit");
     const approved = page.getByRole("listitem").filter({ hasText: /^Approved/ }).filter({ hasText: TITLE });
     const undone = page.getByRole("listitem").filter({ hasText: /^Undid an approval of/ }).filter({ hasText: TITLE });
     await expect(approved).toHaveCount(1);
