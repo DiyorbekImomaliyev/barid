@@ -2,9 +2,6 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { CAMPUS_PLACES, expect, HOTEL_PLACES, open, test, type Theme } from "./fixtures";
 
-// The hotel's empty Savings page never sets data-ready, so it is waited on by its heading.
-const NEVER_READY = new Set<string>(["/savings?site=hotel"]);
-
 // "REVIEW" is the first finding listed on Today.
 const ROUTES: string[] = [...CAMPUS_PLACES, ...HOTEL_PLACES.filter((r) => !(CAMPUS_PLACES as readonly string[]).includes(r)), "REVIEW"];
 
@@ -20,7 +17,7 @@ test.describe("axe: no serious or critical violations", () => {
           await expect(page).toHaveURL(/\/review/);
           await expect(page.locator("#root")).toHaveAttribute("data-ready", "true");
         } else {
-          await open(page, route, { theme, ready: !NEVER_READY.has(route) });
+          await open(page, route, { theme });
         }
         await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
         const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();

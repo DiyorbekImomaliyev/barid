@@ -1,5 +1,5 @@
 import { BedDouble, Check, CircleAlert, Clock, Download, FlaskConical, TriangleAlert } from "lucide-react";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useContext, useLayoutEffect, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -17,6 +17,7 @@ import { useDecisions } from "@/data/decisions";
 import { PEG, setSite, usePrices, useSite } from "@/data/prefs";
 import { registerOf } from "@/data/register";
 import { STOPPED, stoppedOf } from "@/data/slip";
+import { ScreenContext, setReady } from "@/data/use-data";
 import { cn } from "@/lib/cn";
 import { day, dayYear } from "@/lib/format";
 
@@ -296,6 +297,11 @@ function SavingsReady() {
 /** The hotel has no meter history: nothing is measured there, and the page says so. */
 function HotelSavings() {
   const navigate = useNavigate();
+  // An empty page is a finished one: it reads no figures, so it marks itself ready.
+  const onScreen = useContext(ScreenContext);
+  useLayoutEffect(() => {
+    if (onScreen) setReady(true);
+  }, [onScreen]);
   return (
     <EmptyState
       className="flex-1"
