@@ -1,0 +1,418 @@
+# QA-DOH Hotel: a fictional 300-key five-star tower in West Bay, Doha, on district cooling.
+#
+# Everything in this file is authored by Barid. The hotel, its rooms and its function
+# bookings do not describe any real property, and no guest exists in it: a stay is a room,
+# two dates and a head count, nothing else (Qatar PDPPL; schema-v2 check no_personal_data).
+# Loads are simulated from the same ERA5 Doha weather as the campus by
+# barid.twin.hotel.simulate; the planted scenarios H1-H8 at the end are the ground truth the
+# hotel rules, M&V and the agent are scored against, and they stay out of the graph.
+#
+# Conventions (as doha_campus.yaml)
+#   * Times are local wall-clock time in Asia/Qatar (UTC+3, no daylight saving).
+#   * Dates are inclusive on both ends; windows are [start, end] in "HH:MM", "24:00" is midnight.
+#   * Weekdays are ISO (Monday 1 ... Sunday 7). Ids are stable: tests and queries use them.
+#   * Every number below is a model input. Where a source exists it is named; the rest are
+#     engineering assumptions, chosen so the annual intensities fall in the cited bands of
+#     reports/twin/hotel_calibration.md.
+
+id: qa-doh-hotel
+version: 1
+seed: 20263
+# The same horizon and design period as the campus, on the same weather: equipment is sized
+# on 2024-2025, and 2026 is the hold-out year.
+period:
+  start: 2024-01-01
+  end: 2026-10-31
+design_period:
+  start: 2024-01-01
+  end: 2025-12-31
+
+site:
+  id: QA-DOH-HOTEL
+  name: QA-DOH Hotel
+  lat: 25.3245
+  lon: 51.5302
+  tz: Asia/Qatar
+
+# West Bay falls in the same ERA5 0.25-degree cell as the campus, so both twins share it.
+weather_station:
+  id: WS-ERA5-DOHA
+  name: ERA5 0.25 degree cell 25.25 N 51.50 E (via Open-Meteo)
+  lat: 25.25
+  lon: 51.50
+
+# The district plant is outside the twin: the hotel buys chilled water at its ETS. The plant's
+# electricity per TR-h converts that chilled water to an electricity equivalent for the
+# calibration (KAHRAMAA district cooling workshop, 2014: 0.9 kWh/TR-h for district cooling).
+district_plant:
+  id: DCP-WB
+  name: West Bay district cooling plant (outside the twin)
+  lat: 25.3221
+  lon: 51.5268
+  electricity_kwh_per_tr_h: 0.9
+
+building:
+  id: QA-DOH-HTL
+  code: HTL
+  name: QA-DOH Hotel tower
+  use_type: hotel
+  keys: 300
+  stars: 5
+  # 0.8 keys per 100 m2 (EmiratesGBC 2016 median for UAE hotels): 125 m2 per key.
+  gross_floor_area_m2: 37500
+  year_built: 2014
+  lat: 25.3245
+  lon: 51.5302
+  check_in: "15:00"
+  check_out: "12:00"
+  envelopes:
+    guest: {ua_w_per_m2k: 1.3, solar_aperture: 0.032, capacitance_kj_per_m2k: 200}
+    podium: {ua_w_per_m2k: 1.1, solar_aperture: 0.022, capacitance_kj_per_m2k: 260}
+    core: {ua_w_per_m2k: 0.3, solar_aperture: 0.0, capacitance_kj_per_m2k: 260}
+  ets:
+    id: HTL-ETS
+    contracted_tr: 1350
+  services:
+    # Lifts, back-of-house lighting and IT, kitchen refrigeration, facade and exterior
+    # lighting: over the gross floor area, at all hours.
+    base_electricity_w_m2: 11.0
+    # Conditioned back-of-house the twin does not zone (staff areas, stores, plant rooms,
+    # shafts), on 24/7 fan coils: over the gross area the zones do not cover.
+    back_of_house_cooling_w_m2: 22.0
+    # Domestic hot water from air-to-water heat pumps, per occupied room-night.
+    dhw_kwh_th_per_room_night: 9.0
+    heat_pump_cop: 3.0
+  ahus:
+    - {id: HTL-AHU-LOBBY, name: Lobby and lounge AHU, outdoor_air: mixed, operation: always}
+    - id: HTL-AHU-REST
+      name: Restaurants AHU
+      outdoor_air: mixed
+      operation: hours
+      hours: [["06:00", "23:30"]]
+      heating_kw: 60
+    - {id: HTL-AHU-BALL, name: Ballroom AHU, outdoor_air: mixed, operation: events}
+    - id: HTL-AHU-MEET
+      name: Meeting rooms AHU
+      outdoor_air: mixed
+      operation: hours
+      hours: [["07:00", "19:00"]]
+      days: [1, 2, 3, 4, 7]
+    # The pool hall unit cools to dry the air and reheats it by design, so heating and cooling
+    # at once is its normal state (rule H4 excludes it).
+    - id: HTL-AHU-POOL
+      name: Pool hall dehumidification unit
+      outdoor_air: mixed
+      operation: always
+      heating_kw: 40
+      reheat_by_design: true
+      pool_evaporation_kg_h: 18
+  maus:
+    # Treated outdoor air for the corridors; it passes under the guest-room doors to make up
+    # the bathroom exhaust (15 L/s per room) and keeps the floors positive. Overnight it runs
+    # at a reduced flow, never off.
+    - id: HTL-MAU-CORR
+      name: Corridor fresh-air unit
+      serves_role: corridor
+      design_flow_m3_s: 6.5
+      supply_c: 12.5
+      night: ["01:00", "05:00"]
+      night_fraction: 0.6
+    - id: HTL-MAU-KITCHEN
+      name: Kitchen make-up air unit
+      serves_role: kitchen
+      design_flow_m3_s: 3.5
+      supply_c: 21.0
+      hours: [["05:30", "23:30"]]
+  podium:
+    - id: HTL-L00
+      level: 0
+      zones:
+        - id: HTL-L00-LOBBY
+          served_by: HTL-AHU-LOBBY
+          rooms:
+            - {id: HTL-LOBBY, name: Lobby and lounge, use: lobby, area_m2: 900, capacity: 120}
+        - id: HTL-L00-DINING
+          served_by: HTL-AHU-REST
+          rooms:
+            - {id: HTL-DINING, name: All-day dining, use: restaurant, area_m2: 650, capacity: 220}
+        - id: HTL-L00-KITCHEN
+          served_by: FCU
+          hours: [["05:30", "23:30"]]
+          mau: HTL-MAU-KITCHEN
+          rooms:
+            - {id: HTL-KITCHEN, name: Main kitchen, use: kitchen, area_m2: 450, capacity: 25}
+        - id: HTL-L00-OFFICE
+          served_by: FCU
+          hours: [["07:00", "19:00"]]
+          rooms:
+            - {id: HTL-OFFICE, name: Front and back office, use: office, area_m2: 400, capacity: 30}
+    - id: HTL-L01
+      level: 1
+      zones:
+        - id: HTL-L01-BALL
+          served_by: HTL-AHU-BALL
+          rooms:
+            - {id: HTL-BALLROOM, name: Grand ballroom, use: ballroom, area_m2: 1100, capacity: 900}
+            - {id: HTL-PREFUNCTION, name: Ballroom pre-function, use: prefunction, area_m2: 450, capacity: 300}
+        - id: HTL-L01-MEET
+          served_by: HTL-AHU-MEET
+          rooms:
+            - {id: HTL-MEET-1, name: Meeting room 1, use: meeting_room, area_m2: 90, capacity: 40}
+            - {id: HTL-MEET-2, name: Meeting room 2, use: meeting_room, area_m2: 90, capacity: 40}
+            - {id: HTL-MEET-3, name: Meeting room 3, use: meeting_room, area_m2: 90, capacity: 40}
+            - {id: HTL-MEET-4, name: Meeting room 4, use: meeting_room, area_m2: 90, capacity: 40}
+        - id: HTL-L01-SPECIALTY
+          served_by: HTL-AHU-REST
+          rooms:
+            - {id: HTL-SPECIALTY, name: Specialty restaurant, use: restaurant, area_m2: 400, capacity: 120}
+    - id: HTL-L02
+      level: 2
+      zones:
+        - id: HTL-L02-POOL
+          served_by: HTL-AHU-POOL
+          rooms:
+            - {id: HTL-POOL, name: Indoor pool and spa, use: pool_hall, area_m2: 700, capacity: 60}
+        - id: HTL-L02-LAUNDRY
+          served_by: FCU
+          hours: [["06:00", "22:00"]]
+          rooms:
+            - {id: HTL-LAUNDRY, name: Laundry, use: laundry, area_m2: 500, capacity: 20}
+  # Guest levels 3-27, twelve keys each. A room's number is <level><stack> (301 ... 2712); it is
+  # one zone with its own fan-coil unit. Each level has a corridor zone with a fan coil, fed
+  # treated air by the corridor MAU. Chilled water reaches the guest fan coils through two
+  # risers, each with a BTU meter (an assumption about the plant, so a guest-room fix can be
+  # measured where it is a large share of the load).
+  guest_tower:
+    levels: [3, 27]
+    corridor_m2: 140
+    corridor_mau: HTL-MAU-CORR
+    stacks:
+      - {stack: "01", room_type: suite, area_m2: 90, beds: 3, balcony: true, solar_factor: 1.1}
+      - {stack: "02", room_type: standard, area_m2: 45, beds: 2, balcony: true, solar_factor: 1.1}
+      - {stack: "03", room_type: standard, area_m2: 45, beds: 2, solar_factor: 1.0}
+      - {stack: "04", room_type: standard, area_m2: 45, beds: 2, solar_factor: 1.0}
+      - {stack: "05", room_type: standard, area_m2: 45, beds: 2, solar_factor: 0.8}
+      - {stack: "06", room_type: standard, area_m2: 45, beds: 2, solar_factor: 0.8}
+      - {stack: "07", room_type: standard, area_m2: 45, beds: 2, solar_factor: 0.8}
+      - {stack: "08", room_type: standard, area_m2: 45, beds: 2, solar_factor: 0.8}
+      - {stack: "09", room_type: standard, area_m2: 45, beds: 2, solar_factor: 1.2}
+      - {stack: "10", room_type: standard, area_m2: 45, beds: 2, solar_factor: 1.2}
+      - {stack: "11", room_type: standard, area_m2: 45, beds: 2, balcony: true, solar_factor: 1.3}
+      - {stack: "12", room_type: suite, area_m2: 90, beds: 3, balcony: true, solar_factor: 1.3}
+    risers:
+      - {id: HTL-RISER-E, name: East guest riser, stacks: ["01", "02", "03", "04", "05", "06"]}
+      - {id: HTL-RISER-W, name: West guest riser, stacks: ["07", "08", "09", "10", "11", "12"]}
+
+# The guest-room control, as ASHRAE 90.1-2019 addendum bk, section 6.4.3.3.5 (a reference
+# standard; its adoption in Qatar is not verified): three modes per room, on the networked
+# guest-room management system (GRMS), which runs on a 10-minute clock.
+grms:
+  networked: true
+  step_minutes: 10
+  # The GRMS keeps room trends from this date to the end of the period; meters and central
+  # plant points cover the whole period.
+  trend_from: 2026-08-01
+  default_comfort_c: 23.0
+  guest_setpoint_c: {mean: 22.5, sd: 0.8, low: 20.5, high: 24.5}
+  # Rented and unoccupied: at least 4 degF (2.2 K) above the occupant set point within 20 min.
+  rented_unoccupied: {rise_k: 2.5, after_min: 20}
+  # Unrented and unoccupied: 80 degF (26.7 degC) or higher (the hotel uses 28 degC), within
+  # 20 min when the PMS link shows the room unrented; a GRMS without the link does it after
+  # 16 h of continuous vacancy.
+  unrented: {setpoint_c: 28.0, after_min: 20, fallback_after_h: 16}
+  # Exception 1: set points may return 60 min before the room is scheduled to be occupied
+  # (the hotel's check-in time on the arrival day; the PMS feed carries no arrival time).
+  pre_arrival_min: 60
+  # Exception 2: dehumidification stays allowed when unoccupied. The limits are editable
+  # proposals (a 60 % cap and a 65 % alarm), not values taken from a standard.
+  humidity: {cap_pct: 60, alarm_pct: 65, release_pct: 57}
+  # A balcony door contact stops the fan coil while the door is open.
+  door_interlock: true
+
+occupancy:
+  # Share of keys rented per night by month. Sources: Jan and Apr above 76 % and the Ramadan
+  # month 52.3 % (KPMG via Gulf Times, 2025); Nov 83.9 % (CoStar/STR, 2025); the year 70.8 %
+  # (Qatar Tourism via Marhaba, 2025 YTD). The other months, summer included, are assumptions.
+  monthly: [0.78, 0.75, 0.68, 0.77, 0.70, 0.62, 0.58, 0.60, 0.68, 0.75, 0.84, 0.80]
+  ramadan: 0.52
+  # Nights per stay (probability mass); mean 2.7 nights [assumption].
+  stay_nights: {1: 0.30, 2: 0.27, 3: 0.18, 4: 0.10, 5: 0.06, 7: 0.06, 10: 0.03}
+  # Check-in (arrival) and check-out times: [start, end, probability] windows.
+  arrival: [["12:00", "15:00", 0.15], ["15:00", "20:00", 0.62], ["20:00", "24:00", 0.23]]
+  departure: [["06:00", "09:00", 0.25], ["09:00", "12:00", 0.75]]
+  # A staying guest's day: out in the morning and back in the afternoon, and out for dinner.
+  day_out: {morning: 0.72, ramadan_morning: 0.45, evening: 0.45}
+  # Housekeeping holds a key card in the slot while it services a room.
+  housekeeping_min: [30, 45]
+  # Balcony doors: chance an occupied guest opens it on a day, by season, for 10-60 min, and
+  # the chance a guest leaves it open on going out.
+  balcony: {winter: 0.5, shoulder: 0.25, summer: 0.08, open_min: [10, 60], left_open: 0.06}
+  out_of_order:
+    - {levels: [6, 6], start: 2025-07-06, end: 2025-07-24, reason: soft refurbishment}
+    - {levels: [15, 15], start: 2026-07-12, end: 2026-07-21, reason: carpet replacement}
+
+# Function bookings of the ballroom (the sales and catering calendar). The ballroom AHU runs
+# from 90 min before an event to 30 min after it, and is off otherwise.
+function_space:
+  room: HTL-BALLROOM
+  precool_min: 90
+  after_min: 30
+  kinds:
+    - kind: wedding
+      name: Wedding reception
+      days: [4, 5]
+      start: ["19:00", "21:00"]
+      hours: [4, 6]
+      attendance: [300, 700]
+      per_week: {winter: 1.0, shoulder: 0.7, summer: 0.3, ramadan: 0.0}
+    - kind: conference
+      name: Conference
+      days: [7, 1, 2, 3]
+      start: ["08:00", "09:00"]
+      hours: [7, 9]
+      attendance: [120, 450]
+      per_week: {winter: 1.6, shoulder: 1.4, summer: 0.6, ramadan: 0.3}
+    - kind: banquet
+      name: Gala dinner
+      days: [1, 2, 3, 6, 7]
+      start: ["19:00", "20:00"]
+      hours: [3, 5]
+      attendance: [150, 500]
+      per_week: {winter: 0.8, shoulder: 0.6, summer: 0.2, ramadan: 0.0}
+    - kind: banquet
+      name: Ramadan iftar
+      days: [1, 2, 3, 4, 5, 6, 7]
+      start: ["17:30", "17:30"]
+      hours: [3, 4]
+      attendance: [200, 600]
+      per_week: {winter: 0.0, shoulder: 0.0, summer: 0.0, ramadan: 5.0}
+
+# Planted faults H1-H8 (track 2, D2.7). Room faults fall inside the GRMS trend window, so
+# their evidence is in the published room points. `floors` entities expand to the guest rooms
+# of those levels (H8: the balcony rooms only).
+scenarios:
+  - id: H1
+    kind: pms_link_down
+    title: The PMS link to the GRMS is down; every room looks rented
+    description: >
+      After a PMS upgrade the interface to the guest-room management system stops sending
+      check-ins and check-outs, and the GRMS falls back to treating every room as rented. An
+      unsold room is set back only 2.5 K above the last set point, 20 minutes after the last
+      person leaves, and never reaches the unrented set point, however long it stays empty.
+    building: QA-DOH-HTL
+    entities:
+      meters: [HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW, HTL-M-CHW]
+    start: 2026-09-06
+    end: 2026-09-24
+    params: {}
+    evidence: Rooms empty for more than 16 hours held below 26.7 degC with the fan-coil valve open.
+
+  - id: H2
+    kind: rented_setback_delay
+    title: Rented rooms on levels 18-23 wait 4 hours, not 20 minutes, to set back
+    description: >
+      A GRMS firmware update on six floors resets the rented-unoccupied delay to 240 minutes.
+      A guest who goes out for less than four hours leaves the room at the occupant set point
+      the whole time; the 4 degF rise comes far later than the 20 minutes the standard allows.
+    building: QA-DOH-HTL
+    entities:
+      floors: [HTL-L18, HTL-L19, HTL-L20, HTL-L21, HTL-L22, HTL-L23]
+      meters: [HTL-RISER-E-M-CHW, HTL-RISER-W-M-CHW]
+    start: 2026-08-09
+    end: 2026-10-31
+    params: {after_min: 240}
+    evidence: OCC 0 for more than 20 minutes in a rented room while ZN_SP stays at the occupant set point.
+
+  - id: H3
+    kind: ballroom_schedule_override
+    title: The ballroom AHU left on a daily 08:00-24:00 schedule between events
+    description: >
+      After a run of weddings the ballroom AHU is put on a fixed daily schedule and nobody
+      returns it to event-driven operation: it cools the empty ballroom every day.
+    building: QA-DOH-HTL
+    entities:
+      equipment: [HTL-AHU-BALL]
+      rooms: [HTL-BALLROOM, HTL-PREFUNCTION]
+      meters: [HTL-AHU-BALL-M-CHW]
+    start: 2026-05-03
+    end: 2026-06-30
+    params: {hours: ["08:00", "24:00"]}
+    evidence: Ballroom AHU fan on and cooling valve open with no Event booked from 2 h before to 1 h after.
+
+  - id: H4
+    kind: stuck_heating_valve
+    title: The restaurants AHU heating valve sticks 35 % open
+    description: >
+      The hot-water valve of the restaurants AHU sticks partly open while the unit cools, so
+      the cooling coil also removes the heat the heating coil adds.
+    building: QA-DOH-HTL
+    entities:
+      equipment: [HTL-AHU-REST]
+      points: [HTL-AHU-REST.HW_VLV, HTL-AHU-REST.CHW_VLV]
+      meters: [HTL-AHU-REST-M-CHW]
+    start: 2026-01-18
+    end: 2026-04-16
+    params: {valve_pct: 35.0}
+    evidence: HW_VLV and CHW_VLV both open for more than 30 minutes while the fan runs.
+
+  - id: H5
+    kind: night_air_reduction_lost
+    title: The corridor MAU stays at full fresh air overnight
+    description: >
+      A replaced controller drops the night reduction of the corridor fresh-air unit, so it
+      treats full design outdoor air between 01:00 and 05:00 as well.
+    building: QA-DOH-HTL
+    entities:
+      equipment: [HTL-MAU-CORR]
+      points: [HTL-MAU-CORR.FAN_SPD]
+      meters: [HTL-M-CHW]
+    start: 2025-10-12
+    end: 2026-02-26
+    params: {night_fraction: 1.0}
+    evidence: Corridor MAU fan speed at its day value between 01:00 and 05:00.
+
+  - id: H6
+    kind: low_delta_t
+    title: Low delta-T at the ETS (bypass valves left open on the guest floors)
+    description: >
+      Balancing bypasses opened during summer commissioning are left open, so the ETS
+      secondary loop returns cooler water at higher flow, which the district provider bills.
+    building: QA-DOH-HTL
+    entities:
+      equipment: [HTL-ETS]
+      points: [HTL-ETS.CHWS_T, HTL-ETS.CHWR_T, HTL-ETS.CHW_FLOW]
+      meters: [HTL-M-CHW]
+    start: 2026-06-14
+    end: 2026-09-15
+    params: {delta_t_factor: 0.65}
+    evidence: ETS delta-T well below design while the flow is high.
+
+  - id: H7
+    kind: dehumidify_disabled
+    title: Unoccupied dehumidification switched off on levels 8-9
+    description: >
+      To save energy, the GRMS's unoccupied dehumidification is switched off on two floors.
+      On the mild, humid nights of autumn empty rooms rise above 65 % relative humidity for
+      hours: a comfort and mould risk that saves a little energy, not an energy fault.
+    building: QA-DOH-HTL
+    entities:
+      floors: [HTL-L08, HTL-L09]
+    start: 2026-09-01
+    end: 2026-10-31
+    params: {}
+    evidence: A vacant room's ZN_RH above 65 % for 4 hours or more with DEHUM 0.
+
+  - id: H8
+    kind: door_interlock_failed
+    title: Balcony door interlocks on levels 21-24 no longer stop the fan coils
+    description: >
+      The balcony door contacts on four floors are disconnected from the fan-coil logic after
+      a refit. With the door open the fan coil runs flat out against outdoor air and the room
+      does not reach its set point.
+    building: QA-DOH-HTL
+    entities:
+      floors: [HTL-L21, HTL-L22, HTL-L23, HTL-L24]
+    start: 2026-08-15
+    end: 2026-10-31
+    params: {}
+    evidence: DOOR open with the fan-coil valve at its maximum and ZN_T not converging for 30 minutes.
