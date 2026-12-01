@@ -1,0 +1,185 @@
+{
+  "simulated": true,
+  "store": "qa-doh-hotel",
+  "period": [
+    "2024-01-01",
+    "2025-12-31"
+  ],
+  "note": "Simulated hotel, not measured. Chilled water bought from the district plant is counted three ways: at the district plant's electricity, as if the hotel ran its own air-cooled chillers (the plant most benchmarked hotels have), and as delivered thermal energy.",
+  "building": {
+    "gross_floor_area_m2": 37500.0,
+    "keys": 300,
+    "m2_per_key": 125.0,
+    "guest_room_area_m2": 15750.0,
+    "chw_kwh_th_per_m2_yr": 276.4,
+    "elec_kwh_per_m2_yr": 162.5,
+    "peak_chw_w_per_m2": 90.3,
+    "design_load_tr": 846.7,
+    "m2_per_design_tr": 44.3,
+    "ets_contracted_tr": 1350.0,
+    "guest_risers_share_of_chw_pct": 34.2
+  },
+  "intensity": {
+    "district_cooling": {
+      "kwh_per_chw_kwh_th": 0.2559,
+      "eui_kwh_per_m2_yr": 233.2,
+      "kwh_per_occupied_room_night": 114.5,
+      "cooling_share_pct": 30.3,
+      "guest_rooms_share_pct": 19.6
+    },
+    "own_air_cooled_plant": {
+      "kwh_per_chw_kwh_th": 0.4834,
+      "eui_kwh_per_m2_yr": 296.1,
+      "kwh_per_occupied_room_night": 145.4,
+      "cooling_share_pct": 45.1,
+      "guest_rooms_share_pct": 22.7
+    },
+    "delivered": {
+      "kwh_per_chw_kwh_th": 1.0,
+      "eui_kwh_per_m2_yr": 438.9,
+      "kwh_per_occupied_room_night": 215.5,
+      "cooling_share_pct": 63.0,
+      "guest_rooms_share_pct": 26.4
+    }
+  },
+  "occupancy": {
+    "realised_pct": 69.7,
+    "target_mean_pct": 71.2,
+    "occupied_room_nights_per_yr": 76363,
+    "realised_by_month_pct": {
+      "1": 78.2,
+      "2": 74.6,
+      "3": 54.5,
+      "4": 73.3,
+      "5": 69.5,
+      "6": 62.5,
+      "7": 57.7,
+      "8": 60.9,
+      "9": 67.9,
+      "10": 74.4,
+      "11": 83.8,
+      "12": 80.1
+    },
+    "target_by_month_pct": {
+      "1": 78.0,
+      "2": 75.0,
+      "3": 68.0,
+      "4": 77.0,
+      "5": 70.0,
+      "6": 62.0,
+      "7": 58.0,
+      "8": 60.0,
+      "9": 68.0,
+      "10": 75.0,
+      "11": 84.0,
+      "12": 80.0
+    }
+  },
+  "guest_room_humidity": {
+    "mean_rh_pct": 50.7,
+    "room_hours_above_cap_pct": 4.37,
+    "room_hours_above_alarm_pct": 0.45
+  },
+  "checks": [
+    {
+      "metric": "EUI, own-plant basis",
+      "value": 296.1,
+      "reference": "chsb_doha_5star_eui",
+      "range": [
+        224,
+        589
+      ],
+      "inside": true
+    },
+    {
+      "metric": "EUI, district-cooling basis",
+      "value": 233.2,
+      "reference": "chsb_doha_5star_eui",
+      "range": [
+        224,
+        589
+      ],
+      "inside": true
+    },
+    {
+      "metric": "EUI, own-plant basis",
+      "value": 296.1,
+      "reference": "emiratesgbc_uae_hotels_eui",
+      "range": [
+        104,
+        721
+      ],
+      "inside": true
+    },
+    {
+      "metric": "kWh per occupied room-night, own-plant basis",
+      "value": 145.4,
+      "reference": "chsb_doha_5star_per_occupied_room",
+      "range": [
+        122,
+        487
+      ],
+      "inside": true
+    },
+    {
+      "metric": "Cooling share, own-plant basis",
+      "value": 45.1,
+      "reference": "cooling_share",
+      "range": [
+        35,
+        50
+      ],
+      "inside": true
+    },
+    {
+      "metric": "Guest rooms' share, own-plant basis",
+      "value": 22.7,
+      "reference": "guest_rooms_share",
+      "range": [
+        40,
+        80
+      ],
+      "inside": false
+    }
+  ],
+  "references": {
+    "chsb_doha_5star_eui": {
+      "metric": "kWh per m2 per year",
+      "median": 310,
+      "low": 224,
+      "high": 589,
+      "band": "lower to upper quartile, n = 16",
+      "source": "Cornell Hotel Sustainability Benchmarking Index 2024 (calendar year 2022), Doha, five-star non-resort hotels, sheet M6 (Cornell eCommons, CC BY 4.0)"
+    },
+    "chsb_doha_5star_per_occupied_room": {
+      "metric": "kWh per occupied room-night",
+      "median": 271,
+      "low": 122,
+      "high": 487,
+      "band": "lower to upper quartile, n = 16",
+      "source": "Cornell Hotel Sustainability Benchmarking Index 2024, Doha, five-star non-resort hotels, sheet M5"
+    },
+    "emiratesgbc_uae_hotels_eui": {
+      "metric": "kWh per m2 per year",
+      "median": 283,
+      "low": 104,
+      "high": 721,
+      "band": "full range, 46 hotels (9 on district cooling), 2013-2015",
+      "source": "Emirates Green Building Council, Energy and Water Benchmarking for UAE Hotels (2016)"
+    },
+    "cooling_share": {
+      "metric": "percent of hotel energy",
+      "low": 35,
+      "high": 50,
+      "band": "hotels in hot and humid climates",
+      "source": "Emirates Green Building Council (2016), quoting the IIEC and TFG hotel guides"
+    },
+    "guest_rooms_share": {
+      "metric": "percent of hotel energy",
+      "low": 40,
+      "high": 80,
+      "band": "depending on size, location, type and equipment",
+      "source": "PNNL for the US Department of Energy (2012), guest-room occupancy-based controls report"
+    }
+  }
+}

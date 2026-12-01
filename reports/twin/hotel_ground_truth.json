@@ -1,0 +1,275 @@
+{
+  "simulated": true,
+  "store": "qa-doh-hotel",
+  "scenario_version": 1,
+  "note": "Simulated ground truth: counterfactual runs with one planted fault switched off at a time, over each fault's dates. Plant electricity converts chilled water at the district plant's 0.9 kWh per TR-hour. Values exclude sensor noise.",
+  "scenarios": [
+    {
+      "id": "H1",
+      "kind": "pms_link_down",
+      "title": "The PMS link to the GRMS is down; every room looks rented",
+      "building": "QA-DOH-HTL",
+      "start": "2026-09-06",
+      "end": "2026-09-24",
+      "entities": {
+        "meters": [
+          "HTL-MAU-CORR-M-CHW",
+          "HTL-RISER-E-M-CHW",
+          "HTL-RISER-W-M-CHW",
+          "HTL-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 19802.4,
+        "chw_pct_of_counterfactual": 2.51,
+        "building_elec_kwh": 3727.4,
+        "plant_elec_kwh": 5067.4,
+        "total_elec_kwh": 8794.9,
+        "branch_meters_kwh_th": {
+          "HTL-MAU-CORR-M-CHW": 52706.9,
+          "HTL-RISER-E-M-CHW": -16532.6,
+          "HTL-RISER-W-M-CHW": -16371.9
+        }
+      },
+      "signature": {
+        "rooms": 300.0,
+        "vacant_over_16h_below_80f_room_hours": 35190.3
+      }
+    },
+    {
+      "id": "H2",
+      "kind": "rented_setback_delay",
+      "title": "Rented rooms on levels 18-23 wait 4 hours, not 20 minutes, to set back",
+      "building": "QA-DOH-HTL",
+      "start": "2026-08-09",
+      "end": "2026-10-31",
+      "entities": {
+        "floors": [
+          "HTL-L18",
+          "HTL-L19",
+          "HTL-L20",
+          "HTL-L21",
+          "HTL-L22",
+          "HTL-L23"
+        ],
+        "meters": [
+          "HTL-RISER-E-M-CHW",
+          "HTL-RISER-W-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 3163.1,
+        "chw_pct_of_counterfactual": 0.09,
+        "building_elec_kwh": 205.4,
+        "plant_elec_kwh": 809.4,
+        "total_elec_kwh": 1014.9,
+        "branch_meters_kwh_th": {
+          "HTL-RISER-E-M-CHW": 1572.1,
+          "HTL-RISER-W-M-CHW": 1591.0
+        }
+      },
+      "signature": {
+        "rooms": 72.0,
+        "absences_over_20_min": 6617.0,
+        "absences_not_set_back_within_20_min": 6617.0
+      }
+    },
+    {
+      "id": "H3",
+      "kind": "ballroom_schedule_override",
+      "title": "The ballroom AHU left on a daily 08:00-24:00 schedule between events",
+      "building": "QA-DOH-HTL",
+      "start": "2026-05-03",
+      "end": "2026-06-30",
+      "entities": {
+        "equipment": [
+          "HTL-AHU-BALL"
+        ],
+        "rooms": [
+          "HTL-BALLROOM",
+          "HTL-PREFUNCTION"
+        ],
+        "meters": [
+          "HTL-AHU-BALL-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 120430.7,
+        "chw_pct_of_counterfactual": 6.07,
+        "building_elec_kwh": 25128.3,
+        "plant_elec_kwh": 30818.2,
+        "total_elec_kwh": 55946.5,
+        "branch_meters_kwh_th": {
+          "HTL-AHU-BALL-M-CHW": 120430.7
+        }
+      },
+      "signature": {
+        "fan_on_hours_per_day": 16.25,
+        "fan_on_hours_per_day_outside": 2.75
+      }
+    },
+    {
+      "id": "H4",
+      "kind": "stuck_heating_valve",
+      "title": "The restaurants AHU heating valve sticks 35 % open",
+      "building": "QA-DOH-HTL",
+      "start": "2026-01-18",
+      "end": "2026-04-16",
+      "entities": {
+        "equipment": [
+          "HTL-AHU-REST"
+        ],
+        "points": [
+          "HTL-AHU-REST.HW_VLV",
+          "HTL-AHU-REST.CHW_VLV"
+        ],
+        "meters": [
+          "HTL-AHU-REST-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 32651.4,
+        "chw_pct_of_counterfactual": 2.07,
+        "building_elec_kwh": 11440.4,
+        "plant_elec_kwh": 8355.5,
+        "total_elec_kwh": 19795.9,
+        "branch_meters_kwh_th": {
+          "HTL-AHU-REST-M-CHW": 32651.4
+        }
+      },
+      "signature": {
+        "mean_hw_valve_pct": 35.0,
+        "mean_hw_valve_pct_outside": 0.0,
+        "mean_sat_above_setpoint_k": 6.73,
+        "mean_sat_above_setpoint_k_outside": 0.0
+      }
+    },
+    {
+      "id": "H5",
+      "kind": "night_air_reduction_lost",
+      "title": "The corridor MAU stays at full fresh air overnight",
+      "building": "QA-DOH-HTL",
+      "start": "2025-10-12",
+      "end": "2026-02-26",
+      "entities": {
+        "equipment": [
+          "HTL-MAU-CORR"
+        ],
+        "points": [
+          "HTL-MAU-CORR.FAN_SPD"
+        ],
+        "meters": [
+          "HTL-MAU-CORR-M-CHW",
+          "HTL-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 10146.9,
+        "chw_pct_of_counterfactual": 0.38,
+        "building_elec_kwh": 2416.3,
+        "plant_elec_kwh": 2596.6,
+        "total_elec_kwh": 5012.8,
+        "branch_meters_kwh_th": {
+          "HTL-MAU-CORR-M-CHW": 21336.3
+        }
+      },
+      "signature": {
+        "mean_night_fan_speed_pct": 79.5,
+        "mean_night_fan_speed_pct_outside": 42.4
+      }
+    },
+    {
+      "id": "H6",
+      "kind": "low_delta_t",
+      "title": "Low delta-T at the ETS (bypass valves left open on the guest floors)",
+      "building": "QA-DOH-HTL",
+      "start": "2026-06-14",
+      "end": "2026-09-15",
+      "entities": {
+        "equipment": [
+          "HTL-ETS"
+        ],
+        "points": [
+          "HTL-ETS.CHWS_T",
+          "HTL-ETS.CHWR_T",
+          "HTL-ETS.CHW_FLOW"
+        ],
+        "meters": [
+          "HTL-M-CHW"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 0.0,
+        "chw_pct_of_counterfactual": 0.0,
+        "building_elec_kwh": 64867.3,
+        "plant_elec_kwh": 0.0,
+        "total_elec_kwh": 64867.3,
+        "branch_meters_kwh_th": {}
+      },
+      "signature": {
+        "median_loaded_delta_t_k": 4.55,
+        "median_loaded_delta_t_outside_k": 6.86
+      }
+    },
+    {
+      "id": "H7",
+      "kind": "dehumidify_disabled",
+      "title": "Unoccupied dehumidification switched off on levels 8-9",
+      "building": "QA-DOH-HTL",
+      "start": "2026-09-01",
+      "end": "2026-10-31",
+      "entities": {
+        "floors": [
+          "HTL-L08",
+          "HTL-L09"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": -900.5,
+        "chw_pct_of_counterfactual": -0.04,
+        "building_elec_kwh": 15.2,
+        "plant_elec_kwh": -230.4,
+        "total_elec_kwh": -215.3,
+        "branch_meters_kwh_th": {}
+      },
+      "signature": {
+        "affected_rooms": 24.0,
+        "affected_vacant_hours_above_alarm_share": 0.0582,
+        "affected_vacant_room_hours_above_alarm": 1019.0,
+        "other_rooms": 276.0,
+        "other_vacant_hours_above_alarm_share": 0.0039,
+        "other_vacant_room_hours_above_alarm": 773.0
+      }
+    },
+    {
+      "id": "H8",
+      "kind": "door_interlock_failed",
+      "title": "Balcony door interlocks on levels 21-24 no longer stop the fan coils",
+      "building": "QA-DOH-HTL",
+      "start": "2026-08-15",
+      "end": "2026-10-31",
+      "entities": {
+        "floors": [
+          "HTL-L21",
+          "HTL-L22",
+          "HTL-L23",
+          "HTL-L24"
+        ]
+      },
+      "impact": {
+        "chw_kwh_th": 450.1,
+        "chw_pct_of_counterfactual": 0.01,
+        "building_elec_kwh": 36.9,
+        "plant_elec_kwh": 115.2,
+        "total_elec_kwh": 152.0,
+        "branch_meters_kwh_th": {}
+      },
+      "signature": {
+        "affected_rooms": 16.0,
+        "affected_door_open_hours_with_fan_coil_cooling": 188.0,
+        "other_balcony_rooms": 84.0,
+        "other_balcony_door_open_hours_with_fan_coil_cooling": 0.0
+      }
+    }
+  ]
+}

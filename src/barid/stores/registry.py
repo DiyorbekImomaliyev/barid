@@ -117,6 +117,18 @@ STORES: dict[str, StoreSpec] = {
             post_build=_CAMPUS_HOOKS,
             params={"horizon": "2025-12-31"},
         ),
+        StoreSpec(
+            id="qa-doh-hotel",
+            title=(
+                "QA-DOH Hotel: fictional 300-key Doha hotel on district cooling with simulated cooling "
+                "data, 2024-01-01 to 2026-10-31, planted faults H1 to H8"
+            ),
+            builder="barid.twin.hotel.build:build_hotel_store",
+            licence=_CAMPUS_LICENCE,
+            sources=("src/barid/twin/scenarios/doha_hotel.yaml", "D005"),
+            # The hotel copies the campus's weather drivers (same ERA5 cell, same period).
+            after=("qa-doh-campus",),
+        ),
         *(
             StoreSpec(
                 id=f"bdg2-{client}",
