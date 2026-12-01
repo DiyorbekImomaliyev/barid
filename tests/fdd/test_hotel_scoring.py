@@ -4,6 +4,7 @@ per room-night or equipment-day, and precision."""
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Iterable
 
 import pandas as pd
 
@@ -42,7 +43,7 @@ def _detection(
     return Detection(Binding(rule, equipment, {}), episodes, float(len(index) * 10), STEP, index)
 
 
-def _truth(kind: str, start: str, end: str, entities: set[str], touched: frozenset[str] = frozenset()) -> Truth:
+def _truth(kind: str, start: str, end: str, entities: set[str], touched: Iterable[str] = ()) -> Truth:
     return Truth(
         id=kind.upper()[:2],
         kind=kind,

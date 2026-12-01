@@ -33,7 +33,8 @@
       "judged_units_outside": 7193,
       "false_alarms_per_1000_units": 0.0,
       "precision": 1.0,
-      "simulated_impact_kwh_th": 19802.4
+      "simulated_impact_kwh_th": 19802.4,
+      "estimated_kwh_th": null
     },
     {
       "id": "H2",
@@ -58,7 +59,8 @@
       "judged_units_outside": 13097,
       "false_alarms_per_1000_units": 0.46,
       "precision": 0.998,
-      "simulated_impact_kwh_th": 3163.1
+      "simulated_impact_kwh_th": 3163.1,
+      "estimated_kwh_th": null
     },
     {
       "id": "H3",
@@ -83,7 +85,8 @@
       "judged_units_outside": 971,
       "false_alarms_per_1000_units": 0.0,
       "precision": 1.0,
-      "simulated_impact_kwh_th": 120430.7
+      "simulated_impact_kwh_th": 120430.7,
+      "estimated_kwh_th": 135456.4
     },
     {
       "id": "H4",
@@ -108,7 +111,8 @@
       "judged_units_outside": 890,
       "false_alarms_per_1000_units": 0.0,
       "precision": 1.0,
-      "simulated_impact_kwh_th": 32651.4
+      "simulated_impact_kwh_th": 32651.4,
+      "estimated_kwh_th": 68548.9
     },
     {
       "id": "H5",
@@ -133,7 +137,8 @@
       "judged_units_outside": 1820,
       "false_alarms_per_1000_units": 10.44,
       "precision": 0.879,
-      "simulated_impact_kwh_th": 10146.9
+      "simulated_impact_kwh_th": 10146.9,
+      "estimated_kwh_th": 0.0
     },
     {
       "id": "H6",
@@ -158,7 +163,8 @@
       "judged_units_outside": 941,
       "false_alarms_per_1000_units": 0.0,
       "precision": 1.0,
-      "simulated_impact_kwh_th": 0.0
+      "simulated_impact_kwh_th": 0.0,
+      "estimated_kwh_th": null
     },
     {
       "id": "H7",
@@ -183,7 +189,8 @@
       "judged_units_outside": 26412,
       "false_alarms_per_1000_units": 4.01,
       "precision": 0.533,
-      "simulated_impact_kwh_th": -900.5
+      "simulated_impact_kwh_th": -900.5,
+      "estimated_kwh_th": null
     },
     {
       "id": "H8",
@@ -208,7 +215,8 @@
       "judged_units_outside": 8036,
       "false_alarms_per_1000_units": 0.0,
       "precision": 1.0,
-      "simulated_impact_kwh_th": 450.1
+      "simulated_impact_kwh_th": 450.1,
+      "estimated_kwh_th": null
     }
   ],
   "other_rules": [],

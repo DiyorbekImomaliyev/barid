@@ -17,7 +17,7 @@ from barid.fdd.coverage import coverage, coverage_markdown
 from barid.fdd.engine import fault_records, run_rules
 from barid.fdd.estimate import with_estimates
 from barid.fdd.evaluate import evaluate_lbnl, summarise
-from barid.fdd.hotel import evaluate_hotel, hotel_config, load_truth, summarise_hotel
+from barid.fdd.hotel import evaluate_hotel, hotel_config, load_truth, run_hotel, summarise_hotel
 from barid.fdd.hotel_report import write_hotel_reports
 from barid.fdd.lbnl import SDAHU_DIR
 from barid.fdd.lbnl_store import LBNL_STORE_ID, build_lbnl_store
@@ -202,9 +202,9 @@ def hotel(
     source = source_for(series or REPO_ROOT / "stores" / "timeseries" / store.name.removesuffix(".rl"), tz=tz)
     db = open_store(store, read_only=True)
     truths = load_truth(truth, db)
-    result = run_rules(db, source, config, rules=rules_for())
+    result, records = run_hotel(db, source, config, tz=tz)
     db.close()
-    evaluation = evaluate_hotel(result, truths, config, tz=tz)
+    evaluation = evaluate_hotel(result, truths, config, tz=tz, records=records)
     summary = summarise_hotel(evaluation, store=_shown(store), ground_truth=_shown(truth))
     for path in write_hotel_reports(summary, out):
         console.print(f"wrote {path}")

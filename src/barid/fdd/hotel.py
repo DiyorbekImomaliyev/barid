@@ -206,6 +206,21 @@ def _first_alarm(detections: Iterable[Detection], truth: Truth, tz: str) -> pd.T
     return min(stamps) if stamps else None
 
 
+def _estimated(records: Iterable[FaultRecord], rule: str, truth: Truth, tz: str) -> float | None:
+    """The kWh the findings of the fault's rule on its entities estimate, over cases that overlap it."""
+    start, end = truth.window(tz)
+    kwh = [
+        r.estimate.kwh
+        for r in records
+        if r.rule.id == rule
+        and r.equipment_id in truth.entities
+        and r.estimate is not None
+        and r.case.first_seen < end
+        and r.case.last_seen >= start
+    ]
+    return round(sum(kwh), 1) if kwh else None
+
+
 @dataclass(frozen=True, slots=True)
 class FaultScore:
     truth: Truth
@@ -219,6 +234,8 @@ class FaultScore:
     judged_outside: int
     explained_elsewhere: int
     """False alarms on units that another planted fault covers, or loads through its meters."""
+    estimated_kwh: float | None = None
+    """The screening estimate of the findings on the fault (kWh_th), where the unit has a meter."""
 
     @property
     def found(self) -> bool:
@@ -257,9 +274,17 @@ class HotelEvaluation:
 
 
 def evaluate_hotel(
-    result: RunResult, truths: Sequence[Truth], config: FddConfig, *, tz: str
+    result: RunResult,
+    truths: Sequence[Truth],
+    config: FddConfig,
+    *,
+    tz: str,
+    records: Sequence[FaultRecord] = (),
 ) -> HotelEvaluation:
-    """Score each planted fault's rule, and count the alarms of every other rule as false."""
+    """Score each planted fault's rule, and count the alarms of every other rule as false.
+
+    ``records`` (the findings with their estimates) set each fault's estimated kWh beside the
+    impact the twin simulated."""
     alarms: dict[str, set[Unit]] = {}
     judged: dict[str, set[Unit]] = {}
     by_rule: dict[str, list[Detection]] = {}
@@ -292,6 +317,7 @@ def evaluate_hotel(
                 false_alarms=len(outside),
                 judged_outside=len(seen - active),
                 explained_elsewhere=elsewhere(outside, rule, truth),
+                estimated_kwh=_estimated(records, rule, truth, tz),
             )
         )
     targets = set(TARGET_RULE.values())
@@ -338,6 +364,7 @@ def summarise_hotel(evaluation: HotelEvaluation, *, store: str, ground_truth: st
             "false_alarms_per_1000_units": _rate(s.false_alarms, s.judged_outside),
             "precision": s.precision,
             "simulated_impact_kwh_th": s.truth.impact_kwh_th,
+            "estimated_kwh_th": s.estimated_kwh,
         }
         for s in evaluation.faults
     ]

@@ -26,4 +26,19 @@ Time to detect runs from local midnight of the fault's first day to its first al
 - **H7** Unoccupied dehumidification switched off on levels 8-9 (2026-09-01 to 2026-10-31). First alarm 2026-09-25T05:00:00+03:00. 35 of its 106 false alarms fall inside another planted fault.
 - **H8** Balcony door interlocks on levels 21-24 no longer stop the fan coils (2026-08-15 to 2026-10-31). First alarm 2026-08-17T11:50:00+03:00.
 
+## Screening estimates against the simulated impact
+
+A finding on a unit with its own chilled-water meter carries a screening estimate: the metered use in its flagged hours less the same local hours in the 28 days before. Both columns are simulated: neither is a measured saving. That baseline does not follow the weather, so it drifts over a case that runs across seasons: a case that starts in a cool month and runs into a hot one is overstated, and one that starts after a hot month can net to nothing. Guest-room findings carry none, since a room has no meter of its own, and low delta-T at the ETS wastes plant efficiency, not metered chilled water.
+
+| Fault | Rule | Estimated (kWh_th) | Simulated impact (kWh_th) |
+|---|---|---:|---:|
+| H1 | `guest_room_unrented_setback` | - | 19,802 |
+| H2 | `guest_room_rented_setback` | - | 3,163 |
+| H3 | `function_space_unbooked_cooling` | 135,456 | 120,431 |
+| H4 | `ahu_simultaneous_heating_cooling` | 68,549 | 32,651 |
+| H5 | `mau_reduction_lost` | 0 | 10,147 |
+| H6 | `ets_low_delta_t` | - | 0 |
+| H7 | `guest_room_humidity_high` | - | -900 |
+| H8 | `guest_room_door_open_cooling` | - | 450 |
+
 Rules that bound to nothing in the hotel graph: ahu_sat_below_mat_valve_closed, ahu_sat_above_mat_coil_off, ahu_oa_fraction_off_minimum, ahu_mat_not_oat_full_economizer, ahu_mat_outside_oa_ra_range, ahu_fan_on_unoccupied, ahu_cooling_valve_not_closing, ahu_cooling_valve_not_tracking, ahu_oa_damper_feedback_mismatch, vav_damper_feedback_mismatch, zone_overcooled_unscheduled, ahu_cooling_on_weekend, ahu_cooling_ramadan_offhours.

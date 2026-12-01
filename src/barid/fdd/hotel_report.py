@@ -18,6 +18,10 @@ def _num(value: object, digits: int = 2) -> str:
     return str(value)
 
 
+def _kwh(value: object) -> str:
+    return f"{float(str(value)):,.0f}" if value is not None else "-"
+
+
 def _detect(hours: float | None) -> str:
     if hours is None:
         return "-"
@@ -66,6 +70,27 @@ def hotel_markdown(summary: Mapping[str, Any]) -> str:
                 if explained
                 else ""
             )
+        )
+    lines += [
+        "",
+        "## Screening estimates against the simulated impact",
+        "",
+        "A finding on a unit with its own chilled-water meter carries a screening estimate: the "
+        "metered use in its flagged hours less the same local hours in the 28 days before. Both "
+        "columns are simulated: neither is a measured saving. That baseline does not follow the "
+        "weather, so it drifts over a case that runs across seasons: a case that starts in a cool "
+        "month and runs into a hot one is overstated, and one that starts after a hot month can "
+        "net to nothing. Guest-room findings carry none, "
+        "since a room has no meter of its own, and low delta-T at the ETS wastes plant "
+        "efficiency, not metered chilled water.",
+        "",
+        "| Fault | Rule | Estimated (kWh_th) | Simulated impact (kWh_th) |",
+        "|---|---|---:|---:|",
+    ]
+    for f in faults:
+        lines.append(
+            f"| {f['id']} | `{f['rule']}` | {_kwh(f.get('estimated_kwh_th'))} | "
+            f"{_kwh(f['simulated_impact_kwh_th'])} |"
         )
     others: list[Mapping[str, Any]] = summary["other_rules"]
     if others:
