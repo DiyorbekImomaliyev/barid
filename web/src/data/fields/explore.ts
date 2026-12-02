@@ -5,7 +5,7 @@ import type { Manifest, Row, RunResult } from "@/relate/types";
 /**
  * The fields Explore draws from the store: its clock, the campus, its faults and the detection rules, each from one
  * catalogue query (`queries/catalog/web_explore_*.cypher`, `agent_store_horizon`) and shaped here into the Dataset
- * field. The stores and the fixtures carry the same properties; a stored node's `primary_label` is the store's own
+ * field. A stored node's `primary_label` is the store's own
  * bookkeeping and is dropped. Its readings come from the bundle's files (`fields/bundle.ts`).
  */
 
@@ -71,7 +71,7 @@ const HOUR_MS = 3_600_000;
 
 /**
  * When a fault ended. The store marks a finished fault `status: "resolved"` and keeps the last hour it was seen; it ended
- * when that hour did. A running fault has no end. A fault that already carries `resolved_at` (the fixtures) keeps it.
+ * when that hour did. A running fault has no end. A fault that already carries `resolved_at` keeps it.
  */
 export function endOf(props: Props): string | null {
   if (typeof props.resolved_at === "string") return props.resolved_at;

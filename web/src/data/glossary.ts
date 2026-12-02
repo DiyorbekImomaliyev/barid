@@ -15,7 +15,7 @@ export const GLOSSARY = {
   "cooling plant": "The central plant that chills water for every building on the campus.",
   timetable: "When a unit is meant to run: the class timetable on teaching days, a shorter one on break days.",
   electricity:
-    "Every energy figure is the electricity the cooling plant used to make a building's cooling. The meters measure cooling; Barid converts it at 0.9 kW per ton of cooling.",
+    "Every energy figure is the electricity the cooling plant used to make a building's cooling. The meters measure cooling; Barid converts it at the plant's electricity per ton of cooling, which Help states for the site.",
   "work order": "A task for the site team. Barid writes it; a person carries it out. Barid never changes equipment itself.",
   "break day": "A teaching break: the campus is open but there are no classes, so empty rooms need no cooling.",
 } as const;

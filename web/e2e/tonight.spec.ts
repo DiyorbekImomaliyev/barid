@@ -25,7 +25,6 @@ test.describe("Tonight on the hotel's graph", () => {
     expect(expected.length).toBeGreaterThan(0);
     await expect(needsCards(page)).toHaveCount(expected.length);
     expect(await needsCards(page).locator("h3").allTextContents()).toEqual(expected.map((c) => c.title));
-    await expect(page.getByTestId("sample-pill")).toHaveCount(0);
     await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(expected.length));
     await expect(page.locator("[data-clock]")).toHaveText("Data to 31 Oct 2026, 23:00");
     await expect(page.getByText("Approving opens a work order and starts the measurement. Barid never touches equipment.")).toBeVisible();

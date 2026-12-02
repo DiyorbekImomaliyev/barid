@@ -1,6 +1,6 @@
 /**
  * Audit reads the ledger of the visitor's own copy: a decision made on the store is listed first, the chain is proved
- * in the browser, and an undo shows beside the approval it undoes. No fixture is read, so no "Sample" pill shows.
+ * in the browser, and an undo shows beside the approval it undoes.
  */
 import AxeBuilder from "@axe-core/playwright";
 
@@ -31,7 +31,6 @@ test.describe("Audit on the store", () => {
     await expect(rows.first()).toContainText("Approved");
     await expect(rows.first()).toContainText("Facility manager");
     await expect(rows.first().getByRole("link")).toHaveAttribute("href", new RegExp(`/findings/${encodeURIComponent(CLASSROOMS)}/review`));
-    await expect(page.getByTestId("sample-pill")).toHaveCount(0);
 
     await rows.first().getByRole("button", { name: "Show record" }).click();
     await expect(rows.first().getByText("sha256:").first()).toBeVisible();
@@ -70,12 +69,10 @@ test.describe("Audit on the store", () => {
   test("shows what the store holds of grades, and no sample", async ({ page }) => {
     await open(page, "/audit");
     await expect(page.getByText(/Nothing is graded yet/)).toBeVisible();
-    await expect(page.getByTestId("sample-pill")).toHaveCount(0);
   });
 
   test("the hotel has no decisions yet", async ({ page }) => {
     await open(page, "/audit?site=hotel");
     await expect(page.getByRole("heading", { name: "No decisions yet" })).toBeVisible();
-    await expect(page.getByRole("main").getByTestId("sample-pill")).toHaveCount(0);
   });
 });

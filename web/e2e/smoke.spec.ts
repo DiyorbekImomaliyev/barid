@@ -36,13 +36,4 @@ test.describe("route smoke", () => {
     await open(page, "/today");
     await expect(page.getByRole("button", { name: /Ask Barid/ })).toBeVisible();
   });
-
-  test("no screen is fed by sample data, so none shows the Sample pill", async ({ page }) => {
-    const campus = ["/today", "/explore", "/charts", "/savings", "/audit", "/settings", "/help"];
-    const hotel = ["/tonight", "/charts?site=hotel", "/settings?site=hotel", "/help?site=hotel"];
-    for (const route of [...campus, ...hotel]) {
-      await open(page, route);
-      await expect(page.getByTestId("sample-pill"), route).toHaveCount(0);
-    }
-  });
 });

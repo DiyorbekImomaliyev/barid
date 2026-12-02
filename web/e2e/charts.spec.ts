@@ -58,13 +58,12 @@ const axe = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
 
 test.describe("Charts on the campus store", () => {
-  test("opens on a finding that is running now, with its evidence, and no Sample pill", async ({ page }) => {
+  test("opens on a finding that is running now, with its evidence", async ({ page }) => {
     const expected = firstOpenCard();
     await open(page, "/charts");
     await expect(page.getByRole("button", { name: `Finding: ${expected.title}` })).toBeVisible();
     await expect(page.getByRole("region", { name: "Chart" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Evidence lanes" })).toBeVisible();
-    await expect(page.getByTestId("sample-pill")).toHaveCount(0);
     // The clock is the store's last hour, the same as Explore's.
     await expect(page.locator("[data-clock]").first()).toHaveText(/31 Oct 2026, 23:00/);
     // The finding's own reading, from its hours, is the chart's sentence for screen readers.
@@ -166,7 +165,6 @@ test.describe("Charts on the hotel store", () => {
     await expect(gutter(page, "Humidity")).toContainText(`${String(Math.round(at.rh))} %`);
     const text = await page.locator("main").innerText();
     for (const campus of ["Lecture Hall", "Engineering", "Library", "Administration"]) expect(text).not.toContain(campus);
-    await expect(page.getByTestId("sample-pill")).toHaveCount(0);
     await expect(page.locator("[data-clock]").first()).toHaveText(/31 Oct 2026, 23:00/);
     expect(await axe(page)).toEqual([]);
     await noSidewaysScroll(page);

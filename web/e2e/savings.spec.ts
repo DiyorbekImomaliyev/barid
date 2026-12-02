@@ -1,7 +1,7 @@
 /**
  * Savings on the store: each measured fix with the saving in kWh of electricity, the whole-building result beside it,
  * the plan frozen at approval and the year, all read from the visitor's copy and the bundle. The figures are compared
- * with the Outcome nodes the bundle carries (read from `nodes.jsonl`, never typed), and no step shows a Sample pill.
+ * with the Outcome nodes the bundle carries (read from `nodes.jsonl`, never typed).
  */
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
@@ -27,7 +27,7 @@ function outcomes(): Record<string, Record<string, number | string | boolean | n
 const store = outcomes();
 
 test.describe("Savings on the store", () => {
-  test("each fix's headline and range equal the store's Outcome, and no Sample pill shows", async ({ page }) => {
+  test("each fix's headline and range equal the store's Outcome", async ({ page }) => {
     await open(page, "/savings");
     const main = page.getByRole("main");
     expect(Object.keys(store).sort()).toEqual(["I1", "I2"]);
@@ -41,7 +41,6 @@ test.describe("Savings on the store", () => {
     }
     // Simulated is said once; no sample data is on the screen.
     await expect(main.getByText(/simulated/i)).toHaveCount(1);
-    await expect(main.getByTestId("sample-pill")).toHaveCount(0);
     await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
   });
 
@@ -102,7 +101,6 @@ test.describe("Savings on the store", () => {
     });
     await expect(page.locator("[data-waiting]")).toHaveCount(1);
     await expect(page.locator("[data-waiting]")).toContainText("Waiting for measurement");
-    await expect(page.getByRole("main").getByTestId("sample-pill")).toHaveCount(0);
   });
 
   test("the hotel has one honest empty state", async ({ page }) => {

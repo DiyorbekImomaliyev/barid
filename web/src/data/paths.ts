@@ -1,4 +1,4 @@
-import type { Campus, QueryRun } from "@/data/types";
+import type { Campus } from "@/data/types";
 import type { PathHop } from "@/scene/contract";
 
 /** One hop of "Why Barid thinks so" and of "Play the reasoning". Every sentence is a store fact. */
@@ -9,7 +9,6 @@ export interface Hop extends PathHop {
   fact: string;
   /** The one short fact the hop list shows; `fact` opens on focus or during Play. */
   short: string;
-  run: QueryRun | null;
   /** What the hop is about, so the lanes can join in while it plays: rooms draw the waste bands, the timetable pulses the calendar. */
   role: string;
 }

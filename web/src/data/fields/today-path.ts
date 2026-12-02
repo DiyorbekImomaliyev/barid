@@ -70,6 +70,6 @@ function targetOf(step: PathStep, item: TodayItem): HopTarget {
 export function hopsOf(steps: readonly PathStep[], item: TodayItem): Hop[] {
   return steps.map((s) => {
     const fact = stepFact(s);
-    return { n: s.step, label: KIND_WORD[s.kind] ?? s.kind, at: targetOf(s, item), title: stepTitle(s), ids: s.ids.join(", "), fact, short: fact, run: null, role: s.kind };
+    return { n: s.step, label: KIND_WORD[s.kind] ?? s.kind, at: targetOf(s, item), title: stepTitle(s), ids: s.ids.join(", "), fact, short: fact, role: s.kind };
   });
 }

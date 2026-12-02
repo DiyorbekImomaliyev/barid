@@ -15,7 +15,7 @@ import { useData } from "@/data/use-data";
 import type { RunResult } from "@/relate/types";
 
 /**
- * Explore on the store: the campus, its clock and readings from the Dataset (`EXPLORE_FIELDS`, none a fixture), and
+ * Explore on the store: the campus, its clock and readings from the Dataset (`EXPLORE_FIELDS`), and
  * the findings from the visitor's copy of the graph, the same cards Today lists (`agent_inbox`, `web_today_context`).
  * A finding is selected by its card id, the id Today's links carry.
  */

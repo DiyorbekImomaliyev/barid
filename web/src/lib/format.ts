@@ -11,7 +11,6 @@ export const two = (n: number): string => nf2.format(n);
 /** Signed integer with a true minus sign. */
 export const signed = (n: number): string => (n < 0 ? `−${int(-n)}` : int(n));
 
-export const kwhTh = (n: number): string => `${int(n)}\u00a0kWh\u2009th`;
 export const qar = (n: number): string => (n < 10 ? `QAR ${one(n)}` : `QAR ${int(n)}`);
 export const tco2 = (n: number): string => `${n < 1 ? two(n) : one(n)} t CO₂`;
 
@@ -34,7 +33,6 @@ const weekdayFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "sh
 
 export const day = (d: Date): string => dateFmt.format(d);
 export const dayYear = (d: Date): string => dateYearFmt.format(d);
-export const longDay = (d: Date): string => longFmt.format(d);
 export const time = (d: Date): string => timeFmt.format(d);
 export const weekday = (d: Date): string => weekdayFmt.format(d);
 export const dayTime = (d: Date): string => `${longFmt.format(d)}, ${timeFmt.format(d)}`;
@@ -50,16 +48,6 @@ export function ago(then: Date, now: Date): string {
   const d = Math.round(h / 24);
   if (d < 7) return `${String(d)} ${d === 1 ? "day" : "days"} ago`;
   return day(then);
-}
-
-/** "LH-L1-Z1" -> "L1 · Zone 1"; ids stay visible elsewhere in mono. */
-export function zoneLabel(id: string): string {
-  const m = /-(L\d)-Z(\d+)$/.exec(id);
-  return m ? `${m[1] ?? ""} · Zone ${m[2] ?? ""}` : id;
-}
-
-export function levelLabel(level: number): string {
-  return `L${String(level)}`;
 }
 
 /** Catalogue ids without their family prefix: agent_faults -> faults. */

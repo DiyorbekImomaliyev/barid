@@ -56,13 +56,14 @@ function Header({ simulated, right }: { simulated: boolean; right?: ReactNode })
   );
 }
 
-function Money() {
+/** The rate money is shown at: the viewer's own, or the one the measured fixes carry. */
+function Money({ storeRate }: { storeRate: number }) {
   const { tariff } = usePrices();
   return (
     <p className="flex flex-wrap items-center gap-x-2 type-copy-12 text-text-2">
       <Coins aria-hidden className="size-(--icon-sm) text-text-3" />
       <span>
-        Money at <RateWords tariff={tariff ?? 0.13} custom={tariff !== null} />.
+        Money at <RateWords tariff={tariff ?? storeRate} custom={tariff !== null} />.
       </span>
       <Link to="/settings#prices" className="underline decoration-dotted underline-offset-2 hover:text-text">
         Use your own rate
@@ -123,7 +124,7 @@ function Body({ data }: { data: SavingsData }) {
           </section>
         ) : null}
 
-        {rate === null ? null : <Money />}
+        {rate === null ? null : <Money storeRate={rate} />}
       </div>
     </div>
   );

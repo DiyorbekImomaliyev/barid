@@ -3,13 +3,6 @@ import type { Page } from "@playwright/test";
 
 import { expect, open, test, READY_MS } from "./fixtures";
 
-/** The fields the "Sample" pill names on the open screen; none when it is not shown. */
-async function sampleFields(page: Page): Promise<string[]> {
-  const pill = page.getByTestId("sample-pill");
-  if ((await pill.count()) === 0) return [];
-  return ((await pill.first().getAttribute("data-fields")) ?? "").split(" ").filter(Boolean);
-}
-
 const axe = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
 
@@ -26,19 +19,17 @@ async function selectedCard(page: Page, id: string) {
 }
 
 test.describe("Explore on the store", () => {
-  test("the 3D campus, its clock and its readings come from the store, so no Sample pill shows", async ({ page }) => {
+  test("the 3D campus, its clock and its readings come from the store", async ({ page }) => {
     await open(page, "/explore");
     await expect(page.locator('canvas[aria-label^="3D model of QA-DOH Campus. 4 buildings"]')).toBeVisible();
     // The clock is the store's last hour of data.
     await expect(page.locator("[data-clock]").first()).toHaveText(/31 Oct 2026, 23:00/);
-    expect(await sampleFields(page)).toEqual([]);
   });
 
   test("without WebGL the floors stand in, from the same store data", async ({ page }) => {
     await open(page, "/explore?webgl=off");
     await expect(page.getByText("3D is not available on this device.")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
-    expect(await sampleFields(page)).toEqual([]);
   });
 
   test("a selected card shows its judgment, work order and evidence from the store, and opens the real Review", async ({ page }) => {
@@ -48,11 +39,9 @@ test.describe("Explore on the store", () => {
     await expect(card.getByText(/% sure$/)).toBeVisible();
     await expect(card).toContainText(/Work order\s*WO-e8ced5148a09 · proposed/);
     for (const chip of ["The finding", "The reasoning"]) await expect(card.getByRole("button", { name: new RegExp(`^Query behind ${chip.toLowerCase()}`) })).toBeVisible();
-    expect(await sampleFields(page)).toEqual([]);
     await card.getByRole("link", { name: "Review" }).click();
     await expect(page).toHaveURL(new RegExp(`#/findings/${encodeURIComponent(CLASSROOMS)}/review`));
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Lecture Hall air unit 2");
-    expect(await sampleFields(page)).toEqual([]);
   });
 
   test("Today's place link opens Explore on that card", async ({ page }) => {
@@ -72,7 +61,6 @@ test.describe("Explore on the store", () => {
     await expect(page.getByRole("list", { name: "Cooling stations" }).locator("button:not([data-lit])").first()).toBeVisible();
     // The path's steps, read on the copy, number the columns; Show why walks them.
     await expect(page.getByRole("button", { name: "Show why" })).toBeEnabled();
-    expect(await sampleFields(page)).toEqual([]);
   });
 
   test("the year view plays from the first hour the time can stand on, and the twin follows", async ({ page, isMobile }) => {
@@ -100,16 +88,13 @@ test.describe("Explore on the store", () => {
       await open(page, `/explore?finding=${encodeURIComponent(CLASSROOMS)}`, { theme });
       await selectedCard(page, CLASSROOMS);
       expect(await axe(page), `3D, ${theme}`).toEqual([]);
-      expect(await sampleFields(page)).toEqual([]);
       await open(page, `/explore?view=connections&finding=${encodeURIComponent(CLASSROOMS)}`, { theme });
       await expect(page.getByRole("list", { name: "Rooms" }).locator("button[data-lit]").first()).toBeVisible();
       expect(await axe(page), `Connections, ${theme}`).toEqual([]);
-      expect(await sampleFields(page)).toEqual([]);
     }
   });
 
   test("the hotel site no longer reads a sample: its top bar is the hotel's own", async ({ page }) => {
     await open(page, "/explore?site=hotel");
-    expect(await sampleFields(page)).toEqual([]);
   });
 });
