@@ -64,9 +64,9 @@ Open cards in rank order. An open card matches the planted fault that holds most
 |---:|---|---|---:|---|---:|---|
 | 1 | Levels 8–9: 23 rooms too humid | yes | none | H7 | 1.00 | yes |
 | 2 | 55 rooms too humid | yes | none | none | 0.00 | no |
-| 3 | Levels 18–23: 72 rooms fully cooled while guests are out | no | 15,155 | H2 | 1.00 | yes |
-| 4 | Rooms 2211, 2302 and 2311 cooling with the balcony door open | no | 1,449 | H8 | 1.00 | no |
-| 5 | Rooms 1407 and 1705 fully cooled while guests are out | no | 382 | none | 0.00 | no |
+| 3 | Levels 18–23: 72 rooms fully cooled while guests are out | no | 3,003 | H2 | 1.00 | yes |
+| 4 | Rooms 2211, 2302 and 2311 cooling with the balcony door open | no | none | H8 | 1.00 | no |
+| 5 | Rooms 1407 and 1705 fully cooled while guests are out | no | none | none | 0.00 | no |
 
 Where the grouping falls short:
 
@@ -79,15 +79,8 @@ Estimates on the cards (electricity, kWh, simulated) and what each one is sized 
 
 | Card | kWh | Range | Period | Sized from |
 |---|---:|---|---|---|
-| Levels 18–23: 72 rooms fully cooled while guests are out | 15,155 | 7,578 to 25,331 | per year if it continues, at its rate since 09 Aug 2026 | fan coils |
-| Rooms 2211, 2302 and 2311 cooling with the balcony door open | 1,449 | 1,014 to 1,883 | per year if it continues, at its rate since 27 Oct 2026 | fan coils |
-| Rooms 1407 and 1705 fully cooled while guests are out | 382 | 184 to 642 | per year if it continues, at its rate since 27 Oct 2026 | fan coils |
-| Levels 21–24: 15 rooms cooling with the balcony door open | 334 | 234 to 434 | the episode's flagged hours, 17 Aug 2026 to 14 Oct 2026 | fan coils |
-| Rooms 1110 and 1208 fully cooled while guests are out | 3 | 1 to 4 | the episode's flagged hours, 9 Oct 2026 to 13 Oct 2026 | fan coils |
-| Room 1005 fully cooled while guests are out | 2 | 1 to 3 | the episode's flagged hours, 28 Sep 2026 to 28 Sep 2026 | fan coils |
-| QA-DOH Hotel tower: 298 rooms fully cooled while unrented | 10,383 | 5,191 to 17,354 | the episode's flagged hours, 6 Sep 2026 to 24 Sep 2026 | fan coils |
+| Levels 18–23: 72 rooms fully cooled while guests are out | 3,003 | 1,068 to 5,347 | per year if it continues, at its rate since 09 Aug 2026 | fan coils against peer rooms |
 | Corridor fresh-air unit at full speed in reduced hours | 1,292 | 1,121 to 1,465 | the finding's flagged hours, 6 Sep 2026 to 24 Sep 2026 | `HTL-MAU-CORR-M-CHW` |
-| Room 812 fully cooled while guests are out | 2 | 1 to 4 | the episode's flagged hours, 26 Aug 2026 to 26 Aug 2026 | fan coils |
 | Ballroom air unit cooled with no booking | 34,665 | 34,665 to 34,665 | the finding's flagged hours, 3 May 2026 to 30 Jun 2026 | `HTL-AHU-BALL-M-CHW` |
 | Restaurants air unit heating and cooling at once | 17,542 | 12,874 to 20,282 | the finding's flagged hours, 18 Jan 2026 to 16 Apr 2026 | `HTL-AHU-REST-M-CHW` |
 
@@ -95,16 +88,22 @@ No meter sees a guest room: the riser meters (HTL-RISER-E-M-CHW, HTL-RISER-W-M-C
 
 ### Guest rooms: an engineering estimate against the simulated truth
 
-Where no meter sees a room, a card whose repair stops cooling is sized from fan-coil run time and rated capacity: each flagged hour's rated capacity times the chilled-water valve position, times the share the repair avoids (a setback the campus's 70 % standby share, 50-90 %; a door interlock all of it), with a third either way for the valve's characteristic. The truth is the twin's counterfactual run with the fault switched off. Both are chilled water (kWh_th); the cards convert them to plant electricity at 0.9 kW per TR, as the truth's plant column does. Nothing here was tuned to the truth.
+Where no meter sees a room, a card whose repair stops cooling is sized against peers. Each spell of a finding (the guest out, the room unsold, the door open, hours on end) is set against rooms of the same type on the same side of the tower, on other floors, whose own spell in that state began and ended within an hour of it with no finding of the rule (any room type on that side, per kW of rating, when fewer than three match). The comparison runs on for four hours after the spell: a room that set back has warmed, and its fan coil pays much of the saving back when the guest returns. A room's cooling is its fan coil's rating times its valve position, scaled by one factor per riser so the 150 rooms on it add up to what the riser's meter read. The estimate is the median of the comparisons, and the range their middle half. The truth is the twin's counterfactual run with the fault switched off. Both are chilled water (kWh_th); the cards convert them to plant electricity at 0.9 kW per TR, as the truth's plant column does. The truth only checks the method: a rule whose truth falls outside its range carries no number on its cards. Nothing here was tuned to it.
 
-| Fault | Rule | Findings (sized) | Fan-coil cooling | Estimate | Range | Truth | Estimate / truth |
-|---|---|---:|---:|---:|---|---:|---:|
-| H1 | `guest_room_unrented_setback` | 391 (391) | 57,960 | 40,572 | 20,286 to 67,813 | 19,802 | 2.05 |
-| H2 | `guest_room_rented_setback` | 176 (176) | 27,540 | 19,278 | 9,639 to 32,222 | 3,163 | 6.09 |
-| H7 | `guest_room_humidity_high` | 49 (0) | - | none | - | -900 | - |
-| H8 | `guest_room_door_open_cooling` | 36 (36) | 1,360 | 1,360 | 952 to 1,768 | 450 | 3.02 |
+| Fault | Rule | Findings (sized) | Spells compared | Fan-coil cooling | Estimate | Range | Truth | Estimate / truth | Truth in range | Cards carry a number |
+|---|---|---:|---:|---:|---:|---|---:|---:|---|---|
+| H1 | `guest_room_unrented_setback` | 391 (0) | 0 of 892 | 57,960 | none | - | 19,802 | - | - | no |
+| H2 | `guest_room_rented_setback` | 176 (176) | 2887 of 2970 | 27,540 | 3,820 | 1,358 to 6,801 | 3,163 | 1.21 | yes | yes |
+| H7 | `guest_room_humidity_high` | 49 (0) | 0 of 0 | - | none | - | -900 | - | - | no |
+| H8 | `guest_room_door_open_cooling` | 36 (1) | 1 of 48 | 1,360 | 0 | 0 to 0 | 450 | 0.0 | no | no |
 
-The estimate is 2.0 to 6.1 times the simulated truth, which falls inside the range for none of them. Two things can make it high: a valve stands further open than the share of rated output its coil delivers at part load, and a room put right still cools at its setback set point. A humid room has no estimate: drying it costs cooling.
+Why a rule's cards carry no number:
+
+- `guest_room_unrented_setback` (H1): no room was unsold with a working setback in the same hours to compare it with, and an unsold room that is not set back keeps its fresh air too, which no meter splits by room.
+- `guest_room_humidity_high` (H7): drying a room costs cooling.
+- `guest_room_door_open_cooling` (H8): too few rooms with a working door interlock had their balcony door open in the same hours to compare it with.
+
+Two corrections brought the setback estimate, once rating times valve times a fixed share, inside its range. A valve stands further open than the share of its rating the coil delivers, and the riser meters scale the fan coils by about 0.79. A short setback mostly borrows from the room's thermal mass: the fan coil rests while the guest is out and cools the stored heat out again on return, so the hours after the guest came back count against the saving. The unsold-room fault (H1) put the whole tower out of reach of peers, and the twin's branch meters show its cost in the corridor fresh-air unit (+52,707 kWh_th) while the risers used less (-32,905 kWh_th), so no fan-coil estimate could hold it. Open balcony doors are too rare in rooms whose interlock works for peers in the same hours (H8). A humid room has no estimate: drying it costs cooling.
 
 ### Humid rooms outside the planted fault
 

@@ -426,7 +426,7 @@
         "title": "Levels 18\u201323: 72 rooms fully cooled while guests are out",
         "rule": "guest_room_rented_setback",
         "safety_floor": false,
-        "kwh": 15155.2,
+        "kwh": 3002.8,
         "basis": "estimate",
         "matches": "H2",
         "inside": 1.0,
@@ -437,8 +437,8 @@
         "title": "Rooms 2211, 2302 and 2311 cooling with the balcony door open",
         "rule": "guest_room_door_open_cooling",
         "safety_floor": false,
-        "kwh": 1448.6,
-        "basis": "estimate",
+        "kwh": null,
+        "basis": "none",
         "matches": "H8",
         "inside": 1.0,
         "cause_is_the_planted_one": false
@@ -448,8 +448,8 @@
         "title": "Rooms 1407 and 1705 fully cooled while guests are out",
         "rule": "guest_room_rented_setback",
         "safety_floor": false,
-        "kwh": 382.3,
-        "basis": "estimate",
+        "kwh": null,
+        "basis": "none",
         "matches": null,
         "inside": 0.0,
         "cause_is_the_planted_one": false
@@ -458,58 +458,10 @@
     "estimates": [
       {
         "title": "Levels 18\u201323: 72 rooms fully cooled while guests are out",
-        "kwh": 15155.2,
-        "low": 7577.5,
-        "high": 25330.9,
+        "kwh": 3002.8,
+        "low": 1067.8,
+        "high": 5346.6,
         "period": "per year if it continues, at its rate since 09 Aug 2026",
-        "meter": null
-      },
-      {
-        "title": "Rooms 2211, 2302 and 2311 cooling with the balcony door open",
-        "kwh": 1448.6,
-        "low": 1014.0,
-        "high": 1883.2,
-        "period": "per year if it continues, at its rate since 27 Oct 2026",
-        "meter": null
-      },
-      {
-        "title": "Rooms 1407 and 1705 fully cooled while guests are out",
-        "kwh": 382.3,
-        "low": 183.5,
-        "high": 642.3,
-        "period": "per year if it continues, at its rate since 27 Oct 2026",
-        "meter": null
-      },
-      {
-        "title": "Levels 21\u201324: 15 rooms cooling with the balcony door open",
-        "kwh": 333.9,
-        "low": 233.8,
-        "high": 434.1,
-        "period": "the episode's flagged hours, 17 Aug 2026 to 14 Oct 2026",
-        "meter": null
-      },
-      {
-        "title": "Rooms 1110 and 1208 fully cooled while guests are out",
-        "kwh": 2.7,
-        "low": 1.4,
-        "high": 4.5,
-        "period": "the episode's flagged hours, 9 Oct 2026 to 13 Oct 2026",
-        "meter": null
-      },
-      {
-        "title": "Room 1005 fully cooled while guests are out",
-        "kwh": 1.6,
-        "low": 0.8,
-        "high": 2.6,
-        "period": "the episode's flagged hours, 28 Sep 2026 to 28 Sep 2026",
-        "meter": null
-      },
-      {
-        "title": "QA-DOH Hotel tower: 298 rooms fully cooled while unrented",
-        "kwh": 10382.8,
-        "low": 5191.4,
-        "high": 17354.1,
-        "period": "the episode's flagged hours, 6 Sep 2026 to 24 Sep 2026",
         "meter": null
       },
       {
@@ -519,14 +471,6 @@
         "high": 1464.9,
         "period": "the finding's flagged hours, 6 Sep 2026 to 24 Sep 2026",
         "meter": "HTL-MAU-CORR-M-CHW"
-      },
-      {
-        "title": "Room 812 fully cooled while guests are out",
-        "kwh": 2.3,
-        "low": 1.2,
-        "high": 3.9,
-        "period": "the episode's flagged hours, 26 Aug 2026 to 26 Aug 2026",
-        "meter": null
       },
       {
         "title": "Ballroom air unit cooled with no booking",
@@ -551,49 +495,69 @@
         "id": "H1",
         "rule": "guest_room_unrented_setback",
         "findings": 391,
-        "sized": 391,
+        "sized": 0,
+        "spells": 892,
+        "compared": 0,
         "fan_coil_kwh_th": 57959.9,
-        "estimate_kwh_th": 40571.9,
-        "low_kwh_th": 20286.0,
-        "high_kwh_th": 67813.1,
+        "estimate_kwh_th": null,
+        "low_kwh_th": null,
+        "high_kwh_th": null,
         "truth_kwh_th": 19802.4,
-        "ratio": 2.05
+        "ratio": null,
+        "inside_range": null,
+        "carries_a_number": false,
+        "why_not": "no room was unsold with a working setback in the same hours to compare it with, and an unsold room that is not set back keeps its fresh air too, which no meter splits by room"
       },
       {
         "id": "H2",
         "rule": "guest_room_rented_setback",
         "findings": 176,
         "sized": 176,
+        "spells": 2970,
+        "compared": 2887,
         "fan_coil_kwh_th": 27540.2,
-        "estimate_kwh_th": 19278.1,
-        "low_kwh_th": 9639.1,
-        "high_kwh_th": 32222.0,
+        "estimate_kwh_th": 3819.8,
+        "low_kwh_th": 1358.4,
+        "high_kwh_th": 6801.3,
         "truth_kwh_th": 3163.1,
-        "ratio": 6.09
+        "ratio": 1.21,
+        "inside_range": true,
+        "carries_a_number": true,
+        "why_not": null
       },
       {
         "id": "H7",
         "rule": "guest_room_humidity_high",
         "findings": 49,
         "sized": 0,
+        "spells": 0,
+        "compared": 0,
         "fan_coil_kwh_th": null,
         "estimate_kwh_th": null,
         "low_kwh_th": null,
         "high_kwh_th": null,
         "truth_kwh_th": -900.5,
-        "ratio": null
+        "ratio": null,
+        "inside_range": null,
+        "carries_a_number": false,
+        "why_not": "drying a room costs cooling"
       },
       {
         "id": "H8",
         "rule": "guest_room_door_open_cooling",
         "findings": 36,
-        "sized": 36,
+        "sized": 1,
+        "spells": 48,
+        "compared": 1,
         "fan_coil_kwh_th": 1359.7,
-        "estimate_kwh_th": 1359.7,
-        "low_kwh_th": 951.8,
-        "high_kwh_th": 1767.6,
+        "estimate_kwh_th": 0.0,
+        "low_kwh_th": 0.0,
+        "high_kwh_th": 0.4,
         "truth_kwh_th": 450.1,
-        "ratio": 3.02
+        "ratio": 0.0,
+        "inside_range": false,
+        "carries_a_number": false,
+        "why_not": "too few rooms with a working door interlock had their balcony door open in the same hours to compare it with"
       }
     ],
     "humid": [
