@@ -84,7 +84,8 @@ export function TraceQuery({ step, answer, site }: { step: Step; answer: Pick<Re
         </p>
       ) : (
         <div className="flex flex-col gap-2" data-comparison={comparison ?? undefined}>
-          <div className="max-h-64 overflow-auto rounded-(--radius-sm) border border-border-subtle">
+          {/* `data-agent-text`: the copy's rows, quoted as read. */}
+          <div data-agent-text="" role="region" aria-label="Rows from your copy" tabIndex={0} className="max-h-64 overflow-auto rounded-(--radius-sm) border border-border-subtle">
             <RowsTable columns={run.value.result.columns} rows={run.value.result.rows} />
           </div>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 type-copy-12 text-text-2">

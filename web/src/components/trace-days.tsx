@@ -51,7 +51,6 @@ function DayRow({ day }: { day: SimilarDay }) {
     <li>
       <Link
         to={chartsHref(day)}
-        aria-label={`${label}${day.self ? ", this day" : `, distance ${day.distance.toFixed(4)}`}: open in Charts`}
         data-day={day.id}
         className="-mx-1 grid min-h-8 grid-cols-[3rem_1fr_auto_3.5rem] items-center gap-x-2 rounded-(--radius-sm) px-1 hover:bg-hover"
       >
@@ -61,7 +60,11 @@ function DayRow({ day }: { day: SimilarDay }) {
           <span className="truncate type-copy-12 text-text-2">{day.self ? "This day" : dayType(day.dayType)}</span>
         </span>
         <span className="type-copy-12 text-text-2 tabular">{day.kwh === null ? "" : `${int(day.kwh)} kWh`}</span>
-        <span className="text-right type-copy-12 text-text-2 tabular">{day.self ? "" : day.distance.toFixed(4)}</span>
+        <span className="text-right type-copy-12 text-text-2 tabular">
+          {day.self ? "" : <span className="sr-only">distance </span>}
+          {day.self ? "" : day.distance.toFixed(4)}
+          <span className="sr-only">, open in Charts</span>
+        </span>
       </Link>
     </li>
   );

@@ -256,7 +256,8 @@ function Home({ site, card, answers }: { site: string; card: string | null; answ
                 }}
                 className="rounded-(--radius-md) border border-border px-3 py-1.5 text-left type-copy-13 text-text hover:border-border-strong hover:bg-hover"
               >
-                {a.question}
+                {/* `data-agent-text`: the question as it was asked, quoted. */}
+                <span data-agent-text="">{a.question}</span>
               </button>
             ))}
           </div>

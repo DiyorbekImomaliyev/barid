@@ -48,7 +48,9 @@ export function SearchResults({ site, query, answers }: { site: string; query: s
                   className="-mx-1 flex w-full items-start gap-2 rounded-(--radius-sm) px-1 py-1 text-left hover:bg-hover"
                 >
                   <MessageSquareText aria-hidden className="mt-0.5 size-(--icon-sm) shrink-0 text-accent" />
-                  <span className="line-clamp-2 type-copy-13 text-text">{q.title}</span>
+                  <span data-agent-text="" className="line-clamp-2 type-copy-13 text-text">
+                    {q.title}
+                  </span>
                 </button>
               </li>
             ))}

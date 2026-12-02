@@ -99,7 +99,8 @@ export function WhatsAffected({ read, connections }: { read: Read<AffectedRead>;
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Disclosure summary={`Rows · ${String(read.value.run.rows.length)}`} buttonClassName="type-copy-12">
               <div className="mt-1 flex flex-col gap-1">
-                <div className="max-h-64 overflow-auto rounded-(--radius-sm) border border-border-subtle">
+                {/* `data-agent-text`: the copy's rows, quoted as read. */}
+                <div data-agent-text="" role="region" aria-label="Rows from your copy" tabIndex={0} className="max-h-64 overflow-auto rounded-(--radius-sm) border border-border-subtle">
                   <RowsTable columns={read.value.run.columns} rows={read.value.run.rows} />
                 </div>
                 <p className="flex flex-wrap items-center gap-x-2 type-copy-12 text-text-2">
