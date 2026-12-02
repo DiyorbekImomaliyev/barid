@@ -1,11 +1,10 @@
 import { ChevronDown, ChevronUp, Minus, Plus, ThermometerSnowflake } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { CampusDay } from "@/components/campus-day";
 import { StatusIcon } from "@/components/status";
 import { IconButton } from "@/components/ui/icon-button";
 import { Segmented } from "@/components/ui/segmented";
-import type { Finding, Status } from "@/data/model";
+import type { Status } from "@/data/model";
 import { highest, STATUS_WORD } from "@/data/model";
 import { floorWord } from "@/data/names";
 import { cn } from "@/lib/cn";
@@ -13,7 +12,6 @@ import { SCENE } from "@/scene/constants";
 import type { Focus, Insets, PathHop, ZoneValue } from "@/scene/contract";
 import type { SiteModel } from "@/scene/layout";
 import type { CameraMode, Hover, ScreenPoint, ViewLevel } from "@/scene/twin-scene";
-import { TwinControlContext, type TwinControl } from "@/scene/twin-control";
 import type { TwinScene } from "@/scene/twin-scene";
 
 // three.js loads with the first scene, not with the page that holds it.
@@ -25,7 +23,8 @@ interface Props {
   site: SiteModel;
   selection: { building: string | null; floor: string | null };
   onSelect?: (floor: string | null, building: string | null) => void;
-  findingsByFloor?: Map<string, Finding[]>;
+  /** The findings on each floor, for the pins and the floor strip; none when the caller passes none. */
+  findingsByFloor?: Map<string, { id: string; status: Status }[]>;
   /** "auto" (default): perspective at Site and Building, orthographic at Floor and on the path. */
   camera?: CameraMode;
   level: ViewLevel;
@@ -162,12 +161,12 @@ function urlParam(name: string): string | null {
 
 /**
  * URL flags for screenshots until the views pass the props: `?twin=plan` turns 2D on, `?twin=unit:LH-AHU-2`
- * marks a unit, `?twin=day` puts the day replay (CampusDay) in a card's campus. Comma-separated, with `edges`.
+ * marks a unit. Comma-separated, with `edges`.
  */
-function twinFlags(): { edges: boolean; plan: boolean; unit: string | null; day: boolean } {
+function twinFlags(): { edges: boolean; plan: boolean; unit: string | null } {
   const list = (urlParam("twin") ?? "").split(",");
   const unit = list.find((x) => x.startsWith("unit:"));
-  return { edges: list.includes("edges"), plan: list.includes("plan"), unit: unit ? unit.slice(5) : null, day: list.includes("day") };
+  return { edges: list.includes("edges"), plan: list.includes("plan"), unit: unit ? unit.slice(5) : null };
 }
 
 /** The 3D twin: render on demand, HTML labels, one pin per finding. */
@@ -369,26 +368,11 @@ function TwinCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [insetsKey0, chrome]);
   const stacked = Boolean(chrome && bar?.stacked);
-  // A child (the day replay) may cover the bottom of the canvas and change the floors' status (TwinControl).
-  const [childInset, setChildInset] = useState(0);
-  const floorStatus = useRef<ReadonlyMap<string, Status> | null>(null);
-  const control = useMemo<TwinControl>(
-    () => ({
-      setFloorStatus: (m) => {
-        floorStatus.current = m;
-        sceneRef.current?.setFloorStatus(m);
-      },
-      setBottomInset: (px) => {
-        setChildInset(Math.max(0, Math.round(px)));
-      },
-    }),
-    [],
-  );
-  const frameInsets: Insets = { ...insets, bottom: insets.bottom + childInset + (stacked ? SCENE.legendLift : 0) };
+  const frameInsets: Insets = { ...insets, bottom: insets.bottom + (stacked ? SCENE.legendLift : 0) };
 
   const pathKey = pathZones.join(",");
   const focusKey = focus ? `${focus.id}|${focus.status}|${focus.zones.join(",")}|${focus.ahus.join(",")}` : "";
-  const insetKey = `${insetsKey0},${String(stacked)},${String(chrome)},${String(centerOffset[0])},${String(centerOffset[1])},${String(childInset)}`;
+  const insetKey = `${insetsKey0},${String(stacked)},${String(chrome)},${String(centerOffset[0])},${String(centerOffset[1])}`;
   const frameKind = followHop && activeHop !== null ? "hop" : mode === "path" ? "path" : level;
 
   useEffect(() => {
@@ -407,7 +391,6 @@ function TwinCanvas({
       selectedUnit,
       plan,
     };
-    if (first.current) s.setFloorStatus(floorStatus.current);
     s.applyStyles(!first.current);
     s.frame(frameKind, !first.current);
     first.current = false;
@@ -1014,9 +997,7 @@ function TwinCanvas({
         </>
       ) : null}
       <div ref={childBox} className="contents">
-        <TwinControlContext.Provider value={control}>
-          {flags.day && !chrome && mode === "explore" && level === "site" ? <CampusDay /> : children}
-        </TwinControlContext.Provider>
+        {children}
       </div>
     </div>
   );

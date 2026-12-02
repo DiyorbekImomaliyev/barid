@@ -4,10 +4,9 @@ import { useState, type ReactNode } from "react";
 
 import { openYourCopy } from "@/data/commands";
 import { useStatements, type Read } from "@/data/fields/today";
-import type { QueryDef, QueryRun } from "@/data/types";
 import { cn } from "@/lib/cn";
 import { highlightCypher } from "@/lib/cypher-highlight";
-import { dayYear, formatMs, int, queryLabel } from "@/lib/format";
+import { formatMs, int } from "@/lib/format";
 import { tokenNumber } from "@/lib/tokens";
 import { isQueryId, type QueryId } from "@/relate/catalogue";
 import type { RunResult } from "@/relate/types";
@@ -166,53 +165,6 @@ function ChipBody({
       </Tabs.Root>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border-subtle px-4 py-2.5 type-copy-12 text-text-2">{footer}</div>
     </>
-  );
-}
-
-/** Every number and every agent sentence carries its query. This chip opens a recorded run. */
-export function QueryChip({
-  run,
-  def,
-  defaultOpen = false,
-  className,
-}: {
-  run: QueryRun;
-  def: QueryDef | undefined;
-  defaultOpen?: boolean;
-  className?: string;
-}) {
-  const rows = run.recorded_rows;
-  return (
-    <Popover.Root defaultOpen={defaultOpen}>
-      <Popover.Trigger className={cn(TRIGGER, className)} aria-label={`Checked query, ${queryLabel(run.query)}: ${plural(rows, "row")}. Show the query and rows`}>
-        <Braces aria-hidden className="size-(--icon-sm)" />
-        <span className="type-copy-12">{queryLabel(run.query)}</span>
-        <span className="text-text-3">·</span>
-        <span className="tabular">{plural(rows, "row")}</span>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content aria-label={`Checked query: ${queryLabel(run.query)}`} align="start" sideOffset={tokenNumber("space-unit") * 2} collisionPadding={16} className={CONTENT}>
-          <ChipBody
-            title={def?.title ?? run.query}
-            subtitle="Checked Cypher query · building graph · data to 31 Dec 2025"
-            cypher={def?.cypher ?? ""}
-            table={<RowsTable columns={run.columns} rows={run.rows} />}
-            code={<CypherBlock id={run.query} cypher={def?.cypher ?? ""} params={run.params} />}
-            footer={
-              <>
-                <span className="tabular">
-                  {plural(rows, "row")} · recorded {dayYear(new Date(run.at.replace(" ", "T")))}
-                </span>
-                <span>·</span>
-                <span className="tabular">
-                  re-run today: {plural(run.rerun_rows, "row")} in {run.rerun_ms < 1 ? "<1" : String(Math.round(run.rerun_ms))} ms
-                </span>
-              </>
-            }
-          />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
   );
 }
 

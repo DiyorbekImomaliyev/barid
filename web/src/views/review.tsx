@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, ChevronDown, ChevronUp, CircleAlert, Clock, Undo2 } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
@@ -53,9 +53,6 @@ import type { Focus } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import { TwinView } from "@/scene/twin-view";
 import { workOrderOf } from "@/data/contract";
-
-/** Savings, Audit and Explore still link to findings of the sample fixture; those open in their own view. */
-const SampleReview = lazy(async () => ({ default: (await import("@/views/review-sample")).SampleReview }));
 
 const FACT_LABEL: Readonly<Record<CardEvidence["fact"], string>> = { finding: "The finding", reason: "The reasoning", value: "The figure" };
 
@@ -513,8 +510,7 @@ function ReviewScreen() {
   const prev = pos > 0 ? queue[pos - 1] : undefined;
   const next = pos >= 0 ? queue[pos + 1] : undefined;
   const left = items.filter((i) => runningNew(i.card)).length;
-  const sample = inbox.phase === "ready" && !item && !id.startsWith("C-");
-  useScreenReady(inbox.phase === "ready" && !sample && (item === null || detail.phase !== "loading"));
+  useScreenReady(inbox.phase === "ready" && (item === null || detail.phase !== "loading"));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -529,12 +525,6 @@ function ReviewScreen() {
     };
   }, [next, prev, navigate, all]);
 
-  if (sample)
-    return (
-      <Suspense fallback={<ReviewLoading />}>
-        <SampleReview />
-      </Suspense>
-    );
   if (inbox.phase === "loading") return <ReviewLoading />;
   if (inbox.phase === "error")
     return (

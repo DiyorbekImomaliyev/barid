@@ -2,7 +2,7 @@ import { Copy } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
 
-import { RateWords } from "@/components/value";
+import { RateWords } from "@/components/rate-words";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/states";

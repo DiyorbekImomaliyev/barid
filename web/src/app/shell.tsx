@@ -7,7 +7,6 @@ import { useFlags } from "@/app/flags";
 import { HOME_CAMPUS, HOME_HOTEL, NAV, NAV_BOTTOM, type NavItem } from "@/app/nav";
 import { askSearch, setAsk, useAsk } from "@/components/ask-store";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { SamplePill } from "@/components/sample-pill";
 import { CountBadge } from "@/components/status";
 import { Tour } from "@/components/tour";
 import { Hint } from "@/components/hint";
@@ -16,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Pop } from "@/components/ui/popover";
 import { EmptyState } from "@/components/ui/states";
 import { Toaster } from "@/components/ui/toast";
-import { useCampus } from "@/data/campus";
 import { useBundleLastHour } from "@/data/fields/about";
 import { useHotelLastHour } from "@/data/fields/hotel";
 import { DEMO_STATEMENT } from "@/data/demo";
@@ -63,12 +61,13 @@ function Freshness() {
   if (pathname.startsWith("/tonight")) return <HotelFreshness />;
   // Today and Review read the visitor's copy of the store, so their one "now" is the copy's last day of data.
   if (pathname === "/" || pathname === "/today" || pathname.startsWith("/findings/")) return <StoreFreshness />;
-  // Explore's clock is the store's last hour of data; a page still on the sample fixture shows the sample's.
+  // Explore's clock is the store's last hour of data.
   if (pathname.startsWith("/explore")) return <ExploreFreshness />;
   if (pathname === "/audit" || pathname === "/savings") return <CopyFreshness />;
   if (pathname === "/settings" || pathname === "/help") return <BundleFreshness />;
   if (pathname === "/charts") return <ChartsFreshness />;
-  return <CampusFreshness />;
+  // Any other route (the not-found page) shows its site's own clock too, without opening the visitor's copy.
+  return <BundleFreshness />;
 }
 
 /** Audit and Savings read the visitor's copy of the campus store; the hotel has neither yet and keeps its clock. */
@@ -112,10 +111,6 @@ function DayFreshness({ day }: { day: Date | null }) {
       ) : null}
     </span>
   );
-}
-
-function CampusFreshness() {
-  return <ClockFreshness data={useCampus().data} />;
 }
 
 function ClockFreshness({ data }: { data: { meta: { as_of: string } } }) {
@@ -325,7 +320,6 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
         <AskButton />
       </div>
       <div className="flex items-center gap-3 max-tablet:order-last max-tablet:w-full max-tablet:flex-wrap">
-      <SamplePill />
       <ErrorBoundary
         fallback={() => (
           <span className="inline-flex h-(--control-sm) items-center gap-1.5 rounded-(--radius-md) px-2 type-copy-12 text-text-2">

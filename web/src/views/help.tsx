@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { startTour } from "@/components/tour-store";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/states";
-import { RateWords } from "@/components/value";
+import { RateWords } from "@/components/rate-words";
 import { FIGURES, KEYS, KINDS, MEASURED_WORDS, WORDS } from "@/content/help";
 import { DEMO_STATEMENT } from "@/data/demo";
 import { useAbout, type About, type Factor } from "@/data/fields/about";

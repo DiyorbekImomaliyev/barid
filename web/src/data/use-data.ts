@@ -1,7 +1,5 @@
-import { createContext, use, useContext, useEffect, useLayoutEffect, useSyncExternalStore } from "react";
+import { createContext, use, useContext, useLayoutEffect, useSyncExternalStore } from "react";
 
-import { FieldsInUse } from "@/data/fields/in-use";
-import { fixtureFields } from "@/data/fields/registry";
 import type { Dataset, DatasetField } from "@/data/source";
 import type { DataHealth } from "@/data/states";
 
@@ -16,9 +14,6 @@ export const DataContext = createContext<DataValue | null>(null);
 /** True inside the screen's own region: a read there means the screen's figures are being drawn. */
 export const ScreenContext = createContext(false);
 
-/** The fields read by what is mounted now (the screen and the shell around it). */
-export const fieldsInUse = new FieldsInUse();
-
 function useDataValue(): DataValue {
   const value = useContext(DataContext);
   if (!value) throw new Error("useData needs a DataProvider above it.");
@@ -27,14 +22,12 @@ function useDataValue(): DataValue {
 
 /**
  * The only way a view reads data: name the fields it reads and get exactly those. Suspends until the load settles
- * and throws its error to the nearest boundary. The fields are held while the caller is mounted, which is what
- * the "Sample" pill reads.
+ * and throws its error to the nearest boundary.
  */
 export function useData<K extends DatasetField>(fields: readonly K[]): Pick<Dataset, K> {
   const data = use(useDataValue().dataset);
+  for (const field of fields) if (!(field in data)) throw new Error(`The dataset has no "${field}" field.`);
   const onScreen = useContext(ScreenContext);
-  const key = fields.join(" ");
-  useEffect(() => fieldsInUse.hold(key ? (key.split(" ") as DatasetField[]) : []), [key]);
   useLayoutEffect(() => {
     if (onScreen) setReady(true);
   }, [onScreen]);
@@ -44,11 +37,6 @@ export function useData<K extends DatasetField>(fields: readonly K[]): Pick<Data
 /** Whether the data on screen is current, late (stale) or the last saved copy while offline. */
 export function useDataHealth(): DataHealth {
   return useDataValue().health;
-}
-
-/** The fixture-served fields that what is on screen reads, in registry order; empty when every one is real. */
-export function useSampleFields(): DatasetField[] {
-  return fixtureFields(useSyncExternalStore(fieldsInUse.subscribe, fieldsInUse.snapshot));
 }
 
 /**

@@ -1,54 +1,28 @@
 import { describe, expect, it } from "vitest";
 
-import { fixtureFetch } from "@/test/fixtures";
-
 import { composeSource, once, type FieldReader } from "./fields/compose";
-import { ALL_FIXTURES, DATASET_FIELDS, type FieldRegistry } from "./fields/registry";
+import { FIELDS, type FieldRegistry } from "./fields/registry";
 import { DataError, type DataSource, type Dataset } from "./source";
-import { fixtureSource } from "./source-fixture";
 import { forcedStateOf, forceState, healthOf, withoutFindings } from "./states";
 
-const online = () => true;
+/** A dataset with one fault and one building: enough to see what each forced state keeps and drops. */
+const dataset = { meta: { as_of: "2026-10-31T23:00:00+03:00" }, campus: { buildings: [{ id: "B" }] }, faults: [{ id: "F" }] } as unknown as Dataset;
 
-async function fixtures(): Promise<Dataset> {
-  return fixtureSource({ fetch: fixtureFetch().fetch, online }).load();
-}
-
-describe("fixture source", () => {
-  it("serves every Dataset field, each file fetched once", async () => {
-    const { fetch, requests } = fixtureFetch();
-    const data = await fixtureSource({ fetch, online }).load();
-    expect(Object.keys(data).sort()).toEqual([...DATASET_FIELDS].sort());
-    expect(requests.filter((f) => f === "faults.json")).toHaveLength(1);
-    expect(requests.every((f) => f.endsWith(".json"))).toBe(true);
-    expect(data.meta.as_of).toMatch(/^2025-12-31T08:00/);
-    expect(data.faults.length).toBeGreaterThan(0);
-    expect(data.rules.length).toBeGreaterThan(0);
-    expect(Object.keys(data.annotations.notes).length).toBeGreaterThan(0);
-  });
-
-  it("says the data is unreachable when a request fails online, and offline when the browser is", async () => {
-    const down = fixtureFetch(() => Promise.reject(new TypeError("Failed to fetch")));
-    await expect(fixtureSource({ fetch: down.fetch, online }).load()).rejects.toMatchObject({ kind: "unreachable" });
-    await expect(fixtureSource({ fetch: down.fetch, online: () => false }).load()).rejects.toMatchObject({ kind: "offline" });
-  });
-
-  it("names the file on an HTTP error and on bad JSON", async () => {
-    const missing = fixtureFetch((file) => new Response("", { status: file === "daily.json" ? 404 : 200 }));
-    await expect(fixtureSource({ fetch: missing.fetch, online }).load()).rejects.toThrow(DataError);
-    const garbled = fixtureFetch(() => new Response("{"));
-    await expect(fixtureSource({ fetch: garbled.fetch, online }).load()).rejects.toMatchObject({ kind: "invalid" });
-  });
-
-  it("fetches again on the next load after a failure", async () => {
+describe("once", () => {
+  it("loads once and shares the result, and tries again after a failure", async () => {
     let fail = true;
-    const flaky = fixtureFetch((file) => (fail ? Promise.reject(new TypeError("offline")) : fixtureFetch().fetch(file)));
-    const source = once(fixtureSource({ fetch: flaky.fetch, online }));
+    let loads = 0;
+    const source = once({
+      load: () => {
+        loads += 1;
+        return fail ? Promise.reject(new DataError("unreachable", "down")) : Promise.resolve(dataset);
+      },
+    });
     await expect(source.load()).rejects.toThrow(DataError);
     fail = false;
-    const data = await source.load();
-    expect(data.campus.buildings.length).toBeGreaterThan(0);
-    expect(await source.load()).toBe(data);
+    expect(await source.load()).toBe(dataset);
+    expect(await source.load()).toBe(dataset);
+    expect(loads).toBe(2);
   });
 });
 
@@ -59,20 +33,19 @@ describe("composeSource", () => {
       Promise.resolve(`${tag}:${field}` as never);
 
   it("reads each field from the reader its registry entry names", async () => {
-    const registry: FieldRegistry = { ...ALL_FIXTURES, meta: { origin: "relate", query: "web_meta", label: "the as-of time" } };
-    const data = (await composeSource({ fixture: reader("fixture"), relate: reader("relate") }, registry).load()) as unknown as Record<string, string>;
+    const data = (await composeSource({ relate: reader("relate"), bundle: reader("bundle") }, FIELDS).load()) as unknown as Record<string, string>;
     expect(data.meta).toBe("relate:meta");
-    expect(data.campus).toBe("fixture:campus");
+    expect(data.series).toBe("bundle:series");
   });
 
   it("fails the load when an origin has no reader", async () => {
-    const registry: FieldRegistry = { ...ALL_FIXTURES, series: { origin: "relate", query: "web_series", label: "hourly readings" } };
-    await expect(composeSource({ fixture: reader("fixture") }, registry).load()).rejects.toThrow(/"series"/);
+    const registry: FieldRegistry = { ...FIELDS, series: { origin: "relate", query: "web_series", label: "hourly readings" } };
+    await expect(composeSource({ bundle: reader("bundle") }, registry).load()).rejects.toThrow(/"meta"|"series"/);
   });
 });
 
 describe("forced states", () => {
-  const source: DataSource = { load: fixtures };
+  const source: DataSource = { load: () => Promise.resolve(dataset) };
 
   it("reads only the five known states from the URL", () => {
     expect(forcedStateOf(new URLSearchParams("state=stale"))).toBe("stale");
@@ -86,9 +59,8 @@ describe("forced states", () => {
     await expect(forceState(source, "error").load()).rejects.toMatchObject({ kind: "unreachable", message: expect.stringContaining("5 s") as unknown });
   });
 
-  it("empties the findings and faults and keeps the building", async () => {
+  it("empties the faults and keeps the building", async () => {
     const data = await forceState(source, "empty").load();
-    expect(data.judgments).toEqual([]);
     expect(data.faults).toEqual([]);
     expect(data.campus.buildings.length).toBeGreaterThan(0);
     expect(withoutFindings(data)).toEqual(data);

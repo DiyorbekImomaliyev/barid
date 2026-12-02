@@ -8,7 +8,7 @@ import { FixCard } from "@/components/savings-fix";
 import { StoreQueryChip } from "@/components/query-chip";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { RateWords } from "@/components/value";
+import { RateWords } from "@/components/rate-words";
 import { useYourCopy } from "@/data/commands";
 import { coverageOf, READS, useSavings, type SavingsData, type Waiting } from "@/data/fields/savings";
 import { useScreenReady } from "@/data/fields/today";

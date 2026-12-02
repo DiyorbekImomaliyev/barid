@@ -6,14 +6,12 @@ import { describe, expect, it } from "vitest";
 import { Catalogue } from "@/relate/catalogue";
 import { Engine, prepareStore } from "@/relate/engine";
 import type { CatalogQuery, RunResult } from "@/relate/types";
-import { fixtureFetch } from "@/test/fixtures";
 import { bundle, newDb } from "@/test/relate";
 
 import { composeSource } from "./fields/compose";
 import { bundleReader } from "./fields/bundle";
 import { FIELDS } from "./fields/registry";
 import { DataError, type Dataset } from "./source";
-import { fixtureReader } from "./source-fixture";
 import { asDataError, READ, relateReader, RelateSession, SITE, type Connection, type FieldQueries } from "./source-wasm";
 
 const online = () => true;
@@ -38,12 +36,11 @@ const bundleJson = (name: string): Promise<unknown> =>
   Promise.resolve(JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/data/${SITE}/${name}`, import.meta.url)), "utf8")));
 
 function load(session: Pick<RelateSession, "run">): Promise<Dataset> {
-  const fixture = fixtureReader({ fetch: fixtureFetch().fetch, online });
-  return composeSource({ fixture, relate: relateReader({ session, bundle: bundleJson }), bundle: bundleReader({ read: bundleJson }) }).load();
+  return composeSource({ relate: relateReader({ session, bundle: bundleJson }), bundle: bundleReader({ read: bundleJson }) }).load();
 }
 
 describe("Relate source", () => {
-  it("serves the store's fields from their catalogue queries in the engine, beside the bundle and fixture fields", async () => {
+  it("serves the store's fields from their catalogue queries in the engine, beside the bundle's fields", async () => {
     const session = new RelateSession(() => Promise.resolve(engineConnection()), online);
     const data = await load(session);
     expect(data.meta.as_of).toMatch(/^\d{4}-\d{2}-\d{2}T23:00:00\+03:00$/);
