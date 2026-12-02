@@ -6,7 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { expect, open, test } from "./fixtures";
+import { expect, open, test, READY_MS } from "./fixtures";
 
 /** The fields the "Sample" pill names on the open screen; none when it is not shown. */
 async function sampleFields(page: Page): Promise<string[]> {
@@ -107,7 +107,7 @@ test.describe("Today and Review on the store", () => {
     // The card's place opens Explore on it, though it no longer needs anyone.
     await page.getByRole("navigation", { name: /^Where:/ }).first().getByRole("link").first().click();
     // The first visit to Explore loads its code and the 3D engine, so the scene may take a while.
-    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toBeVisible({ timeout: 25_000 });
+    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toBeVisible({ timeout: READY_MS });
     await expect(page).toHaveURL(new RegExp(`finding=${encodeURIComponent(CLASSROOMS)}`));
     expect(await sampleFields(page)).toEqual([]);
   });

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { expect, open, test } from "./fixtures";
+import { expect, open, test, READY_MS } from "./fixtures";
 import { disk } from "./hotel-store";
 import { store } from "./store";
 
@@ -103,7 +103,7 @@ test.describe("Charts on the campus store", () => {
     await expect(page.getByRole("button", { name: "Targets" })).toHaveAttribute("aria-pressed", "false");
 
     await page.reload();
-    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
     await expect(page.getByRole("radio", { name: "1–31 Oct" })).toBeChecked();
     await expect(rows.getByRole("button", { name: "Room temp" })).toHaveAttribute("aria-pressed", "true");
 

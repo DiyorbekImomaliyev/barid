@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { expect, open, test } from "./fixtures";
+import { expect, open, test, READY_MS } from "./fixtures";
 
 /** The fields the "Sample" pill names on the open screen; none when it is not shown. */
 async function sampleFields(page: Page): Promise<string[]> {
@@ -59,7 +59,7 @@ test.describe("Explore on the store", () => {
     await open(page, "/today?list=all");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("navigation", { name: /^Where:/ }).getByRole("link").first().click();
     await expect(page).toHaveURL(new RegExp(`finding=${encodeURIComponent(CLASSROOMS)}`));
-    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toHaveAttribute("aria-label", /Open floor: Lecture Hall, /, { timeout: 25_000 });
+    await expect(page.locator('canvas[aria-label*="Selected finding:"]')).toHaveAttribute("aria-label", /Open floor: Lecture Hall, /, { timeout: READY_MS });
     await selectedCard(page, CLASSROOMS);
   });
 

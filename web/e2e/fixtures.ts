@@ -27,6 +27,12 @@ export { expect };
 
 export type Theme = "dark" | "light";
 
+/**
+ * How long a page may take to load its store and draw its first figures. A hosted runner has two cores and no GPU, so
+ * it gets more time for the same checks; how fast the page is, is Lighthouse's question, not these tests'.
+ */
+export const READY_MS = process.env.CI ? 90_000 : 25_000;
+
 /** Open a hash route with the first-run tour off and the theme fixed, then wait until the first figures are drawn. */
 export async function open(page: Page, route: string, opts: { theme?: Theme; ready?: boolean } = {}) {
   const [path, query = ""] = route.split("?");
@@ -34,7 +40,7 @@ export async function open(page: Page, route: string, opts: { theme?: Theme; rea
   params.set("tour", "0");
   params.set("theme", opts.theme ?? "dark");
   await page.goto(`/#${path}?${params.toString()}`);
-  if (opts.ready !== false) await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+  if (opts.ready !== false) await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
 }
 
 /** The seven places of the rail (the home reads Today on the campus, Tonight on the hotel). */

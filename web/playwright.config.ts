@@ -15,8 +15,9 @@ export default defineConfig({
   retries: 0,
   ...(process.env.CI ? { workers: 2 } : {}),
   reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "line",
-  timeout: 45_000,
-  expect: { timeout: 10_000 },
+  // A hosted runner (two cores, software WebGL) gets more time for the same checks.
+  timeout: process.env.CI ? 150_000 : 45_000,
+  expect: { timeout: process.env.CI ? 25_000 : 10_000 },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
     channel: "chromium",

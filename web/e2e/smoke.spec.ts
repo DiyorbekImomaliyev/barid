@@ -1,4 +1,4 @@
-import { CAMPUS_PLACES, expect, HOTEL_PLACES, open, test } from "./fixtures";
+import { CAMPUS_PLACES, expect, HOTEL_PLACES, open, test, READY_MS } from "./fixtures";
 
 test.describe("route smoke", () => {
   for (const [site, places] of [
@@ -28,7 +28,7 @@ test.describe("route smoke", () => {
     await page.getByRole("menuitem", { name: /Hotel tower/ }).click();
     await expect(page).toHaveURL(/#\/tonight/);
     // The hotel's store loads here for the first time: the same allowance as opening any page.
-    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
     await expect(page.getByRole("heading", { level: 1, name: "Tonight" })).toBeVisible();
   });
 

@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { disk, type State } from "./hotel-store";
-import { expect, open, test } from "./fixtures";
+import { expect, open, test, READY_MS } from "./fixtures";
 
 const STATES: State[] = ["rented", "out", "arrival", "unrented", "ooo"];
 
@@ -156,7 +156,7 @@ test.describe("Tonight on the hotel's graph", () => {
     await expect(needsCards(page)).toHaveCount(needs);
     // The visitor's limit is kept for the next visit, and the rule's own can be put back.
     await page.reload();
-    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
+    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
     await expect(page.getByRole("spinbutton", { name: "Humidity limit, %" })).toHaveValue("60");
     await page.getByRole("button", { name: /^Use the rule/ }).click();
     await expect(page.getByRole("spinbutton", { name: "Humidity limit, %" })).toHaveValue(String(d.humidityLimit));
