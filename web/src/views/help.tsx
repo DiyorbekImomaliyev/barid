@@ -76,8 +76,7 @@ function Kinds({ about }: { about: About | null }) {
 }
 
 function sourceOf(f: Factor | null): string {
-  if (!f) return FIGURES.notStated;
-  return f.source ?? FIGURES.fromCards;
+  return f?.source ?? FIGURES.notStated;
 }
 
 function Figures({ about }: { about: About | null }) {

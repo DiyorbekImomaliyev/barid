@@ -40,7 +40,6 @@ export const FIGURES = {
     { key: "grid", step: "Electricity to CO₂", what: "CO₂ the grid emits per kWh", unit: "kg per kWh" },
   ],
   notStated: "Not stated in this site’s data.",
-  fromCards: "Worked back from the cards’ own figures.",
   money: "The money values the electricity the cooling plant no longer uses. It is not a district-cooling bill, which is charged per ton-hour and for contracted capacity.",
 } as const;
 

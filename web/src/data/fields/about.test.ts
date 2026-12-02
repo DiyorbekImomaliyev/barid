@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { askCommand, datasetOf, factorsFromCards, factorsFromSentence, lastHourOf, recordedOf, type About } from "./about";
+import { askCommand, datasetOf, factorsFromSentence, factorsOf, lastHourOf, recordedOf, type About } from "./about";
 
 const read = (site: string, name: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/data/${site}/${name}`, import.meta.url)), "utf8"));
 
@@ -33,27 +33,19 @@ describe("the factors behind the figures", () => {
     expect(factorsFromSentence("Thermal saving at some factor")).toBeNull();
   });
 
-  it("are worked back from the cards' own kWh, money and CO2 where no saving is measured", () => {
-    const hotel = factorsFromCards(
-      (readCards("qa-doh-hotel") as { value: unknown }[]).map((v) => ({ value: v.value })) as never,
-    );
-    expect(hotel?.tariff.value).toBe(0.13);
-    expect(hotel?.grid.value).toBeCloseTo(0.4606, 2);
-    expect(hotel?.plantKwPerTr).toBeNull();
-    expect(factorsFromCards([])).toBeNull();
+  it("are stated by every site's manifest in the words a measured saving carries", () => {
+    expect((read("qa-doh-campus", "manifest.json") as { impact_assumptions: string }).impact_assumptions).toBe(campusSentence());
+    for (const site of ["qa-doh-campus", "qa-doh-hotel"]) {
+      const f = factorsOf(read(site, "manifest.json"));
+      expect(f?.plantKwPerTr?.value, site).toBe(0.9);
+      expect(f?.tariff.value, site).toBe(0.13);
+      expect(f?.grid.value, site).toBe(0.4606);
+      expect(f?.grid.source, site).toContain("IEA");
+    }
+    expect(factorsOf({})).toBeNull();
   });
 });
 
-function readCards(site: string): unknown[] {
-  const nodes = readFileSync(fileURLToPath(new URL(`../../../public/data/${site}/nodes.jsonl`, import.meta.url)), "utf8").split("\n").filter(Boolean);
-  const out: unknown[] = [];
-  for (const line of nodes) {
-    const n = JSON.parse(line) as { labels: string[]; props: Record<string, unknown> };
-    if (!n.labels.includes("InboxItem")) continue;
-    out.push({ value: { kwh: n.props.value_kwh ?? null, qar: n.props.value_qar ?? null, tco2: n.props.value_tco2 ?? null } });
-  }
-  return out;
-}
 
 describe("the data set", () => {
   it("reads the manifest of each site: name, simulated, source sentence, licence, real sources and counts", () => {

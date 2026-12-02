@@ -54,6 +54,7 @@ from barid.export.series import (
 from barid.export.sessions import FILENAME as SESSIONS_FILE
 from barid.export.sessions import sessions_json
 from barid.export.wire import ExportError, JsonValue
+from barid.mv.impact import MeterKind, impact
 from barid.schema import SCHEMA_VERSION, Label, split_statements
 from barid.store import open_store
 
@@ -268,6 +269,9 @@ def export_connection(
         "simulated": facts["simulated"] if options.simulated is None else options.simulated,
         "sample": options.sample,
         "provenance": provenance,
+        # The conversion chain from cooling energy to electricity, CO2 and money, in the words every measured
+        # saving carries: a site with no saving measured yet states the same factors and sources.
+        "impact_assumptions": impact(0.0, MeterKind.CHILLED_WATER).assumptions,
         "versions": {"barid": __version__, "schema": SCHEMA_VERSION, "relate": relate.__version__},
         "counts": {
             "nodes": len(selection.nodes),

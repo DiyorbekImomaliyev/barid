@@ -1,19 +1,17 @@
 import { useEffect, useState } from "react";
 
-import { openYourCopy } from "@/data/commands";
 import { bundleFile } from "@/data/fields/bundle";
 import { recordedAnswers } from "@/data/fields/ask";
 import { useScreenReady, type Read } from "@/data/fields/today";
-import type { Row } from "@/relate/types";
 
 /**
- * What Settings and Help say about a site's data, read from the site's own bundle and from the visitor's copy of its
- * graph, never typed here:
+ * What Settings and Help say about a site's data, read from the site's own bundle, never typed here:
  *
  * - `manifest.json`: the name, versions, counts, the sentence on where the data comes from, its sources and licence;
  * - `hourly.json`: the first and last hour of the readings;
  * - `sessions.json`: how many answers Ask Barid recorded, and what each cost;
- * - the copy: the three factors behind every electricity, money and CO2 figure, with their sources.
+ * - `manifest.json` again: the conversion chain in words, as every measured saving carries it, for the three factors
+ *   behind every electricity, money and CO2 figure, with their sources.
  */
 
 /** What the command shows when no answer is recorded to borrow a real question from. */
@@ -61,41 +59,10 @@ export function factorsFromSentence(sentence: string): Factors | null {
   };
 }
 
-/**
- * Without a measured saving (the hotel has none yet), the factors worked back from the cards' own figures: money and
- * CO2 per kWh of electricity over every card that states all three (the totals, so each card's rounding evens out).
- * The data does not word their sources there.
- */
-export function factorsFromCards(rows: readonly Row[]): Factors | null {
-  const sum = { kwh: 0, qar: 0, tco2: 0 };
-  for (const row of rows) {
-    const v = map(row.value);
-    const kwh = num(v?.kwh);
-    const qar = num(v?.qar);
-    const tco2 = num(v?.tco2);
-    if (kwh === null || qar === null || tco2 === null || kwh <= 0) continue;
-    sum.kwh += kwh;
-    sum.qar += qar;
-    sum.tco2 += tco2;
-  }
-  if (sum.kwh === 0) return null;
-  return {
-    plantKwPerTr: null,
-    tariff: { value: Number((sum.qar / sum.kwh).toFixed(3)), source: null },
-    grid: { value: Number(((sum.tco2 * 1000) / sum.kwh).toFixed(3)), source: null },
-  };
-}
-
-async function factorsOf(site: string): Promise<Factors | null> {
-  const copy = await openYourCopy(site);
-  const outcomes = await copy.run("mv_outcomes", { limit: 50 });
-  for (const row of outcomes.rows) {
-    const sentence = text(row.impact_assumptions);
-    const found = sentence ? factorsFromSentence(sentence) : null;
-    if (found) return found;
-  }
-  const cards = await copy.run("agent_inbox", { building: null, limit: 500 });
-  return factorsFromCards(cards.rows);
+/** The factors the site's manifest states: one sentence, the same on a site with no saving measured yet. */
+export function factorsOf(manifest: unknown): Factors | null {
+  const sentence = text(map(manifest)?.impact_assumptions);
+  return sentence ? factorsFromSentence(sentence) : null;
 }
 
 // --- The recorded answers ------------------------------------------------------------------------------------------
@@ -189,18 +156,13 @@ export interface About {
   dataset: Dataset;
   lastHour: Date;
   recorded: Recorded;
-  /** Null when neither a measured saving nor a card gives the figures. */
+  /** Null when the manifest does not word the factors. */
   factors: Factors | null;
 }
 
 async function read(site: string): Promise<About> {
-  const [manifest, hourly, answers, factors] = await Promise.all([
-    bundleFile("manifest.json", site),
-    bundleFile("hourly.json", site),
-    recordedAnswers(site),
-    factorsOf(site).catch(() => null),
-  ]);
-  return { dataset: datasetOf(manifest), lastHour: lastHourOf(hourly), recorded: recordedOf(answers), factors };
+  const [manifest, hourly, answers] = await Promise.all([bundleFile("manifest.json", site), bundleFile("hourly.json", site), recordedAnswers(site)]);
+  return { dataset: datasetOf(manifest), lastHour: lastHourOf(hourly), recorded: recordedOf(answers), factors: factorsOf(manifest) };
 }
 
 const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));

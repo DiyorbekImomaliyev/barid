@@ -19,6 +19,7 @@ const dir = (id: string) => new URL(`../public/data/${id}/`, import.meta.url);
 const json = (id: string, name: string): unknown => JSON.parse(readFileSync(new URL(name, dir(id)), "utf8"));
 
 interface Manifest {
+  impact_assumptions: string;
   title: string;
   versions: { schema: string; relate: string };
   counts: { nodes: number; relationships: number };
@@ -142,17 +143,15 @@ for (const site of SITES) {
 
       const row = (key: string) => page.locator(`#figures tr[data-step="${key}"]`);
       await expect(row("tariff")).toContainText("$0.036 per kWh of electricity (QAR 0.13)");
-      await expect(row("grid")).toContainText(site.name === "campus" ? "0.4606 kg per kWh" : "0.461 kg per kWh");
+      await expect(row("grid")).toContainText("0.4606 kg per kWh");
+      await expect(row("plant")).toContainText("0.90 kW per ton");
+      await expect(row("plant")).toContainText(/KAHRAMAA/);
+      await expect(row("tariff")).toContainText(/GlobalPetrolPrices/);
+      await expect(row("grid")).toContainText(/IEA/);
+      expect(manifest.impact_assumptions).toContain("0.90 kW/TR");
       if (site.name === "campus") {
-        const sentence = nodes(site.id).find((x) => typeof x.props.impact_assumptions === "string")?.props.impact_assumptions as string;
-        await expect(row("plant")).toContainText("0.90 kW per ton");
-        await expect(row("plant")).toContainText(/KAHRAMAA/);
-        await expect(row("tariff")).toContainText(/GlobalPetrolPrices/);
-        await expect(row("grid")).toContainText(/IEA/);
-        expect(sentence).toContain("0.90 kW/TR");
-      } else {
-        await expect(row("plant")).toContainText("Not stated");
-        await expect(row("tariff")).toContainText("Worked back from the cards");
+        const outcome = nodes(site.id).find((x) => typeof x.props.impact_assumptions === "string");
+        expect(outcome?.props.impact_assumptions).toBe(manifest.impact_assumptions);
       }
       await expect(page.locator("#figures")).toContainText("not a district-cooling bill".replace("not", "It is not"));
 

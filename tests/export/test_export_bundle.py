@@ -13,6 +13,7 @@ from barid.catalog import Catalog
 from barid.export import Budget, ExportError, ExportOptions, export_connection, export_store
 from barid.export.bundle import LEDGER_APPEND
 from barid.export.sample import SAMPLE_ID, Sample
+from barid.mv.impact import DEFAULT_FACTORS, MeterKind, impact
 from barid.schema import Label
 from barid.store import merge_nodes, open_store
 
@@ -84,6 +85,13 @@ def test_bundle_files_and_manifest(sample: Sample, out: Path) -> None:
     assert manifest["digest"].startswith("sha256:")
     ids = {node["id"] for node in nodes}
     assert all(rel["s"] in ids and rel["t"] in ids for rel in rels)
+
+
+def test_the_manifest_words_the_conversion_chain_as_a_measured_saving_does(sample: Sample, out: Path) -> None:
+    manifest = _export(sample, out)
+    assert manifest["impact_assumptions"] == impact(1.0, MeterKind.CHILLED_WATER).assumptions
+    for source in (DEFAULT_FACTORS.plant_source, DEFAULT_FACTORS.grid_source, DEFAULT_FACTORS.tariff_source):
+        assert source in manifest["impact_assumptions"]
 
 
 def test_export_is_deterministic(sample: Sample, tmp_path: Path) -> None:
