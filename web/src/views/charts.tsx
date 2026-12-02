@@ -5,29 +5,17 @@ import { Link, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { defaultZone } from "@/components/lanes/build";
-import {
-  chartLanes,
-  compareChoices,
-  daily,
-  hasHourly,
-  measuresFor,
-  MEASURE_WORD,
-  RANGES,
-  zonesWithReadings,
-  type Measure,
-  type Range,
-} from "@/components/lanes/chart-set";
+import { daily, MEASURE_WORD, type Measure } from "@/components/lanes/chart-set";
 import { EvidenceLanes } from "@/components/lanes/evidence-lanes";
 import { Button } from "@/components/ui/button";
 import { InfoMark, MenuSelect } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { useCampus } from "@/data/campus";
+import { useScreenReady } from "@/data/fields/today";
+import { selectionOf, useCampusCharts, useHotelCharts, type ChartsModel } from "@/data/fields/charts";
+import { useSite } from "@/data/prefs";
 import { setViewTime, useNow } from "@/data/time";
 import { cn } from "@/lib/cn";
-
-const HERO = "J-3b8f8a29288e";
 
 /** The chart fills the height it has; no empty lower third. */
 function useHeight<T extends HTMLElement>(on: boolean) {
@@ -48,16 +36,14 @@ function useHeight<T extends HTMLElement>(on: boolean) {
 }
 
 /**
- * Charts is the analysis view. Any place, healthy ones too; every row; a second place on the
- * same rows; long ranges by day. Same engine as Explore's strip (which keeps only the short story), same app time and the
- * same selection in the URL (`finding`, `building`, `zone`), plus `range`, `show`, `vs` and `ref`.
+ * Charts is the analysis view. Any place, healthy ones too; every row; a second place on the same rows; the whole year by
+ * day. Same engine as Explore's strip (which keeps only the short story), same app time and the same selection in the
+ * URL (`finding`, `building`, `zone`), plus `range`, `show`, `vs` and `ref`. It opens on a finding that is running now.
  */
-function ChartsReady() {
-  const cs = useCampus();
-  const { data, facts, names } = cs;
+function ChartsFrame({ model }: { model: ChartsModel }) {
   const flags = useFlags();
   const [params, setParams] = useSearchParams();
-  const now = useNow(data);
+  const now = useNow(model.clock);
   const set = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(params);
     for (const [k, v] of Object.entries(patch)) {
@@ -67,58 +53,62 @@ function ChartsReady() {
     setParams(n, { replace: true });
   };
 
-  const fp = params.get("finding");
-  const finding = fp === "none" ? null : (cs.needs.find((f) => f.id === (fp ?? HERO)) ?? null);
-  const building = params.get("building") ?? finding?.building ?? "QA-DOH-LH";
-  const zones = zonesWithReadings(data, building);
-  const zp = params.get("zone");
-  const zone = zp === "all" ? null : zp && zones.some((z) => z.id === zp) ? zp : finding?.building === building ? (defaultZone(finding.id) ?? null) : null;
-  const rp = params.get("range") as Range | null;
-  const range: Range = rp && RANGES.some((r) => r.value === rp) ? rp : "break";
-  const available = measuresFor(data, building, zone, range);
-  const shown = params.get("show");
-  const measures = shown === null ? available : available.filter((m) => shown.split(",").includes(m));
-  const reference = params.get("ref") !== "0";
+  const sel = selectionOf(model, params);
+  const { finding, building, zone, range, available, measures, reference, vs, choices } = sel;
   const hourly = !daily(range);
-  const choices = compareChoices(data, names, building, hourly ? zone : null, range);
-  const vp = params.get("vs");
-  const vs = vp && choices.some((c) => c.value === vp) ? vp : null;
-
-  const lanes = available.length ? chartLanes(data, facts, names, { building, zone: hourly ? zone : null, range, measures, reference, finding, vs }) : null;
+  const zones = model.zones(building, finding);
+  const hotel = model.site === "hotel";
+  const lanes = available.length ? model.lanes({ building, zone: hourly ? zone : null, range, measures, reference, finding, vs }) : null;
   const [box, boxH] = useHeight<HTMLElement>(Boolean(lanes));
   const back = new URLSearchParams();
-  if (fp) back.set("finding", fp);
-  if (zp && zp !== "all") back.set("zone", zp);
+  if (finding) back.set("finding", finding.id);
+  if (zone) back.set("zone", zone);
+  const findings = finding && !model.findings.some((f) => f.id === finding.id) ? [finding, ...model.findings] : model.findings;
+  const yearOffered = model.ranges.some((r) => r.value === "year");
+  const compared = choices.find((c) => c.value === vs)?.label;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-bg">
       <div className="flex h-(--view-toolbar-h) shrink-0 items-center gap-3 border-b border-border-subtle px-4 max-tablet:h-auto max-tablet:flex-wrap max-tablet:py-2">
         <h1 className="type-heading-16 text-text">Charts</h1>
-        <MenuSelect
-          label="Building"
-          value={building}
-          onChange={(v) => {
-            set({ building: v, zone: null, show: null, vs: null });
-          }}
-          items={data.campus.buildings.map((b) => ({ value: b.id, label: b.name, ...(hasHourly(data, b.id) ? {} : { hint: "by day" }) }))}
-        />
+        {findings.length ? (
+          <MenuSelect
+            label="Finding"
+            value={finding?.id ?? "none"}
+            onChange={(v) => {
+              set({ finding: v, building: null, zone: null, range: null, show: null, vs: null });
+            }}
+            trigger={<span className="block max-w-56 truncate">{finding?.title ?? "No finding"}</span>}
+            items={[{ value: "none", label: "No finding" }, ...findings.map((f) => ({ value: f.id, label: f.title, ...(f.running ? {} : { hint: "ended" }) }))]}
+          />
+        ) : null}
+        {model.buildings.length > 1 ? (
+          <MenuSelect
+            label="Building"
+            value={building}
+            onChange={(v) => {
+              set({ building: v, zone: null, show: null, vs: null });
+            }}
+            items={model.buildings.map((b) => ({ value: b.id, label: b.name, ...(b.hourly ? {} : { hint: "by day" }) }))}
+          />
+        ) : null}
         {zones.length && hourly ? (
           <MenuSelect
-            label="Room group"
+            label={hotel ? "Room" : "Room group"}
             value={zone ?? "all"}
             onChange={(v) => {
               set({ zone: v, show: null, vs: null });
             }}
-            items={[{ value: "all", label: "Whole building" }, ...zones.map((z) => ({ value: z.id, label: names.zone(z.id) }))]}
+            items={[{ value: "all", label: hotel ? "Whole hotel" : "Whole building" }, ...zones.map((z) => ({ value: z.id, label: z.label }))]}
           />
         ) : null}
         <Segmented
           label="Range"
           value={range}
           onChange={(v) => {
-            set({ range: v === "break" ? null : v, show: null });
+            set({ range: v === model.rangeFor(finding) ? null : v, show: null });
           }}
-          items={RANGES}
+          items={model.ranges}
         />
         <Link
           to={`/explore${back.size ? `?${back.toString()}` : ""}`}
@@ -168,7 +158,7 @@ function ChartsReady() {
                 vs ? (
                   <span className="flex items-center gap-1.5 text-text">
                     <span aria-hidden className="inline-block w-3 border-t-2 border-series-3" />
-                    {choices.find((c) => c.value === vs)?.label}
+                    {compared}
                   </span>
                 ) : (
                   "Compare"
@@ -177,7 +167,7 @@ function ChartsReady() {
               items={[{ value: "none", label: "No comparison" }, ...choices]}
             />
           ) : null}
-          {hourly ? (
+          {model.hasTargets({ range, measures }) ? (
             <button
               type="button"
               aria-pressed={reference}
@@ -192,9 +182,9 @@ function ChartsReady() {
               <span aria-hidden className={cn("inline-block w-4 border-t-2 border-dashed", reference ? "border-series-expected" : "border-border-strong")} />
               Targets
             </button>
-          ) : (
-            <p className={cn("type-copy-12 text-text-2", !choices.length && "ml-auto")}>By day: cooling only. Hourly readings start 7 Dec.</p>
-          )}
+          ) : !hourly ? (
+            <p className={cn("type-copy-12 text-text-2", !choices.length && "ml-auto")}>{model.dayNote}</p>
+          ) : null}
         </div>
       ) : null}
 
@@ -208,7 +198,7 @@ function ChartsReady() {
             {vs ? (
               <span className="flex items-center gap-1.5 type-label-14 text-text-2">
                 <span aria-hidden className="inline-block w-3 border-t-2 border-series-3" />
-                {choices.find((c) => c.value === vs)?.label}
+                {compared}
               </span>
             ) : null}
             <span className="type-copy-12 text-text-2">{hourly ? "hourly" : "daily"}</span>
@@ -232,17 +222,19 @@ function ChartsReady() {
           level={2}
           alert={false}
           icon={CircleAlert}
-          title={`No hourly readings for ${names.building(building)}`}
-          body="The exported hourly readings cover Lecture Hall and Engineering Laboratories. This building has its cooling by day."
+          title={`No hourly readings for ${model.placeName(building, zone)}`}
+          body={model.emptyBody(building)}
           action={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                set({ range: "year", show: null });
-              }}
-            >
-              Show 2025 by day
-            </Button>
+            yearOffered && range !== "year" ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  set({ range: "year", show: null });
+                }}
+              >
+                Show the year by day
+              </Button>
+            ) : undefined
           }
         />
       )}
@@ -260,7 +252,28 @@ function ChartsLoading() {
   );
 }
 
+/** Waits for the site's readings and cards, since the page opens on a finding. */
+function ChartsOf({ read }: { read: ReturnType<typeof useCampusCharts> }) {
+  if (read.phase === "error") throw read.error;
+  if (read.phase === "loading") return <ChartsLoading />;
+  return <ChartsFrame model={read.value} />;
+}
+
+// Ready once the figures are drawn: set after the reads above, so it is the last word on the page's readiness.
+function CampusCharts() {
+  const read = useCampusCharts();
+  useScreenReady(read.phase === "ready");
+  return <ChartsOf read={read} />;
+}
+
+function HotelCharts() {
+  const read = useHotelCharts();
+  useScreenReady(read.phase === "ready");
+  return <ChartsOf read={read} />;
+}
+
 export function Charts() {
+  const site = useSite();
   return (
     <ErrorBoundary
       fallback={(e, retry) => (
@@ -278,9 +291,7 @@ export function Charts() {
         />
       )}
     >
-      <Suspense fallback={<ChartsLoading />}>
-        <ChartsReady />
-      </Suspense>
+      <Suspense fallback={<ChartsLoading />}>{site === "hotel" ? <HotelCharts /> : <CampusCharts />}</Suspense>
     </ErrorBoundary>
   );
 }

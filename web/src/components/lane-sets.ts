@@ -22,7 +22,7 @@ const AFTER_HOURS = 12;
 const DAILY_DAYS = 42;
 
 const at0 = (day: string) => new Date(`${day}T00:00:00+03:00`).getTime();
-const DAY_WORD: Readonly<Record<string, string>> = { term: "Term", closed: "Closed", saturday: "Saturday", break: "Break", ramadan: "Ramadan" };
+export const DAY_WORD: Readonly<Record<string, string>> = { term: "Term", closed: "Closed", saturday: "Saturday", break: "Break", ramadan: "Ramadan" };
 /** Day kinds on which the campus is closed. */
 const CLOSED_DAYS: ReadonlySet<string> = new Set(["closed", "saturday"]);
 const one = (v: number) => v.toFixed(1);
@@ -237,6 +237,17 @@ function stationLanes(data: Data, e: Episode, times: number[], i0: number): Buil
   };
 }
 
+const builderOf = (e: Episode) => (e.fault.equipment_kind === "Zone" ? zoneLanes : e.fault.equipment_kind === "ETS" ? stationLanes : unitLanes);
+
+/**
+ * The hours a finding marks over the hours `times` (which start `i0` hours into the readings) and its one-line reading,
+ * by the same rule as its strip on Explore: Charts draws the same bands and says the same sentence.
+ */
+export function evidenceOf(data: Data, e: Episode, times: number[], i0: number): { marked: boolean[]; point: string } {
+  const { marked, point } = builderOf(e)(data, e, times, i0);
+  return { marked, point };
+}
+
 function hourly(data: Data, e: Episode): Strip {
   const s0 = Date.parse(data.series.start);
   const s1 = s0 + data.series.hours * HOUR;
@@ -244,8 +255,7 @@ function hourly(data: Data, e: Episode): Strip {
   const t0 = Math.max(s0, t1 - WINDOW_HOURS * HOUR);
   const times = Array.from({ length: Math.round((t1 - t0) / HOUR) }, (_, i) => t0 + i * HOUR);
   const i0 = Math.round((t0 - s0) / HOUR);
-  const build = e.fault.equipment_kind === "Zone" ? zoneLanes : e.fault.equipment_kind === "ETS" ? stationLanes : unitLanes;
-  const built = build(data, e, times, i0);
+  const built = builderOf(e)(data, e, times, i0);
   if (!built.lanes.some((l) => l.kind === "value" && l.values.some((v) => v !== null))) return { kind: "none", text: "No readings for this finding in the days kept." };
   const set: LaneSet = {
     place: e.title,

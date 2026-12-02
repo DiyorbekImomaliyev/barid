@@ -62,15 +62,21 @@ function Freshness() {
   if (pathname.startsWith("/tonight")) return <HotelFreshness />;
   // Today and Review read the visitor's copy of the store, so their one "now" is the copy's last day of data.
   if (pathname === "/" || pathname === "/today" || pathname.startsWith("/findings/")) return <StoreFreshness />;
-  // Explore's clock is the store's last hour of data; the other campus pages still read the sample fixture.
+  // Explore's clock is the store's last hour of data; the pages still on the sample fixture show the sample's.
   if (pathname.startsWith("/explore")) return <ExploreFreshness />;
   if (pathname === "/audit" || pathname === "/savings") return <CopyFreshness />;
+  if (pathname === "/charts") return <ChartsFreshness />;
   return <CampusFreshness />;
 }
 
 /** Audit and Savings read the visitor's copy of the campus store; the hotel has neither yet and keeps its clock. */
 function CopyFreshness() {
   return useSite() === "hotel" ? <HotelFreshness /> : <StoreFreshness />;
+}
+
+/** Charts moves the app time like Explore does, so it shows the same clock; the hotel keeps its own. */
+function ChartsFreshness() {
+  return useSite() === "hotel" ? <HotelFreshness /> : <ExploreFreshness />;
 }
 
 const CLOCK_FIELDS = ["meta"] as const;
