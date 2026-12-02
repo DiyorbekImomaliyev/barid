@@ -17,6 +17,7 @@ from barid.agent.inbox import (
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
 from barid.fdd.groups import Symptom, group_by_cause
+from barid.mv.impact import ImpactFactors
 from barid.store import open_store
 
 TZ = dt.timezone(dt.timedelta(hours=3))
@@ -135,7 +136,8 @@ def test_zones_add_up_each_counted_once_by_its_larger_symptom() -> None:
     ]
     value = cause_value(parts, lead=NONE, still_open=True, span="6 Sep 2026 to 29 Oct 2026")
     assert value.kwh == 58.0 and value.low == 29.0 and value.high == 87.0 and value.per_year
-    assert value.qar == round(5.0 + 0.8) and value.source is None
+    # The money follows the summed kWh at the tariff, not the sum of each zone's rounded money.
+    assert value.qar == round(58.0 * ImpactFactors().tariff_qar_per_kwh) and value.source is None
     assert value.note is not None and "each zone counted once" in value.note
 
 
