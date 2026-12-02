@@ -34,6 +34,13 @@ jobs:
         run: |
           scripts/install-relate.sh "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The unit tests check the browser's ledger verdict against Python's on the same store.
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install the Python side for the parity checks
+        working-directory: .
+        run: uv sync --all-extras --locked
       - run: npm run typecheck
       - run: npx tsc -p e2e
       - run: npm run lint
