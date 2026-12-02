@@ -37,11 +37,10 @@ test.describe("route smoke", () => {
     await expect(page.getByRole("button", { name: /Ask Barid/ })).toBeVisible();
   });
 
-  test("a screen fed by sample data says so", async ({ page }) => {
-    // Charts still reads the sample fixtures; Tonight no longer does.
-    await open(page, "/charts");
-    await expect(page.getByTestId("sample-pill").first()).toBeVisible();
-    await open(page, "/tonight");
-    await expect(page.getByTestId("sample-pill")).toHaveCount(0);
+  test("no main screen is fed by sample data, so none shows the Sample pill", async ({ page }) => {
+    for (const route of ["/today", "/explore", "/charts", "/savings", "/audit", "/tonight", "/charts?site=hotel"]) {
+      await open(page, route);
+      await expect(page.getByTestId("sample-pill"), route).toHaveCount(0);
+    }
   });
 });
