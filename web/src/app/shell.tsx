@@ -17,6 +17,7 @@ import { Pop } from "@/components/ui/popover";
 import { EmptyState } from "@/components/ui/states";
 import { Toaster } from "@/components/ui/toast";
 import { useCampus } from "@/data/campus";
+import { useBundleLastHour } from "@/data/fields/about";
 import { useHotelLastHour } from "@/data/fields/hotel";
 import { DEMO_STATEMENT } from "@/data/demo";
 import { useNeedsYouCount, useStoreHorizon } from "@/data/fields/today";
@@ -64,17 +65,24 @@ function Freshness() {
   if (pathname === "/" || pathname === "/today" || pathname.startsWith("/findings/")) return <StoreFreshness />;
   // Explore's clock is the store's last hour of data; a page still on the sample fixture shows the sample's.
   if (pathname.startsWith("/explore")) return <ExploreFreshness />;
-  if (COPY_ROUTES.has(pathname)) return <CopyFreshness />;
+  if (pathname === "/audit" || pathname === "/savings") return <CopyFreshness />;
+  if (pathname === "/settings" || pathname === "/help") return <BundleFreshness />;
   if (pathname === "/charts") return <ChartsFreshness />;
   return <CampusFreshness />;
 }
 
-/** The pages that read the visitor's copy of the site's store and have no clock of their own to move. */
-const COPY_ROUTES = new Set(["/audit", "/savings", "/settings", "/help"]);
-
-/** The copy's last day of data on the campus; the hotel keeps its own clock. */
+/** Audit and Savings read the visitor's copy of the campus store; the hotel has neither yet and keeps its clock. */
 function CopyFreshness() {
   return useSite() === "hotel" ? <HotelFreshness /> : <StoreFreshness />;
+}
+
+/** Settings and Help read the site's bundle and open no copy of its store, so their clock is the bundle's last day. */
+function BundleFreshness() {
+  return useSite() === "hotel" ? <HotelFreshness /> : <CampusBundleFreshness />;
+}
+
+function CampusBundleFreshness() {
+  return <DayFreshness day={useBundleLastHour()} />;
 }
 
 /** Charts moves the app time like Explore does, so it shows the same clock; the hotel keeps its own. */
@@ -89,13 +97,17 @@ function ExploreFreshness() {
 }
 
 function StoreFreshness() {
-  const horizon = useStoreHorizon();
+  return <DayFreshness day={useStoreHorizon()} />;
+}
+
+/** The campus's "now": the last day its data reaches. */
+function DayFreshness({ day }: { day: Date | null }) {
   return (
     <span className="inline-flex h-(--control-sm) items-center gap-2 rounded-(--radius-md) px-2 type-copy-12 text-text-2">
       <DemoNote />
-      {horizon ? (
+      {day ? (
         <span data-clock className="whitespace-nowrap tabular">
-          Data to {dayYear(horizon)}
+          Data to {dayYear(day)}
         </span>
       ) : null}
     </span>

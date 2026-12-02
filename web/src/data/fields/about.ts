@@ -168,6 +168,26 @@ async function read(site: string): Promise<About> {
 const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
 
 /** What the data says about itself, for a site's bundle (`qa-doh-campus`, `qa-doh-hotel`). */
+/** The last hour of the campus's readings as its bundle holds them: a clock for a page that opens no copy of the store. */
+export function useBundleLastHour(): Date | null {
+  const [last, setLast] = useState<Date | null>(null);
+  useEffect(() => {
+    let live = true;
+    bundleFile("hourly.json")
+      .then(lastHourOf)
+      .then(
+        (hour) => {
+          if (live) setLast(hour);
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return last;
+}
+
 export function useAbout(site: string): Read<About> {
   const [state, setState] = useState<{ site: string; read: Read<About> }>({ site, read: { phase: "loading" } });
   useEffect(() => {
