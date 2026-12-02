@@ -119,7 +119,7 @@ for (const site of SITES) {
       const text = (await command.textContent()) ?? "";
       expect(text).toMatch(/^uv run barid agent ask --store stores\/qa-doh-(campus|hotel)\.rl "/);
       expect(text).toContain(`stores/${manifest.provenance.store}`);
-      const first = sessions[0]?.record.question;
+      const first = sessions.map((s) => s.record.question ?? "").sort((a, b) => a.length - b.length)[0];
       if (first) expect(text).toContain(first.replace(/"/g, '\\"'));
       await page.getByRole("button", { name: "Copy" }).click();
       await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();

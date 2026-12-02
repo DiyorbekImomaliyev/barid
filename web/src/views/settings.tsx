@@ -246,7 +246,7 @@ export function Settings() {
             hint={
               ready?.factors ? (
                 <span data-testid="rate-hint">
-                  {unit} per kWh. The default is <RateWords tariff={ready.factors.tariff.value} custom={false} />
+                  The default is <RateWords tariff={ready.factors.tariff.value} custom={false} />
                   {ready.factors.tariff.source ? ` (${ready.factors.tariff.source})` : ""}. {PRICES.rateHint}
                 </span>
               ) : null

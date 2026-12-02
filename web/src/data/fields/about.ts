@@ -104,7 +104,7 @@ export interface Recorded {
   count: number;
   /** What each cost, US dollars, for the answers whose record states it. */
   costs: readonly number[];
-  /** The first recorded question: a real one to put in the command. */
+  /** The shortest recorded question: a real one to put in the command. */
   question: string | null;
 }
 
@@ -112,7 +112,7 @@ export function recordedOf(answers: readonly { question: string; usage: { costUs
   return {
     count: answers.length,
     costs: answers.flatMap((a) => (a.usage.costUsd === null ? [] : [a.usage.costUsd])),
-    question: answers[0]?.question ?? null,
+    question: answers.reduce<string | null>((short, a) => (short === null || a.question.length < short.length ? a.question : short), null),
   };
 }
 
