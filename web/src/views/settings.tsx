@@ -114,6 +114,8 @@ function CopyCommand({ command }: { command: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <code
+        tabIndex={0}
+        aria-label="Command to run on your own machine"
         className="min-w-0 flex-1 overflow-x-auto rounded-(--radius-md) border border-border bg-surface px-2.5 py-1.5 type-mono-12 whitespace-nowrap text-text"
         data-testid="ask-command"
       >

@@ -36,7 +36,7 @@ function Kinds({ about }: { about: About | null }) {
   return (
     <>
       <p className="max-w-(--measure) type-copy-14 text-text">{DEMO_STATEMENT}</p>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="What is simulated, as a table">
         <table className="w-full min-w-[34rem] border-collapse">
           <thead>
             <tr className="border-b border-border-subtle">
@@ -95,7 +95,7 @@ function Figures({ about }: { about: About | null }) {
   };
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="The factors, as a table">
         <table className="w-full min-w-[34rem] border-collapse">
           <thead>
             <tr className="border-b border-border-subtle">

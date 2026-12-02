@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { openYourCopy } from "@/data/commands";
 import { bundleFile } from "@/data/fields/bundle";
 import { recordedAnswers } from "@/data/fields/ask";
-import type { Read } from "@/data/fields/today";
+import { useScreenReady, type Read } from "@/data/fields/today";
 import type { Row } from "@/relate/types";
 
 /**
@@ -222,7 +222,10 @@ export function useAbout(site: string): Read<About> {
       live = false;
     };
   }, [site]);
-  return state.site === site ? state.read : { phase: "loading" };
+  const current: Read<About> = state.site === site ? state.read : { phase: "loading" };
+  // The screen is drawn once the data has been read (or has failed), which is what browser tests wait on.
+  useScreenReady(current.phase !== "loading");
+  return current;
 }
 
 /** The command a visitor runs on their own machine, for the site in view; the question is a real recorded one when there is one. */
