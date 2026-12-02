@@ -45,5 +45,7 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     testTimeout: 30_000,
+    // A suite that reads the store loads the whole graph into the engine in its setup.
+    hookTimeout: 60_000,
   },
 });

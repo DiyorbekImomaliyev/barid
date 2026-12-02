@@ -557,7 +557,7 @@ export function EvidenceLanes({
               style={{ left: Math.min(Math.max(cx, tagHalf), width - tagHalf) }}
             >
               {cursorText(cursor, STEP)}
-              {inWaste ? <span className="text-waste-fg"> · wasted</span> : null}
+              {inWaste ? <span className="text-waste-fg"> · {set.flagWord ?? "wasted"}</span> : null}
             </span>
           </div>
         </div>

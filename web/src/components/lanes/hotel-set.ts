@@ -170,6 +170,8 @@ export function hotelLanes(d: HotelData, o: HotelOpts): LaneSet | null {
     times,
     calendar: calendarRuns((day) => d.daily.get(day)?.day_type, t0, t1, false),
     waste: ranges(times, marked, HOUR),
+    // A hotel card may be about comfort (too humid) as well as waste: the hour is marked, not priced.
+    flagWord: "flagged",
     extraLabel: null,
     story: [],
     cursor: t1 - HOUR,

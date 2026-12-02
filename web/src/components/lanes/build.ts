@@ -78,6 +78,8 @@ export interface LaneSet {
   times: number[];
   calendar: Segment[];
   waste: { from: number; to: number }[];
+  /** The word beside a marked hour: "wasted" unless the finding is not about wasted energy (a room too humid). */
+  flagWord?: string;
   /** Hours a class is booked, shaded behind the value lanes. */
   shade?: { from: number; to: number }[];
   /** One label for the extra area, from the same fact as the cards. */

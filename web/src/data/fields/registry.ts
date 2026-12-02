@@ -28,7 +28,7 @@ export const FIELDS: FieldRegistry = {
   rules: { origin: "relate", query: "web_explore_rules", label: "detection rules" },
   series: { origin: "bundle", file: "hourly.json", label: "hourly readings" },
   daily: { origin: "bundle", file: "series.json", label: "daily energy and the calendar" },
-  // The sample campus of the screens not yet on the store (Savings, Audit, Charts): fixtures until each moves.
+  // The sample campus, read only by the few pieces not yet on the store: fixtures until each moves.
   judgments: { origin: "fixture", label: "findings" },
   interventions: { origin: "fixture", label: "fixes and their outcomes" },
   evidence: { origin: "fixture", label: "query evidence" },
