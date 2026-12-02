@@ -1,0 +1,768 @@
+{
+ "limit": 10,
+ "buckets": [
+  {"feature": "w:chiller", "index": 114, "sign": -1.0},
+  {"feature": "t: ch", "index": 274, "sign": -1.0},
+  {"feature": "t:er ", "index": 88, "sign": -1.0},
+  {"feature": "w:δt", "index": 337, "sign": -1.0},
+  {"feature": "w:z1108", "index": 176, "sign": -1.0},
+  {"feature": "t:08 ", "index": 318, "sign": -1.0},
+  {"feature": "w:ballroom", "index": 94, "sign": -1.0},
+  {"feature": "w:", "index": 89, "sign": 1.0}
+ ],
+ "sparse": [
+  {
+   "text": "Library air unit 2 LIB-AHU-2 air handling unit air handler AHU",
+   "vector": [
+    [1, -0.173421993904824],
+    [5, -0.173421993904824],
+    [16, -0.086710996952412],
+    [25, -0.173421993904824],
+    [33, -0.086710996952412],
+    [57, 0.173421993904824],
+    [88, -0.086710996952412],
+    [101, 0.26013299085723596],
+    [124, -0.086710996952412],
+    [126, -0.086710996952412],
+    [130, 0.086710996952412],
+    [135, -0.086710996952412],
+    [155, 0.086710996952412],
+    [168, 0.173421993904824],
+    [187, 0.086710996952412],
+    [196, -0.086710996952412],
+    [203, 0.173421993904824],
+    [213, -0.173421993904824],
+    [222, 0.086710996952412],
+    [260, 0.26013299085723596],
+    [270, -0.086710996952412],
+    [276, -0.173421993904824],
+    [286, -0.26013299085723596],
+    [288, -0.173421993904824],
+    [294, 0.173421993904824],
+    [304, -0.173421993904824],
+    [316, -0.173421993904824],
+    [326, -0.173421993904824],
+    [336, 0.086710996952412],
+    [348, -0.173421993904824],
+    [356, 0.173421993904824],
+    [361, -0.173421993904824],
+    [362, 0.26013299085723596],
+    [369, -0.346843987809648],
+    [370, -0.173421993904824]
+   ]
+  },
+  {
+   "text": "Room 1108 HTL-R1108 guest room hotel room",
+   "vector": [
+    [14, -0.33541019662496846],
+    [16, -0.11180339887498948],
+    [46, -0.11180339887498948],
+    [62, 0.11180339887498948],
+    [73, -0.22360679774997896],
+    [78, 0.11180339887498948],
+    [122, -0.11180339887498948],
+    [123, -0.11180339887498948],
+    [131, -0.11180339887498948],
+    [142, 0.11180339887498948],
+    [205, -0.22360679774997896],
+    [209, 0.11180339887498948],
+    [215, -0.22360679774997896],
+    [216, 0.11180339887498948],
+    [220, 0.33541019662496846],
+    [232, -0.33541019662496846],
+    [249, -0.33541019662496846],
+    [259, 0.11180339887498948],
+    [264, -0.11180339887498948],
+    [318, -0.22360679774997896],
+    [319, 0.11180339887498948],
+    [321, 0.11180339887498948],
+    [329, -0.11180339887498948],
+    [330, 0.11180339887498948],
+    [340, -0.33541019662496846],
+    [351, -0.11180339887498948],
+    [354, -0.11180339887498948],
+    [367, 0.11180339887498948]
+   ]
+  }
+ ],
+ "sites": {
+  "qa-doh-campus": {
+   "corpus": {"rows": 330, "digest": "sha256:2823cd1eeed04afa0cba63d366747815eeb9794af38892566260500531caffee"},
+   "queries": [
+    {
+     "text": "board room",
+     "hits": [
+      {"id": "ADM-R102", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "LIB-R003", "kind": "room", "rrf": 0.031281, "words_rank": 6, "vector_rank": 2},
+      {"id": "ADM-AHU-1", "kind": "equipment", "rrf": 0.027894, "words_rank": 2, "vector_rank": 25},
+      {"id": "LIB-R201", "kind": "room", "rrf": 0.027746, "words_rank": 7, "vector_rank": 18},
+      {"id": "ENG-R103", "kind": "room", "rrf": 0.025047, "words_rank": 49, "vector_rank": 3},
+      {"id": "ENG-R102", "kind": "room", "rrf": 0.024884, "words_rank": 48, "vector_rank": 4},
+      {"id": "ENG-R104", "kind": "room", "rrf": 0.024476, "words_rank": 50, "vector_rank": 5},
+      {"id": "LH-R003", "kind": "room", "rrf": 0.024223, "words_rank": 17, "vector_rank": 29},
+      {"id": "ADM-R001", "kind": "room", "rrf": 0.023489, "words_rank": 20, "vector_rank": 31},
+      {"id": "ADM-R007", "kind": "room", "rrf": 0.023393, "words_rank": 25, "vector_rank": 26}
+     ]
+    },
+    {
+     "text": "the district cooling plant",
+     "hits": [
+      {"id": "DCP-1", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "ETS-ENG", "kind": "equipment", "rrf": 0.031498, "words_rank": 3, "vector_rank": 4},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.031281, "words_rank": 6, "vector_rank": 2},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20240622T1100", "kind": "finding", "rrf": 0.03031, "words_rank": 7, "vector_rank": 5},
+      {"id": "ahu_cooling_ramadan_offhours", "kind": "rule", "rrf": 0.029958, "words_rank": 11, "vector_rank": 3},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100", "kind": "finding", "rrf": 0.029644, "words_rank": 9, "vector_rank": 6},
+      {"id": "ETS-ADM", "kind": "equipment", "rrf": 0.029643, "words_rank": 2, "vector_rank": 14},
+      {"id": "ETS-LH", "kind": "equipment", "rrf": 0.029514, "words_rank": 4, "vector_rank": 12},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900", "kind": "finding", "rrf": 0.028992, "words_rank": 8, "vector_rank": 10},
+      {"id": "ahu_cooling_on_weekend", "kind": "rule", "rrf": 0.028405, "words_rank": 13, "vector_rank": 8}
+     ]
+    },
+    {
+     "text": "thermal storage tank",
+     "hits": [
+      {"id": "DCP-1-TES", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "ENG-L0-Z4-VAV", "kind": "equipment", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "LIB-R210", "kind": "room", "rrf": 0.016129, "words_rank": 2, "vector_rank": null},
+      {"id": "ENG-L1-Z4-VAV", "kind": "equipment", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "ENG-L0-Z2-VAV", "kind": "equipment", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "ENG-L1-Z2-VAV", "kind": "equipment", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "ENG-L0-Z1-VAV", "kind": "equipment", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "ENG-L0-Z3-VAV", "kind": "equipment", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "ENG-L1-Z1-VAV", "kind": "equipment", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "LH-L1-Z4-VAV", "kind": "equipment", "rrf": 0.014493, "words_rank": null, "vector_rank": 9}
+     ]
+    },
+    {
+     "text": "Administration cooling station",
+     "hits": [
+      {"id": "C-ets_low_delta_t:ETS-ADM:20250803T0600", "kind": "card", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "ETS-ADM", "kind": "equipment", "rrf": 0.031754, "words_rank": 2, "vector_rank": 4},
+      {"id": "ETS-ENG", "kind": "equipment", "rrf": 0.031258, "words_rank": 3, "vector_rank": 5},
+      {"id": "C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400", "kind": "card", "rrf": 0.030798, "words_rank": 7, "vector_rank": 3},
+      {"id": "ETS-LH", "kind": "equipment", "rrf": 0.030777, "words_rank": 4, "vector_rank": 6},
+      {"id": "ETS-LIB", "kind": "equipment", "rrf": 0.03031, "words_rank": 5, "vector_rank": 7},
+      {"id": "C-ets_low_delta_t:ETS-LIB:20260614T0700", "kind": "card", "rrf": 0.029437, "words_rank": 6, "vector_rank": 10},
+      {"id": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700", "kind": "card", "rrf": 0.029116, "words_rank": 17, "vector_rank": 2},
+      {"id": "ets_low_delta_t:ETS-ADM:20250803T0600", "kind": "finding", "rrf": 0.028191, "words_rank": 9, "vector_rank": 13},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.028039, "words_rank": 8, "vector_rank": 15}
+     ]
+    },
+    {
+     "text": "air handler for the first-floor classrooms in the lecture hall",
+     "hits": [
+      {"id": "LH-AHU-2", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "LIB-AHU-1", "kind": "equipment", "rrf": 0.032002, "words_rank": 2, "vector_rank": 3},
+      {"id": "LH-AHU-1", "kind": "equipment", "rrf": 0.031754, "words_rank": 4, "vector_rank": 2},
+      {"id": "ENG-AHU-2", "kind": "equipment", "rrf": 0.029469, "words_rank": 11, "vector_rank": 5},
+      {"id": "LIB-AHU-2", "kind": "equipment", "rrf": 0.02904, "words_rank": 12, "vector_rank": 6},
+      {"id": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600", "kind": "card", "rrf": 0.027638, "words_rank": 3, "vector_rank": 25},
+      {"id": "C-zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700", "kind": "card", "rrf": 0.026496, "words_rank": 5, "vector_rank": 30},
+      {"id": "LH-R101", "kind": "room", "rrf": 0.025833, "words_rank": 20, "vector_rank": 15},
+      {"id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600", "kind": "card", "rrf": 0.02579, "words_rank": 6, "vector_rank": 34},
+      {"id": "ADM-AHU-1", "kind": "equipment", "rrf": 0.025726, "words_rank": 39, "vector_rank": 4}
+     ]
+    },
+    {
+     "text": "library second floor air unit",
+     "hits": [
+      {"id": "LIB-AHU-2", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "LIB-AHU-1", "kind": "equipment", "rrf": 0.031754, "words_rank": 4, "vector_rank": 2},
+      {"id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900", "kind": "card", "rrf": 0.031514, "words_rank": 2, "vector_rank": 5},
+      {"id": "LH-AHU-1", "kind": "equipment", "rrf": 0.031258, "words_rank": 5, "vector_rank": 3},
+      {"id": "LH-AHU-2", "kind": "equipment", "rrf": 0.031025, "words_rank": 3, "vector_rank": 6},
+      {"id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100", "kind": "card", "rrf": 0.030777, "words_rank": 6, "vector_rank": 4},
+      {"id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900", "kind": "card", "rrf": 0.029418, "words_rank": 9, "vector_rank": 7},
+      {"id": "ENG-AHU-1", "kind": "equipment", "rrf": 0.028219, "words_rank": 14, "vector_rank": 8},
+      {"id": "ADM-AHU-1", "kind": "equipment", "rrf": 0.027651, "words_rank": 16, "vector_rank": 9},
+      {"id": "ENG-AHU-2", "kind": "equipment", "rrf": 0.027619, "words_rank": 15, "vector_rank": 10}
+     ]
+    },
+    {
+     "text": "engineering lab AHU cooling on the weekend",
+     "hits": [
+      {"id": "ahu_cooling_on_weekend", "kind": "rule", "rrf": 0.032266, "words_rank": 1, "vector_rank": 3},
+      {"id": "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700", "kind": "finding", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700", "kind": "card", "rrf": 0.032018, "words_rank": 4, "vector_rank": 1},
+      {"id": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700", "kind": "finding", "rrf": 0.031498, "words_rank": 3, "vector_rank": 4},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20240622T1100", "kind": "finding", "rrf": 0.029857, "words_rank": 6, "vector_rank": 8},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900", "kind": "finding", "rrf": 0.029851, "words_rank": 7, "vector_rank": 7},
+      {"id": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700", "kind": "card", "rrf": 0.02967, "words_rank": 10, "vector_rank": 5},
+      {"id": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400", "kind": "finding", "rrf": 0.029236, "words_rank": 11, "vector_rank": 6},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100", "kind": "finding", "rrf": 0.029199, "words_rank": 8, "vector_rank": 9},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900", "kind": "finding", "rrf": 0.028778, "words_rank": 9, "vector_rank": 10}
+     ]
+    },
+    {
+     "text": "cooling outside Ramadan working hours",
+     "hits": [
+      {"id": "ahu_cooling_ramadan_offhours", "kind": "rule", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400", "kind": "finding", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400", "kind": "card", "rrf": 0.031746, "words_rank": 3, "vector_rank": 3},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.030536, "words_rank": 5, "vector_rank": 6},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20240622T1100", "kind": "finding", "rrf": 0.029631, "words_rank": 7, "vector_rank": 8},
+      {"id": "DCP-1", "kind": "equipment", "rrf": 0.029236, "words_rank": 6, "vector_rank": 11},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900", "kind": "finding", "rrf": 0.029199, "words_rank": 8, "vector_rank": 9},
+      {"id": "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700", "kind": "finding", "rrf": 0.029083, "words_rank": 13, "vector_rank": 5},
+      {"id": "ahu_cooling_on_weekend", "kind": "rule", "rrf": 0.02901, "words_rank": 11, "vector_rank": 7},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100", "kind": "finding", "rrf": 0.028382, "words_rank": 9, "vector_rank": 12}
+     ]
+    },
+    {
+     "text": "chilled water delta T too low",
+     "hits": [
+      {"id": "ets_low_delta_t", "kind": "rule", "rrf": 0.032266, "words_rank": 1, "vector_rank": 3},
+      {"id": "C-ets_low_delta_t:ETS-LIB:20260614T0700", "kind": "card", "rrf": 0.031778, "words_rank": 5, "vector_rank": 1},
+      {"id": "C-ets_low_delta_t:ETS-ADM:20250803T0600", "kind": "card", "rrf": 0.031754, "words_rank": 4, "vector_rank": 2},
+      {"id": "ets_low_delta_t:ETS-ADM:20250803T0600", "kind": "finding", "rrf": 0.031514, "words_rank": 2, "vector_rank": 5},
+      {"id": "ets_low_delta_t:ETS-LIB:20260614T0700", "kind": "finding", "rrf": 0.031498, "words_rank": 3, "vector_rank": 4},
+      {"id": "ets_energy_balance", "kind": "rule", "rrf": 0.030077, "words_rank": 7, "vector_rank": 6},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.029412, "words_rank": 8, "vector_rank": 8},
+      {"id": "zone_too_cold:ENG-L0-Z4:20241223T0900", "kind": "finding", "rrf": 0.02178, "words_rank": 21, "vector_rank": 46},
+      {"id": "DCP-1-TES", "kind": "equipment", "rrf": 0.015152, "words_rank": 6, "vector_rank": null},
+      {"id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600", "kind": "card", "rrf": 0.014925, "words_rank": null, "vector_rank": 7}
+     ]
+    },
+    {
+     "text": "classroom 101",
+     "hits": [
+      {"id": "LH-R101", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "ENG-R102", "kind": "room", "rrf": 0.031754, "words_rank": 2, "vector_rank": 4},
+      {"id": "ENG-R106", "kind": "room", "rrf": 0.031281, "words_rank": 6, "vector_rank": 2},
+      {"id": "ENG-R104", "kind": "room", "rrf": 0.03101, "words_rank": 4, "vector_rank": 5},
+      {"id": "ENG-R105", "kind": "room", "rrf": 0.030536, "words_rank": 5, "vector_rank": 6},
+      {"id": "ENG-R107", "kind": "room", "rrf": 0.029851, "words_rank": 7, "vector_rank": 7},
+      {"id": "ENG-R103", "kind": "room", "rrf": 0.029206, "words_rank": 3, "vector_rank": 15},
+      {"id": "LH-R106", "kind": "room", "rrf": 0.029206, "words_rank": 15, "vector_rank": 3},
+      {"id": "LH-R102", "kind": "room", "rrf": 0.02879, "words_rank": 11, "vector_rank": 8},
+      {"id": "LH-R104", "kind": "room", "rrf": 0.028191, "words_rank": 13, "vector_rank": 9}
+     ]
+    },
+    {
+     "text": "mechanical lab",
+     "hits": [
+      {"id": "ENG-R001", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "ENG-R118", "kind": "room", "rrf": 0.030835, "words_rank": 2, "vector_rank": 8},
+      {"id": "ENG-R002", "kind": "room", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "ADM-R002", "kind": "room", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700", "kind": "card", "rrf": 0.015873, "words_rank": 3, "vector_rank": null},
+      {"id": "ADM-AHU-1", "kind": "equipment", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "ADM-R009", "kind": "room", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "ADM-R109", "kind": "room", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "LIB-R209", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "LIB-R210", "kind": "room", "rrf": 0.014493, "words_rank": null, "vector_rank": 9}
+     ]
+    },
+    {
+     "text": "chemistry laboratory cooled while nobody is in it",
+     "hits": [
+      {"id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600", "kind": "card", "rrf": 0.032522, "words_rank": 2, "vector_rank": 1},
+      {"id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700", "kind": "card", "rrf": 0.032522, "words_rank": 1, "vector_rank": 2},
+      {"id": "ENG-R101", "kind": "room", "rrf": 0.031746, "words_rank": 3, "vector_rank": 3},
+      {"id": "zone_overcooled_unscheduled", "kind": "rule", "rrf": 0.030118, "words_rank": 9, "vector_rank": 4},
+      {"id": "zone_overcooled_unscheduled:ENG-L0-Z1:20250105T0700", "kind": "finding", "rrf": 0.02619, "words_rank": 10, "vector_rank": 24},
+      {"id": "zone_overcooled_unscheduled:ENG-L0-Z1:20250226T0600", "kind": "finding", "rrf": 0.025654, "words_rank": 12, "vector_rank": 25},
+      {"id": "ENG-R118", "kind": "room", "rrf": 0.025123, "words_rank": 8, "vector_rank": 36},
+      {"id": "zone_overcooled_unscheduled:ENG-L0-Z1:20250204T0600", "kind": "finding", "rrf": 0.025074, "words_rank": 11, "vector_rank": 31},
+      {"id": "zone_overcooled_unscheduled:ENG-L0-Z1:20251221T0700", "kind": "finding", "rrf": 0.02481, "words_rank": 13, "vector_rank": 30},
+      {"id": "zone_overcooled_unscheduled:LH-L0-Z1:20241216T0600", "kind": "finding", "rrf": 0.024016, "words_rank": 50, "vector_rank": 7}
+     ]
+    },
+    {
+     "text": "auditorium B",
+     "hits": [
+      {"id": "LH-R002", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "LH-R001", "kind": "room", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600", "kind": "card", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "LH-AHU-1", "kind": "equipment", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "zone_too_cold:ENG-L1-Z4:20260118T0800", "kind": "finding", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "zone_too_cold:ENG-L1-Z4:20250105T0900", "kind": "finding", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "ENG-R118", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "zone_too_cold:LH-L1-Z4:20240416T1300", "kind": "finding", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "zone_too_cold:ENG-L1-Z4:20251221T0900", "kind": "finding", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "ENG-R117", "kind": "room", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    },
+    {
+     "text": "supply air too warm with the valve wide open",
+     "hits": [
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900", "kind": "finding", "rrf": 0.032266, "words_rank": 1, "vector_rank": 3},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.031778, "words_rank": 5, "vector_rank": 1},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20240622T1100", "kind": "finding", "rrf": 0.031754, "words_rank": 2, "vector_rank": 4},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900", "kind": "finding", "rrf": 0.031754, "words_rank": 4, "vector_rank": 2},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100", "kind": "finding", "rrf": 0.031258, "words_rank": 3, "vector_rank": 5},
+      {"id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900", "kind": "card", "rrf": 0.029857, "words_rank": 6, "vector_rank": 8},
+      {"id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900", "kind": "card", "rrf": 0.029857, "words_rank": 8, "vector_rank": 6},
+      {"id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100", "kind": "card", "rrf": 0.029211, "words_rank": 7, "vector_rank": 10},
+      {"id": "C-zone_overcooled_unscheduled:LH-L0-Z1:20251221T0700", "kind": "card", "rrf": 0.027222, "words_rank": 12, "vector_rank": 15},
+      {"id": "ADM-R101", "kind": "room", "rrf": 0.026743, "words_rank": 19, "vector_rank": 11}
+     ]
+    },
+    {
+     "text": "the",
+     "hits": [
+      {"id": "ets_energy_balance", "kind": "rule", "rrf": 0.029031, "words_rank": 3, "vector_rank": 16},
+      {"id": "zone_too_cold", "kind": "rule", "rrf": 0.025327, "words_rank": 26, "vector_rank": 13},
+      {"id": "ets_low_delta_t:ETS-ADM:20250803T0600", "kind": "finding", "rrf": 0.024892, "words_rank": 24, "vector_rank": 17},
+      {"id": "zone_too_cold:ENG-L1-Z1:20250105T0900", "kind": "finding", "rrf": 0.024242, "words_rank": 50, "vector_rank": 6},
+      {"id": "zone_too_cold:ENG-L0-Z4:20250105T0900", "kind": "finding", "rrf": 0.022947, "words_rank": 46, "vector_rank": 14},
+      {"id": "zone_too_cold:ADM-L0-Z2:20260118T0800", "kind": "finding", "rrf": 0.022504, "words_rank": 37, "vector_rank": 22},
+      {"id": "zone_too_cold:ADM-L1-Z2:20250105T0800", "kind": "finding", "rrf": 0.022401, "words_rank": 41, "vector_rank": 20},
+      {"id": "zone_too_cold:ADM-L1-Z2:20240204T0800", "kind": "finding", "rrf": 0.022252, "words_rank": 38, "vector_rank": 23},
+      {"id": "zone_too_cold:ADM-L1-Z2:20241216T0800", "kind": "finding", "rrf": 0.021905, "words_rank": 40, "vector_rank": 24},
+      {"id": "zone_too_cold:ADM-L1-Z2:20240303T0800", "kind": "finding", "rrf": 0.021337, "words_rank": 39, "vector_rank": 29}
+     ]
+    },
+    {
+     "text": "zzzz qqqq",
+     "hits": [
+      {"id": "LH-R113", "kind": "room", "rrf": 0.016393, "words_rank": null, "vector_rank": 1},
+      {"id": "ENG-R113", "kind": "room", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "LIB-AHU-2", "kind": "equipment", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "LIB-R101", "kind": "room", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "LIB-R102", "kind": "room", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "ADM-R101", "kind": "room", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "LIB-R207", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "LIB-R208", "kind": "room", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "ADM-R007", "kind": "room", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700", "kind": "card", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    },
+    {"text": "-- !", "hits": []},
+    {
+     "text": "AHU-2",
+     "hits": [
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100", "kind": "finding", "rrf": 0.032018, "words_rank": 4, "vector_rank": 1},
+      {"id": "ENG-AHU-2", "kind": "equipment", "rrf": 0.031545, "words_rank": 1, "vector_rank": 6},
+      {"id": "LH-AHU-2", "kind": "equipment", "rrf": 0.031514, "words_rank": 2, "vector_rank": 5},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900", "kind": "finding", "rrf": 0.031514, "words_rank": 5, "vector_rank": 2},
+      {"id": "LIB-AHU-2", "kind": "equipment", "rrf": 0.030366, "words_rank": 3, "vector_rank": 9},
+      {"id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900", "kind": "card", "rrf": 0.029958, "words_rank": 11, "vector_rank": 3},
+      {"id": "LIB-AHU-1", "kind": "equipment", "rrf": 0.028309, "words_rank": 6, "vector_rank": 16},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20240622T1100", "kind": "finding", "rrf": 0.028259, "words_rank": 15, "vector_rank": 7},
+      {"id": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400", "kind": "finding", "rrf": 0.027973, "words_rank": 12, "vector_rank": 11},
+      {"id": "ENG-AHU-1", "kind": "equipment", "rrf": 0.027912, "words_rank": 7, "vector_rank": 17}
+     ]
+    },
+    {
+     "text": "Ground floor",
+     "kinds": ["room"],
+     "hits": [
+      {"id": "LIB-R202", "kind": "room", "rrf": 0.016393, "words_rank": null, "vector_rank": 1},
+      {"id": "LIB-R203", "kind": "room", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "LIB-R204", "kind": "room", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "LIB-R206", "kind": "room", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "LIB-R209", "kind": "room", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "LIB-R205", "kind": "room", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "LIB-R208", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "LIB-R207", "kind": "room", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "ADM-R001", "kind": "room", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "ENG-R004", "kind": "room", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    },
+    {
+     "text": "too cold",
+     "kinds": ["card", "finding"],
+     "hits": [
+      {"id": "zone_too_cold:ENG-L0-Z4:20250105T0900", "kind": "finding", "rrf": 0.026905, "words_rank": 18, "vector_rank": 11},
+      {"id": "zone_too_cold:ENG-L0-Z4:20241223T0900", "kind": "finding", "rrf": 0.026501, "words_rank": 17, "vector_rank": 14},
+      {"id": "zone_too_cold:ENG-L0-Z4:20251221T0900", "kind": "finding", "rrf": 0.026389, "words_rank": 20, "vector_rank": 12},
+      {"id": "zone_too_cold:ADM-L1-Z2:20240204T0800", "kind": "finding", "rrf": 0.02605, "words_rank": 10, "vector_rank": 25},
+      {"id": "zone_too_cold:ADM-L1-Z2:20250105T0800", "kind": "finding", "rrf": 0.026044, "words_rank": 13, "vector_rank": 21},
+      {"id": "zone_too_cold:ENG-L0-Z4:20250119T0900", "kind": "finding", "rrf": 0.025816, "words_rank": 19, "vector_rank": 16},
+      {"id": "zone_too_cold:ENG-L1-Z4:20250105T0900", "kind": "finding", "rrf": 0.025795, "words_rank": 32, "vector_rank": 7},
+      {"id": "zone_too_cold:ADM-L1-Z2:20241216T0800", "kind": "finding", "rrf": 0.025517, "words_rank": 12, "vector_rank": 26},
+      {"id": "zone_too_cold:ENG-L1-Z4:20251221T0900", "kind": "finding", "rrf": 0.025459, "words_rank": 33, "vector_rank": 8},
+      {"id": "zone_too_cold:ENG-L0-Z4:20260118T0800", "kind": "finding", "rrf": 0.025333, "words_rank": 21, "vector_rank": 17}
+     ]
+    },
+    {
+     "text": "rule chilled-water ΔT (valve)",
+     "hits": [
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.032266, "words_rank": 1, "vector_rank": 3},
+      {"id": "ets_energy_balance", "kind": "rule", "rrf": 0.032266, "words_rank": 3, "vector_rank": 1},
+      {"id": "ets_low_delta_t", "kind": "rule", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "ets_low_delta_t:ETS-LIB:20260614T0700", "kind": "finding", "rrf": 0.030777, "words_rank": 6, "vector_rank": 4},
+      {"id": "ets_low_delta_t:ETS-ADM:20250803T0600", "kind": "finding", "rrf": 0.030769, "words_rank": 5, "vector_rank": 5},
+      {"id": "C-ets_low_delta_t:ETS-LIB:20260614T0700", "kind": "card", "rrf": 0.029437, "words_rank": 10, "vector_rank": 6},
+      {"id": "C-ets_low_delta_t:ETS-ADM:20250803T0600", "kind": "card", "rrf": 0.028039, "words_rank": 15, "vector_rank": 8},
+      {"id": "zone_overcooled_unscheduled", "kind": "rule", "rrf": 0.027584, "words_rank": 19, "vector_rank": 7},
+      {"id": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900", "kind": "finding", "rrf": 0.026876, "words_rank": 12, "vector_rank": 17},
+      {"id": "zone_too_cold", "kind": "rule", "rrf": 0.025645, "words_rank": 17, "vector_rank": 19}
+     ]
+    },
+    {
+     "text": "1108",
+     "kinds": ["room", "equipment"],
+     "hits": [
+      {"id": "ADM-R108", "kind": "room", "rrf": 0.016393, "words_rank": null, "vector_rank": 1},
+      {"id": "ENG-R108", "kind": "room", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "ADM-R110", "kind": "room", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "LH-R108", "kind": "room", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "ENG-R110", "kind": "room", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "DCP-1-TES", "kind": "equipment", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "ADM-R008", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "LH-L1-Z1-VAV", "kind": "equipment", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "LH-L0-Z1-VAV", "kind": "equipment", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "LH-R110", "kind": "room", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    }
+   ]
+  },
+  "qa-doh-hotel": {
+   "corpus": {"rows": 1473, "digest": "sha256:82b6d9a0561216f1758efea9475f29e438fd884afe746702fd4ff9814fed7d3c"},
+   "queries": [
+    {
+     "text": "ballroom air handler",
+     "hits": [
+      {"id": "HTL-AHU-BALL", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-AHU-REST", "kind": "equipment", "rrf": 0.032002, "words_rank": 2, "vector_rank": 3},
+      {"id": "HTL-AHU-MEET", "kind": "equipment", "rrf": 0.031498, "words_rank": 3, "vector_rank": 4},
+      {"id": "HTL-BALLROOM", "kind": "room", "rrf": 0.031281, "words_rank": 6, "vector_rank": 2},
+      {"id": "HTL-AHU-LOBBY", "kind": "equipment", "rrf": 0.03101, "words_rank": 4, "vector_rank": 5},
+      {"id": "HTL-AHU-POOL", "kind": "equipment", "rrf": 0.030536, "words_rank": 5, "vector_rank": 6},
+      {"id": "C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "card", "rrf": 0.029631, "words_rank": 8, "vector_rank": 7},
+      {"id": "HTL-PREFUNCTION", "kind": "room", "rrf": 0.028992, "words_rank": 10, "vector_rank": 8},
+      {"id": "zone_too_cold", "kind": "rule", "rrf": 0.014925, "words_rank": 7, "vector_rank": null},
+      {"id": "HTL-R708", "kind": "room", "rrf": 0.014493, "words_rank": null, "vector_rank": 9}
+     ]
+    },
+    {
+     "text": "room 1108",
+     "hits": [
+      {"id": "HTL-R1108", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-R1101", "kind": "room", "rrf": 0.029139, "words_rank": 14, "vector_rank": 4},
+      {"id": "HTL-R1102", "kind": "room", "rrf": 0.028485, "words_rank": 15, "vector_rank": 6},
+      {"id": "HTL-R1109", "kind": "room", "rrf": 0.028219, "words_rank": 21, "vector_rank": 3},
+      {"id": "HTL-R1103", "kind": "room", "rrf": 0.028083, "words_rank": 16, "vector_rank": 7},
+      {"id": "HTL-R1107", "kind": "room", "rrf": 0.027885, "words_rank": 20, "vector_rank": 5},
+      {"id": "HTL-R1104", "kind": "room", "rrf": 0.027693, "words_rank": 17, "vector_rank": 8},
+      {"id": "HTL-R1105", "kind": "room", "rrf": 0.027313, "words_rank": 18, "vector_rank": 9},
+      {"id": "HTL-R1106", "kind": "room", "rrf": 0.026944, "words_rank": 19, "vector_rank": 10},
+      {"id": "HTL-R1110", "kind": "room", "rrf": 0.02628, "words_rank": 22, "vector_rank": 11}
+     ]
+    },
+    {
+     "text": "fan coil in 1108",
+     "hits": [
+      {"id": "HTL-Z1108-FCU", "kind": "equipment", "rrf": 0.027382, "words_rank": 31, "vector_rank": 1},
+      {"id": "HTL-Z1007-FCU", "kind": "equipment", "rrf": 0.023347, "words_rank": 18, "vector_rank": 35},
+      {"id": "HTL-Z1008-FCU", "kind": "equipment", "rrf": 0.023075, "words_rank": 19, "vector_rank": 36},
+      {"id": "HTL-Z1101-FCU", "kind": "equipment", "rrf": 0.022214, "words_rank": 24, "vector_rank": 37},
+      {"id": "HTL-Z1102-FCU", "kind": "equipment", "rrf": 0.021969, "words_rank": 25, "vector_rank": 38},
+      {"id": "HTL-Z1103-FCU", "kind": "equipment", "rrf": 0.021729, "words_rank": 26, "vector_rank": 39},
+      {"id": "HTL-Z1104-FCU", "kind": "equipment", "rrf": 0.021494, "words_rank": 27, "vector_rank": 40},
+      {"id": "HTL-Z1105-FCU", "kind": "equipment", "rrf": 0.021265, "words_rank": 28, "vector_rank": 41},
+      {"id": "HTL-Z1106-FCU", "kind": "equipment", "rrf": 0.02104, "words_rank": 29, "vector_rank": 42},
+      {"id": "HTL-Z1107-FCU", "kind": "equipment", "rrf": 0.02082, "words_rank": 30, "vector_rank": 43}
+     ]
+    },
+    {
+     "text": "corridor fresh air unit",
+     "hits": [
+      {"id": "HTL-MAU-CORR", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-MAU-KITCHEN", "kind": "equipment", "rrf": 0.031754, "words_rank": 4, "vector_rank": 2},
+      {"id": "HTL-L03-CORRIDOR", "kind": "room", "rrf": 0.028898, "words_rank": 14, "vector_rank": 5},
+      {"id": "HTL-L04-CORRIDOR", "kind": "room", "rrf": 0.028485, "words_rank": 15, "vector_rank": 6},
+      {"id": "HTL-L05-CORRIDOR", "kind": "room", "rrf": 0.028083, "words_rank": 16, "vector_rank": 7},
+      {"id": "HTL-L06-CORRIDOR", "kind": "room", "rrf": 0.027693, "words_rank": 17, "vector_rank": 8},
+      {"id": "HTL-L07-CORRIDOR", "kind": "room", "rrf": 0.027313, "words_rank": 18, "vector_rank": 9},
+      {"id": "HTL-L19-CORRIDOR", "kind": "room", "rrf": 0.026984, "words_rank": 30, "vector_rank": 3},
+      {"id": "HTL-L08-CORRIDOR", "kind": "room", "rrf": 0.026944, "words_rank": 19, "vector_rank": 10},
+      {"id": "HTL-AHU-REST", "kind": "equipment", "rrf": 0.026916, "words_rank": 6, "vector_rank": 25}
+     ]
+    },
+    {
+     "text": "kitchen makeup air unit",
+     "hits": [
+      {"id": "HTL-MAU-KITCHEN", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-MAU-CORR", "kind": "equipment", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "HTL-KITCHEN", "kind": "room", "rrf": 0.031746, "words_rank": 3, "vector_rank": 3},
+      {"id": "HTL-L00-KITCHEN-FCU", "kind": "equipment", "rrf": 0.03125, "words_rank": 4, "vector_rank": 4},
+      {"id": "HTL-AHU-BALL", "kind": "equipment", "rrf": 0.030536, "words_rank": 5, "vector_rank": 6},
+      {"id": "HTL-AHU-MEET", "kind": "equipment", "rrf": 0.03031, "words_rank": 7, "vector_rank": 5},
+      {"id": "HTL-AHU-REST", "kind": "equipment", "rrf": 0.030077, "words_rank": 6, "vector_rank": 7},
+      {"id": "HTL-AHU-LOBBY", "kind": "equipment", "rrf": 0.029412, "words_rank": 8, "vector_rank": 8},
+      {"id": "HTL-AHU-POOL", "kind": "equipment", "rrf": 0.028986, "words_rank": 9, "vector_rank": 9},
+      {"id": "mau_reduction_lost:HTL-MAU-CORR:20251012T0100", "kind": "finding", "rrf": 0.028175, "words_rank": 10, "vector_rank": 12}
+     ]
+    },
+    {
+     "text": "balcony door left open",
+     "hits": [
+      {"id": "guest_room_door_open_cooling", "kind": "rule", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "guest_room_door_open_cooling:HTL-Z2101:20260827T1000", "kind": "finding", "rrf": 0.029877, "words_rank": 9, "vector_rank": 5},
+      {"id": "guest_room_door_open_cooling:HTL-Z2102:20260823T1000", "kind": "finding", "rrf": 0.02885, "words_rank": 13, "vector_rank": 6},
+      {"id": "guest_room_door_open_cooling:HTL-Z2101:20260912T1100", "kind": "finding", "rrf": 0.028571, "words_rank": 10, "vector_rank": 10},
+      {"id": "guest_room_door_open_cooling:HTL-Z2302:20261027T2000", "kind": "finding", "rrf": 0.028068, "words_rank": 3, "vector_rank": 22},
+      {"id": "guest_room_door_open_cooling:HTL-Z2101:20261001T2100", "kind": "finding", "rrf": 0.027973, "words_rank": 12, "vector_rank": 11},
+      {"id": "guest_room_door_open_cooling:HTL-Z2401:20260908T2000", "kind": "finding", "rrf": 0.027912, "words_rank": 7, "vector_rank": 17},
+      {"id": "guest_room_door_open_cooling:HTL-Z2202:20260914T2000", "kind": "finding", "rrf": 0.02773, "words_rank": 5, "vector_rank": 21},
+      {"id": "guest_room_door_open_cooling:HTL-Z2201:20260824T0900", "kind": "finding", "rrf": 0.027693, "words_rank": 17, "vector_rank": 8},
+      {"id": "guest_room_door_open_cooling:HTL-Z2101:20260920T2000", "kind": "finding", "rrf": 0.027598, "words_rank": 11, "vector_rank": 14}
+     ]
+    },
+    {
+     "text": "guest rooms too humid on levels 8 and 9",
+     "hits": [
+      {"id": "C-guest_room_humidity_high:HTL-Z906:20260925T0200", "kind": "card", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "C-guest_room_humidity_high:HTL-Z2102:20260922T2000", "kind": "card", "rrf": 0.031754, "words_rank": 4, "vector_rank": 2},
+      {"id": "C-guest_room_humidity_high:HTL-Z2002:20260803T2000", "kind": "card", "rrf": 0.031746, "words_rank": 3, "vector_rank": 3},
+      {"id": "C-guest_room_humidity_high:HTL-Z1701:20260905T0800", "kind": "card", "rrf": 0.026553, "words_rank": 7, "vector_rank": 26},
+      {"id": "C-guest_room_rented_setback:HTL-Z2301:20260809T0900", "kind": "card", "rrf": 0.016129, "words_rank": 2, "vector_rank": null},
+      {"id": "guest_room_humidity_high:HTL-Z703:20261030T0400", "kind": "finding", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "C-guest_room_door_open_cooling:HTL-Z2311:20260817T1100", "kind": "card", "rrf": 0.015385, "words_rank": 5, "vector_rank": null},
+      {"id": "guest_room_humidity_high:HTL-Z902:20260925T0300", "kind": "finding", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "C-guest_room_rented_setback:HTL-Z1110:20261009T1540", "kind": "card", "rrf": 0.015152, "words_rank": 6, "vector_rank": null},
+      {"id": "guest_room_humidity_high:HTL-Z912:20261019T0300", "kind": "finding", "rrf": 0.015152, "words_rank": null, "vector_rank": 6}
+     ]
+    },
+    {
+     "text": "pool dehumidification unit",
+     "hits": [
+      {"id": "HTL-AHU-POOL", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-POOL", "kind": "room", "rrf": 0.032002, "words_rank": 2, "vector_rank": 3},
+      {"id": "HTL-MAU-CORR", "kind": "equipment", "rrf": 0.02967, "words_rank": 10, "vector_rank": 5},
+      {"id": "HTL-MAU-KITCHEN", "kind": "equipment", "rrf": 0.029236, "words_rank": 11, "vector_rank": 6},
+      {"id": "HTL-L02-POOL-VAV", "kind": "equipment", "rrf": 0.029206, "words_rank": 3, "vector_rank": 15},
+      {"id": "function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "finding", "rrf": 0.027864, "words_rank": 16, "vector_rank": 8},
+      {"id": "HTL-AHU-MEET", "kind": "equipment", "rrf": 0.027027, "words_rank": 14, "vector_rank": 14},
+      {"id": "guest_room_humidity_high", "kind": "rule", "rrf": 0.026263, "words_rank": 6, "vector_rank": 30},
+      {"id": "HTL-AHU-BALL", "kind": "equipment", "rrf": 0.025794, "words_rank": 12, "vector_rank": 24},
+      {"id": "HTL-AHU-REST", "kind": "equipment", "rrf": 0.025062, "words_rank": 13, "vector_rank": 28}
+     ]
+    },
+    {
+     "text": "east riser",
+     "hits": [
+      {"id": "HTL-RISER-E", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-RISER-W", "kind": "equipment", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "guest_room_unrented_setback:HTL-Z604:20260908T1220", "kind": "finding", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "HTL-R2408", "kind": "room", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "guest_room_unrented_setback:HTL-Z603:20260908T1220", "kind": "finding", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "guest_room_unrented_setback:HTL-Z1111:20260906T1220", "kind": "finding", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "guest_room_unrented_setback:HTL-Z1111:20260920T1350", "kind": "finding", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "HTL-R509", "kind": "room", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "guest_room_unrented_setback:HTL-Z1109:20260918T1220", "kind": "finding", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "HTL-R2111", "kind": "room", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    },
+    {
+     "text": "restaurant AHU heating and cooling at the same time",
+     "hits": [
+      {"id": "C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700", "kind": "card", "rrf": 0.032266, "words_rank": 3, "vector_rank": 1},
+      {"id": "ahu_simultaneous_heating_cooling", "kind": "rule", "rrf": 0.032266, "words_rank": 1, "vector_rank": 3},
+      {"id": "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700", "kind": "finding", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "HTL-AHU-REST", "kind": "equipment", "rrf": 0.029469, "words_rank": 11, "vector_rank": 5},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.028783, "words_rank": 16, "vector_rank": 4},
+      {"id": "function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "finding", "rrf": 0.027746, "words_rank": 18, "vector_rank": 7},
+      {"id": "function_space_unbooked_cooling", "kind": "rule", "rrf": 0.025562, "words_rank": 23, "vector_rank": 14},
+      {"id": "C-guest_room_door_open_cooling:HTL-Z2302:20261027T2000", "kind": "card", "rrf": 0.025353, "words_rank": 22, "vector_rank": 16},
+      {"id": "C-guest_room_rented_setback:HTL-Z1705:20261027T1530", "kind": "card", "rrf": 0.024297, "words_rank": 9, "vector_rank": 42},
+      {"id": "guest_room_door_open_cooling", "kind": "rule", "rrf": 0.023903, "words_rank": 38, "vector_rank": 13}
+     ]
+    },
+    {
+     "text": "unrented rooms not set back",
+     "hits": [
+      {"id": "guest_room_unrented_setback:HTL-Z1204:20260912T1220", "kind": "finding", "rrf": 0.024634, "words_rank": 43, "vector_rank": 7},
+      {"id": "guest_room_unrented_setback:HTL-Z1010:20260906T1220", "kind": "finding", "rrf": 0.021286, "words_rank": 22, "vector_rank": 50},
+      {"id": "guest_room_unrented_setback:HTL-Z1107:20260911T1330", "kind": "finding", "rrf": 0.020098, "words_rank": 33, "vector_rank": 47},
+      {"id": "guest_room_unrented_setback:HTL-Z1209:20260909T1330", "kind": "finding", "rrf": 0.019275, "words_rank": 49, "vector_rank": 39},
+      {"id": "C-guest_room_unrented_setback:HTL-Z1001:20260906T0000", "kind": "card", "rrf": 0.016393, "words_rank": 1, "vector_rank": null},
+      {"id": "guest_room_unrented_setback", "kind": "rule", "rrf": 0.016393, "words_rank": null, "vector_rank": 1},
+      {"id": "C-guest_room_rented_setback:HTL-Z1110:20261009T1540", "kind": "card", "rrf": 0.016129, "words_rank": 2, "vector_rank": null},
+      {"id": "guest_room_unrented_setback:HTL-Z604:20260908T1220", "kind": "finding", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "C-guest_room_rented_setback:HTL-Z1705:20261027T1530", "kind": "card", "rrf": 0.015873, "words_rank": 3, "vector_rank": null},
+      {"id": "guest_room_unrented_setback:HTL-Z604:20260922T1350", "kind": "finding", "rrf": 0.015873, "words_rank": null, "vector_rank": 3}
+     ]
+    },
+    {
+     "text": "grand ballroom",
+     "hits": [
+      {"id": "HTL-BALLROOM", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-PREFUNCTION", "kind": "room", "rrf": 0.032002, "words_rank": 3, "vector_rank": 2},
+      {"id": "HTL-AHU-BALL", "kind": "equipment", "rrf": 0.031281, "words_rank": 2, "vector_rank": 6},
+      {"id": "C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "card", "rrf": 0.03101, "words_rank": 4, "vector_rank": 5},
+      {"id": "HTL-R511", "kind": "room", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "HTL-R1511", "kind": "room", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "finding", "rrf": 0.015385, "words_rank": 5, "vector_rank": null},
+      {"id": "HTL-R1210", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "HTL-R2102", "kind": "room", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "HTL-R2210", "kind": "room", "rrf": 0.014493, "words_rank": null, "vector_rank": 9}
+     ]
+    },
+    {
+     "text": "low delta T at the energy transfer station",
+     "hits": [
+      {"id": "ets_low_delta_t", "kind": "rule", "rrf": 0.032522, "words_rank": 2, "vector_rank": 1},
+      {"id": "ets_low_delta_t:HTL-ETS:20260614T0000", "kind": "finding", "rrf": 0.032522, "words_rank": 1, "vector_rank": 2},
+      {"id": "HTL-ETS", "kind": "equipment", "rrf": 0.031498, "words_rank": 3, "vector_rank": 4},
+      {"id": "C-ets_low_delta_t:HTL-ETS:20260614T0000", "kind": "card", "rrf": 0.031258, "words_rank": 5, "vector_rank": 3},
+      {"id": "ets_energy_balance", "kind": "rule", "rrf": 0.03101, "words_rank": 4, "vector_rank": 5},
+      {"id": "mau_reduction_lost", "kind": "rule", "rrf": 0.026547, "words_rank": 12, "vector_rank": 19},
+      {"id": "C-guest_room_rented_setback:HTL-Z1005:20260928T1530", "kind": "card", "rrf": 0.015152, "words_rank": 6, "vector_rank": null},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "C-guest_room_rented_setback:HTL-Z812:20260826T1530", "kind": "card", "rrf": 0.014925, "words_rank": 7, "vector_rank": null},
+      {"id": "C-mau_reduction_lost:HTL-MAU-CORR:20260906T0100", "kind": "card", "rrf": 0.014925, "words_rank": null, "vector_rank": 7}
+     ]
+    },
+    {
+     "text": "corridor unit on full fresh air at night",
+     "hits": [
+      {"id": "HTL-MAU-CORR", "kind": "equipment", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-MAU-KITCHEN", "kind": "equipment", "rrf": 0.03101, "words_rank": 5, "vector_rank": 4},
+      {"id": "HTL-AHU-REST", "kind": "equipment", "rrf": 0.029877, "words_rank": 9, "vector_rank": 5},
+      {"id": "C-mau_reduction_lost:HTL-MAU-CORR:20251012T0100", "kind": "card", "rrf": 0.029287, "words_rank": 16, "vector_rank": 2},
+      {"id": "C-mau_reduction_lost:HTL-MAU-CORR:20260906T0100", "kind": "card", "rrf": 0.02886, "words_rank": 17, "vector_rank": 3},
+      {"id": "HTL-L07-CORRIDOR", "kind": "room", "rrf": 0.0272, "words_rank": 23, "vector_rank": 6},
+      {"id": "mau_reduction_lost:HTL-MAU-CORR:20251012T0100", "kind": "finding", "rrf": 0.026984, "words_rank": 3, "vector_rank": 30},
+      {"id": "HTL-L03-CORRIDOR", "kind": "room", "rrf": 0.026743, "words_rank": 19, "vector_rank": 11},
+      {"id": "mau_reduction_lost:HTL-MAU-CORR:20260906T0100", "kind": "finding", "rrf": 0.026614, "words_rank": 4, "vector_rank": 31},
+      {"id": "HTL-L04-CORRIDOR", "kind": "room", "rrf": 0.026389, "words_rank": 20, "vector_rank": 12}
+     ]
+    },
+    {
+     "text": "meeting room 3",
+     "hits": [
+      {"id": "HTL-MEET-3", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-MEET-1", "kind": "room", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "HTL-MEET-2", "kind": "room", "rrf": 0.031746, "words_rank": 3, "vector_rank": 3},
+      {"id": "HTL-MEET-4", "kind": "room", "rrf": 0.03125, "words_rank": 4, "vector_rank": 4},
+      {"id": "HTL-R309", "kind": "room", "rrf": 0.026847, "words_rank": 15, "vector_rank": 14},
+      {"id": "HTL-AHU-MEET", "kind": "equipment", "rrf": 0.015385, "words_rank": 5, "vector_rank": null},
+      {"id": "HTL-R709", "kind": "room", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "HTL-L03-CORRIDOR", "kind": "room", "rrf": 0.015152, "words_rank": 6, "vector_rank": null},
+      {"id": "HTL-R1709", "kind": "room", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "HTL-R2709", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7}
+     ]
+    },
+    {
+     "text": "ballroom cooled with no booking",
+     "hits": [
+      {"id": "C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "card", "rrf": 0.032266, "words_rank": 3, "vector_rank": 1},
+      {"id": "function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "finding", "rrf": 0.032266, "words_rank": 1, "vector_rank": 3},
+      {"id": "function_space_unbooked_cooling", "kind": "rule", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "HTL-BALLROOM", "kind": "room", "rrf": 0.03125, "words_rank": 4, "vector_rank": 4},
+      {"id": "guest_room_door_open_cooling", "kind": "rule", "rrf": 0.029877, "words_rank": 9, "vector_rank": 5},
+      {"id": "guest_room_door_open_cooling:HTL-Z2211:20261029T0800", "kind": "finding", "rrf": 0.028595, "words_rank": 12, "vector_rank": 8},
+      {"id": "guest_room_door_open_cooling:HTL-Z2101:20260827T1000", "kind": "finding", "rrf": 0.027651, "words_rank": 16, "vector_rank": 9},
+      {"id": "guest_room_door_open_cooling:HTL-Z2111:20261009T0800", "kind": "finding", "rrf": 0.027347, "words_rank": 22, "vector_rank": 6},
+      {"id": "guest_room_door_open_cooling:HTL-Z2401:20260908T2000", "kind": "finding", "rrf": 0.027212, "words_rank": 14, "vector_rank": 13},
+      {"id": "guest_room_door_open_cooling:HTL-Z2101:20261001T2100", "kind": "finding", "rrf": 0.026944, "words_rank": 19, "vector_rank": 10}
+     ]
+    },
+    {
+     "text": "the",
+     "hits": [
+      {"id": "ets_energy_balance", "kind": "rule", "rrf": 0.024923, "words_rank": 16, "vector_rank": 25},
+      {"id": "guest_room_rented_setback:HTL-Z1005:20260928T1530", "kind": "finding", "rrf": 0.018434, "words_rank": 49, "vector_rank": 48},
+      {"id": "C-guest_room_door_open_cooling:HTL-Z2311:20260817T1100", "kind": "card", "rrf": 0.016393, "words_rank": 1, "vector_rank": null},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.016393, "words_rank": null, "vector_rank": 1},
+      {"id": "C-guest_room_door_open_cooling:HTL-Z2302:20261027T2000", "kind": "card", "rrf": 0.016129, "words_rank": 2, "vector_rank": null},
+      {"id": "guest_room_rented_setback:HTL-Z2007:20260809T1150", "kind": "finding", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "card", "rrf": 0.015873, "words_rank": 3, "vector_rank": null},
+      {"id": "guest_room_rented_setback:HTL-Z2208:20260814T2130", "kind": "finding", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "C-guest_room_unrented_setback:HTL-Z1001:20260906T0000", "kind": "card", "rrf": 0.015625, "words_rank": 4, "vector_rank": null},
+      {"id": "guest_room_rented_setback:HTL-Z2007:20260826T1020", "kind": "finding", "rrf": 0.015625, "words_rank": null, "vector_rank": 4}
+     ]
+    },
+    {
+     "text": "zzzz qqqq",
+     "hits": [
+      {"id": "guest_room_unrented_setback:HTL-Z508:20260908T1250", "kind": "finding", "rrf": 0.016393, "words_rank": null, "vector_rank": 1},
+      {"id": "guest_room_unrented_setback:HTL-Z907:20260909T1240", "kind": "finding", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "guest_room_unrented_setback:HTL-Z907:20260918T1340", "kind": "finding", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "guest_room_unrented_setback:HTL-Z801:20260909T1330", "kind": "finding", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "guest_room_unrented_setback:HTL-Z1209:20260909T1330", "kind": "finding", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "guest_room_unrented_setback:HTL-Z2211:20260909T1330", "kind": "finding", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "guest_room_unrented_setback", "kind": "rule", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "HTL-L12-CORRIDOR", "kind": "room", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "guest_room_unrented_setback:HTL-Z1309:20260921T1220", "kind": "finding", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "guest_room_unrented_setback:HTL-Z604:20260908T1220", "kind": "finding", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    },
+    {"text": "-- !", "hits": []},
+    {
+     "text": "AHU-2",
+     "hits": [
+      {"id": "HTL-AHU-BALL", "kind": "equipment", "rrf": 0.032522, "words_rank": 1, "vector_rank": 2},
+      {"id": "HTL-AHU-REST", "kind": "equipment", "rrf": 0.032002, "words_rank": 2, "vector_rank": 3},
+      {"id": "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700", "kind": "finding", "rrf": 0.031545, "words_rank": 6, "vector_rank": 1},
+      {"id": "HTL-AHU-POOL", "kind": "equipment", "rrf": 0.03125, "words_rank": 4, "vector_rank": 4},
+      {"id": "HTL-AHU-MEET", "kind": "equipment", "rrf": 0.031025, "words_rank": 3, "vector_rank": 6},
+      {"id": "HTL-AHU-LOBBY", "kind": "equipment", "rrf": 0.030769, "words_rank": 5, "vector_rank": 5},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.029418, "words_rank": 9, "vector_rank": 7},
+      {"id": "function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800", "kind": "finding", "rrf": 0.029199, "words_rank": 8, "vector_rank": 9},
+      {"id": "C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700", "kind": "card", "rrf": 0.02879, "words_rank": 11, "vector_rank": 8},
+      {"id": "ahu_simultaneous_heating_cooling", "kind": "rule", "rrf": 0.028624, "words_rank": 7, "vector_rank": 13}
+     ]
+    },
+    {
+     "text": "Ground floor",
+     "kinds": ["room"],
+     "hits": [
+      {"id": "HTL-LOBBY", "kind": "room", "rrf": 0.016393, "words_rank": null, "vector_rank": 1},
+      {"id": "HTL-POOL", "kind": "room", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "HTL-L17-CORRIDOR", "kind": "room", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "HTL-LAUNDRY", "kind": "room", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "HTL-KITCHEN", "kind": "room", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "HTL-L24-CORRIDOR", "kind": "room", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "HTL-L03-CORRIDOR", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "HTL-L04-CORRIDOR", "kind": "room", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "HTL-L05-CORRIDOR", "kind": "room", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "HTL-L06-CORRIDOR", "kind": "room", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    },
+    {
+     "text": "too cold",
+     "kinds": ["card", "finding"],
+     "hits": [
+      {"id": "C-guest_room_humidity_high:HTL-Z2711:20260914T2000", "kind": "card", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "C-guest_room_humidity_high:HTL-Z906:20260925T0200", "kind": "card", "rrf": 0.032018, "words_rank": 4, "vector_rank": 1},
+      {"id": "C-guest_room_humidity_high:HTL-Z1701:20260905T0800", "kind": "card", "rrf": 0.031319, "words_rank": 1, "vector_rank": 7},
+      {"id": "C-ets_low_delta_t:HTL-ETS:20260614T0000", "kind": "card", "rrf": 0.030798, "words_rank": 7, "vector_rank": 3},
+      {"id": "C-guest_room_humidity_high:HTL-Z2102:20260922T2000", "kind": "card", "rrf": 0.030777, "words_rank": 6, "vector_rank": 4},
+      {"id": "C-guest_room_humidity_high:HTL-Z2002:20260803T2000", "kind": "card", "rrf": 0.030769, "words_rank": 5, "vector_rank": 5},
+      {"id": "ets_low_delta_t:HTL-ETS:20260614T0000", "kind": "finding", "rrf": 0.015873, "words_rank": 3, "vector_rank": null},
+      {"id": "C-mau_reduction_lost:HTL-MAU-CORR:20260906T0100", "kind": "card", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "mau_reduction_lost:HTL-MAU-CORR:20260906T0100", "kind": "finding", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "guest_room_humidity_high:HTL-Z405:20261015T0500", "kind": "finding", "rrf": 0.014493, "words_rank": null, "vector_rank": 9}
+     ]
+    },
+    {
+     "text": "rule chilled-water ΔT (valve)",
+     "hits": [
+      {"id": "ets_low_delta_t", "kind": "rule", "rrf": 0.032258, "words_rank": 2, "vector_rank": 2},
+      {"id": "ahu_sat_high_cooling_saturated", "kind": "rule", "rrf": 0.031778, "words_rank": 1, "vector_rank": 5},
+      {"id": "ets_energy_balance", "kind": "rule", "rrf": 0.031778, "words_rank": 5, "vector_rank": 1},
+      {"id": "HTL-RISER-E", "kind": "equipment", "rrf": 0.031498, "words_rank": 3, "vector_rank": 4},
+      {"id": "HTL-RISER-W", "kind": "equipment", "rrf": 0.031498, "words_rank": 4, "vector_rank": 3},
+      {"id": "ets_low_delta_t:HTL-ETS:20260614T0000", "kind": "finding", "rrf": 0.030077, "words_rank": 6, "vector_rank": 7},
+      {"id": "ahu_simultaneous_heating_cooling", "kind": "rule", "rrf": 0.029631, "words_rank": 7, "vector_rank": 8},
+      {"id": "guest_room_door_open_cooling", "kind": "rule", "rrf": 0.028778, "words_rank": 9, "vector_rank": 10},
+      {"id": "zone_too_cold", "kind": "rule", "rrf": 0.02837, "words_rank": 10, "vector_rank": 11},
+      {"id": "C-ets_low_delta_t:HTL-ETS:20260614T0000", "kind": "card", "rrf": 0.02781, "words_rank": 19, "vector_rank": 6}
+     ]
+    },
+    {
+     "text": "1108",
+     "kinds": ["room", "equipment"],
+     "hits": [
+      {"id": "HTL-R1108", "kind": "room", "rrf": 0.032787, "words_rank": 1, "vector_rank": 1},
+      {"id": "HTL-Z1108-FCU", "kind": "equipment", "rrf": 0.016129, "words_rank": null, "vector_rank": 2},
+      {"id": "HTL-Z2108-FCU", "kind": "equipment", "rrf": 0.015873, "words_rank": null, "vector_rank": 3},
+      {"id": "HTL-R2108", "kind": "room", "rrf": 0.015625, "words_rank": null, "vector_rank": 4},
+      {"id": "HTL-R1109", "kind": "room", "rrf": 0.015385, "words_rank": null, "vector_rank": 5},
+      {"id": "HTL-R1101", "kind": "room", "rrf": 0.015152, "words_rank": null, "vector_rank": 6},
+      {"id": "HTL-R1107", "kind": "room", "rrf": 0.014925, "words_rank": null, "vector_rank": 7},
+      {"id": "HTL-R1102", "kind": "room", "rrf": 0.014706, "words_rank": null, "vector_rank": 8},
+      {"id": "HTL-R1103", "kind": "room", "rrf": 0.014493, "words_rank": null, "vector_rank": 9},
+      {"id": "HTL-R1104", "kind": "room", "rrf": 0.014286, "words_rank": null, "vector_rank": 10}
+     ]
+    }
+   ]
+  }
+ }
+}
