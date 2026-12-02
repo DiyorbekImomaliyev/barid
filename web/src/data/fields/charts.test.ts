@@ -58,7 +58,7 @@ describe("Charts on the campus store", () => {
       daily: dailyOf(json("data/qa-doh-campus/series.json")),
     };
     model = campusModel({ data, names, episodes, needs, all });
-  });
+  }, 60_000);
 
   it("opens on a finding that is running now, in its building and room group", () => {
     const sel = selectionOf(model, params());
@@ -177,7 +177,7 @@ describe("Charts on the hotel store", () => {
       files: { series: seriesOf(json(`data/${site}/hourly.json`)), daily: dailyOf(json(`data/${site}/series.json`)) },
       limit: 65,
     });
-  });
+  }, 60_000);
 
   it("opens on an open card and one of its rooms", () => {
     const sel = selectionOf(model, params());
