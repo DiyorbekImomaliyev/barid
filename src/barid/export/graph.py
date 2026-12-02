@@ -8,10 +8,11 @@ store can be far larger, almost all of it DayProfile aggregates, so the export i
    full, because every view depends on it.
 2. **RoomStays** (a hotel's): only the stays in the last few days of the PMS's record, the
    days the bundle's room readings cover. Older stays stay in the store.
-3. **Points**: telemetry point metadata, shown in the inspector. Exported while the node
-   budget allows.
-4. **DayProfiles**: the most recent days of every meter, spread evenly across meters, to
-   fill what is left of the budget. Older days stay in the store.
+3. **DayProfiles**: the most recent days of every meter, spread evenly across meters, up to
+   ``profile_days`` each while the budget allows. Older days stay in the store. They come
+   before points because the browser's day search (``agent_similar_days``) reads them.
+4. **Points**: telemetry point metadata, shown in the inspector, to fill what is left of
+   the budget.
 
 Relationships follow their endpoints: one is exported when both of its nodes are.
 """
@@ -147,12 +148,12 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
     has_stays = store_labels.get(Label.ROOM_STAY, 0) > 0
     stays = _encode_nodes(_rows(db, _RECENT_STAYS, days=budget.stay_days), types) if has_stays else []
     remaining = max(budget.max_nodes - len(core) - len(stays), 0)
-    points = _encode_nodes(_rows(db, _POINTS, limit=remaining), types) if remaining else []
-    remaining -= len(points)
 
     meters = int(db.execute(_METER_COUNT).fetchall()[0]["n"])
     days = min(budget.profile_days, remaining // meters) if meters else 0
     profiles = _encode_nodes(_rows(db, _RECENT_PROFILES, days=days), types) if days else []
+    remaining = max(remaining - len(profiles), 0)
+    points = _encode_nodes(_rows(db, _POINTS, limit=remaining), types) if remaining else []
 
     nodes = core + stays + points + profiles
     _check_unique(nodes)

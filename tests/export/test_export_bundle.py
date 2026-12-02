@@ -131,11 +131,12 @@ def test_a_bundle_without_a_query_root_has_no_commands(sample: Sample, out: Path
     assert json.loads((out / "commands.json").read_text("utf-8")) == {"commands": []}
 
 
-def test_day_profiles_fill_the_budget_and_core_is_kept(sample: Sample, out: Path) -> None:
+def test_day_profiles_then_points_fill_the_budget_and_core_is_kept(sample: Sample, out: Path) -> None:
     manifest = _export(sample, out, ExportOptions(budget=Budget(max_nodes=200, profile_days=30)))
     subset = manifest["subset"]
-    core, points = subset["core"]["exported"], subset["points"]["exported"]
-    assert subset["day_profiles"]["days_per_meter"] == (200 - core - points) // 6
+    core, profiles = subset["core"]["exported"], subset["day_profiles"]["exported"]
+    assert subset["day_profiles"]["days_per_meter"] == min(30, (200 - core) // 6)
+    assert subset["points"]["exported"] == min(43, 200 - core - profiles)
     assert manifest["counts"]["nodes"] <= 200
     assert manifest["store_counts"]["labels"]["DayProfile"] == 720
 
