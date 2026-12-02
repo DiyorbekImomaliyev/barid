@@ -1,12 +1,19 @@
 import { expect, test as base, type Page } from "@playwright/test";
 
+/**
+ * On a machine with no GPU, Chromium draws WebGL in software and logs a driver performance note when the 3D view
+ * reads pixels back. It says nothing about the page, so it is the one console message a test lets pass.
+ */
+const DRIVER_NOTE = "GL Driver Message (OpenGL, Performance";
+
 /** Every test fails on a console error or warning, and on any uncaught page error. */
 export const test = base.extend<{ problems: string[] }>({
   problems: [
     async ({ page }, use) => {
       const problems: string[] = [];
       page.on("console", (m) => {
-        if (m.type() === "error" || m.type() === "warning") problems.push(`console ${m.type()}: ${m.text()}`);
+        const flagged = m.type() === "error" || m.type() === "warning";
+        if (flagged && !m.text().includes(DRIVER_NOTE)) problems.push(`console ${m.type()}: ${m.text()}`);
       });
       page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));
       await use(problems);
