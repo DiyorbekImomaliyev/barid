@@ -38,15 +38,16 @@
     "relate": "1.4.0"
   },
   "counts": {
-    "nodes": 3000,
-    "relationships": 7210,
+    "nodes": 3300,
+    "relationships": 7510,
     "labels": {
       "AHU": 5,
-      "Addressable": 2999,
+      "Addressable": 3299,
       "Building": 1,
       "Bundle": 1,
       "Collection": 2,
       "CoolingPlant": 1,
+      "DayProfile": 300,
       "ETS": 1,
       "Event": 350,
       "FCU": 328,
@@ -74,6 +75,7 @@
       "COVERS": 743,
       "DETECTED_BY": 761,
       "FEEDS": 6,
+      "HAS_DAY": 300,
       "HAS_FLOOR": 28,
       "HAS_PART": 300,
       "HAS_ROOM": 338,
@@ -152,16 +154,16 @@
   "subset": {
     "core": {
       "exported": 2219,
-      "budget": 3000
+      "budget": 3300
     },
     "points": {
       "exported": 313,
       "total": 2282
     },
     "day_profiles": {
-      "exported": 0,
+      "exported": 300,
       "total": 10350,
-      "days_per_meter": 0
+      "days_per_meter": 30
     },
     "room_stays": {
       "exported": 468,
@@ -170,9 +172,12 @@
     }
   },
   "types": {
-    "vectors": {},
+    "vectors": {
+      "shape": 24
+    },
     "dates": [
       "arrive",
+      "day",
       "depart",
       "first_day",
       "last_day",
@@ -219,10 +224,13 @@
       "fan_coil_hours",
       "floor_area_m2",
       "heating_kw",
+      "kwh",
       "lat",
       "lon",
       "magnitude",
+      "occupancy_pct",
       "peak",
+      "peak_kwh",
       "setpoint_c",
       "severity",
       "supply_air_c",
@@ -264,8 +272,9 @@
     "commands": "commands.json",
     "series": "series.json",
     "proofs": "proofs.json",
+    "sessions": "sessions.json",
     "hourly": "hourly.json",
     "rooms": "rooms.json"
   },
-  "digest": "sha256:2651e1e61470903682fecdaf578d6d4449bdc61a25a6dbf2f41a5904a9e6e911"
+  "digest": "sha256:9a5873e57b3080aec3f3763f4ce88dd09e074d8c68541a56a2b6b891505eb13e"
 }

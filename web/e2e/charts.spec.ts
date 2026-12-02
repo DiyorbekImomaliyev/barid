@@ -118,6 +118,14 @@ test.describe("Charts on the campus store", () => {
     expect(query().get("show")).toBeNull();
   });
 
+  test("a link to one day opens the range that holds it, with the cursor on that day", async ({ page }) => {
+    await open(page, "/charts?building=QA-DOH-LH&day=2026-10-13");
+    await expect(page.getByRole("button", { name: "Building: Lecture Hall" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "1–31 Oct" })).toBeChecked();
+    await expect(page.getByRole("button", { name: /^Finding: No finding/ })).toBeVisible();
+    await expect(page.getByRole("slider", { name: "Time cursor" })).toHaveAttribute("aria-valuetext", /13 Oct/);
+  });
+
   test("a second place goes on the same rows", async ({ page }) => {
     await open(page, "/charts?finding=none&building=QA-DOH-LH");
     await page.getByRole("button", { name: /^Compare with/ }).click();

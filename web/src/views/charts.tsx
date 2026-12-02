@@ -54,7 +54,11 @@ function ChartsFrame({ model }: { model: ChartsModel }) {
   };
 
   const sel = selectionOf(model, params);
-  const { finding, building, zone, range, available, measures, reference, vs, choices } = sel;
+  const { finding, building, zone, range, available, measures, reference, vs, choices, day } = sel;
+  // A link that names a day puts the shared time on that day; from there the cursor moves as usual.
+  useEffect(() => {
+    if (day !== null) setViewTime(day);
+  }, [day]);
   const hourly = !daily(range);
   const zones = model.zones(building, finding);
   const hotel = model.site === "hotel";
@@ -76,7 +80,7 @@ function ChartsFrame({ model }: { model: ChartsModel }) {
             label="Finding"
             value={finding?.id ?? "none"}
             onChange={(v) => {
-              set({ finding: v, building: null, zone: null, range: null, show: null, vs: null });
+              set({ finding: v, building: null, zone: null, range: null, show: null, vs: null, day: null });
             }}
             trigger={<span className="block max-w-56 truncate">{finding?.title ?? "No finding"}</span>}
             items={[{ value: "none", label: "No finding" }, ...findings.map((f) => ({ value: f.id, label: f.title, ...(f.running ? {} : { hint: "ended" }) }))]}
@@ -106,7 +110,7 @@ function ChartsFrame({ model }: { model: ChartsModel }) {
           label="Range"
           value={range}
           onChange={(v) => {
-            set({ range: v === model.rangeFor(finding) ? null : v, show: null });
+            set({ range: v === model.rangeFor(finding) ? null : v, show: null, day: null });
           }}
           items={model.ranges}
         />

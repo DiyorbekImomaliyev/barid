@@ -92,6 +92,18 @@ describe("Charts on the campus store", () => {
     expect([bad.zone, bad.range, bad.vs, bad.measures]).toEqual([null, "week", null, []]);
   });
 
+  it("opens a named day on the range that holds it, with no finding unless the link names one", () => {
+    const lh = model.buildings.find((b) => b.name === "Lecture Hall")?.id ?? "";
+    const inWeek = selectionOf(model, params(`building=${lh}&day=2026-10-29`));
+    expect([inWeek.finding, inWeek.building, inWeek.range, inWeek.day]).toEqual([null, lh, "week", Date.parse("2026-10-29T12:00:00+03:00")]);
+    expect(selectionOf(model, params(`building=${lh}&day=2026-10-13`)).range).toBe("month");
+    expect(selectionOf(model, params(`building=${lh}&day=2026-03-02`)).range).toBe("year");
+    // The range a link names wins, and a day that is not a date is dropped.
+    expect(selectionOf(model, params(`building=${lh}&day=2026-10-13&range=year`)).range).toBe("year");
+    const bad = selectionOf(model, params("day=soon"));
+    expect([bad.day, bad.finding?.id]).toEqual([null, selectionOf(model, params()).finding?.id]);
+  });
+
   it("draws the bundle's own readings: a room group's temperature, the meter in electricity, and the days", () => {
     const sel = selectionOf(model, params());
     const set = model.lanes({ ...sel, zone: sel.zone });

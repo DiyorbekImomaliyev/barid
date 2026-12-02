@@ -14,9 +14,9 @@
       "title": "QA-DOH Hotel",
       "simulated": true,
       "sample": false,
-      "nodes": 3000,
-      "relationships": 7210,
-      "digest": "sha256:2651e1e61470903682fecdaf578d6d4449bdc61a25a6dbf2f41a5904a9e6e911"
+      "nodes": 3300,
+      "relationships": 7510,
+      "digest": "sha256:9a5873e57b3080aec3f3763f4ce88dd09e074d8c68541a56a2b6b891505eb13e"
     },
     {
       "id": "sample",

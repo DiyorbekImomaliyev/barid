@@ -335,6 +335,7 @@
     "commands": "commands.json",
     "series": "series.json",
     "proofs": "proofs.json",
+    "sessions": "sessions.json",
     "savings": "savings.json",
     "hourly": "hourly.json"
   },

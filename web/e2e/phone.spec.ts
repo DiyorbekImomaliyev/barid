@@ -39,6 +39,8 @@ for (const route of ["/explore", "/charts", "/audit", "/tonight"]) {
 
 test("the first tour step keeps the card it points at in view", async ({ page }) => {
   await page.goto("/#/today?tour=1&theme=dark");
+  // The tour's first step points at a card, which is there once the store has loaded.
+  await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
   const step = page.locator("[data-tour-card]");
   await expect(step).toBeVisible();
   const target = page.locator('[data-tour="needs"]');

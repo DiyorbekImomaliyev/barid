@@ -224,7 +224,8 @@
     "catalog": "catalog.json",
     "commands": "commands.json",
     "series": "series.json",
-    "proofs": "proofs.json"
+    "proofs": "proofs.json",
+    "sessions": "sessions.json"
   },
   "digest": "sha256:1aeffe2684b125ee730c32e03a8dcd45f71ed325fd9a330ed45eea30494ae49c"
 }

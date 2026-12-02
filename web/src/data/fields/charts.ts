@@ -19,6 +19,7 @@ import { campusOf } from "@/data/fields/explore";
 import { HOTEL_SITE } from "@/data/hotel";
 import { HOUR } from "@/data/time";
 import type { DailyEnergy, Series } from "@/data/types";
+import { isoDay } from "@/lib/format";
 
 /**
  * What Charts draws, from the store, for either site. The campus reads Explore's fields (the campus, its faults and the
@@ -57,6 +58,8 @@ export interface Selection {
   reference: boolean;
   vs: string | null;
   choices: { value: string; label: string }[];
+  /** The midday of the day a link names (`day=2026-10-20`), for the time cursor; `null` with none named. */
+  day: number | null;
 }
 
 export interface Query {
@@ -83,6 +86,8 @@ export interface ChartsModel {
   ranges: { value: Range; label: string }[];
   /** The range a finding opens on: the hours it ran in, else the days. */
   rangeFor: (finding: ChartFinding | null) => Range;
+  /** The narrowest range that holds a moment: its hours where the readings reach it, else the days. */
+  rangeAt: (t: number) => Range;
   measures: (q: Pick<Query, "building" | "zone" | "range">) => Measure[];
   compare: (q: Pick<Query, "building" | "zone" | "range">) => { value: string; label: string }[];
   lanes: (q: Query) => LaneSet | null;
@@ -102,14 +107,18 @@ export interface ChartsModel {
  * finding named, the page opens on the first one running now, in its building and room group, over the hours it ran in.
  */
 export function selectionOf(model: ChartsModel, params: URLSearchParams): Selection {
-  const finding = model.pick(params.get("finding"));
+  // A link to one day ("Days like this") shows that day's readings as they are: no finding unless it names one too.
+  const dp = params.get("day");
+  const noon = dp && /^\d{4}-\d{2}-\d{2}$/.test(dp) ? isoDay(dp).getTime() : Number.NaN;
+  const day = Number.isNaN(noon) ? null : noon;
+  const finding = model.pick(params.get("finding") ?? (day === null ? null : "none"));
   const building = model.buildings.find((b) => b.id === params.get("building"))?.id ?? finding?.building ?? model.buildings.find((b) => b.hourly)?.id ?? model.buildings[0]?.id ?? "";
   const zones = model.zones(building, finding);
   const zp = params.get("zone");
   const own = finding?.building === building ? finding.zones.find((z) => zones.some((x) => x.id === z)) : undefined;
   const zone = zp === "all" ? null : zp && zones.some((z) => z.id === zp) ? zp : (own ?? null);
   const rp = params.get("range");
-  const range = model.ranges.find((r) => r.value === rp)?.value ?? model.rangeFor(finding);
+  const range = model.ranges.find((r) => r.value === rp)?.value ?? (day === null ? model.rangeFor(finding) : model.rangeAt(day));
   const available = model.measures({ building, zone, range });
   const shown = params.get("show");
   const wanted = shown === null ? null : shown.split(",");
@@ -117,7 +126,7 @@ export function selectionOf(model: ChartsModel, params: URLSearchParams): Select
   const choices = model.compare({ building, zone: daily(range) ? null : zone, range });
   const vp = params.get("vs");
   const vs = vp && choices.some((c) => c.value === vp) ? vp : null;
-  return { finding, building, zone, range, measures, available, reference: params.get("ref") !== "0", vs, choices };
+  return { finding, building, zone, range, measures, available, reference: params.get("ref") !== "0", vs, choices, day };
 }
 
 // --- The campus -----------------------------------------------------------------------------------------------------
@@ -170,6 +179,7 @@ export function campusModel({ data, names, episodes, needs, all }: CampusInputs)
       if (end === undefined || end === null || end > week.t0) return "week";
       return end > month.t0 ? "month" : span ? "year" : "week";
     },
+    rangeAt: (t) => (t >= week.t0 ? "week" : t >= month.t0 ? "month" : span ? "year" : "week"),
     measures: ({ building, zone, range }) => measuresFor(chart, building, zone, range),
     compare: ({ building, zone, range }) => compareChoices(chart, names, building, zone, range),
     lanes: (q) => chartLanes(chart, names, { ...q, finding: q.finding?.episode ?? null }),
@@ -271,6 +281,7 @@ export function hotelModel({ night, items, files, limit = null }: HotelInputs): 
     zones: (_, f) => zonesOf(f),
     ranges,
     rangeFor: () => "week",
+    rangeAt: (t) => (t >= win.t0 || !span ? "week" : "year"),
     measures: ({ zone, range }) => hotelMeasures(data, zone, range),
     compare: ({ zone, range }) => {
       const zones = findings.flatMap((f) => f.zones);
