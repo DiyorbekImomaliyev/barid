@@ -1,55 +1,17 @@
 import { X } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useLocation } from "react-router";
 
-import { useFlags } from "@/app/flags";
 import { setAsk, useAsk } from "@/components/ask-store";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/states";
-import { useCampus } from "@/data/campus";
-import { AgentPanel } from "@/views/agent-panel";
+import { SITE } from "@/data/fields/bundle";
+import { HOTEL_SITE } from "@/data/hotel";
+import { useSite } from "@/data/prefs";
 
-/** The recorded sessions the panel offers when no finding is in view: one per building, the flagship first. */
-const QUESTIONS = ["J-3b8f8a29288e", "J-8eacf1ddd190", "J-7fb544a7b909"];
-
-function AskBody() {
-  const cs = useCampus();
-  const flags = useFlags();
-  const { pathname } = useLocation();
-  const [picked, setPicked] = useState<string | null>(null);
-  const hotel = pathname.startsWith("/tonight");
-  // A finding's Review asks about that finding; elsewhere the panel opens on the questions Barid has answered.
-  const reviewId = /^\/findings\/([^/]+)\/review/.exec(pathname)?.[1] ?? null;
-  if (hotel) {
-    return <AgentPanel cs={cs} finding={undefined} context="Hotel tower" note="The hotel is a sample: Barid has no recorded answers for it yet." />;
-  }
-  const id = reviewId ?? picked;
-  const finding = id ? cs.findings.find((f) => f.id === id) : undefined;
-  const suggestions = QUESTIONS.map((q) => cs.findings.find((f) => f.id === q))
-    .filter((f) => f !== undefined)
-    .map((f) => ({
-      q: f.judgment.question,
-      pick: () => {
-        setPicked(f.id);
-      },
-    }));
-  return (
-    <AgentPanel
-      cs={cs}
-      finding={finding}
-      state={flags.agent}
-      suggestions={suggestions}
-      onBack={
-        reviewId
-          ? undefined
-          : () => {
-              setPicked(null);
-            }
-      }
-    />
-  );
-}
+/** The panel's code (search, the recorded answers' replay, the graph around a node) loads when the dock first opens. */
+const AskPanel = lazy(async () => ({ default: (await import("@/views/agent-panel")).AskPanel }));
 
 /**
  * The agent as the right dock on any page, opened from the top bar. Explore keeps its own dock,
@@ -58,7 +20,11 @@ function AskBody() {
 export function AskDock() {
   const open = useAsk();
   const { pathname } = useLocation();
+  const hotel = useSite() === "hotel" || pathname.startsWith("/tonight");
   const here = open && !pathname.startsWith("/explore");
+  // On a finding's Review, the panel opens on that card.
+  const review = /^\/findings\/([^/]+)\/review/.exec(pathname)?.[1];
+  const card = review && !hotel ? decodeURIComponent(review) : null;
   useEffect(() => {
     if (!here) return;
     const onKey = (e: KeyboardEvent) => {
@@ -74,9 +40,14 @@ export function AskDock() {
   }, [here]);
   if (!here) return null;
   return (
-    <aside aria-label="Ask Barid" className="flex w-(--dock-w) shrink-0 flex-col border-l border-border bg-surface">
+    // Beside the page from 1280 px; over it, from the right, below that; the whole width on a phone.
+    <aside
+      aria-label="Ask Barid"
+      className="flex w-(--dock-w) shrink-0 flex-col border-l border-border bg-surface max-desktop:absolute max-desktop:inset-y-0 max-desktop:right-0 max-desktop:z-(--z-dock) max-desktop:shadow-e3 max-tablet:w-full max-tablet:border-l-0"
+    >
       <div className="flex h-(--dock-header-h) shrink-0 items-center border-b border-border-subtle pr-2 pl-4">
         <h2 className="type-label-14 text-text">Questions</h2>
+        <span className="ml-2 type-copy-12 text-text-2">{hotel ? "Hotel" : "Campus"}</span>
         <IconButton
           label="Close questions"
           shortcut="Esc"
@@ -89,7 +60,7 @@ export function AskDock() {
           <X className="size-(--icon)" />
         </IconButton>
       </div>
-      <ErrorBoundary fallback={() => <p className="p-4 type-copy-13 text-text-2">Barid could not load the campus data.</p>}>
+      <ErrorBoundary fallback={(error) => <p className="p-4 type-copy-13 text-text-2">{error.message}</p>}>
         <Suspense
           fallback={
             <div className="flex flex-col gap-3 p-4">
@@ -99,7 +70,7 @@ export function AskDock() {
           }
         >
           <div className="min-h-0 flex-1">
-            <AskBody />
+            <AskPanel site={hotel ? HOTEL_SITE : SITE} card={card} />
           </div>
         </Suspense>
       </ErrorBoundary>

@@ -1,7 +1,7 @@
 /**
  * Every Cypher statement the explorer runs. Each view's numbers come from one of these,
- * executed by Relate in the browser; the console lists them so nothing on screen is
- * opaque. All are parameterised, bounded (`LIMIT`, `*1..N`) and read-only.
+ * executed by Relate in the browser, so nothing on screen is opaque. All are
+ * parameterised, bounded (`LIMIT`, `*1..N`) and read-only.
  */
 
 export interface AppQuery {
@@ -9,9 +9,9 @@ export interface AppQuery {
   title: string;
   description: string;
   statement: string;
-  /** Parameter name to a short description; also the console's form fields. */
+  /** Parameter name to a short description. */
   params: Record<string, string>;
-  /** Values that make the query meaningful on its own in the console. */
+  /** Values that make the query meaningful on its own. */
   defaults: Record<string, unknown>;
 }
 
@@ -341,7 +341,7 @@ ORDER BY zones DESC, ahu LIMIT $limit`,
   }),
 } satisfies Record<string, AppQuery>;
 
-/** Queries offered in the console's "Explorer" list, in display order. */
+/** The explorer's own queries, in display order. */
 export const EXPLORER_QUERIES: AppQuery[] = [
   Q.zonesPerAhu,
   Q.faultSearch,

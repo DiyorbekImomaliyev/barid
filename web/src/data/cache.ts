@@ -68,7 +68,7 @@ export class QueryCache {
     );
   }
 
-  /** Log a statement run outside the cache (the console runs every request fresh). */
+  /** Log a statement run outside the cache (one that must run fresh every time). */
   record(statement: string, params: Params, result: QueryResult | null, error: Error | null) {
     this.seq += 1;
     const entry: LogEntry = {

@@ -96,7 +96,7 @@ export const dollars = (qarAmount: number): string => {
   return `${qarAmount < 0 ? "\u2212" : ""}${v < 10 ? cents.format(v) : whole.format(v)}`;
 };
 
-// The query console's row counts and timings.
+// Row counts and timings.
 
 export function formatNumber(value: number | null | undefined, digits = 0): string {
   if (value == null || !Number.isFinite(value)) return "\u2013";

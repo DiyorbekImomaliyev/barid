@@ -1,5 +1,5 @@
 /**
- * A small Cypher scanner for highlighting and for the console's parameter form. It only
+ * A small Cypher scanner: tokens for highlighting and a statement's parameters. It only
  * needs to be right about strings, comments and `$params`; everything else is colour.
  */
 
@@ -94,7 +94,7 @@ export function findParams(statement: string): string[] {
   return [...seen];
 }
 
-/** Console input to a parameter value: JSON when it parses (25, true, ["a"]), else text. */
+/** Typed text to a parameter value: JSON when it parses (25, true, ["a"]), else text. */
 export function parseParamValue(text: string): unknown {
   const trimmed = text.trim();
   if (trimmed === "") return "";

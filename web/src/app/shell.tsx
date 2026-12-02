@@ -5,7 +5,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from
 
 import { useFlags } from "@/app/flags";
 import { HOME_CAMPUS, HOME_HOTEL, NAV, NAV_BOTTOM, type NavItem } from "@/app/nav";
-import { setAsk, useAsk } from "@/components/ask-store";
+import { askSearch, setAsk, useAsk } from "@/components/ask-store";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { SamplePill } from "@/components/sample-pill";
 import { CountBadge } from "@/components/status";
@@ -295,6 +295,14 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
             type="search"
             placeholder="Search rooms, equipment, findings"
             aria-label="Search rooms, equipment, findings"
+            // Enter opens Ask Barid on the results, where the search goes on.
+            onKeyDown={(e) => {
+              const text = e.currentTarget.value.trim();
+              if (e.key !== "Enter" || !text) return;
+              askSearch(text);
+              e.currentTarget.value = "";
+              e.currentTarget.blur();
+            }}
             className="min-w-0 flex-1 bg-transparent type-copy-13 text-text outline-none placeholder:text-text-3"
           />
           <kbd className="rounded-(--radius-sm) border border-border px-1.5 type-mono-12 text-text-3">/</kbd>

@@ -233,8 +233,9 @@ make web                             # re-export the campus bundle, build the ex
 ```
 
 The explorer runs Relate's WebAssembly build in a web worker. Every number and graph in it is
-a Cypher query against the exported campus graph. The query console runs the explorer's
-queries, the catalogue or your own Cypher, all read-only.
+a Cypher query against the exported campus graph. Ask Barid replays the recorded agent
+answers, runs any of their catalogue queries again on your copy, and searches the graph, all
+read-only and with no model in the browser.
 
 ![The explorer's faults and judgments view: the faults the rules found, the agent's judgments on each, and the supply path from the plant to the faulted zone](docs/assets/explorer-faults.webp)
 

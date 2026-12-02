@@ -4,7 +4,8 @@ import { stableStringify } from "@/data/cache";
 import { openYourCopy } from "@/data/commands";
 import { bundleFile } from "@/data/fields/bundle";
 import type { Read } from "@/data/fields/today";
-import { documentOf, SearchIndex } from "@/lib/search";
+import type { RecordedAnswer } from "@/data/fields/ask";
+import { documentOf, SearchIndex, type SearchHit } from "@/lib/search";
 import type { QueryId, QueryParams } from "@/relate/catalogue";
 import type { RunResult } from "@/relate/types";
 
@@ -40,7 +41,7 @@ export interface Ring {
   depth: number;
   count: number;
   kinds: readonly { label: string; count: number }[];
-  /** At most three, those people use first, then equipment before rooms. */
+  /** At most three: those people use first, then those with a name, then equipment before rooms. */
   names: readonly Reached[];
   people: People;
 }
@@ -102,6 +103,7 @@ const WEIGHT: Readonly<Record<string, number>> = {
 };
 const weight = (label: string) => WEIGHT[label] ?? 9;
 const used = (r: Reached) => r.classes.length + r.bookings.length + r.stays.length;
+const named = (r: Reached) => (r.name ? 1 : 0);
 
 function peopleOf(rows: readonly Reached[]): People {
   const classes = new Set<string>();
@@ -123,7 +125,9 @@ function ringsOf(rows: readonly Reached[], direction: Ring["direction"]): Ring[]
     .map(([depth, ring]) => {
       const kinds = new Map<string, number>();
       for (const r of ring) kinds.set(r.label, (kinds.get(r.label) ?? 0) + 1);
-      const names = [...ring].sort((a, b) => used(b) - used(a) || weight(a.label) - weight(b.label) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 3);
+      const names = [...ring]
+        .sort((a, b) => used(b) - used(a) || named(b) - named(a) || weight(a.label) - weight(b.label) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .slice(0, 3);
       return {
         direction,
         depth,
@@ -168,6 +172,12 @@ export function kindWords(label: string, count: number): string {
   return `${String(count)} ${count === 1 ? one : many}`;
 }
 
+/** The kind of a search entry in a word or two: "Air unit", "Guest room", "Finding". */
+export function kindLabel(kind: string, label: string): string {
+  const word = kind === "equipment" || label === "GuestRoom" ? kindWords(label, 1).slice(2) : kind;
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
 // --- Days like this ---------------------------------------------------------------------------------------------
 
 export interface SimilarDay {
@@ -188,19 +198,21 @@ export interface SimilarDay {
   self: boolean;
 }
 
+/** `agent_similar_days`'s rows of the meter searched from, joined to their shapes (`web_day_shapes`), nearest first. */
 export function similarDaysOf(similar: Pick<RunResult, "rows">, shapes: Pick<RunResult, "rows">, from: string): SimilarDay[] {
   const byDay = new Map(shapes.rows.map((r) => [text(r.day) ?? "", r]));
+  const meterOf = (id: string, date: string) => id.slice(0, Math.max(0, id.length - date.length - 1));
   return similar.rows.flatMap((r): SimilarDay[] => {
     const id = text(r.day);
     const date = text(r.date);
     const score = num(r.score);
-    if (!id || !date || score === null) return [];
+    if (!id || !date || score === null || !from.startsWith(`${meterOf(id, date)}:`)) return [];
     const shape = byDay.get(id);
     const values = Array.isArray(shape?.shape) ? shape.shape.filter((x): x is number => typeof x === "number") : null;
     return [
       {
         id,
-        meter: id.slice(0, Math.max(0, id.length - date.length - 1)),
+        meter: meterOf(id, date),
         date,
         dow: num(r.dow),
         dayType: text(r.day_type),
@@ -323,6 +335,18 @@ export function searchIndex(site: string): Promise<SearchIndex> {
   return cached(`search:${site}`, () => runOnCopy(site, "agent_search_corpus", {}).then(({ rows }) => new SearchIndex(rows.map(documentOf))));
 }
 
+/** The best `limit` hits for `query`, with how long the ranking took in the browser. */
+export function timedSearch(index: SearchIndex, query: string, limit: number): { hits: SearchHit[]; ms: number; total: number } {
+  const started = performance.now();
+  const hits = index.search(query, null, limit);
+  return { hits, ms: performance.now() - started, total: index.documents.length };
+}
+
+/** The recorded questions as their own small index, ranked as the graph is. */
+export function answerIndex(answers: readonly Pick<RecordedAnswer, "id" | "question">[]): SearchIndex {
+  return new SearchIndex(answers.map((a) => ({ kind: "answer", id: a.id, label: "", title: a.question, text: a.question, name: a.question })));
+}
+
 /** The chilled-water meters of a site with their daily totals. */
 export function siteMeters(site: string): Promise<MeterDays[]> {
   return cached(`meters:${site}`, () => bundleFile("series.json", site).then(metersOf));
@@ -367,10 +391,18 @@ export interface DaysRead {
   meter: MeterDays;
   day: string;
   days: SimilarDay[];
+  /** How many recent days of each meter the copy keeps. */
+  kept: number;
   runs: { similar: RunResult; shapes: RunResult };
 }
 
+/** The day searched from and the six nearest of the same meter. */
 export const SIMILAR_DAYS = 7;
+/**
+ * How many days the search returns before they are narrowed to the meter: it ranks every meter of the building, and
+ * the same day on the building's own meter is often nearest a unit's.
+ */
+export const SEARCHED_DAYS = 50;
 
 /**
  * The days whose shape is most like the day of the meter that measures `walk`'s node: `preferred` if the copy holds
@@ -384,9 +416,9 @@ export function useSimilarDays(site: string, walk: readonly Reached[] | null, pr
     const day = meter ? dayFor(meter, preferred, kept) : null;
     if (!meter || !day) return null;
     const from = `${meter.id}:${day}`;
-    const similar = await runOnCopy(site, "agent_similar_days", { day: from, k: SIMILAR_DAYS });
-    const ids = similar.rows.map((r) => text(r.day)).filter((x): x is string => x !== null);
-    const shapes = await runOnCopy(site, "web_day_shapes", { days: ids });
-    return { meter, day, days: similarDaysOf(similar, shapes, from), runs: { similar, shapes } };
+    const similar = await runOnCopy(site, "agent_similar_days", { day: from, k: SEARCHED_DAYS });
+    const ids = similar.rows.map((r) => text(r.day)).filter((x): x is string => x?.startsWith(`${meter.id}:`) === true);
+    const shapes = await runOnCopy(site, "web_day_shapes", { days: ids.slice(0, SIMILAR_DAYS) });
+    return { meter, day, days: similarDaysOf(similar, shapes, from).slice(0, SIMILAR_DAYS), kept, runs: { similar, shapes } };
   });
 }

@@ -95,8 +95,9 @@ provenance.
 * **`checks/`** (8): graph invariants that return violations. `barid check-stores` and CI run
   them on every committed bundle.
 
-`barid catalog` lists them. The explorer's query console offers the catalogue entries that
-Relate's `EXPLAIN` classifies as pure reads.
+`barid catalog` lists them. The bundle carries the catalogue entries that Relate's `EXPLAIN`
+classifies as pure reads, and Ask Barid's "Show your work" runs a recorded call's entry again
+on the visitor's copy.
 
 ## Fault detection
 

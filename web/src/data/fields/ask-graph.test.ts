@@ -8,7 +8,20 @@ import { Engine, prepareStore } from "@/relate/engine";
 import type { CatalogQuery } from "@/relate/types";
 import { bundle, newDb } from "@/test/relate";
 
-import { affectedOf, dayFor, kindWords, meterFor, metersOf, reachedOf, similarDaysOf, weekTo, type MeterDays } from "./ask-graph";
+import {
+  affectedOf,
+  dayFor,
+  kindLabel,
+  kindWords,
+  meterFor,
+  metersOf,
+  reachedOf,
+  SEARCHED_DAYS,
+  SIMILAR_DAYS,
+  similarDaysOf,
+  weekTo,
+  type MeterDays,
+} from "./ask-graph";
 
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/data/${path}`, import.meta.url)), "utf8"));
 
@@ -56,13 +69,17 @@ describe.each([
     const day = dayFor(meter, null, copy.kept);
     expect(day).toBe([...meter.days].reverse().find(([, kwh]) => kwh > 0)?.[0]);
     const from = `${meter.id}:${day ?? ""}`;
-    const similar = await copy.catalogue.run("agent_similar_days", { day: from, k: 7 });
+    const similar = await copy.catalogue.run("agent_similar_days", { day: from, k: SEARCHED_DAYS });
+    // The search ranks every meter of the building; the panel keeps the meter searched from.
+    expect(new Set(similar.rows.map((r) => (r.day as string).split(":")[0])).size).toBeGreaterThan(1);
     const shapes = await copy.catalogue.run("web_day_shapes", { days: similar.rows.map((r) => r.day as string) });
-    const days = similarDaysOf(similar, shapes, from);
-    expect(days.length).toBe(7);
+    const days = similarDaysOf(similar, shapes, from).slice(0, SIMILAR_DAYS);
+    expect(days.length).toBeGreaterThanOrEqual(4);
     expect(days[0]).toMatchObject({ id: from, self: true, distance: 0 });
+    expect(new Set(days.map((d) => d.date)).size).toBe(days.length);
     for (const d of days) {
       expect(d.shape?.length).toBe(24);
+      expect(d.meter).toBe(meter.id);
       expect(d.meter + ":" + d.date).toBe(d.id);
       expect(d.building).toMatch(/^QA-DOH-/);
       expect(d.distance).toBeGreaterThanOrEqual(0);
@@ -115,6 +132,9 @@ describe("choosing the day and the words", () => {
     expect(kindWords("AHU", 1)).toBe("1 air unit");
     expect(kindWords("Zone", 6)).toBe("6 room groups");
     expect(kindWords("VAV", 2)).toBe("2 air boxes");
+    expect(kindLabel("equipment", "AHU")).toBe("Air unit");
+    expect(kindLabel("room", "GuestRoom")).toBe("Guest room");
+    expect(kindLabel("finding", "Fault")).toBe("Finding");
     expect(weekTo("2026-03-02")).toEqual({ since: "2026-02-24", until: "2026-03-02" });
   });
 });
