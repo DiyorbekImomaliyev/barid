@@ -13,6 +13,8 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
                     the store's Parquet streams are beside it (``timeseries/<store id>/``)
     rooms.json      a hotel's guest rooms: each room's air temperature and humidity, hour by hour,
                     for the last few days, in the shape of hourly.json
+    sessions.json   the recorded answers whose judgments the store carries, replayed without a
+                    model (``barid.export.sessions``)
 
 The parent folder also gets ``index.json``, which lists every bundle beside it so the
 explorer can offer a store switcher. Output is deterministic (sorted, no timestamps) so a
@@ -33,6 +35,7 @@ from typing import Any
 import relate
 
 from barid import __version__
+from barid.agent.settings import SESSIONS
 from barid.catalog import Catalog, Query
 from barid.export.graph import Budget, select_graph
 from barid.export.hourly import HOURLY_DAYS, ROOM_DAYS, hourly_readings, room_readings
@@ -48,6 +51,8 @@ from barid.export.series import (
     daily_meter_totals,
     read_mv_series,
 )
+from barid.export.sessions import FILENAME as SESSIONS_FILE
+from barid.export.sessions import sessions_json
 from barid.export.wire import ExportError, JsonValue
 from barid.schema import SCHEMA_VERSION, Label, split_statements
 from barid.store import open_store
@@ -94,6 +99,8 @@ class ExportOptions:
     """Licence for a store without a Bundle node; a store's Bundle node states its own."""
     sample: bool = False
     """Marks a development bundle, listed after real stores in the index."""
+    sessions: Path | None = SESSIONS
+    """The recorded sessions the bundle may ship (the packaged ones by default); ``None`` ships none."""
     update_index: bool = True
 
 
@@ -240,6 +247,7 @@ def export_connection(
         "commands": ("commands.json", (_dump({"commands": _commands(options.queries)}) + "\n").encode()),
         "series": ("series.json", (_dump(series) + "\n").encode()),
         "proofs": (PROOFS, proofs_json()),
+        "sessions": (SESSIONS_FILE, sessions_json(db, options.sessions)),
     }
     if (savings := savings_series(db)) is not None:
         files["savings"] = ("savings.json", (_dump(savings) + "\n").encode())

@@ -66,6 +66,7 @@ def test_bundle_files_and_manifest(sample: Sample, out: Path) -> None:
         "proofs.json",
         "rels.jsonl",
         "series.json",
+        "sessions.json",
     ]
     nodes, rels = _lines(out / "nodes.jsonl"), _lines(out / "rels.jsonl")
     assert manifest["counts"]["nodes"] == len(nodes)
