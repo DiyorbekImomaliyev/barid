@@ -998,7 +998,8 @@ def _cause_draft(
     """The card of a cause with several symptoms: about its place, or about the unit serving its zones.
 
     Each symptom is first rendered as a card of its own; the cause's card then takes the lead's
-    place and status, the judgment that explains the most of its symptoms (the lead's first),
+    place and status, a safety floor when any symptom's rule is one (so it ranks as it is marked),
+    the judgment that explains the most of its symptoms (the lead's first),
     the larger estimate per place (:func:`cause_value`) and a title that leads with its main
     symptom, the one whose estimate is largest (else the lead's).
     """
@@ -1053,6 +1054,7 @@ def _cause_draft(
     severities = [d.severity for d in own.values() if d.severity is not None]
     return replace(
         lead,
+        safety_floor=any(d.safety_floor for d in own.values()),
         opened_at=min((d.opened_at for d in own.values()), key=_instant),
         judgment=voice.judgment if voice else None,
         title=title,

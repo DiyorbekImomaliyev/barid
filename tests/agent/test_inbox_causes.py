@@ -12,6 +12,7 @@ from barid.agent.inbox import (
     _Value,  # pyright: ignore[reportPrivateUsage]
     build_cards,
     cause_value,
+    draft_cards,
     read_cards,
 )
 from barid.agent.settings import QUERIES
@@ -197,3 +198,13 @@ def test_a_cause_is_one_card_raised_for_its_lead_and_covering_the_rest(
     assert campus.execute(check).fetchall() == []
     covered = campus.execute("MATCH (:InboxItem {id: 'C-F-empty'})-[:COVERS]->(f) RETURN f.id AS f")
     assert [r["f"] for r in covered.fetchall()] == ["F-cold"]
+
+
+def test_a_cause_holding_a_safety_floor_symptom_is_a_safety_floor_card(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    drafts = {d.finding: d for d in draft_cards(campus, catalog)}
+    cause = drafts["F-empty"]
+    assert cause.card == "C-F-empty" and "F-cold" in cause.covers
+    assert cause.safety_floor, "it leads with a waste finding but holds a too-cold one"
+    assert not drafts["F-later"].safety_floor and not drafts["F-other"].safety_floor
