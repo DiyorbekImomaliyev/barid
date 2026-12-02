@@ -82,6 +82,7 @@ export const PARAMS = {
   mv_outcomes: { limit: "int" },
   mv_unverified_interventions: { limit: "int" },
   web_audit_events: { limit: "int" },
+  web_day_shapes: { days: "strings" },
   web_explore_campus: {},
   web_explore_faults: {},
   web_explore_rules: {},

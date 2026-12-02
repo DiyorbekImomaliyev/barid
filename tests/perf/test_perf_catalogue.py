@@ -136,6 +136,10 @@ PARAMS: dict[str, tuple[str, str]] = {
     "mv_outcomes": (CAMPUS, "RETURN {limit: 500} AS p"),
     "mv_unverified_interventions": (CAMPUS, "RETURN {limit: 500} AS p"),
     "web_audit_events": (CAMPUS, "RETURN {limit: 500} AS p"),
+    "web_day_shapes": (
+        CAMPUS,
+        "MATCH (d:DayProfile) WITH d ORDER BY d.day DESC, d.id LIMIT 50 RETURN {days: collect(d.id)} AS p",
+    ),
     "web_explore_campus": (CAMPUS, "RETURN {} AS p"),
     "web_explore_faults": (CAMPUS, "RETURN {} AS p"),
     "web_explore_rules": (CAMPUS, "RETURN {} AS p"),

@@ -58,6 +58,7 @@ STATIC: dict[str, Any] = {
 LOOKUP = {
     "fault": "MATCH (f:Fault) RETURN f.id AS v ORDER BY f.active_minutes DESC, v LIMIT 1",
     "day": "MATCH (d:DayProfile) RETURN d.id AS v ORDER BY v LIMIT 1",
+    "days": "MATCH (d:DayProfile) WITH d ORDER BY d.id LIMIT 5 RETURN collect(d.id) AS v",
     "judgment": "MATCH (j:Judgment) RETURN j.id AS v ORDER BY v LIMIT 1",
     "card": "MATCH (c:InboxItem) RETURN c.id AS v ORDER BY v LIMIT 1",
     "client": "MATCH (c:Client) RETURN c.id AS v ORDER BY v LIMIT 1",
