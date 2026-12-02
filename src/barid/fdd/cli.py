@@ -77,7 +77,7 @@ def run(
     result = run_rules(db, source, config, rules=rules_for(rule), equipment=equipment)
     records = with_estimates(fault_records(result, config, scenario=scenario), source, tz)
     records = with_unscheduled_cooling(db, records, result, source, config=config, tz=tz)
-    records = with_fan_coil_cooling(db, records, source)
+    records = with_fan_coil_cooling(db, records, result, source)
     silent: list[Gap] = []
     if gaps and rule is None and equipment is None and scenario is None:
         refs = stream_refs(db)

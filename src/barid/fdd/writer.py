@@ -243,12 +243,26 @@ def _fan_coil_props(record: FaultRecord) -> dict[str, object]:
     cooling = record.fan_coil
     if cooling is None:
         return {}
-    return {
+    props: dict[str, object] = {
         "fan_coil_cooling_kwh": cooling.kwh,
         "fan_coil_hours": cooling.hours,
         "fan_coil": cooling.fan_coil,
         "fan_coil_capacity_kw": cooling.capacity_kw,
     }
+    peers = cooling.peers
+    if peers is not None:
+        props |= {
+            "fan_coil_avoidable_kwh": peers.kwh,
+            "fan_coil_avoidable_low_kwh": peers.low_kwh,
+            "fan_coil_avoidable_high_kwh": peers.high_kwh,
+            "fan_coil_spells": peers.spells,
+            "fan_coil_spells_compared": peers.compared,
+            "fan_coil_peers": peers.peers,
+            "fan_coil_peers_alike": peers.alike,
+            "fan_coil_calibration": peers.calibration,
+            "fan_coil_calibration_meter": peers.meter,
+        }
+    return props
 
 
 def _fault_row(record: FaultRecord, zones: Sequence[str]) -> dict[str, object]:

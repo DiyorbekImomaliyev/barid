@@ -23,10 +23,9 @@ from barid.agent.audit import events, verify
 from barid.agent.build import write_hotel_inbox_cards
 from barid.agent.commands import apply, approval_effect, parse, preview, undo
 from barid.agent.inbox import InboxCard, read_cards
-from barid.agent.savings import STANDBY_FRACTION, STANDBY_RANGE
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
-from barid.fdd.estimate import ROOM_SAVED
+from barid.fdd.estimate import CHECKED_ROOM_RULES, RECOVERY_HOURS, ROOM_RULES
 from barid.fdd.hotel_cards import after_checkout
 from barid.fdd.hotel_rules import UNSOLD_EXHAUST_REPAIR
 from barid.paths import BuildContext
@@ -179,30 +178,33 @@ def test_a_grouped_card_runs_from_its_episode_start_not_its_representative_findi
     assert earlier, "on a grouped card the episode starts before its representative finding"
 
 
-def test_a_room_card_whose_repair_stops_cooling_is_sized_from_its_fan_coils(
+def test_a_room_card_is_sized_against_peer_rooms_only_where_the_check_held(
     shipped: relate.Connection, catalog: Catalog
 ) -> None:
     rooms = [c for c in read_cards(shipped, catalog) if c["where"].get("rooms")]
-    sized = [c for c in rooms if c["finding"]["rule"] in ROOM_SAVED]
-    assert sized
+    checked = [c for c in rooms if c["finding"]["rule"] in CHECKED_ROOM_RULES]
+    sized = [c for c in checked if c["value"]["basis"] == "estimate"]
+    assert sized, "the setback the twin check held carries a number on its main card"
     for card in sized:
         value = card["value"]
-        assert value["basis"] == "estimate" and value["source"] is None, card["title"]
-        assert str(value["note"]).startswith(
-            "From fan-coil run time and rated capacity; no meter sees a guest room"
-        )
+        assert value["source"] is None, card["title"]
+        note = str(value["note"])
+        assert note.startswith("No meter sees a guest room. Each time a guest was out"), note
+        assert ", the median)" in note and f"the {RECOVERY_HOURS} hours after" in note
+        assert "HTL-RISER-" in note, "the fan coils are calibrated to their riser's meter"
         assert value["low"] is not None and value["high"] is not None
         assert value["low"] <= (value["kwh"] or 0.0) <= value["high"]
         running = card["finding"]["status"] == "open"
-        assert str(value["period"]).startswith("per year" if running else "the episode's flagged hours")
+        assert str(value["period"]).startswith("per year" if running else "the episode")
+    unchecked = [c for c in rooms if c["finding"]["rule"] in ROOM_RULES - CHECKED_ROOM_RULES]
+    assert unchecked
+    for card in unchecked:
+        value = card["value"]
+        assert value["basis"] == "none" and value["kwh"] is None, card["title"]
+        assert str(value["note"]).startswith("No saving estimated: "), value["note"]
     for card in rooms:
         if card["finding"]["safety_floor"]:
             assert card["value"]["basis"] == "none", "a safety floor is never argued by a saving"
-
-
-def test_a_setback_avoids_the_share_the_campus_assumes_for_standby() -> None:
-    for rule in ("guest_room_unrented_setback", "guest_room_rented_setback"):
-        assert ROOM_SAVED[rule] == (STANDBY_FRACTION, *STANDBY_RANGE)
 
 
 _FINDINGS = """

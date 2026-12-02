@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
 import relate
@@ -15,7 +16,17 @@ from barid.fdd import hooks
 from barid.fdd.config import FddConfig
 from barid.fdd.engine import FaultRecord, fault_records, run_rules
 from barid.fdd.episodes import Episode, FaultCase
-from barid.fdd.estimate import estimate_case, fan_coil_cooling, with_estimates, with_unscheduled_cooling
+from barid.fdd.estimate import (
+    PEER_MIN,
+    _compare,  # pyright: ignore[reportPrivateUsage]
+    _GuestRooms,  # pyright: ignore[reportPrivateUsage]
+    _Riser,  # pyright: ignore[reportPrivateUsage]
+    _RuleSpells,  # pyright: ignore[reportPrivateUsage]
+    estimate_case,
+    fan_coil_cooling,
+    with_estimates,
+    with_unscheduled_cooling,
+)
 from barid.fdd.rules import rules_for
 from barid.fdd.series import FrameSource
 from barid.fdd.writer import write_run
@@ -168,3 +179,56 @@ def test_a_guest_room_is_sized_from_its_fan_coil_valve_and_rating_over_the_flagg
     # Half of 10:00 at 50 % and half of 11:00 at 100 %, of 2 kW: 0.5 + 1.0 kWh_th over one hour.
     assert (cooling.kwh, cooling.hours, cooling.capacity_kw) == (1.5, 1.0, 2.0)
     assert fan_coil_cooling(record, valve[:1], capacity_kw=2.0, fan_coil="HTL-Z1001-FCU") is None
+
+
+def _rooms_and_spells(peers: int) -> tuple[_GuestRooms, _RuleSpells]:
+    """Room 0 held at its set point from 02:00 to 04:00 with the guest out; ``peers`` rooms on other
+    floors set back over the same hours and cooled down again at 05:00; one more set back later."""
+    hours = pd.date_range("2026-08-10 00:00", periods=12, freq="h", tz=TZ)
+    n = peers + 2
+    cooling = np.ones((12, n))
+    cooling[2:5, 0] = 2.0
+    cooling[2:5, 1 : peers + 1] = 0.5
+    cooling[5, 1 : peers + 1] = 2.0
+    state = np.zeros((12, n), dtype=bool)
+    state[2:5, : peers + 1] = True
+    state[6:9, n - 1] = True
+    flagged = np.zeros((12, n), dtype=bool)
+    flagged[2:5, 0] = True
+    rooms = _GuestRooms(
+        zones=[f"Z{j}" for j in range(n)],
+        floors=[f"L{j}" for j in range(n)],
+        kinds=[("standard", False)] * n,
+        risers=["R"] * n,
+        kw=np.ones(n),
+        cooling=cooling,
+        hours=pd.DatetimeIndex(hours),
+        doors=[None] * n,
+    )
+    starts: dict[int, list[tuple[int, int]]] = {2: [(j, 4) for j in range(1, peers + 1)], 6: [(n - 1, 8)]}
+    return rooms, _RuleSpells(state, flagged, starts)
+
+
+def _room_record() -> FaultRecord:
+    (rule,) = rules_for(["guest_room_rented_setback"])
+    start = pd.Timestamp("2026-08-10 02:00", tz=TZ)
+    episode = Episode(start=start, end=start, detected_at=start, minutes=180.0, excess=1.0, peak=1.0)
+    return FaultRecord(rule, "Z0", FaultCase((episode,)), 0.5, "medium", "open")
+
+
+def test_a_guest_room_is_compared_with_rooms_set_back_over_the_same_hours_and_their_recovery() -> None:
+    rooms, spells = _rooms_and_spells(peers=3)
+    compared = _compare(_room_record(), 0, rooms, spells, _Riser(0.8, "R-M-CHW"))
+    # 02:00-08:00: the room used 2+2+2+1+1+1+1 = 10, its peers 0.5x3, 2.0 cooling back down at 05:00,
+    # then 1+1+1 = 6.5. The 3.5 more, scaled by the riser meter's 0.8, is 2.8; without the hour
+    # the peers spent cooling back down it would have read 3.6.
+    assert (compared.kwh, compared.low_kwh, compared.high_kwh) == (2.8, 2.8, 2.8)
+    assert (compared.spells, compared.compared, compared.peers) == (1, 1, 3)
+    assert (compared.calibration, compared.meter, compared.alike) == (0.8, "R-M-CHW", "same type and side")
+
+
+def test_a_spell_with_too_few_peers_states_no_number() -> None:
+    rooms, spells = _rooms_and_spells(peers=PEER_MIN - 1)
+    compared = _compare(_room_record(), 0, rooms, spells, None)
+    assert compared.kwh is None and compared.low_kwh is None and compared.high_kwh is None
+    assert (compared.spells, compared.compared, compared.calibration) == (1, 0, None)

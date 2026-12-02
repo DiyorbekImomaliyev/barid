@@ -96,7 +96,7 @@ def run_hotel(
     """
     result = run_rules(db, source, config, rules=rules_for())
     records = with_estimates(fault_records(result, config, scenario=scenario), source, tz)
-    return result, with_fan_coil_cooling(db, records, source)
+    return result, with_fan_coil_cooling(db, records, result, source)
 
 
 @dataclass(frozen=True, slots=True)

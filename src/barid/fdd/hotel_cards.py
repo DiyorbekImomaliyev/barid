@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 import relate
 
-from barid.fdd.estimate import ROOM_SAVED, VALVE_RANGE
+from barid.fdd.estimate import CHECKED_ROOM_RULES, UNCHECKED_ROOM_REASON
 from barid.fdd.hotel import TARGET_RULE, Truth
 
 __all__ = ["NOT_METERED", "after_checkout", "score_cards"]
@@ -39,7 +39,9 @@ RETURN c.id AS card, c.rank AS rank, c.title AS title, coalesce(c.shared, []) AS
        COLLECT {
          MATCH (c)-[:RAISED_FOR|COVERS]->(f:Finding)-[:ON]->(x)
          RETURN {id: f.id, on: x.id, first: toString(f.first_seen), last: toString(f.last_seen),
-                 kwh_th: f.fan_coil_cooling_kwh} AS f
+                 kwh_th: f.fan_coil_cooling_kwh, avoidable: f.fan_coil_avoidable_kwh,
+                 avoidable_low: f.fan_coil_avoidable_low_kwh, avoidable_high: f.fan_coil_avoidable_high_kwh,
+                 spells: f.fan_coil_spells, compared: f.fan_coil_spells_compared} AS f
          LIMIT 10000
        } AS findings
 ORDER BY rank
@@ -106,6 +108,10 @@ class _Found:
     last: dt.date
     kwh_th: float | None = None
     """The fan coil's cooling in the finding's flagged time, when the rule's repair stops cooling."""
+    avoidable: tuple[float, float, float] | None = None
+    """What it used beyond rooms whose control worked over the same hours: median, low and high."""
+    spells: tuple[int, int] = (0, 0)
+    """Its spells, and how many of them had peers to compare."""
 
 
 def _date(text: object, tz: ZoneInfo) -> dt.date:
@@ -141,6 +147,10 @@ def score_cards(db: relate.Connection, truths: Sequence[Truth], *, tz: str) -> d
                 _date(f["first"], zone),
                 _date(f["last"], zone),
                 None if f["kwh_th"] is None else float(f["kwh_th"]),
+                None
+                if f["avoidable"] is None
+                else (float(f["avoidable"]), float(f["avoidable_low"]), float(f["avoidable_high"])),
+                (int(f["spells"] or 0), int(f["compared"] or 0)),
             )
             for f in r["findings"]
         ]
@@ -227,43 +237,46 @@ def _room_estimates(
 ) -> list[dict[str, Any]]:
     """Each guest-room fault's engineering estimate (kWh_th) beside the cooling the twin says it cost.
 
-    The estimate sums the fan coil's cooling over the fault's findings and takes the share the
-    repair avoids (:data:`barid.fdd.estimate.ROOM_SAVED`); the truth is the twin's counterfactual
-    run with the fault switched off. Both are chilled water; the cards convert it to plant
-    electricity at the same 0.9 kW per TR the truth's plant column uses.
+    The estimate sums, over the fault's findings, what each used beyond rooms whose control worked
+    over the same hours (:func:`barid.fdd.estimate.with_fan_coil_cooling`), with the middle half of
+    those comparisons as its range; the truth is the twin's counterfactual run with the fault
+    switched off. Both are chilled water; the cards convert it to plant electricity at the same
+    0.9 kW per TR the truth's plant column uses. Whether a rule's cards carry the number is
+    :data:`barid.fdd.estimate.CHECKED_ROOM_RULES`, which a test holds to this table.
     """
     out: list[dict[str, Any]] = []
-    valve_low, valve_high = VALVE_RANGE
     for truth in truths:
         rule = TARGET_RULE.get(truth.kind)
         if rule is None or not rule.startswith("guest_room_"):
             continue
         inside = [f for r in rows for f in found[r["card"]] if _inside(f, str(r["rule"]), truth)]
-        sized = [f.kwh_th for f in inside if f.kwh_th is not None]
-        saved = ROOM_SAVED.get(rule)
-        delivered = round(sum(sized), 1) if sized else None
+        delivered = [f.kwh_th for f in inside if f.kwh_th is not None]
+        sized = [f.avoidable for f in inside if f.avoidable is not None]
         estimate = low = high = None
-        if saved is not None and delivered is not None:
-            estimate = round(delivered * saved[0], 1)
-            low, high = (
-                round(delivered * saved[1] * valve_low, 1),
-                round(delivered * saved[2] * valve_high, 1),
-            )
+        if sized:
+            estimate, low, high = (round(sum(s[k] for s in sized), 1) for k in range(3))
+        real = truth.impact_kwh_th
+        held = None if low is None or high is None or real is None else low <= real <= high
         out.append(
             {
                 "id": truth.id,
                 "rule": rule,
                 "findings": len(inside),
                 "sized": len(sized),
-                "fan_coil_kwh_th": delivered,
+                "spells": sum(f.spells[0] for f in inside),
+                "compared": sum(f.spells[1] for f in inside),
+                "fan_coil_kwh_th": round(sum(delivered), 1) if delivered else None,
                 "estimate_kwh_th": estimate,
                 "low_kwh_th": low,
                 "high_kwh_th": high,
-                "truth_kwh_th": truth.impact_kwh_th,
-                "ratio": (
-                    round(estimate / truth.impact_kwh_th, 2)
-                    if estimate is not None and truth.impact_kwh_th
-                    else None
+                "truth_kwh_th": real,
+                "ratio": round(estimate / real, 2) if estimate is not None and real else None,
+                "inside_range": held,
+                "carries_a_number": rule in CHECKED_ROOM_RULES,
+                "why_not": (
+                    None
+                    if rule in CHECKED_ROOM_RULES
+                    else UNCHECKED_ROOM_REASON.get(rule, "drying a room costs cooling")
                 ),
             }
         )

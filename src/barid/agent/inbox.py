@@ -61,7 +61,7 @@ from barid.agent.savings import (
     estimate,
 )
 from barid.catalog import Catalog
-from barid.fdd.estimate import ROOM_SAVED, VALVE_RANGE
+from barid.fdd.estimate import CHECKED_ROOM_RULES, RECOVERY_HOURS, ROOM_RULES, UNCHECKED_ROOM_REASON
 from barid.fdd.groups import CauseGroup, FindingGroup, Symptom, group_by_cause, group_room_findings
 from barid.fdd.hotel_cards import after_checkout
 from barid.fdd.hotel_rules import UNSOLD_EXHAUST_REPAIR
@@ -140,6 +140,15 @@ RETURN f.id AS id,
        f.unscheduled_cooling_share AS cooling_share,
        f.fan_coil_cooling_kwh AS fan_coil_kwh,
        f.fan_coil_hours AS fan_coil_hours,
+       f.fan_coil_avoidable_kwh AS avoidable_kwh,
+       f.fan_coil_avoidable_low_kwh AS avoidable_low,
+       f.fan_coil_avoidable_high_kwh AS avoidable_high,
+       f.fan_coil_spells AS spells,
+       f.fan_coil_spells_compared AS spells_compared,
+       f.fan_coil_peers AS peers,
+       f.fan_coil_peers_alike AS peers_alike,
+       f.fan_coil_calibration AS calibration,
+       f.fan_coil_calibration_meter AS calibration_meter,
        f.estimate_kwh AS screening_kwh,
        f.estimate_low_kwh AS screening_low,
        f.estimate_high_kwh AS screening_high,
@@ -912,52 +921,54 @@ def _room_value(
     *,
     building: str | None,
 ) -> _Value:
-    """A guest-room card's saving, by engineering estimate from its fan coils' run time and rating.
+    """A guest-room card's saving, by engineering estimate from its fan coils against peer rooms.
 
-    No meter sees a guest room. For a rule whose repair stops cooling, the fault detector recorded
-    each finding's fan-coil cooling in its flagged time (rated capacity times valve position,
-    :mod:`barid.fdd.estimate`); the card sums it over its findings, rooms being separate, takes the
-    share the repair avoids and converts it to plant electricity as the campus converts cooling.
-    An open card's episode is carried to a year by the building's chilled-water meter; an ended
-    one covers its episode. A humid room states none: drying it costs cooling.
+    No meter sees a guest room. For a rule whose repair stops cooling, the fault detector set each
+    finding against rooms whose control worked over the same hours (:mod:`barid.fdd.estimate`):
+    the cooling it used beyond theirs, recovery hours included, calibrated to the riser meter. The
+    card sums it over its findings, rooms being separate, and converts it to plant electricity as
+    the campus converts cooling. Only a rule whose estimate held against the simulated hotel's
+    truth carries a number (:data:`barid.fdd.estimate.CHECKED_ROOM_RULES`). An open card's episode
+    is carried to a year by the building's chilled-water meter; an ended one covers its episode.
+    A humid room states none: drying it costs cooling.
     """
     rule = str(lead["rule"])
-    saved = ROOM_SAVED.get(rule)
-    if saved is None:
+    if rule not in ROOM_RULES:
         return _none(HUMID_VALUE if lead["diagnosis"] == Diagnosis.HUMIDITY else GUEST_ROOM_VALUE)
-    sized = [r for r in rows if r["fan_coil_kwh"] is not None]
+    if rule not in CHECKED_ROOM_RULES:
+        reason = UNCHECKED_ROOM_REASON.get(rule, "no peer comparison holds for it")
+        return _none(
+            f"No saving estimated: {reason}. Checked against the simulated hotel, this rule's estimate "
+            "did not hold, so its cards state no number."
+        )
+    sized = [r for r in rows if r["avoidable_kwh"] is not None]
     if not sized:
-        return _none(f"{GUEST_ROOM_VALUE} No fan-coil valve trend covers its hours either.")
-    delivered = sum(float(r["fan_coil_kwh"]) for r in sized)
-    hours = sum(float(r["fan_coil_hours"] or 0.0) for r in sized)
-    central, low, high = saved
-    valve_low, valve_high = VALVE_RANGE
+        return _none(
+            f"{GUEST_ROOM_VALUE} Nor were there enough rooms in the same state over the same hours to "
+            "compare it with."
+        )
+    cooling = sum(float(r["avoidable_kwh"]) for r in sized)
     kind = MeterKind.CHILLED_WATER
-    elec = impact(delivered * central, kind)
+    elec = impact(cooling, kind)
     if elec.saved_kwh_elec < MIN_KWH:
-        return _none("Its fan coils barely ran in the flagged hours, so there is no saving to state.")
+        return _none(
+            "Against rooms whose control worked over the same hours its fan coils used no more cooling, "
+            "so there is no saving to state."
+        )
     first, last = group.first.first_seen, max(f.last_seen for f in group.findings)
-    avoided = (
-        f"a setback avoids {central:.0%} of it ({low:.0%}-{high:.0%}), the campus's standby share"
-        if central < 1
-        else "a working door interlock stops the fan coil, so all of it"
-    )
+    kwh = round(elec.saved_kwh_elec, 1)
+    qar, tco2 = _beside(kwh)
     value = _Value(
         what="saving",
         basis="estimate",
-        kwh=round(elec.saved_kwh_elec, 1),
-        low=_elec(delivered * low * valve_low, kind),
-        high=_elec(delivered * high * valve_high, kind),
-        qar=round(elec.saved_qar, 0),
-        tco2=round(elec.saved_tco2, 2),
-        period=f"the episode's flagged hours, {_date(first)} to {_date(last)}",
+        kwh=kwh,
+        low=_elec(sum(float(r["avoidable_low"] or 0.0) for r in sized), kind),
+        high=_elec(sum(float(r["avoidable_high"] or 0.0) for r in sized), kind),
+        qar=qar,
+        tco2=tco2,
+        period=f"the episode, {_date(first)} to {_date(last)}",
         source=None,
-        note=(
-            "From fan-coil run time and rated capacity; no meter sees a guest room. Its fan coils "
-            f"delivered about {delivered:,.0f} kWh of cooling in {hours:,.0f} flagged hours (rating "
-            f"times valve position, give or take {1 - valve_low:.0%}); {avoided}. Converted to plant "
-            "electricity as the campus converts cooling."
-        ),
+        note=_peer_note(rule, rows, sized, cooling),
     )
     if not any(f.status == "open" for f in group.findings):
         return value
@@ -967,6 +978,67 @@ def _room_value(
         meter = str(found[0]["meter"]) if found else None
     span = {"first_seen": first.isoformat(), "last_seen": last.isoformat()}
     return _per_year(db, value, meter, span)
+
+
+_PEER_STATE: Mapping[str, tuple[str, str, str]] = {
+    "guest_room_rented_setback": (
+        "Each time a guest was out",
+        "whose guest was out over the same hours and whose setback worked",
+        "after the guest came back, while a set-back room cools down again",
+    ),
+    "guest_room_unrented_setback": (
+        "Each time the room stood unsold and empty",
+        "that stood unsold and empty over the same hours and were set back",
+        "after it, while a set-back room cools down again",
+    ),
+    "guest_room_door_open_cooling": (
+        "Each time the balcony door stood open",
+        "whose door stood open over the same hours and whose interlock stopped the fan coil",
+        "after it closed, while such a room cools down again",
+    ),
+}
+"""How a card words a room rule's peer comparison: the spell, the peers' state, the hours after."""
+
+
+def _peer_note(
+    rule: str, rows: Sequence[Mapping[str, Any]], sized: Sequence[Mapping[str, Any]], cooling: float
+) -> str:
+    """How a guest-room card's number was made, in plain words."""
+    spell, state, after = _PEER_STATE[rule]
+    alike = (
+        "on the same side of the tower (any room type, per kW of rating)"
+        if any(r["peers_alike"] == "same side" for r in sized)
+        else "of the same type on the same side of the tower"
+    )
+    peers = sorted(int(r["peers"] or 0) for r in sized)
+    calibrated = sorted(
+        {(str(r["calibration_meter"]), float(r["calibration"])) for r in sized if r["calibration"]}
+    )
+    if not calibrated:
+        scaled = "not calibrated, as no meter sees only these fan coils"
+    elif len(calibrated) == 1:
+        meter, factor = calibrated[0]
+        scaled = f"scaled by {factor:.2f} so the rooms on its riser add up to what {meter} read"
+    else:
+        factors = list(dict.fromkeys(f"{f:.2f}" for f in sorted(f for _, f in calibrated)))
+        scaled = (
+            f"scaled by {' to '.join([factors[0], factors[-1]] if len(factors) > 1 else factors)} so each "
+            f"riser's rooms add up to what its meter read ({_and([m for m, _ in calibrated])})"
+        )
+    rooms = {str(r["on_id"]) for r in rows}
+    left = len(rooms - {str(r["on_id"]) for r in sized})
+    skipped = (
+        f" {left} of its {len(rooms)} rooms had too few such rooms to compare and are not counted."
+        if left
+        else ""
+    )
+    return (
+        f"No meter sees a guest room. {spell}, the room is compared with rooms {alike} on other floors "
+        f"{state} ({peers[len(peers) // 2]}, the median), through the {RECOVERY_HOURS} hours {after}. "
+        f"Its fan coils used about {cooling:,.0f} kWh of cooling more; the range is the middle half of "
+        f"the comparisons. Fan-coil cooling is rating times valve position, {scaled}.{skipped} Converted "
+        "to plant electricity as the campus converts cooling."
+    )
 
 
 def _among(kind: str, name: str) -> str:

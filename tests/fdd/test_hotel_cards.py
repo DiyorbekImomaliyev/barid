@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from barid.fdd.estimate import CHECKED_ROOM_RULES
 from barid.fdd.hotel import load_truth
 from barid.fdd.hotel_cards import NOT_METERED, score_cards
 from barid.fdd.hotel_report import hotel_markdown
@@ -58,11 +59,13 @@ def test_each_estimate_names_its_meter_or_its_fan_coils_and_the_report_says_what
     rooms = cards["room_estimates"]
     assert [r["id"] for r in rooms] == ["H1", "H2", "H7", "H8"]
     for room in rooms:
-        if room["estimate_kwh_th"] is None:
-            assert room["rule"] == "guest_room_humidity_high", "drying a room costs cooling: no saving"
-        else:
+        assert room["carries_a_number"] == (room["rule"] in CHECKED_ROOM_RULES)
+        assert (room["why_not"] is None) == room["carries_a_number"]
+        if room["estimate_kwh_th"] is not None:
             assert room["low_kwh_th"] <= room["estimate_kwh_th"] <= room["high_kwh_th"]
-            assert room["sized"] == room["findings"] > 0
+            assert 0 < room["sized"] <= room["findings"] and room["compared"] <= room["spells"]
+        if room["rule"] == "guest_room_humidity_high":
+            assert room["estimate_kwh_th"] is None, "drying a room costs cooling: no saving"
     text = hotel_markdown(
         {
             "generated_by": "barid fdd hotel",

@@ -156,6 +156,68 @@ def _humid_markdown(humid: Sequence[Mapping[str, Any]]) -> list[str]:
     return [*lines, "", HUMID_CAUSE]
 
 
+ROOM_ESTIMATE_METHOD = (
+    "Where no meter sees a room, a card whose repair stops cooling is sized against peers. Each spell "
+    "of a finding (the guest out, the room unsold, the door open, hours on end) is set against rooms "
+    "of the same type on the same side of the tower, on other floors, whose own spell in that state "
+    "began and ended within an hour of it with no finding of the rule (any room type on that side, "
+    "per kW of rating, when fewer than three match). The comparison runs on for four hours after the "
+    "spell: a room that set back has warmed, and its fan coil pays much of the saving back when the "
+    "guest returns. A room's cooling is its fan coil's rating times its valve position, scaled by one "
+    "factor per riser so the 150 rooms on it add up to what the riser's meter read. The estimate is "
+    "the median of the comparisons, and the range their middle half. The truth is the twin's "
+    "counterfactual run with the fault switched off. Both are chilled water (kWh_th); the cards "
+    "convert them to plant electricity at 0.9 kW per TR, as the truth's plant column does. The truth "
+    "only checks the method: a rule whose truth falls outside its range carries no number on its "
+    "cards. Nothing here was tuned to it."
+)
+"""How the guest-room estimate is made, in the report's words."""
+
+
+def _rooms_markdown(rooms: Sequence[Mapping[str, Any]]) -> list[str]:
+    """The guest-room estimate per planted fault against the twin's truth, and which rules carry it."""
+    lines = [
+        "",
+        "### Guest rooms: an engineering estimate against the simulated truth",
+        "",
+        ROOM_ESTIMATE_METHOD,
+        "",
+        "| Fault | Rule | Findings (sized) | Spells compared | Fan-coil cooling | Estimate | Range | Truth "
+        "| Estimate / truth | Truth in range | Cards carry a number |",
+        "|---|---|---:|---:|---:|---:|---|---:|---:|---|---|",
+    ]
+    for e in rooms:
+        shown = "none" if e["estimate_kwh_th"] is None else _kwh(e["estimate_kwh_th"])
+        span = "-" if e["low_kwh_th"] is None else f"{_kwh(e['low_kwh_th'])} to {_kwh(e['high_kwh_th'])}"
+        held = {True: "yes", False: "no", None: "-"}[e["inside_range"]]
+        carried = "yes" if e["carries_a_number"] else "no"
+        lines.append(
+            f"| {e['id']} | `{e['rule']}` | {e['findings']} ({e['sized']}) | "
+            f"{e['compared']} of {e['spells']} | "
+            f"{'-' if e['fan_coil_kwh_th'] is None else _kwh(e['fan_coil_kwh_th'])} | {shown} | {span} | "
+            f"{'-' if e['truth_kwh_th'] is None else _kwh(e['truth_kwh_th'])} | "
+            f"{'-' if e['ratio'] is None else e['ratio']} | {held} | {carried} |"
+        )
+    lines += ["", "Why a rule's cards carry no number:", ""]
+    lines += [f"- `{e['rule']}` ({e['id']}): {e['why_not']}." for e in rooms if not e["carries_a_number"]]
+    return [*lines, "", ROOMS_EXPLAINED]
+
+
+ROOMS_EXPLAINED = (
+    "Two corrections brought the setback estimate, once rating times valve times a fixed share, inside "
+    "its range. A valve stands further open than the share of its rating the coil delivers, and the "
+    "riser meters scale the fan coils by about 0.79. A short setback mostly borrows from the room's "
+    "thermal mass: the fan "
+    "coil rests while the guest is out and cools the stored heat out again on return, so the hours "
+    "after the guest came back count against the saving. The unsold-room fault (H1) put the whole "
+    "tower out of reach of peers, and the twin's branch meters show its cost in the corridor "
+    "fresh-air unit (+52,707 kWh_th) while the risers used less (-32,905 kWh_th), so no fan-coil "
+    "estimate could hold it. Open balcony doors are too rare in rooms whose interlock works for "
+    "peers in the same hours (H8). A humid room has no estimate: drying it costs cooling."
+)
+"""What the guest-room table shows, read once from it and the twin's ground truth."""
+
+
 def _cards_markdown(cards: Mapping[str, Any]) -> list[str]:
     """The cards section: what each planted fault became in the inbox, and what each open card is."""
     lines = [
@@ -221,7 +283,7 @@ def _cards_markdown(cards: Mapping[str, Any]) -> list[str]:
         "|---|---:|---|---|---|",
     ]
     for e in cards["estimates"]:
-        source = f"`{e['meter']}`" if e["meter"] else "fan coils"
+        source = f"`{e['meter']}`" if e["meter"] else "fan coils against peer rooms"
         lines.append(
             f"| {e['title']} | {_kwh(e['kwh'])} | {_kwh(e['low'])} to {_kwh(e['high'])} | {e['period']} | "
             f"{source} |"
@@ -229,49 +291,7 @@ def _cards_markdown(cards: Mapping[str, Any]) -> list[str]:
     lines += ["", cards["not_metered"]]
     rooms = cards.get("room_estimates") or []
     if rooms:
-        lines += [
-            "",
-            "### Guest rooms: an engineering estimate against the simulated truth",
-            "",
-            "Where no meter sees a room, a card whose repair stops cooling is sized from fan-coil run "
-            "time and rated capacity: each flagged hour's rated capacity times the chilled-water valve "
-            "position, times the share the repair avoids (a setback the campus's 70 % standby share, "
-            "50-90 %; a door interlock all of it), with a third either way for the valve's "
-            "characteristic. The truth is the twin's counterfactual run with the fault switched off. "
-            "Both are chilled water (kWh_th); the cards convert them to plant electricity at 0.9 kW per "
-            "TR, as the truth's plant column does. Nothing here was tuned to the truth.",
-            "",
-            "| Fault | Rule | Findings (sized) | Fan-coil cooling | Estimate | Range | Truth "
-            "| Estimate / truth |",
-            "|---|---|---:|---:|---:|---|---:|---:|",
-        ]
-        for e in rooms:
-            shown = "none" if e["estimate_kwh_th"] is None else _kwh(e["estimate_kwh_th"])
-            span = "-" if e["low_kwh_th"] is None else f"{_kwh(e['low_kwh_th'])} to {_kwh(e['high_kwh_th'])}"
-            lines.append(
-                f"| {e['id']} | `{e['rule']}` | {e['findings']} ({e['sized']}) | "
-                f"{'-' if e['fan_coil_kwh_th'] is None else _kwh(e['fan_coil_kwh_th'])} | {shown} | {span} | "
-                f"{'-' if e['truth_kwh_th'] is None else _kwh(e['truth_kwh_th'])} | "
-                f"{'-' if e['ratio'] is None else e['ratio']} |"
-            )
-        ratios = [float(e["ratio"]) for e in rooms if e["ratio"] is not None]
-        inside = [
-            e["id"]
-            for e in rooms
-            if e["low_kwh_th"] is not None
-            and e["truth_kwh_th"] is not None
-            and e["low_kwh_th"] <= e["truth_kwh_th"] <= e["high_kwh_th"]
-        ]
-        if ratios:
-            within = f"for {', '.join(inside)}" if inside else "for none of them"
-            lines += [
-                "",
-                f"The estimate is {min(ratios):.1f} to {max(ratios):.1f} times the simulated truth, which "
-                f"falls inside the range {within}. Two things can make it high: a valve stands further "
-                "open than the share of rated output its coil delivers at part load, and a room put "
-                "right still cools at its setback set point. A humid room has no estimate: drying it "
-                "costs cooling.",
-            ]
+        lines += _rooms_markdown(rooms)
     humid = cards.get("humid") or []
     if humid:
         lines += _humid_markdown(humid)

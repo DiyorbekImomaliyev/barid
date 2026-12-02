@@ -37,6 +37,7 @@ __all__ = [
     "Estimate",
     "FanCoilCooling",
     "FaultRecord",
+    "PeerComparison",
     "RunResult",
     "UnscheduledCooling",
     "detect",
@@ -114,6 +115,39 @@ class FanCoilCooling:
     fan_coil: str
     capacity_kw: float
     """The fan coil's rated cooling capacity."""
+    peers: PeerComparison | None = None
+    """What a working control would have used, from rooms in the same state over the same hours."""
+
+
+@dataclass(frozen=True, slots=True)
+class PeerComparison:
+    """The cooling a guest-room case could have avoided, against rooms whose control worked.
+
+    Each spell of the case (the guest out, the room unsold or the door open, hours on end) is set
+    against rooms of the same kind on other floors whose spell began and ended in the same hours
+    with no finding of the rule; the comparison runs on through the hours after it, while a room
+    that did set back cools down again. Fan-coil cooling is rating times valve position, scaled so
+    the rooms on the riser add up to its meter where one meters them (kWh_th).
+    """
+
+    kwh: float | None
+    """The median over the peers, summed over the spells compared; None when too few were."""
+    low_kwh: float | None
+    high_kwh: float | None
+    """The middle half of the peers' comparisons (25th and 75th percentiles), summed likewise."""
+    spells: int
+    """The case's spells."""
+    compared: int
+    """Spells with enough peers to compare."""
+    peers: int
+    """The median number of peers a compared spell had."""
+    alike: str
+    """Which rooms were peers: "same type and side" or "same side" (any type, per kW of rating)."""
+    calibration: float | None
+    """Metered cooling over the fan coils' rating-times-valve on the riser; None when no meter
+    isolates them."""
+    meter: str | None
+    """The riser meter the calibration reads."""
 
 
 @dataclass(frozen=True, slots=True)

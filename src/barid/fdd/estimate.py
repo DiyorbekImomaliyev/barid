@@ -11,9 +11,14 @@ saving into a measured one.
 No meter sees one guest room, and a guest-room fault can move load between branches with
 opposite signs (with the PMS link down, the corridor unit treats more air while the risers carry
 less), so a share of a riser meter would mislead. A guest-room case whose repair stops cooling
-(a setback, a door interlock) gets an engineering estimate instead: its fan coil's rated
-capacity times its chilled-water valve position over the flagged time (:func:`fan_coil_cooling`);
-the share of it the repair avoids is :data:`ROOM_SAVED`.
+(a setback, a door interlock) gets an engineering estimate instead. Its fan coil's rated
+capacity times its chilled-water valve position says what it delivered in the flagged time
+(:func:`fan_coil_cooling`); what a working control would have avoided comes from peers: rooms
+of the same kind on other floors whose own spell in the same state (the guest out, the room
+unsold, the door open) began and ended in the same hours with no finding of the rule, compared
+through the hours after the spell while a room that set back cools down again
+(:func:`with_fan_coil_cooling`). Where a meter sees every fan coil on a riser, it scales their
+rating-times-valve to what it read.
 
 A teaching zone's case (cooled below its setpoint, or too cold) gets the cooling it received in
 the hours of its episodes that no class of its rooms covered: the zone's floor-area share of
@@ -25,25 +30,38 @@ setting would avoid is the saving estimator's assumption, not this module's.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import cast
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import relate
 
 from barid.fdd.config import FddConfig
 from barid.fdd.context import local_index
-from barid.fdd.engine import Estimate, FanCoilCooling, FaultRecord, RunResult, UnscheduledCooling
+from barid.fdd.engine import (
+    Estimate,
+    FanCoilCooling,
+    FaultRecord,
+    PeerComparison,
+    RunResult,
+    UnscheduledCooling,
+)
+from barid.fdd.episodes import Episode
 from barid.fdd.rules import timetabled
 from barid.fdd.series import MissingStreamError, SeriesSource
 from barid.schema import Label, Rel
 
 __all__ = [
     "BASELINE_DAYS",
-    "ROOM_SAVED",
+    "CHECKED_ROOM_RULES",
+    "DOOR_RULE",
+    "PEER_MIN",
+    "RECOVERY_HOURS",
+    "ROOM_RULES",
     "STANDBY_RULES",
-    "VALVE_RANGE",
+    "UNCHECKED_ROOM_REASON",
     "estimate_case",
     "fan_coil_cooling",
     "unscheduled_cooling",
@@ -214,30 +232,66 @@ def with_unscheduled_cooling(
     return out
 
 
-ROOM_SAVED: dict[str, tuple[float, float, float]] = {
-    "guest_room_unrented_setback": (0.7, 0.5, 0.9),
-    "guest_room_rented_setback": (0.7, 0.5, 0.9),
-    "guest_room_door_open_cooling": (1.0, 1.0, 1.0),
+ROOM_RULES = frozenset(
+    {"guest_room_unrented_setback", "guest_room_rented_setback", "guest_room_door_open_cooling"}
+)
+"""Guest-room rules whose repair stops cooling, so the cooling a working control would not have
+used is a saving. A humidity finding is not here: drying a room costs cooling."""
+CHECKED_ROOM_RULES = frozenset({"guest_room_rented_setback"})
+"""The room rules whose peer estimate held its range against the simulated hotel's truth
+(``reports/fdd/hotel_scenarios.md``, "Guest rooms: an engineering estimate"). A card of any other
+room rule states no number: the truth only checks the method, it never sets a figure."""
+UNCHECKED_ROOM_REASON: Mapping[str, str] = {
+    "guest_room_unrented_setback": (
+        "no room was unsold with a working setback in the same hours to compare it with, and an unsold "
+        "room that is not set back keeps its fresh air too, which no meter splits by room"
+    ),
+    "guest_room_door_open_cooling": (
+        "too few rooms with a working door interlock had their balcony door open in the same hours to "
+        "compare it with"
+    ),
 }
-"""Guest-room rules whose repair stops cooling, with the share of a flagged hour's fan-coil cooling
-the repair avoids (central, low, high). A setback avoids what the campus assumes a standby setting
-avoids in an empty room (``barid.agent.savings.STANDBY_FRACTION`` and its range); a working door
-interlock stops the fan coil, so all of it. A humidity finding is not here: drying a room costs
-cooling."""
-VALVE_RANGE = (0.7, 1.3)
-"""Coil output as a share of rated capacity times valve position, low and high: an uncalibrated
-valve's characteristic and a coil's part-load output can each move it by about a third."""
+"""Why each room rule outside :data:`CHECKED_ROOM_RULES` cannot be sized from its peers."""
+DOOR_RULE = "guest_room_door_open_cooling"
+"""The rule whose state is the room's balcony door standing open; a setback rule's state is the
+hours it judged the room (rented with the guest out, or unsold and empty, past the delay)."""
+RECOVERY_HOURS = 4
+"""How long after a spell ends the comparison runs on. A room that set back has warmed, and its fan
+coil pays much of the saving back when the guest returns. Measured on the hotel's peers: against
+rooms whose guest came back in the same hour, a room that never set back used less for four hours
+(about 25, 41, 22 and 10 % of the pay-back), and the same in the fifth (2 %)."""
+PEER_MIN = 3
+"""Fewer peers than this and a spell is not compared."""
+SPELL_SLACK_HOURS = 1
+"""A peer's spell may begin and end this many hours either side of the room's."""
 
-_FAN_COILS = f"""
-UNWIND $zones AS zone
-MATCH (:`{Label.ZONE}` {{id: zone}})<-[:`{Rel.SERVES}`]-(f:`{Label.FCU}`)
+_GUEST_FAN_COILS = f"""
+MATCH (fl:`{Label.FLOOR}`)-[:`{Rel.HAS_ZONE}`]->(z:`{Label.ZONE}`)
+MATCH (z)-[:`{Rel.HAS_ROOM}`]->(g:`{Label.GUEST_ROOM}`)
+MATCH (z)<-[:`{Rel.SERVES}`]-(f:`{Label.FCU}`)
 MATCH (p:`{Label.POINT}` {{kind: 'chw_valve'}})-[:`{Rel.POINT_OF}`]->(f)
 WHERE f.cooling_capacity_kw IS NOT NULL AND p.stream_id IS NOT NULL
-RETURN zone, f.id AS fan_coil, f.cooling_capacity_kw AS kw, p.stream_id AS stream
+RETURN z.id AS zone, fl.id AS floor, g.room_type AS type, coalesce(g.has_balcony, false) AS balcony,
+       f.id AS fan_coil, f.cooling_capacity_kw AS kw, p.stream_id AS stream,
+       COLLECT {{ MATCH (d:`{Label.POINT}` {{kind: 'door'}})-[:`{Rel.POINT_OF}`]->(g)
+                 WHERE d.stream_id IS NOT NULL RETURN d.stream_id ORDER BY d.stream_id LIMIT 1 }} AS door,
+       COLLECT {{ MATCH (c:`{Label.COLLECTION}`)-[:`{Rel.HAS_PART}`]->(f)
+                 RETURN c.id ORDER BY c.id LIMIT 1 }} AS riser
 ORDER BY zone, fan_coil
 LIMIT 10000
 """
-"""Per guest-room zone, its fan coil's rating and the stream of its chilled-water valve."""
+"""Every guest room's fan coil: its rating, valve stream, riser, floor, room type and balcony door."""
+_RISER_METERS = f"""
+MATCH (c:`{Label.COLLECTION}`)-[:`{Rel.HAS_PART}`]->(:`{Label.FCU}`)
+WITH DISTINCT c
+MATCH (m:`{Label.METER}` {{branch: c.id}})
+WHERE m.unit = 'kWh_th' AND m.stream_id IS NOT NULL
+RETURN c.id AS riser, m.id AS meter, m.stream_id AS stream,
+       size(COLLECT {{ MATCH (c)-[:`{Rel.HAS_PART}`]->(f:`{Label.FCU}`) RETURN f.id }}) AS parts
+ORDER BY riser, meter
+LIMIT 100
+"""
+"""Each riser's chilled-water meter (the branch it measures) and how many fan coils hang on it."""
 
 
 def _hour_shares(record: FaultRecord) -> pd.Series:
@@ -279,35 +333,239 @@ def fan_coil_cooling(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _GuestRooms:
+    """Every guest room's fan coil, hour by hour: what the peer comparison reads."""
+
+    zones: list[str]
+    floors: list[str]
+    kinds: list[tuple[str, bool]]
+    """Room type and whether it has a balcony."""
+    risers: list[str | None]
+    kw: npt.NDArray[np.float64]
+    cooling: npt.NDArray[np.float64]
+    """Rating times valve position (kWh_th in the hour), hours by rooms; NaN without a reading."""
+    hours: pd.DatetimeIndex
+    doors: list[str | None]
+
+
+@dataclass(frozen=True, slots=True)
+class _Riser:
+    factor: float
+    meter: str
+
+
+def _guest_rooms(db: relate.Connection, source: SeriesSource) -> tuple[_GuestRooms, list[str]] | None:
+    rows = [dict(r) for r in db.execute(_GUEST_FAN_COILS).fetchall()]
+    if not rows:
+        return None
+    streams = [str(r["stream"]) for r in rows]
+    try:
+        frame = source.load(streams)
+    except MissingStreamError:
+        return None
+    frame = frame.loc[frame.notna().any(axis=1)]
+    kw = np.array([float(r["kw"]) for r in rows])
+    rooms = _GuestRooms(
+        zones=[str(r["zone"]) for r in rows],
+        floors=[str(r["floor"]) for r in rows],
+        kinds=[(str(r["type"]), bool(r["balcony"])) for r in rows],
+        risers=[str(r["riser"][0]) if r["riser"] else None for r in rows],
+        kw=kw,
+        cooling=frame[streams].clip(0.0, 100.0).to_numpy(dtype=float) / 100.0 * kw,
+        hours=pd.DatetimeIndex(frame.index),
+        doors=[str(r["door"][0]) if r["door"] else None for r in rows],
+    )
+    return rooms, [str(r["fan_coil"]) for r in rows]
+
+
+def _riser_factors(db: relate.Connection, source: SeriesSource, rooms: _GuestRooms) -> dict[str, _Riser]:
+    """One factor per riser meter: what it read over what its fan coils' rating times valve says.
+
+    Only a meter that sees every fan coil on its riser, and nothing else, calibrates them: the
+    riser's parts must all be rooms with a valve trend, summed over the hours the meter and every
+    valve under it read.
+    """
+    found: dict[str, _Riser] = {}
+    for row in db.execute(_RISER_METERS).fetchall():
+        riser = str(row["riser"])
+        mine = np.array([r == riser for r in rooms.risers])
+        if int(row["parts"]) != int(mine.sum()) or not mine.any():
+            continue
+        try:
+            metered = source.load([str(row["stream"])]).iloc[:, 0]
+        except MissingStreamError:
+            continue
+        read = pd.Series(metered, dtype=float).reindex(rooms.hours).to_numpy()
+        cooling = rooms.cooling[:, mine]
+        whole = ~np.isnan(read) & ~np.isnan(cooling).any(axis=1)
+        rated = float(cooling[whole].sum())
+        if whole.any() and rated > 0:
+            found[riser] = _Riser(round(float(read[whole].sum()) / rated, 3), str(row["meter"]))
+    return found
+
+
+def _spells(mask: npt.NDArray[np.bool_]) -> list[tuple[int, int]]:
+    """The runs of true hours, as (first, last) positions."""
+    edges = np.diff(np.concatenate([[0], mask.astype(np.int8), [0]]))
+    firsts, lasts = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1) - 1
+    return list(zip(firsts.tolist(), lasts.tolist(), strict=True))
+
+
+def _hours_of(stamps: pd.DatetimeIndex, hours: pd.DatetimeIndex) -> npt.NDArray[np.intp]:
+    at = hours.get_indexer(pd.DatetimeIndex(stamps.floor("h").unique()))
+    return at[at >= 0]
+
+
+def _episode_stamps(episodes: Sequence[Episode]) -> pd.DatetimeIndex:
+    stamps: list[pd.Timestamp] = []
+    for episode in episodes:
+        end = cast("pd.Timestamp", episode.start + pd.Timedelta(minutes=max(episode.minutes, 1.0)))
+        stamps += list(pd.date_range(episode.start.floor("h"), end - pd.Timedelta(seconds=1), freq="h"))
+    return pd.DatetimeIndex(stamps)
+
+
+@dataclass(frozen=True, slots=True)
+class _RuleSpells:
+    """One rule over every guest room, hours by rooms."""
+
+    state: npt.NDArray[np.bool_]
+    """The rule's state: the hours it judged the room, or the door open all hour."""
+    flagged: npt.NDArray[np.bool_]
+    peers: Mapping[int, list[tuple[int, int]]]
+    """Spells with no finding of the rule, by their first hour: (room, last hour)."""
+
+
+def _rule_spells(rule: str, result: RunResult, rooms: _GuestRooms, source: SeriesSource) -> _RuleSpells:
+    shape = (len(rooms.hours), len(rooms.zones))
+    state, flagged = np.zeros(shape, dtype=bool), np.zeros(shape, dtype=bool)
+    where = {zone: i for i, zone in enumerate(rooms.zones)}
+    for detection in result.detections:
+        i = where.get(detection.binding.equipment_id)
+        if detection.binding.rule.id != rule or i is None:
+            continue
+        flagged[_hours_of(_episode_stamps(detection.episodes), rooms.hours), i] = True
+        if rule != DOOR_RULE and detection.judged is not None:
+            state[_hours_of(pd.DatetimeIndex(detection.judged), rooms.hours), i] = True
+    if rule == DOOR_RULE:
+        doors = [(i, d) for i, d in enumerate(rooms.doors) if d is not None]
+        try:
+            frame = source.load([d for _, d in doors]) if doors else pd.DataFrame()
+        except MissingStreamError:
+            frame = pd.DataFrame()
+        for i, door in doors:
+            if door in frame:
+                read = pd.Series(frame[door], dtype=float)
+                hourly = (read >= 0.5).astype(float).where(read.notna()).resample("h").min()
+                state[:, i] = hourly.reindex(rooms.hours).fillna(0.0).to_numpy() >= 1.0
+    peers: dict[int, list[tuple[int, int]]] = {}
+    for j in range(len(rooms.zones)):
+        for a, b in _spells(state[:, j]):
+            if not flagged[a : b + 1, j].any():
+                peers.setdefault(a, []).append((j, b))
+    return _RuleSpells(state, flagged, peers)
+
+
+def _matched(peers: Mapping[int, list[tuple[int, int]]], allowed: set[int], a: int, b: int) -> list[int]:
+    """The allowed rooms with a spell beginning and ending within the slack of hours ``a`` to ``b``."""
+    return sorted(
+        {
+            j
+            for start in range(a - SPELL_SLACK_HOURS, a + SPELL_SLACK_HOURS + 1)
+            for j, end in peers.get(start, [])
+            if j in allowed and abs(end - b) <= SPELL_SLACK_HOURS
+        }
+    )
+
+
+def _compare(
+    record: FaultRecord, i: int, rooms: _GuestRooms, spells: _RuleSpells, riser: _Riser | None
+) -> PeerComparison:
+    """One case against its peers, spell by spell (see :class:`barid.fdd.engine.PeerComparison`)."""
+    mine = np.zeros(len(rooms.hours), dtype=bool)
+    mine[_hours_of(_episode_stamps(record.case.episodes), rooms.hours)] = True
+    own = _spells(spells.state[:, i] | spells.flagged[:, i])
+    chosen = [(a, b) for a, b in own if mine[a : b + 1].any()]
+    starts = [a for a, _ in own]
+    factor = riser.factor if riser is not None else 1.0
+    side = {
+        j
+        for j in range(len(rooms.zones))
+        if j != i and rooms.floors[j] != rooms.floors[i] and rooms.risers[j] == rooms.risers[i]
+    }
+    alike = {j for j in side if rooms.kinds[j] == rooms.kinds[i]}
+    tiers = (("same type and side", alike), ("same side", side))
+    totals = np.zeros(3)
+    counts: list[int] = []
+    broadest = tiers[0][0]
+    for a, b in chosen:
+        found = [
+            (name, m)
+            for name, allowed in tiers
+            if len(m := _matched(spells.peers, allowed, a, b)) >= PEER_MIN
+        ]
+        if not found:
+            continue
+        name, matched = found[0]
+        following = [s for s in starts if s > b]
+        last = min(b + RECOVERY_HOURS, (following[0] - 1) if following else len(rooms.hours) - 1)
+        used = rooms.cooling[a : last + 1, i]
+        if np.isnan(used).all():
+            continue
+        theirs = rooms.cooling[a : last + 1, matched] / rooms.kw[matched] * rooms.kw[i]
+        gaps = np.where(np.isnan(used)[:, None] | np.isnan(theirs), 0.0, used[:, None] - theirs)
+        totals += np.quantile(gaps.sum(axis=0) * factor, [0.25, 0.5, 0.75])
+        counts.append(len(matched))
+        if name != tiers[0][0]:
+            broadest = name
+    enough = bool(chosen) and 2 * len(counts) >= len(chosen)
+    low, mid, high = (round(max(float(t), 0.0), 1) for t in totals)
+    return PeerComparison(
+        kwh=mid if enough else None,
+        low_kwh=low if enough else None,
+        high_kwh=high if enough else None,
+        spells=len(chosen),
+        compared=len(counts),
+        peers=int(np.median(counts)) if counts else 0,
+        alike=broadest,
+        calibration=riser.factor if riser is not None else None,
+        meter=riser.meter if riser is not None else None,
+    )
+
+
 def with_fan_coil_cooling(
-    db: relate.Connection, records: Sequence[FaultRecord], source: SeriesSource
+    db: relate.Connection, records: Sequence[FaultRecord], result: RunResult, source: SeriesSource
 ) -> list[FaultRecord]:
-    """``records`` with the fan coil's cooling on each guest-room case whose repair stops cooling.
+    """``records`` with the fan coil's cooling, and what peers say of it, on each guest-room case
+    whose repair stops cooling.
 
     The rating comes from the fan coil's node and the valve from its stream; a room without either
-    keeps no number, and its card says why.
+    keeps no number, and its card says why. Each case is set against rooms whose control worked
+    over the same hours (:func:`_compare`), with the fan coils calibrated to their riser's meter.
     """
-    zones = sorted({r.equipment_id for r in records if r.rule.id in ROOM_SAVED})
-    if not zones:
+    if not any(r.rule.id in ROOM_RULES for r in records):
         return list(records)
-    coils = {
-        str(row["zone"]): (str(row["fan_coil"]), float(row["kw"]), str(row["stream"]))
-        for row in db.execute(_FAN_COILS, {"zones": zones}).fetchall()
-    }
-    wanted = sorted({stream for _, _, stream in coils.values()})
-    try:
-        frame = source.load(wanted) if wanted else pd.DataFrame()
-    except MissingStreamError:
-        frame = pd.DataFrame()
+    found = _guest_rooms(db, source)
+    if found is None:
+        return list(records)
+    rooms, fan_coils = found
+    risers = _riser_factors(db, source, rooms)
+    where = {zone: i for i, zone in enumerate(rooms.zones)}
+    by_rule: dict[str, _RuleSpells] = {}
     out: list[FaultRecord] = []
     for record in records:
-        coil = coils.get(record.equipment_id) if record.rule.id in ROOM_SAVED else None
-        if coil is None or coil[2] not in frame:
+        i = where.get(record.equipment_id)
+        if record.rule.id not in ROOM_RULES or i is None:
             out.append(record)
             continue
-        fan_coil, kw, stream = coil
-        valve = pd.Series(frame[stream], dtype=float)
-        out.append(
-            replace(record, fan_coil=fan_coil_cooling(record, valve, capacity_kw=kw, fan_coil=fan_coil))
-        )
+        if record.rule.id not in by_rule:
+            by_rule[record.rule.id] = _rule_spells(record.rule.id, result, rooms, source)
+        valve = pd.Series(rooms.cooling[:, i] / rooms.kw[i] * 100.0, index=rooms.hours)
+        cooling = fan_coil_cooling(record, valve, capacity_kw=float(rooms.kw[i]), fan_coil=fan_coils[i])
+        if cooling is not None:
+            riser = rooms.risers[i]
+            meter = risers.get(riser) if riser else None
+            compared = _compare(record, i, rooms, by_rule[record.rule.id], meter)
+            cooling = replace(cooling, peers=compared)
+        out.append(replace(record, fan_coil=cooling))
     return out
