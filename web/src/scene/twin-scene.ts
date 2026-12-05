@@ -371,7 +371,6 @@ export class TwinScene {
   private pulse: { start: number; ms: number } | null = null;
   /** Focus zones lit at the cursor hour (null = all), set by the view up to 10 times a second. */
   private activeZones: Set<string> | null = null;
-  private floorOverride: ReadonlyMap<string, Status> | null = null;
   private activeKey = "";
   /** Zones waiting for their turn in the zones-hop stagger: zone -> time it lights. */
   private litAt = new Map<string, number>();
@@ -1173,7 +1172,7 @@ export class TwinScene {
           if (hasFocus) {
             const mine = f.model.tiles.filter((t) => fz.has(t.zone));
             if (mine.length) sill = focus?.status ?? highest(mine.map((t) => t.status)) ?? null;
-          } else sill = this.floorOverride ? (this.floorOverride.get(f.model.id) ?? null) : f.model.status;
+          } else sill = f.model.status;
         }
         this.paintSill(f, sill);
         f.targetY = this.levelY(b, f.model.level);
@@ -1325,19 +1324,6 @@ export class TwinScene {
     if (!sill) return;
     f.sill.material.color.copy(this.palette.fill[sill]);
     f.sillEdgeMat.color.copy(this.palette.fg[sill]);
-  }
-
-  /**
-   * Each floor's status at a replayed hour, in place of the model's own (null = the
-   * model's). Closed floors only, sill bands only: cheap enough for every step of a replay; a focus still wins.
-   */
-  setFloorStatus(status: ReadonlyMap<string, Status> | null) {
-    this.floorOverride = status;
-    if (this.focusZones.size === 0) {
-      for (const bn of this.buildings.values())
-        for (const f of bn.floors) if (!this.isOpened(f)) this.paintSill(f, status ? (status.get(f.model.id) ?? null) : f.model.status);
-    }
-    this.requestRender();
   }
 
   /** Which focus zones are wasting at the cursor hour (null = all). Called often; changes only tints. */
