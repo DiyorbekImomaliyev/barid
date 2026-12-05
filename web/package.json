@@ -24,7 +24,6 @@
     "@observablehq/plot": "0.6.19",
     "@relate/relate-wasm": "1.4.0",
     "clsx": "2.1.1",
-    "cytoscape": "3.35.0",
     "lucide-react": "1.77.0",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
