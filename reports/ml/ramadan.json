@@ -1,0 +1,29 @@
+{
+  "title": "Ramadan load shape on real meters",
+  "reproduce": "uv run python -m barid.stats.report",
+  "ran": false,
+  "reason": "no dataset in the data manifests covers Ramadan on real meters",
+  "manifests_checked": [
+    "D001",
+    "D002",
+    "D003",
+    "D004",
+    "D005",
+    "D006",
+    "D007",
+    "D008"
+  ],
+  "candidate": {
+    "dataset": "Power consumption of Tetouan city (UCI Machine Learning Repository, id 849)",
+    "doi": "10.24432/C5B034",
+    "licence": "CC BY 4.0",
+    "what": "ten-minute readings of three distribution zones in Morocco, 2017, with weather (as its publisher describes it; unchecked until fetched)",
+    "ramadan_inside": "2017-05-27 to 2017-06-24",
+    "scale": "a city feeder in Morocco: it can show the shape of the effect, not its Gulf size"
+  },
+  "what_the_twin_assumes": [
+    "campus: a compressed working and teaching day, 09:00 to 14:00, in Ramadan (src/barid/twin/scenarios/doha_campus.yaml); no evening peak is encoded",
+    "hotel: a Ramadan share of occupancy (src/barid/twin/hotel/stays.py) and iftar function bookings"
+  ],
+  "how_it_is_run": "barid.stats.report.ramadan_shape on the hourly load, with the Ramadan dates from the calendar; night and morning load ratios and the modal peak hour, with bootstrap intervals"
+}
