@@ -52,7 +52,9 @@ jobs:
       - name: Size budget
         run: node ../scripts/size-budget.mjs dist 350
 
-  # The browser tests run on desktop and phone; three shards keep each job well inside its limit.
+  # The browser tests run on desktop and phone, and the 3D pages again with WebGL forced onto the processor (the
+  # runners have no graphics card, so that is also how every 3D view draws here); three shards keep each job well
+  # inside its limit.
   browser:
     name: browser tests (${{ matrix.shard }} of 3)
     runs-on: ubuntu-latest
@@ -85,7 +87,7 @@ jobs:
       - name: Install the browser's libraries only
         if: steps.browser.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - name: Browser tests, desktop and phone
+      - name: Browser tests, desktop, phone and software WebGL
         run: npx playwright test --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v4
         if: failure()

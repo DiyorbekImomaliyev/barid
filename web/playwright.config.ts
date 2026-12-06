@@ -36,5 +36,16 @@ export default defineConfig({
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
     // The phone runs the same route, state and axe specs, plus the campus path in phone.spec.ts.
     { name: "phone", use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
+    // The 3D pages with WebGL drawn on the processor (SwiftShader), as on a machine without a graphics card; a pixel
+    // ratio of 2 shows that the software path draws at 1.
+    {
+      name: "software",
+      testMatch: /render-mode\.spec\.ts/,
+      use: {
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 2,
+        launchOptions: { args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-compositing"] },
+      },
+    },
   ],
 });
