@@ -1,0 +1,64 @@
+name: Reproduce
+
+# Rebuild the three site stores from the committed inputs (the scenario files and the weather
+# series) on a clean Linux machine and compare each rebuilt graph with the content fingerprint
+# stores/FINGERPRINTS states. A difference fails the job and the log names what differs.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/barid/**"
+      - "stores/*.rl"
+      - "stores/FINGERPRINTS"
+      - "stores/timeseries/qa-doh-campus/weather.parquet"
+      - "uv.lock"
+      - "Makefile"
+      - ".github/workflows/reproduce.yml"
+  pull_request:
+    paths:
+      - "src/barid/**"
+      - "stores/*.rl"
+      - "stores/FINGERPRINTS"
+      - "stores/timeseries/qa-doh-campus/weather.parquet"
+      - "uv.lock"
+      - "Makefile"
+      - ".github/workflows/reproduce.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reproduce-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DO_NOT_TRACK: "1"
+  RELATE_AGENT_MODE: "0"
+
+jobs:
+  reproduce:
+    name: Rebuild the site stores and compare fingerprints
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --all-extras --locked
+
+      - name: Install Relate CLI (signature-verified)
+        run: |
+          scripts/install-relate.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: The committed stores match stores/FINGERPRINTS
+        run: uv run barid stores fingerprint --check
+
+      - name: Rebuild the site stores and compare
+        run: make reproduce

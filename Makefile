@@ -5,7 +5,7 @@ export DO_NOT_TRACK := 1
 # Scripts must see full CLI output, even inside agent environments.
 export RELATE_AGENT_MODE := 0
 
-.PHONY: help setup relate check lint imports format types test data stores demo live web-data web clean
+.PHONY: help setup relate check lint imports format types test data stores reproduce demo live web-data web clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[1m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -42,6 +42,9 @@ data: ## Download the datasets the stores and reports are built from (D001-D005,
 
 stores: ## Build every store from data/raw and package compacted .rl bundles
 	uv run barid stores build --all
+
+reproduce: ## Rebuild the site stores from committed inputs in a scratch folder; compare with stores/FINGERPRINTS
+	uv run barid stores reproduce
 
 demo: ## Replay the recorded agent session and the live twin, offline, and print a summary (V=1: show the logs)
 	@scripts/demo.sh $(if $(V),-v)
