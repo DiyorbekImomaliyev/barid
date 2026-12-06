@@ -43,9 +43,8 @@ data: ## Download the datasets the stores and reports are built from (D001-D005,
 stores: ## Build every store from data/raw and package compacted .rl bundles
 	uv run barid stores build --all
 
-demo: ## Run the end-to-end demo against the committed stores (no API key, no broker needed)
-	uv run barid demo
-	uv run barid live demo
+demo: ## Replay the recorded agent session and the live twin, offline, and print a summary (V=1: show the logs)
+	@scripts/demo.sh $(if $(V),-v)
 
 live: ## The live twin over MQTT: Mosquitto, the consumer and the 2:07 a.m. scene (needs Mosquitto or Docker)
 	scripts/live.sh
