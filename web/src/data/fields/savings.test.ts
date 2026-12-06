@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { coverageOf, fixesOf, meterWords, seriesOf, waitingOf } from "@/data/fields/savings";
+import { coverageOf, fixesOf, meterWords, seriesOf, waitingOf, wholeNote } from "@/data/fields/savings";
 
 const outcome = {
   saved_kwh_elec: 42048.6,
@@ -64,6 +64,13 @@ describe("fixesOf", () => {
     const whole = fixesOf({ rows: [row] })[0]?.whole;
     expect(whole).toMatchObject({ kwh: 40908.6, low: 39306, high: 47263.6, realIncludesZero: true, realLow: -24568.1 });
     expect(whole?.meter.words).toBe("Lecture Hall (whole building)");
+  });
+
+  it("keeps a building meter with no calibrated range, and its recorded units", () => {
+    const bare = { ...row, outcome: { ...outcome, n_calibration: 63, calibration_coverage_pct: 93.7 }, whole_building: { ...row.whole_building, ci_low_cal: null, ci_high_cal: null } };
+    const [fix] = fixesOf({ rows: [bare] });
+    expect(fix?.whole).toMatchObject({ kwh: 40908.6, low: null, high: null });
+    expect(fix?.calibrationUnits).toBe(63);
   });
 
   it("has no whole-building line when the fix is measured at the building already", () => {
@@ -132,5 +139,21 @@ describe("coverageOf", () => {
   });
   it("has no placebo figure for a fix no window names", () => {
     expect(coverageOf(proofs, "I9", null).placebo).toBeNull();
+  });
+  it("prefers the units the Outcome recorded for its own twin over the window, which pools both twins", () => {
+    const c = coverageOf(proofs, "I1", "air_unit", { units: 63, pct: 93.65 });
+    expect(c.placebo).toEqual({ covered: 59, units: 63, pct: 93.65 });
+  });
+});
+
+describe("wholeNote", () => {
+  it("says how much less the building reads, and whether the unit's figure is inside its range", () => {
+    expect(wholeNote({ kwh: 42048.6 }, { kwh: 40908.6, low: 39306, high: 47263.6 })).toBe(
+      "The building meter reads 1,140 kWh less: each meter has its own baseline, and the building's also carries the rest of the building. The unit's figure is inside the building's range.",
+    );
+    expect(wholeNote({ kwh: 100 }, { kwh: 150, low: null, high: null })).toMatch(/^The building meter reads 50 kWh more: .*building\.$/);
+  });
+  it("says when the building reads the other way", () => {
+    expect(wholeNote({ kwh: 10786 }, { kwh: -26494, low: null, high: null })).toMatch(/^The building meter reads the other way/);
   });
 });

@@ -1,6 +1,6 @@
-import { BedDouble, CircleAlert, Clock, Coins } from "lucide-react";
-import { Suspense, useContext, useLayoutEffect, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { CircleAlert, Clock, Coins } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { CopyStrip } from "@/components/copy-strip";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { RateWords } from "@/components/rate-words";
 import { useYourCopy } from "@/data/commands";
+import { SITE } from "@/data/fields/bundle";
 import { coverageOf, READS, useSavings, type SavingsData, type Waiting } from "@/data/fields/savings";
 import { useScreenReady } from "@/data/fields/today";
-import { setSite, usePrices, useSite } from "@/data/prefs";
-import { ScreenContext, setReady } from "@/data/use-data";
+import { HOTEL_SITE } from "@/data/hotel";
+import { usePrices, useSite } from "@/data/prefs";
 
 /** Approved, not yet measured: what the work is, what it acts on, and what will be measured once a plan is frozen. */
 function WaitingRow({ w }: { w: Waiting }) {
@@ -73,7 +74,9 @@ function Money({ storeRate }: { storeRate: number }) {
 }
 
 function Body({ data }: { data: SavingsData }) {
-  const copy = useYourCopy();
+  const hotel = useSite() === "hotel";
+  const copy = useYourCopy(hotel ? HOTEL_SITE : SITE);
+  const home = hotel ? { to: "/tonight", label: "Open Tonight" } : { to: "/today", label: "Open Today" };
   const { fixes, waiting } = data;
   const rate = fixes.find((f) => f.tariff !== null)?.tariff ?? null;
   if (fixes.length === 0 && waiting.length === 0) {
@@ -87,8 +90,8 @@ function Body({ data }: { data: SavingsData }) {
             title="Nothing has been measured yet"
             body="A saving is measured on the meter after a fix is applied, against what the meter would have used without it. None is recorded here yet."
             action={
-              <Link to="/today" className="type-label-13 text-text underline decoration-dotted underline-offset-2">
-                Open Today
+              <Link to={home.to} className="type-label-13 text-text underline decoration-dotted underline-offset-2">
+                {home.label}
               </Link>
             }
           />
@@ -106,7 +109,7 @@ function Body({ data }: { data: SavingsData }) {
             <h2 className="flex h-8 items-center type-label-14 text-text">Measured</h2>
             <ul className="flex flex-col gap-4">
               {fixes.map((fix) => (
-                <FixCard key={fix.id} fix={fix} series={data.series.get(fix.id)} coverage={coverageOf(data.proofs, fix.id, fix.plan.role)} data={data} />
+                <FixCard key={fix.id} fix={fix} series={data.series.get(fix.id)} coverage={coverageOf(data.proofs, fix.id, fix.plan.role, { units: fix.calibrationUnits, pct: fix.calibrationCoveragePct })} data={data} />
               ))}
             </ul>
           </section>
@@ -149,49 +152,8 @@ function Loading() {
   );
 }
 
-/** The hotel has no meter history: nothing is measured there, and the page says so. */
-function HotelSavings() {
-  const navigate = useNavigate();
-  // An empty page is a finished one: it reads no figures, so it marks itself ready.
-  const onScreen = useContext(ScreenContext);
-  useLayoutEffect(() => {
-    if (onScreen) setReady(true);
-  }, [onScreen]);
-  return (
-    <EmptyState
-      className="flex-1"
-      level={1}
-      alert={false}
-      icon={BedDouble}
-      title="Nothing measured at the hotel yet"
-      body="The hotel has no meter history. Barid needs readings from before and after a change to measure a saving, so this page stays empty until it has them. Tonight's actions say what each one targets."
-      action={
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void navigate("/tonight");
-            }}
-          >
-            Open Tonight
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setSite("campus");
-            }}
-          >
-            See the campus
-          </Button>
-        </div>
-      }
-    />
-  );
-}
-
+/** Savings on either site: the same measured-fix cards, read from that site's own copy and bundle. */
 export function Savings() {
-  const site = useSite();
-  if (site === "hotel") return <HotelSavings />;
   return (
     <ErrorBoundary
       fallback={(e, retry) => (

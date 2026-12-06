@@ -4,7 +4,7 @@ import { SavingsChart } from "@/components/savings-chart";
 import { StoreMoney } from "@/components/finding-card";
 import { StoreQueryChip } from "@/components/query-chip";
 import { Disclosure } from "@/components/ui/popover";
-import { READS, type Coverage, type Fix, type FixSeries, type Measure, type Plan, type SavingsData } from "@/data/fields/savings";
+import { READS, wholeNote, type Coverage, type Fix, type FixSeries, type Measure, type Plan, type SavingsData } from "@/data/fields/savings";
 import { dayYear, int, isoDay, one, signed } from "@/lib/format";
 
 const NBSP = " ";
@@ -22,7 +22,7 @@ function VerdictPill({ verdict }: { verdict: string | null }) {
 const range = (low: number, high: number) => `${signed(low)} to ${signed(high)}`;
 
 /** What a range calibrated on real meters says when it includes zero: a saving this size is not telling on a real building. */
-function RealMeterLine({ m, units }: { m: Measure; units: number }) {
+function RealMeterLine({ m, units }: { m: Pick<Measure, "realIncludesZero" | "realLow" | "realHigh">; units: number }) {
   if (!m.realIncludesZero || m.realLow === null || m.realHigh === null) return null;
   return (
     <p data-real-meters className="type-copy-13 text-text-2">
@@ -159,7 +159,14 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
         <div data-whole={fix.id} className="flex flex-col gap-1 border-t border-border-subtle pt-3">
           <p className="type-copy-13 text-text">
             At the {whole.meter.words} meter: <span className="tabular">{int(whole.kwh)}</span>
-            {NBSP}kWh of electricity, likely <span className="tabular">{range(whole.low, whole.high)}</span>
+            {NBSP}kWh of electricity
+            {whole.low !== null && whole.high !== null ? (
+              <>
+                , likely <span className="tabular">{range(whole.low, whole.high)}</span>
+              </>
+            ) : (
+              ", no calibrated range"
+            )}
             {whole.pct === null ? null : (
               <>
                 , <span className="tabular">{one(whole.pct)}</span>
@@ -167,6 +174,9 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
               </>
             )}
             {whole.verdict ? <> · {whole.verdict.replace(/_/g, " ")}</> : null}
+          </p>
+          <p data-whole-note className="type-copy-12 text-text-2">
+            {wholeNote(fix, whole)}
           </p>
           <RealMeterLine m={whole} units={coverage.real?.units ?? 0} />
         </div>

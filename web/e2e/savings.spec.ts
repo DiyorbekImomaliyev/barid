@@ -10,13 +10,14 @@ import { join } from "node:path";
 import { expect, open, test } from "./fixtures";
 
 const BUNDLE = join(process.cwd(), "public", "data", "qa-doh-campus");
+const HOTEL_BUNDLE = join(process.cwd(), "public", "data", "qa-doh-hotel");
 const nf = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const int = (n: number) => nf.format(Math.round(n)).replace("-", "−");
 
 /** The Outcome of each measured fix as the bundle's graph holds it. */
-function outcomes(): Record<string, Record<string, number | string | boolean | null>> {
+function outcomes(bundle = BUNDLE): Record<string, Record<string, number | string | boolean | null>> {
   const found: Record<string, Record<string, number | string | boolean | null>> = {};
-  for (const line of readFileSync(join(BUNDLE, "nodes.jsonl"), "utf8").split("\n")) {
+  for (const line of readFileSync(join(bundle, "nodes.jsonl"), "utf8").split("\n")) {
     if (!line.includes('"Outcome"')) continue;
     const node = JSON.parse(line) as { id: string; props: Record<string, number | string | boolean | null> };
     found[node.id.replace(/-outcome$/, "")] = node.props;
@@ -49,6 +50,8 @@ test.describe("Savings on the store", () => {
     const i1 = page.locator('[data-fix="I1"]');
     const whole = i1.locator('[data-whole="I1"]');
     await expect(whole).toContainText(int(Number(store.I1?.whole_building_saved_kwh) * (Number(store.I1?.saved_kwh_elec) / Number(store.I1?.saved_kwh))));
+    // One line says why the building reads less than the unit, from the two figures on screen.
+    await expect(whole.locator("[data-whole-note]")).toContainText(/^The building meter reads [\d,]+ kWh less: each meter has its own baseline/);
     // I1's headline range excludes zero on real meters; its building line includes it.
     expect(store.I1?.real_includes_zero).toBe(false);
     expect(store.I1?.whole_building_real_includes_zero).toBe(true);
@@ -103,10 +106,25 @@ test.describe("Savings on the store", () => {
     await expect(page.locator("[data-waiting]")).toContainText("Waiting for measurement");
   });
 
-  test("the hotel has one honest empty state", async ({ page }) => {
+  test("the hotel's fix is measured on its own air unit, and its building meter is shown without a range", async ({ page }) => {
+    const hotel = outcomes(HOTEL_BUNDLE);
+    expect(Object.keys(hotel)).toEqual(["I3"]);
+    const o = hotel.I3 ?? {};
     await open(page, "/savings?site=hotel");
-    await expect(page.getByRole("heading", { level: 1, name: "Nothing measured at the hotel yet" })).toBeVisible();
-    await expect(page.locator("[data-fix]")).toHaveCount(0);
+    const card = page.locator('[data-fix="I3"]');
+    await expect(card.locator('[data-headline="I3"] [data-headline-value]')).toHaveText(`${int(Number(o.saved_kwh_elec))}\u00a0kWh`);
+    await expect(card.locator("[data-range]")).toContainText(`${int(Number(o.ci_low_cal_elec))} to ${int(Number(o.ci_high_cal_elec))}`);
+    await expect(card.locator("[data-verdict]")).toHaveText(new RegExp(`^${String(o.verdict)}$`, "i"));
+    // The building meter has too few no-fix units to calibrate a range, and reads the other way: the page says both.
+    expect(o.whole_building_ci_low_cal).toBeUndefined();
+    const whole = card.locator('[data-whole="I3"]');
+    await expect(whole).toContainText("no calibrated range");
+    await expect(whole.locator("[data-whole-note]")).toContainText("reads the other way");
+    await card.getByRole("button", { name: /^The plan, frozen at approval/ }).click();
+    await expect(page.locator('[data-plan="I3"]')).toContainText(String(o.plan_digest));
+    await expect(page.locator('[data-plan="I3"]')).toContainText(new RegExp(`on \\d+ of ${String(o.n_calibration)} no-fix units`));
+    await expect(page.locator('[data-chart="I3"] svg').first()).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("Lecture Hall");
   });
 
   for (const theme of ["dark", "light"] as const) {

@@ -2,11 +2,14 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { openYourCopy, useYourCopy } from "@/data/commands";
-import { bundleFile } from "@/data/fields/bundle";
+import { bundleFile, SITE } from "@/data/fields/bundle";
 import { SCREEN_READS } from "@/data/fields/registry";
 import { proofsOf, type Proofs, type Read } from "@/data/fields/today";
 import { DataError, unreachableText } from "@/data/source";
+import { HOTEL_SITE } from "@/data/hotel";
+import { useSite } from "@/data/prefs";
 import { forcedStateOf } from "@/data/states";
+import { int } from "@/lib/format";
 import type { QueryId } from "@/relate/catalogue";
 import type { Row, RunResult } from "@/relate/types";
 
@@ -115,12 +118,19 @@ export interface MeterName {
   words: string;
 }
 
+/** The same measurement at the whole-building meter. Its range is null when that meter has too few no-fix units to calibrate one. */
+export interface Whole extends Omit<Measure, "low" | "high"> {
+  meter: MeterName;
+  low: number | null;
+  high: number | null;
+}
+
 export interface Fix extends Measure {
   id: string;
   title: string;
   meter: MeterName;
   /** The same measurement at the whole-building meter; null when the fix is measured there already. */
-  whole: (Measure & { meter: MeterName }) | null;
+  whole: Whole | null;
   window: string | null;
   from: string;
   to: string;
@@ -129,6 +139,8 @@ export interface Fix extends Measure {
   tariff: number | null;
   calibrationSet: string | null;
   calibrationCoveragePct: number | null;
+  /** The no-fix units of the plan's own twin and meter role that calibrated the range. */
+  calibrationUnits: number | null;
   plan: Plan;
 }
 
@@ -159,13 +171,13 @@ export function fixesOf({ rows }: Pick<RunResult, "rows">): Fix[] {
     const w = obj(row.whole_building, "the whole-building result");
     const wholeMeter = meterOf(w);
     const wholeKwh = num(w.saved_kwh);
-    const whole =
+    const whole: Whole | null =
       wholeMeter && wholeKwh !== null
         ? {
             meter: wholeMeter,
             kwh: wholeKwh,
-            low: need(num(w.ci_low_cal), "whole-building low"),
-            high: need(num(w.ci_high_cal), "whole-building high"),
+            low: num(w.ci_low_cal),
+            high: num(w.ci_high_cal),
             pct: num(w.saved_pct),
             verdict: text(w.verdict),
             reason: text(w.verdict_reason),
@@ -192,6 +204,7 @@ export function fixesOf({ rows }: Pick<RunResult, "rows">): Fix[] {
       tariff: num(o.tariff_qar_per_kwh),
       calibrationSet: text(o.calibration_set),
       calibrationCoveragePct: num(o.calibration_coverage_pct),
+      calibrationUnits: num(o.n_calibration),
       plan: planOf(row.plan),
     };
   });
@@ -283,15 +296,39 @@ export interface Coverage {
   targetPct: number;
 }
 
-/** How often the range held with no change made, on the plan's own no-fix units and on real meters (`proofs.json`). */
-export function coverageOf(json: unknown, id: string, role: string | null): Coverage {
+/**
+ * Why the building meter's figure differs from the unit's, in one line from the two recorded figures: each meter is
+ * measured against its own baseline, and the building's also carries everything else in the building.
+ */
+export function wholeNote(fix: Pick<Fix, "kwh">, whole: Pick<Whole, "kwh" | "low" | "high">): string {
+  if (Math.sign(whole.kwh) !== Math.sign(fix.kwh))
+    return "The building meter reads the other way: it also carries everything else that changed in the building over the year, which hides this fix.";
+  const way = whole.kwh < fix.kwh ? "less" : "more";
+  const inside = whole.low !== null && whole.high !== null && fix.kwh >= whole.low && fix.kwh <= whole.high;
+  return `The building meter reads ${int(Math.abs(fix.kwh - whole.kwh))} kWh ${way}: each meter has its own baseline, and the building's also carries the rest of the building.${inside ? " The unit's figure is inside the building's range." : ""}`;
+}
+
+/**
+ * How often the range held with no change made, on the plan's own no-fix units and on real meters (`proofs.json`).
+ *
+ * `own` is the evidence the Outcome records: the units of the plan's own twin and meter role and their coverage.
+ * It wins over the proof's window, which pools both twins' units of a role; the count held is the recorded share
+ * of the recorded units.
+ */
+export function coverageOf(
+  json: unknown,
+  id: string,
+  role: string | null,
+  own: { units: number | null; pct: number | null } = { units: null, pct: null },
+): Coverage {
   const real = proofsOf(json);
   const windows = obj(obj(json, "proofs.json").placebo_interval ?? {}, "the placebo proof").windows;
   const hit = Array.isArray(windows) ? windows.map((w) => obj(w, "a window")).find((w) => strings(w.plans).includes(id)) : undefined;
   const by = hit ? obj(hit.coverage, "its coverage") : null;
   const unit = by ? obj(by[role ?? "pooled"] ?? by.pooled, "its units") : null;
+  const recorded = own.units !== null && own.pct !== null ? { covered: Math.round((own.units * own.pct) / 100), units: own.units, pct: own.pct } : null;
   return {
-    placebo: unit ? { covered: num(unit.covered) ?? 0, units: num(unit.units) ?? 0, pct: num(unit.coverage_pct) ?? 0 } : null,
+    placebo: recorded ?? (unit ? { covered: num(unit.covered) ?? 0, units: num(unit.units) ?? 0, pct: num(unit.coverage_pct) ?? 0 } : null),
     real: { covered: real.covered, units: real.units, pct: real.coveragePct },
     targetPct: real.targetPct,
   };
@@ -308,13 +345,13 @@ export interface SavingsData {
   runs: { outcomes: RunResult; waiting: RunResult };
 }
 
-async function read(): Promise<SavingsData> {
-  const copy = await openYourCopy();
+async function read(site: string): Promise<SavingsData> {
+  const copy = await openYourCopy(site);
   const [outcomes, waiting, series, proofs] = await Promise.all([
     copy.run(READS.outcomes, { limit: LIMIT }),
     copy.run(READS.waiting, { limit: LIMIT }),
-    bundleFile("savings.json").catch(() => null),
-    bundleFile(SCREEN_READS.proofs.file),
+    bundleFile("savings.json", site).catch(() => null),
+    bundleFile(SCREEN_READS.proofs.file, site),
   ]);
   const fixes = fixesOf(outcomes);
   // A bundle without savings.json has no measured fix to chart; a measured fix without its series is an error.
@@ -331,15 +368,16 @@ async function read(): Promise<SavingsData> {
 
 const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
 
-/** The measured fixes and the approved ones waiting, read on the copy and again after every decision. */
+/** The measured fixes and the approved ones waiting on the site's own copy, read again after every decision. */
 export function useSavings(): Read<SavingsData> {
   const forced = forcedStateOf(useSearchParams()[0]);
-  const { phase, decisions, error } = useYourCopy();
+  const site = useSite() === "hotel" ? HOTEL_SITE : SITE;
+  const { phase, decisions, error } = useYourCopy(site);
   const [state, setState] = useState<Read<SavingsData>>({ phase: "loading" });
   useEffect(() => {
     if (phase !== "open") return;
     let live = true;
-    read().then(
+    read(site).then(
       (value) => {
         if (live) setState({ phase: "ready", value });
       },
@@ -350,7 +388,7 @@ export function useSavings(): Read<SavingsData> {
     return () => {
       live = false;
     };
-  }, [phase, decisions]);
+  }, [site, phase, decisions]);
   if (phase === "failed" && error) return { phase: "error", error };
   if (forced === "loading") return { phase: "loading" };
   if (forced === "error") return { phase: "error", error: new DataError("unreachable", unreachableText()) };
