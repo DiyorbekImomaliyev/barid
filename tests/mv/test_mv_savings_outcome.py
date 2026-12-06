@@ -252,6 +252,19 @@ def test_an_outcome_on_a_frozen_plan_carries_its_interval_and_evidence(scenario:
     assert not any(
         isinstance(v, str) and "QAR" in v for k, v in props.items() if k.startswith(("ci_", "whole"))
     )
+    uncalibrated = outcome_properties(
+        result,
+        replace(MEASUREMENT, meter=plan.meter),
+        simulated=True,
+        selected_baseline="TOWT",
+        plan=plan,
+        calibration=cal,
+        beside={**beside, "low_kwh": None, "high_kwh": None, "verdict_reason": "No calibrated interval."},
+    )
+    assert uncalibrated["whole_building_saved_kwh"] == round(result.saved_kwh, 1)
+    assert (
+        "whole_building_ci_low_cal" not in uncalibrated and "whole_building_ci_high_cal" not in uncalibrated
+    )
     with pytest.raises(ValueError, match="calibrated interval above zero"):
         check_outcome({**props, "verdict": "verified", "ci_low_cal": -1.0})
     with pytest.raises(ValueError, match="calibrated interval above zero"):

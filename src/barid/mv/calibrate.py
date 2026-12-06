@@ -1147,15 +1147,21 @@ def hotel_answer(scenario: Mapping[str, Any], scores: Sequence[TwinScore]) -> di
         f"at least {min_units()} placebo units per meter role that can be validated alone (it has {roles} "
         "units over the weather pairs; the riser and building roles fall short), or more weather pairs.",
     ]
+    if not fixes:
+        return {
+            "dated_fix": None,
+            "finding": "The hotel twin has no dated fix to measure. Its scenarios are planted faults, each "
+            f"with a start and an end ({'; '.join(faults)}), and none is a work order. No fix is invented "
+            "here.",
+            "needs": needs,
+        }
     return {
-        "dated_fix": fixes or None,
-        "finding": (
-            f"The hotel twin has a dated fix to measure: {', '.join(fixes)}."
-            if fixes
-            else "The hotel twin has no dated fix to measure. Its scenarios are planted faults, each with a "
-            f"start and an end ({'; '.join(faults)}), and none is a work order. No fix is invented here."
-        ),
-        "needs": needs if not fixes else [],
+        "dated_fix": fixes,
+        "finding": f"The hotel twin has a dated fix to measure: {', '.join(fixes)}, a work order with its "
+        "periods and the same run with it withheld. A fix on an air unit is calibrated on the hotel's "
+        "air-unit units; a guest-room fix (on a riser) or the whole building still has too few units, so it "
+        "gets no calibrated interval. What those would still need:",
+        "needs": needs[2:3] + needs[4:],
     }
 
 
@@ -1235,18 +1241,24 @@ def twin_markdown(summary: Mapping[str, Any]) -> str:
     ]
     hotel = summary.get("hotel")
     if hotel is not None:
-        lines += ["", "## The hotel", "", hotel["finding"], "", "To measure one, the twin would need:", ""]
+        lead = [] if hotel["dated_fix"] else ["", "To measure one, the twin would need:"]
+        lines += ["", "## The hotel", "", hotel["finding"], *lead, ""]
         lines += [f"- {need}" for need in hotel["needs"]]
     return "\n".join(lines) + "\n"
 
 
-def write_twin_reports(out: Path, summary: Mapping[str, Any], scores: Sequence[TwinScore]) -> list[Path]:
-    """JSON, Markdown and the scored units (which builds read), as deterministic bytes."""
+def write_twin_reports(
+    out: Path, summary: Mapping[str, Any], scores: Sequence[TwinScore] | None
+) -> list[Path]:
+    """JSON, Markdown and the scored units (which builds read), as deterministic bytes.
+
+    ``scores`` None keeps the committed units file as it is (a summary of the same scores again).
+    """
     out.mkdir(parents=True, exist_ok=True)
     files = {
         PLACEBO_JSON: json.dumps(summary, indent=1, ensure_ascii=False, allow_nan=False) + "\n",
         PLACEBO_MD: twin_markdown(summary),
-        PLACEBO_CSV: twin_scores_csv(scores),
+        **({} if scores is None else {PLACEBO_CSV: twin_scores_csv(scores)}),
     }
     for name, text in files.items():
         (out / name).write_text(text, encoding="utf-8")

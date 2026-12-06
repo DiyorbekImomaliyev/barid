@@ -360,11 +360,15 @@ def outcome_properties(
             "whole_building_meter": beside["meter"],
             "whole_building_saved_kwh": round(beside["saved_kwh"], 1),
             "whole_building_saved_pct": round(beside["saved_pct"], 2),
-            "whole_building_ci_low_cal": round(beside["low_kwh"], 1),
-            "whole_building_ci_high_cal": round(beside["high_kwh"], 1),
             "whole_building_verdict": beside["verdict"],
             "whole_building_verdict_reason": beside["verdict_reason"],
         }
+        # A building meter with too few placebo units has no calibrated interval: none is written.
+        if beside["low_kwh"] is not None and beside["high_kwh"] is not None:
+            props |= {
+                "whole_building_ci_low_cal": round(beside["low_kwh"], 1),
+                "whole_building_ci_high_cal": round(beside["high_kwh"], 1),
+            }
         if "real_low_kwh" in beside:
             props |= {
                 "whole_building_ci_low_real": round(beside["real_low_kwh"], 1),

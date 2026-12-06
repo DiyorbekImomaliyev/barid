@@ -56,10 +56,13 @@ __all__ = [
     "DAY_TYPES",
     "G14_FSU",
     "HOTEL_CANDIDATES",
+    "HOTEL_SENSITIVITY",
     "MODE_PERIODS",
     "PLACEBO_CONFORMAL",
     "PLAN_RULES",
     "SENSITIVITY",
+    "TWIN_CANDIDATES",
+    "TWIN_SENSITIVITY",
     "UNIT",
     "Candidate",
     "FrozenPlan",
@@ -164,6 +167,19 @@ HOTEL_CANDIDATES = (
 """The hotel has no academic calendar, so its candidates are time-of-week TOWT with and without
 humidity. A hotel plan would add room-nights as a covariate; the placebo runs cannot, because
 their calendar (and so their room-nights) is the same in both years of a unit."""
+
+HOTEL_SENSITIVITY = (
+    Candidate("Time-of-week TOWT on wet-bulb", driver="OA_WBT", selectable=False),
+    Candidate("Time-of-week TOWT + humidity, no zero floor", humidity=True, floor=False, selectable=False),
+)
+"""The campus's sensitivity variants without the calendar: reported, never recorded."""
+
+TWIN_CANDIDATES: dict[str, tuple[Candidate, ...]] = {
+    "campus": CANDIDATES,
+    "hotel": HOTEL_CANDIDATES,
+}
+"""The candidates a plan on each twin declares: the ones its placebo units were scored with."""
+TWIN_SENSITIVITY: dict[str, tuple[Candidate, ...]] = {"campus": SENSITIVITY, "hotel": HOTEL_SENSITIVITY}
 
 MODE_PERIODS = {"closed": 24, "break": 24}
 """Modes without a weekly pattern use hour-of-day bins; teaching modes keep hour-of-week."""
@@ -372,7 +388,7 @@ class MVPlan:
 
     @property
     def features(self) -> tuple[str, ...]:
-        named = {c.name: c for c in (*CANDIDATES, *SENSITIVITY)}
+        named = {c.name: c for c in (*SENSITIVITY, *HOTEL_CANDIDATES, *CANDIDATES)}
         return tuple(dict.fromkeys(f for name in self.candidates for f in named[name].features))
 
     @property
@@ -542,8 +558,12 @@ def derive_plan(db: relate.Connection, intervention: str, *, twin: str = "campus
 
     Reads the work order's periods, what it is applied to, the meters on those units and their
     building, and the units' operating schedules. Raises :class:`PlanError` when a period, a
-    chilled-water meter or the weather station is missing.
+    chilled-water meter or the weather station is missing. ``twin`` names the placebo twin
+    whose units calibrate the interval, and so the candidates the plan declares.
     """
+    if twin not in TWIN_CANDIDATES:
+        msg = f"no placebo twin {twin!r}; known: {sorted(TWIN_CANDIDATES)}"
+        raise PlanError(msg)
     order = _rows(db, _WORK_ORDER, id=intervention)
     if not order:
         msg = f"no intervention {intervention!r} in the store"
@@ -588,6 +608,7 @@ def derive_plan(db: relate.Connection, intervention: str, *, twin: str = "campus
         option="B" if meter != building_meter else "C",
         role=UNIT if meter != building_meter else BUILDING,
         twin=twin,
+        candidates=tuple(c.name for c in TWIN_CANDIDATES[twin]),
         building_meter=building_meter if meter != building_meter else "",
         interval_method=PLACEBO_CONFORMAL,
     )

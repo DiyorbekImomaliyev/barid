@@ -1,11 +1,12 @@
 """M&V's post-build hooks, which the store registry names by string.
 
-``verify_campus_interventions`` measures every intervention the store holds, read from the graph
-the earlier hooks wrote rather than from the scenario: layers talk through the graph, and M&V
-never imports the simulator. Each one derives its plan from the graph, freezes it on the work
-order and measures it with the calibrated interval, running the same code as ``barid mv verify
---store``, so a bundle holds exactly the outcomes a user running that command would get. The
-stores in :data:`RECORDED_PLAN_STORES` keep the scenario's plan until their recordings are redone.
+``verify_campus_interventions`` (and ``verify_hotel_interventions`` for the hotel) measures every
+intervention the store holds, read from the graph the earlier hooks wrote rather than from the
+scenario: layers talk through the graph, and M&V never imports the simulator. Each one derives its
+plan from the graph, freezes it on the work order and measures it with the calibrated interval,
+running the same code as ``barid mv verify --store``, so a bundle holds exactly the outcomes a user
+running that command would get. The stores in :data:`RECORDED_PLAN_STORES` keep the scenario's plan
+until their recordings are redone.
 
 ``detect_unexplained_energy`` scores every meter against its baseline and writes an ``Anomaly``
 for each day it raises (see :mod:`barid.mv.anomaly`); on the simulated campus it also scores
@@ -36,13 +37,19 @@ from barid.mv.anomaly import (
     write_anomalies,
 )
 from barid.mv.campus import read_series
-from barid.mv.cli import PlanSource
+from barid.mv.cli import PlanSource, Site
 from barid.mv.cli import verify_command as mv_verify
 from barid.paths import BuildContext, write_report
 from barid.schema import Label, Rel
 from barid.store import count_rows, intervention_ids, open_store
 
-__all__ = ["RECORDED_PLAN_STORES", "detect_unexplained_energy", "plan_source", "verify_campus_interventions"]
+__all__ = [
+    "RECORDED_PLAN_STORES",
+    "detect_unexplained_energy",
+    "plan_source",
+    "verify_campus_interventions",
+    "verify_hotel_interventions",
+]
 
 CAMPUS_SCENARIO = Path("src") / "barid" / "twin" / "scenarios" / "doha_campus.yaml"
 
@@ -59,22 +66,31 @@ def plan_source(ctx: BuildContext) -> PlanSource:
     return PlanSource(ctx.params.get("mv_plan", default))
 
 
-def verify_campus_interventions(ctx: BuildContext) -> dict[str, int]:
-    """Post-build hook 3: ``barid mv verify --intervention <id> --store <work dir>`` for each one."""
+def _verify_all(ctx: BuildContext, site: Site, source: PlanSource) -> dict[str, int]:
     series = [ctx.timeseries_dir / "meters.parquet", ctx.timeseries_dir / "weather.parquet"]
-    truth = ctx.reports_dir / "twin" / "campus_ground_truth.json"
-    source = plan_source(ctx)
+    truth = ctx.reports_dir / "twin" / f"{site}_ground_truth.json"
     for intervention in intervention_ids(ctx.work_dir):
         mv_verify(
             intervention=intervention,
             store=ctx.work_dir,
             series=series,
             ground_truth=truth,
+            site=site,
             plan_source=source,
             out=ctx.reports_dir / "mv",
         )
     verified = f"MATCH (:{Label.INTERVENTION})-[:{Rel.VERIFIED_BY}]->(o:{Label.OUTCOME}) RETURN count(o) AS n"
     return {"Outcome": count_rows(ctx.work_dir, verified)}
+
+
+def verify_campus_interventions(ctx: BuildContext) -> dict[str, int]:
+    """Post-build hook 3: ``barid mv verify --intervention <id> --store <work dir>`` for each one."""
+    return _verify_all(ctx, Site.CAMPUS, plan_source(ctx))
+
+
+def verify_hotel_interventions(ctx: BuildContext) -> dict[str, int]:
+    """The hotel's hook: each work order measured on its frozen plan, as the campus's are."""
+    return _verify_all(ctx, Site.HOTEL, PlanSource.GRAPH)
 
 
 def _meters(store: Path) -> tuple[dict[str, tuple[str, bool]], dict[str, list[str]]]:

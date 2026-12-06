@@ -18,6 +18,7 @@ from barid.mv.cli import app
 from barid.mv.outcome import Verdict
 from barid.mv.plan import (
     CANDIDATES,
+    HOTEL_CANDIDATES,
     SENSITIVITY,
     Candidate,
     Hours,
@@ -209,6 +210,35 @@ def test_the_committed_campus_reports_follow_their_frozen_plans(
         assert o["whole_building_real_includes_zero"] is True  # on real meters the building shows nothing
     text = (REPORTS / f"campus_{intervention}.md").read_text()
     assert "QAR" not in text and "Simulated data" in text and f"`{head['verdict']}`" in text
+
+
+def test_the_committed_hotel_report_measures_the_pool_cover_where_it_acts() -> None:
+    """I3 on the pool hall unit's meter, with the hotel's own placebo units; the building meter has none."""
+    report = json.loads((REPORTS / "hotel_I3.json").read_text())
+    plan, head, o = report["plan"], report["headline"], report["outcome"]
+    assert (plan["meter"], plan["option"], plan["twin"], plan["window_key"]) == (
+        "HTL-AHU-POOL-M-CHW",
+        "B",
+        "hotel",
+        "every hour",
+    )
+    assert plan["candidates"] == [c.name for c in HOTEL_CANDIDATES]
+    assert o["calibration_set"] == "hotel air_unit placebo units, every hour, every day"
+    assert (o["ci_low_cal"], o["ci_high_cal"]) == (head["low_kwh"], head["high_kwh"])
+    excludes_zero = head["low_kwh"] > 0 or head["high_kwh"] < 0
+    expected = Verdict.VERIFIED if excludes_zero and o["baseline_meets_g14"] else Verdict.INCONCLUSIVE
+    assert head["verdict"] == o["verdict"] == str(expected)
+    assert report["self_checks"]["truth_in_interval"] is True and report["self_checks"]["sign"] is True
+    side = report["beside"]
+    assert side["meter"] == o["whole_building_meter"] == "HTL-M-CHW"
+    assert side["low_kwh"] is None and "whole_building_ci_low_cal" not in o
+    assert o["whole_building_verdict"] == str(Verdict.INCONCLUSIVE)
+    assert side["self_checks"]["truth_in_interval"] is None
+    text = (REPORTS / "hotel_I3.md").read_text()
+    assert (
+        "Simulated data. The hotel" in text and "hotel_I3.svg" in text and "campus" not in text.split("##")[0]
+    )
+    assert "`HTL-M-CHW` has no calibrated interval" in text
 
 
 def test_a_windowed_saving_sums_only_the_hours_the_fix_acts_in(campus: tuple[Path, Path, Path]) -> None:

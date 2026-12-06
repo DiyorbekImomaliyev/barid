@@ -98,18 +98,26 @@ def test_coverage_leaves_one_weather_pair_out_by_twin_and_role() -> None:
     assert "Simulated data" in text and "too few units" in text
 
 
-def test_the_hotel_has_no_dated_fix_and_says_what_it_would_need() -> None:
+def test_a_hotel_without_a_dated_fix_says_what_it_would_need() -> None:
     scenario = yaml.safe_load((REPO / "src/barid/twin/scenarios/doha_hotel.yaml").read_text())
     scores = _units(1, "building", seed=4, twin="hotel") + _units(2, "riser", seed=5, twin="hotel")
-    answer = cal.hotel_answer(scenario, scores)
+    answer = cal.hotel_answer({**scenario, "interventions": []}, scores)
     assert answer["dated_fix"] is None
     assert "no dated fix" in answer["finding"] and "H1 (" in answer["finding"]
     assert any("room-nights" in need for need in answer["needs"])
     assert any("9 building, 18 riser units" in need for need in answer["needs"])
     text = cal.twin_markdown(cal.twin_summary(scores, {}, {}, hotel=answer))
     assert "## The hotel" in text and "No fix is invented here." in text
-    dated = cal.hotel_answer({**scenario, "interventions": [{"id": "HX"}]}, scores)
-    assert dated["dated_fix"] == ["HX"] and dated["needs"] == []
+
+
+def test_the_hotel_names_its_dated_fix_and_what_a_guest_room_fix_still_needs() -> None:
+    scenario = yaml.safe_load((REPO / "src/barid/twin/scenarios/doha_hotel.yaml").read_text())
+    scores = _units(1, "building", seed=4, twin="hotel") + _units(2, "riser", seed=5, twin="hotel")
+    answer = cal.hotel_answer(scenario, scores)
+    assert answer["dated_fix"] == ["I3"] and "I3" in answer["finding"]
+    assert [n.split(" ", 1)[0] for n in answer["needs"]] == ["room-nights", "at"]
+    text = cal.twin_markdown(cal.twin_summary(scores, {}, {}, hotel=answer))
+    assert "No fix is invented here." not in text and "would need:" not in text
 
 
 def test_the_committed_report_meets_its_target_and_reaches_the_proofs() -> None:
@@ -121,7 +129,7 @@ def test_the_committed_report_meets_its_target_and_reaches_the_proofs() -> None:
     rows += [r for w in summary["windows"] for r in w["by_role"].values()]
     for row in rows:
         assert abs(row["coverage_pct"] - target["coverage_pct"]) <= target["tolerance_pct"], row
-    assert {p for w in summary["windows"] for p in w["plans"]} == {"I1", "I2"}
+    assert {p for w in summary["windows"] for p in w["plans"]} == {"I1", "I2", "I3"}
 
 
 def test_proofs_carry_the_placebo_coverage_unchanged() -> None:
@@ -133,7 +141,7 @@ def test_proofs_carry_the_placebo_coverage_unchanged() -> None:
     assert proof["target"] == {"coverage_pct": 90, "tolerance_pct": 5}
     windows = {w["window"]: w for w in proof["windows"]}
     assert len(windows) == 3 and EVERY_HOUR in windows
-    assert sorted(p for w in proof["windows"] for p in w["plans"]) == ["I1", "I2"]
+    assert sorted(p for w in proof["windows"] for p in w["plans"]) == ["I1", "I2", "I3"]
     for w in report["windows"]:
         cells = windows[w["key"]]["coverage"]
         assert cells == {

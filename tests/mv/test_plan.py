@@ -18,6 +18,8 @@ from barid.mv.cli import PlanSource
 from barid.mv.hooks import RECORDED_PLAN_STORES, plan_source
 from barid.mv.plan import (
     BUILDING,
+    CANDIDATES,
+    HOTEL_CANDIDATES,
     PLACEBO_CONFORMAL,
     UNIT,
     Hours,
@@ -126,6 +128,21 @@ def test_a_schedule_change_acts_where_its_new_version_differs(graph: relate.Conn
     assert plan.window == Window((BREAK,))
     assert plan.window.key == "break 07:00-15:00"
     assert plan.window.day_types == ("break",)
+
+
+def test_a_hotel_plan_declares_the_hotels_candidates_and_has_no_calendar_window(
+    graph: relate.Connection,
+) -> None:
+    graph.execute("MATCH ()-[r:FOLLOWS_SCHEDULE]->() DELETE r").consume()
+    plan = derive_plan(graph, "ZONE", twin="hotel")
+    assert (plan.meter, plan.option, plan.role, plan.twin) == ("AHU-1-M-CHW", "B", UNIT, "hotel")
+    assert plan.candidates == tuple(c.name for c in HOTEL_CANDIDATES)
+    assert plan.window == Window() and plan.calibration_key == "every hour, every day"
+    assert plan.calibration == "hotel air_unit placebo units, every hour, every day"
+    assert plan.features == ("outdoor dry-bulb temperature", "outdoor humidity ratio")
+    assert derive_plan(graph, "ZONE").candidates == tuple(c.name for c in CANDIDATES)
+    with pytest.raises(PlanError, match="no placebo twin"):
+        derive_plan(graph, "ZONE", twin="ship")
 
 
 def test_a_work_order_without_periods_has_no_plan(graph: relate.Connection) -> None:

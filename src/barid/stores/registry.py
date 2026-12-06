@@ -128,13 +128,14 @@ STORES: dict[str, StoreSpec] = {
             id="qa-doh-hotel",
             title=(
                 "QA-DOH Hotel: fictional 300-key Doha hotel on district cooling with simulated cooling "
-                "data, 2024-01-01 to 2026-10-31, planted faults H1 to H8"
+                "data, 2024-01-01 to 2026-10-31, planted faults H1 to H8, work order I3"
             ),
             builder="barid.twin.hotel.build:build_hotel_store",
             licence=_CAMPUS_LICENCE,
             sources=("src/barid/twin/scenarios/doha_hotel.yaml", "D005"),
             post_build=(
                 "barid.fdd.hooks:detect_hotel_faults",
+                "barid.mv.hooks:verify_hotel_interventions",
                 "barid.agent.build:write_hotel_inbox_cards",
                 "barid.agent.build:write_search_entries",
             ),
