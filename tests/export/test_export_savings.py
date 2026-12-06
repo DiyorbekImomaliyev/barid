@@ -71,20 +71,25 @@ def test_a_report_for_another_meter_is_left_out(campus: relate.Connection, tmp_p
     assert savings is not None and set(savings["fixes"]) == {"I2"}
 
 
-def test_the_bundle_carries_savings_json_for_the_campus_and_not_the_hotel(tmp_path: Path) -> None:
+def test_each_bundle_carries_the_savings_of_its_own_site(tmp_path: Path) -> None:
+    """The campus carries I1 and I2; the hotel carries only its pool cover, I3, on the pool unit's meter."""
     options = ExportOptions(update_index=False)
-    db = open_store(_CAMPUS, read_only=True)
-    try:
-        manifest = export_connection(db, tmp_path / "c", dataset_id="c", source_name="c.rl", options=options)
-    finally:
-        db.close()
-    assert manifest["files"]["savings"] == "savings.json"
-    assert json.loads((tmp_path / "c" / "savings.json").read_text("utf-8"))["format"] == FORMAT
+    sites = {"c": (_CAMPUS, {"I1", "I2"}), "h": (_HOTEL, {"I3"})}
+    for name, (path, fixes) in sites.items():
+        db = open_store(path, read_only=True)
+        try:
+            manifest = export_connection(
+                db, tmp_path / name, dataset_id=name, source_name=f"{name}.rl", options=options
+            )
+        finally:
+            db.close()
+        assert manifest["files"]["savings"] == "savings.json"
+        savings = json.loads((tmp_path / name / "savings.json").read_text("utf-8"))
+        assert savings["format"] == FORMAT
+        assert set(savings["fixes"]) == fixes
 
-    hotel = open_store(_HOTEL, read_only=True)
-    try:
-        plain = export_connection(hotel, tmp_path / "h", dataset_id="h", source_name="h.rl", options=options)
-    finally:
-        hotel.close()
-    assert "savings" not in plain["files"]
-    assert not (tmp_path / "h" / "savings.json").exists()
+    hotel = json.loads((tmp_path / "h" / "savings.json").read_text("utf-8"))["fixes"]["I3"]
+    report = json.loads((REPORT_DIR / "hotel_I3.json").read_text("utf-8"))
+    assert hotel["meter"] == report["meter"] == "HTL-AHU-POOL-M-CHW"
+    assert hotel["source"] == "reports/mv/hotel_I3_daily.csv"
+    assert len(hotel["days"]) == report["plan"]["window_days"]
