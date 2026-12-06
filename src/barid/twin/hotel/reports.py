@@ -67,7 +67,46 @@ def hotel_ground_truth_markdown(truth: dict[str, Any]) -> str:
     for s in truth["scenarios"]:
         details = ", ".join(f"{k} = {v}" for k, v in s["signature"].items())
         out.append(f"- **{s['id']}** ({s['title']}): {details}\n")
+    out += _work_orders(truth.get("interventions", []))
     return "".join(out)
+
+
+def _work_orders(fixes: list[dict[str, Any]]) -> list[str]:
+    """The true saving of each work order, which M&V's estimate is scored against."""
+    if not fixes:
+        return []
+    rows = [
+        [
+            f["id"],
+            f["title"],
+            f"{f['reporting'][0]} .. {f['reporting'][1]}",
+            f"{f['savings']['chw_kwh_th']:,.0f}",
+            f"{f['savings']['chw_pct_of_counterfactual']:.2f} %",
+            f"{f['savings']['total_elec_kwh']:,.0f}",
+        ]
+        for f in fixes
+    ]
+    out = [
+        "\n## Work orders: the true saving M&V should find\n\n",
+        "Each work order acts from its date in the published run; the same hotel with the work "
+        "withheld gives the saving over its M&V reporting period.\n\n",
+        _table(
+            [
+                "id",
+                "work order",
+                "reporting period",
+                "saved chilled water kWh_th",
+                "of the building's",
+                "saved electricity kWh, with district plant",
+            ],
+            rows,
+        ),
+    ]
+    for f in fixes:
+        branch = f["savings"]["branch_meters_kwh_th"]
+        details = ", ".join(f"{m} {v:,.0f} kWh_th" for m, v in branch.items())
+        out.append(f"- **{f['id']}** at its own meters: {details}\n")
+    return out
 
 
 def hotel_calibration_markdown(calib: dict[str, Any]) -> str:

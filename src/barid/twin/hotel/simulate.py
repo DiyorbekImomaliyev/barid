@@ -59,12 +59,14 @@ Equipment and services (model inputs, from the campus where they are the same)
 
 Planted faults change the controls (:func:`run` reads them through the drivers and the GRMS),
 and a counterfactual run with each one switched off in turn gives its exact energy impact.
+A work order (the scenario's ``interventions``) acts from its date in every run; a
+counterfactual run with it withheld gives the saving M&V should find.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
@@ -75,7 +77,7 @@ import pandas as pd
 from barid.twin.era5 import Weather
 from barid.twin.hotel.air import H_FG_J_PER_KG, enthalpy_kj_per_kg, humidity_ratio, relative_humidity_pct
 from barid.twin.hotel.grms import GuestControls, guest_controls
-from barid.twin.hotel.scenario import HotelAhu, HotelScenario, HotelUse, PodiumZone
+from barid.twin.hotel.scenario import HotelAhu, HotelIntervention, HotelScenario, HotelUse, PodiumZone
 from barid.twin.hotel.stays import Booking, Occupants, draw_bookings, draw_occupants
 from barid.twin.layout import AIR_DENSITY_KG_M3
 from barid.twin.scenario import Scenario
@@ -374,12 +376,29 @@ def _ahu_hours(
     return on
 
 
+def _evaporation(ahu: HotelAhu, index: pd.DatetimeIndex, fixes: Sequence[HotelIntervention]) -> FloatArray:
+    """The pool's evaporation the unit removes, W per hour; a cover cuts it in its hours from its date."""
+    full = ahu.pool_evaporation_kg_h / 3600.0 * H_FG_J_PER_KG if ahu.reheat_by_design else 0.0
+    evaporation = np.full(len(index), full)
+    for fix in fixes:
+        if fix.kind == "pool_cover" and ahu.id in fix.entities.get("equipment", ()):
+            covered = (index.date >= fix.date) & _window_mask(index, fix.windows("hours"))
+            evaporation[covered] *= 1.0 - fix.number("evaporation_cut")
+    return evaporation
+
+
 def _ahu_heat(
-    hotel: HotelScenario, ahu: HotelAhu, zone: PodiumZone, index: pd.DatetimeIndex, active: list[Scenario]
-) -> tuple[FloatArray, float]:
-    """Heat an AHU's heating coil adds to ``zone`` (W per hour), and the pool's evaporation (W)."""
-    evaporation = ahu.pool_evaporation_kg_h / 3600.0 * H_FG_J_PER_KG if ahu.reheat_by_design else 0.0
-    reheat = np.full(len(index), POOL_REHEAT_SHARE * evaporation)
+    hotel: HotelScenario,
+    ahu: HotelAhu,
+    zone: PodiumZone,
+    index: pd.DatetimeIndex,
+    active: list[Scenario],
+    *,
+    fixes: Sequence[HotelIntervention] = (),
+) -> tuple[FloatArray, FloatArray]:
+    """Heat an AHU's heating coil adds to ``zone`` (W per hour), and the pool's evaporation (W per hour)."""
+    evaporation = _evaporation(ahu, index, fixes)
+    reheat = POOL_REHEAT_SHARE * evaporation
     stuck = _faults_on(active, "stuck_heating_valve", ahu.id)
     if stuck is not None:
         served = sum(other.area_m2 for _, other in hotel.building.podium_zones() if other.served_by == ahu.id)
@@ -410,6 +429,7 @@ def _drivers(
     occupants: Occupants,
     bookings: tuple[Booking, ...],
     active: list[Scenario],
+    fixes: Sequence[HotelIntervention] = (),
 ) -> Drivers:
     """Hours each zone runs, its people and set point, MAU flows and plant faults, per hour."""
     b, fs = hotel.building, hotel.function_space
@@ -433,7 +453,7 @@ def _drivers(
         else:
             ahu = b.ahu(zone.served_by)
             on[:, z] = _ahu_hours(ahu, index, events_on, active)
-            reheat[:, z], evaporation[:, z] = _ahu_heat(hotel, ahu, zone, index, active)
+            reheat[:, z], evaporation[:, z] = _ahu_heat(hotel, ahu, zone, index, active, fixes=fixes)
         hosts_events = any(room.id == fs.room for room in zone.rooms)
         people[:, z] = attendance if hosts_events else np.array(use.profile)[hour] * zone.capacity * on[:, z]
     dt_factor = np.ones(len(index))
@@ -914,13 +934,15 @@ def simulate_hotel(
     counterfactuals: bool = True,
     sizing: HotelSizing | None = None,
 ) -> HotelResult:
-    """Simulate the hotel with every planted scenario active.
+    """Simulate the hotel with every planted scenario active and every work order from its date.
 
-    With ``counterfactuals``, also re-run with each scenario switched off in turn, so the
-    exact energy impact of every planted fault is known.
+    With ``counterfactuals``, also re-run with each scenario switched off in turn, and with
+    each work order withheld in turn, so the exact energy impact of every planted fault and the
+    true saving of every work order are known (both keyed by their ids).
 
     Equipment is autosized over the design period of this run unless ``sizing`` installs it:
     the building keeps its equipment when only the weather changes (:mod:`barid.twin.placebo`).
+    The sizing run has no fault and no work order.
     """
     expected = pd.date_range(
         pd.Timestamp(hotel.start, tz=hotel.site.tz),
@@ -934,19 +956,19 @@ def simulate_hotel(
     occupants = draw_occupants(hotel)
     bookings = draw_bookings(hotel, ZoneInfo(hotel.site.tz))
     everything = list(hotel.scenarios)
+    works = list(hotel.interventions)
 
     def one(
-        active: list[Scenario], sizing: HotelSizing | None, controls: GuestControls | None = None
+        active: list[Scenario],
+        sizing: HotelSizing | None,
+        controls: GuestControls | None = None,
+        fixes: Sequence[HotelIntervention] = (),
     ) -> HotelRun:
         controls = controls or guest_controls(hotel, occupants, active)
-        return run(
-            hotel,
-            layout,
-            weather,
-            controls,
-            _drivers(hotel, layout, weather.index, occupants=occupants, bookings=bookings, active=active),
-            sizing=sizing,
+        drivers = _drivers(
+            hotel, layout, weather.index, occupants=occupants, bookings=bookings, active=active, fixes=fixes
         )
+        return run(hotel, layout, weather, controls, drivers, sizing=sizing)
 
     if sizing is None:
         design = (weather.index.date >= hotel.start) & (weather.index.date <= hotel.design_end)
@@ -955,13 +977,16 @@ def simulate_hotel(
         msg = f"the sizing is for {len(sizing.unit_capacity_w)} units; the hotel has {layout.n_units}"
         raise ValueError(msg)
     actual_controls = guest_controls(hotel, occupants, everything)
-    actual = one(everything, sizing, actual_controls)
+    actual = one(everything, sizing, actual_controls, works)
     alternatives: dict[str, MeterLoads] = {}
     if counterfactuals:
         for s in hotel.scenarios:
             others = [x for x in everything if x.id != s.id]
             same_rooms = not hotel.rooms_of(s)
-            alternatives[s.id] = one(others, sizing, actual_controls if same_rooms else None).meters
+            alternatives[s.id] = one(others, sizing, actual_controls if same_rooms else None, works).meters
+        for work in works:
+            withheld = [w for w in works if w.id != work.id]
+            alternatives[work.id] = one(everything, sizing, actual_controls, withheld).meters
     return HotelResult(
         hotel=hotel,
         layout=layout,

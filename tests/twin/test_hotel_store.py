@@ -42,6 +42,7 @@ from barid.twin.simulate import NOISE
 REPO = Path(__file__).resolve().parents[2]
 CAMPUS_WEATHER = REPO / "stores" / "timeseries" / "qa-doh-campus" / "weather.parquet"
 START, END = dt.date(2026, 8, 1), dt.date(2026, 10, 31)
+COVER_FROM = dt.date(2026, 9, 15)
 # The synthetic weather's dew point peaks near 23 degC; a Doha August-September runs near 28.
 HUMID_SUMMER_K = 6.0
 STAY_KEYS = {"id", "primary_label", "status", "arrive", "depart", "guests"}
@@ -60,6 +61,14 @@ def _short_hotel() -> HotelScenario:
     raw["period"] = {"start": START, "end": END}
     raw["design_period"] = {"start": START, "end": dt.date(2026, 8, 31)}
     raw["scenarios"] = [s for s in raw["scenarios"] if s["end"] >= START]
+    # The pool cover, moved into the short period: half the time before it, half after.
+    for fix in raw["interventions"]:
+        fix["date"] = COVER_FROM
+        fix["mv"] = {
+            **fix["mv"],
+            "baseline": [START, COVER_FROM - dt.timedelta(days=1)],
+            "reporting": [COVER_FROM, END],
+        }
     return HotelScenario.model_validate(raw)
 
 
@@ -281,6 +290,48 @@ def test_each_planted_fault_leaves_its_evidence(result: HotelResult, series: Hot
     assert h7["affected_vacant_hours_above_alarm_share"] > h7["other_vacant_hours_above_alarm_share"]
     assert h8["affected_door_open_hours_with_fan_coil_cooling"] > 0
     assert h8["other_balcony_door_open_hours_with_fan_coil_cooling"] == 0
+
+
+def test_the_pool_cover_saves_only_in_its_hours_from_its_date_and_its_truth_says_so(
+    result: HotelResult, series: HotelSeries
+) -> None:
+    hotel = result.hotel
+    pool = [a.id for a in hotel.building.ahus].index("HTL-AHU-POOL")
+    act, alt = result.actual.meters.ahu_w[:, pool], result.counterfactuals["I3"].ahu_w[:, pool]
+    index = result.index
+    covered = (index.date >= COVER_FROM) & ((index.hour < 7) | (index.hour >= 21))
+    assert np.array_equal(act[~covered], alt[~covered])  # the unit's load changes nowhere else
+    assert (act[covered] <= alt[covered]).all() and (act[covered] < alt[covered]).any()
+    [fix] = hotel_ground_truth(result, series)["interventions"]
+    saved = fix["savings"]
+    assert fix["id"] == "I3" and fix["reporting"] == [COVER_FROM.isoformat(), END.isoformat()]
+    assert saved["branch_meters_kwh_th"]["HTL-AHU-POOL-M-CHW"] == pytest.approx(
+        float((alt - act)[covered].sum()) / 1000.0, abs=0.1
+    )
+    # Nothing else in the hotel changes, so the building meter saves the same chilled water.
+    assert saved["chw_kwh_th"] == pytest.approx(saved["branch_meters_kwh_th"]["HTL-AHU-POOL-M-CHW"], abs=0.2)
+    assert sum(fix["monthly_chw_savings_kwh_th"].values()) == pytest.approx(saved["chw_kwh_th"], abs=1.0)
+    assert "## Work orders" in hotel_ground_truth_markdown(hotel_ground_truth(result, series))
+
+
+def test_the_work_order_is_in_the_graph_approved_and_applied_to_the_pool_unit(db: relate.Connection) -> None:
+    rows = _rows(
+        db,
+        "MATCH (i:Intervention) OPTIONAL MATCH (i)-[:APPLIED_TO]->(x) "
+        "RETURN i.id AS id, i.status AS status, i.simulated AS simulated, toString(i.start) AS start, "
+        "i.mv_reporting_start AS reporting, i.param_hours AS hours, collect(x.id) AS applied",
+    )
+    assert [{**r, "applied": sorted(r["applied"])} for r in rows] == [
+        {
+            "id": "I3",
+            "status": "approved",
+            "simulated": True,
+            "start": COVER_FROM.isoformat(),
+            "reporting": COVER_FROM.isoformat(),
+            "hours": "00:00-07:00, 21:00-24:00",
+            "applied": ["HTL-AHU-POOL", "HTL-POOL"],
+        }
+    ]
 
 
 def test_the_reports_are_labelled_simulated_and_cite_their_references(

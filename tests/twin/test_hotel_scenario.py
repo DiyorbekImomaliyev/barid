@@ -76,6 +76,39 @@ def test_every_planted_fault_is_known_and_guest_faults_fall_in_the_trend_window(
             assert hotel.rooms_of(s)
 
 
+def test_the_pool_cover_is_a_dated_work_order_on_the_pool_hall_unit() -> None:
+    hotel = load_hotel_scenario()
+    [fix] = hotel.interventions
+    assert (fix.id, fix.kind, fix.fixes, fix.entities["equipment"]) == (
+        "I3",
+        "pool_cover",
+        None,
+        ("HTL-AHU-POOL",),
+    )
+    assert fix.windows("hours") == ((0, 420), (1260, 1440))
+    assert fix.period("baseline")[1] < fix.date == fix.reporting[0] <= fix.reporting[1] <= hotel.end
+    assert fix.meter == hotel.building.chw_meter_id
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"entities": {"equipment": ["HTL-AHU-LOBBY"]}}, "pool hall unit"),
+        ({"params": {"hours": [["21:00", "24:00"]], "evaporation_cut": 1.5}}, "evaporation_cut"),
+        ({"date": "2024-06-01"}, "baseline must fall in the period, before the work"),
+        ({"id": "H3"}, "share the id"),
+        ({"entities": {"equipment": ["HTL-AHU-POOL"], "rooms": ["HTL-NOWHERE"]}}, "unknown rooms id"),
+    ],
+)
+def test_a_work_order_that_cannot_be_measured_or_does_not_fit_is_rejected(
+    change: dict[str, object], problem: str
+) -> None:
+    raw = _raw()
+    raw["interventions"][0] |= change
+    with pytest.raises(ValidationError, match=problem):
+        HotelScenario.model_validate(raw)
+
+
 def test_a_guest_fault_outside_the_trend_window_is_rejected() -> None:
     raw = _raw()
     h2 = next(s for s in raw["scenarios"] if s["id"] == "H2")

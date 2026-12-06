@@ -4,7 +4,8 @@ Places (site, building, 28 floors, zones, rooms with every guest room a ``:Guest
 the district plant, the ETS and every AHU, VAV box, fan coil and MAU with what each supplies
 and serves, the two guest risers as ``Collection`` nodes holding their fan coils, a Point or
 Meter per published stream, a DayProfile per chilled-water meter and day, the calendar, the
-ballroom's bookings and every room stay. Raw series stay in Parquet (ADR-002).
+ballroom's bookings, every room stay and the work orders the hotel carried out (approved
+``Intervention`` nodes, which M&V measures). Raw series stay in Parquet (ADR-002).
 
 A stay is what a property-management system knows about a room, minus the guest: a status,
 arrival and departure dates and a head count. No name, booking reference, contact detail or
@@ -28,14 +29,21 @@ from barid.features.calendar import EID_DAYS, QATAR, hijri_date, islamic_year, p
 from barid.schema import stamp_labels
 from barid.schema.vocabulary import Label, Rel
 from barid.store import merge_nodes, merge_relationships
-from barid.twin.hotel.scenario import HotelScenario
+from barid.twin.hotel.scenario import HotelIntervention, HotelScenario
 from barid.twin.hotel.series import ROOM_EVENTS, HotelSeries
 from barid.twin.hotel.simulate import USES, HotelResult
 from barid.twin.hotel.stays import ramadan_days, season
 from barid.twin.outputs import weather_stream_info
 from barid.twin.simulate import TR_KW, StreamInfo, ahu_meter_id
 
-__all__ = ["build_hotel_graph", "hotel_day_profile_rows", "hotel_events", "hotel_provenance", "stay_rows"]
+__all__ = [
+    "build_hotel_graph",
+    "hotel_day_profile_rows",
+    "hotel_events",
+    "hotel_provenance",
+    "intervention_rows",
+    "stay_rows",
+]
 
 Row = dict[str, Any]
 
@@ -77,9 +85,9 @@ _LOCATION_STATEMENT = (
 def hotel_provenance(hotel: HotelScenario) -> str:
     """The Site node's provenance note, naming the simulated period of this store."""
     return (
-        "Fictional hotel authored by Barid. Topology, guest-room control and planted faults come from "
-        "src/barid/twin/scenarios/doha_hotel.yaml; meters, points and room states are simulated from "
-        f"{hotel.start.isoformat()} to {hotel.end.isoformat()} by barid.twin.hotel from ERA5 reanalysis "
+        "Fictional hotel authored by Barid. Topology, guest-room control, planted faults and work orders "
+        "come from src/barid/twin/scenarios/doha_hotel.yaml; meters, points and room states are simulated "
+        f"from {hotel.start.isoformat()} to {hotel.end.isoformat()} by barid.twin.hotel from ERA5 reanalysis "
         "for Doha (Copernicus Climate Change Service, via Open-Meteo, CC BY 4.0). Room stays, from "
         f"{hotel.grms.trend_from.isoformat()} (the GRMS trend window), carry a status and a head count "
         "only. Not measured data."
@@ -700,6 +708,68 @@ def _stays(db: relate.Connection, result: HotelResult) -> dict[str, int]:
     return {"RoomStay": len(rows)}
 
 
+_INTERVENTION_STATEMENT = (
+    "UNWIND $rows AS r MERGE (i:Intervention {id: r.id}) SET i += r.props, i.start = date(r.start)"
+)
+
+
+def _clock(minute: int) -> str:
+    return f"{minute // 60:02d}:{minute % 60:02d}"
+
+
+def _param(fix: HotelIntervention, name: str) -> float | str:
+    """A work order's parameter as the graph holds it: a number, or clock windows as text."""
+    value = fix.params[name]
+    if isinstance(value, list):
+        return ", ".join(f"{_clock(a)}-{_clock(b)}" for a, b in fix.windows(name))
+    return value
+
+
+def intervention_rows(hotel: HotelScenario) -> list[Row]:
+    """Each work order as an approved ``Intervention`` with its M&V periods, as the campus writes them."""
+    rows: list[Row] = []
+    for fix in hotel.interventions:
+        meter = fix.mv.get("meter")
+        props: Row = {
+            "title": fix.title,
+            "action": " ".join(fix.action.split()),
+            "status": "approved",
+            "kind": fix.kind,
+            "fixes": fix.fixes,
+            "building": fix.building,
+            "simulated": True,
+            **{f"param_{k}": _param(fix, k) for k in fix.params},
+            **({"mv_meter": meter} if isinstance(meter, str) else {}),
+            **{
+                f"mv_{k}_{edge}": d.isoformat()
+                for k in ("baseline", "reporting")
+                for edge, d in zip(("start", "end"), fix.period(k), strict=True)
+            },
+        }
+        rows.append({"id": fix.id, "start": fix.date.isoformat(), "props": props})
+    return rows
+
+
+def _interventions(db: relate.Connection, result: HotelResult) -> dict[str, int]:
+    """The work orders the hotel carried out, approved and ``APPLIED_TO`` the unit and rooms they change.
+
+    The twin plays the operator, as on the campus: M&V then measures each one
+    (``Intervention -[:VERIFIED_BY]-> Outcome``).
+    """
+    hotel = result.hotel
+    rows = intervention_rows(hotel)
+    _batched(db, _INTERVENTION_STATEMENT, rows)
+    ahus = {a.id for a in hotel.building.ahus}
+    applied: dict[Label, list[Row]] = {Label.AHU: [], Label.ROOM: []}
+    for fix in hotel.interventions:
+        units = [u for u in fix.entities.get("equipment", ()) if u in ahus]
+        applied[Label.AHU] += [{"src": fix.id, "dst": u} for u in units]
+        applied[Label.ROOM] += [{"src": fix.id, "dst": r} for r in fix.entities.get("rooms", ())]
+    for label, links in applied.items():
+        merge_relationships(db, Rel.APPLIED_TO, Label.INTERVENTION, label, links)
+    return {"Intervention": len(rows)}
+
+
 def build_hotel_graph(db: relate.Connection, result: HotelResult, series: HotelSeries) -> dict[str, int]:
     """Write the whole hotel into ``db`` (idempotent: every write is a MERGE on ``id``).
 
@@ -713,5 +783,6 @@ def build_hotel_graph(db: relate.Connection, result: HotelResult, series: HotelS
     counts |= _day_profiles(db, result, series)
     counts |= _calendar(db, result)
     counts |= _stays(db, result)
+    counts |= _interventions(db, result)
     stamp_labels(db)
     return counts

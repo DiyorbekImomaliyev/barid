@@ -32,6 +32,8 @@ __all__ = [
     "HOTEL_FAULT_KINDS",
     "GuestRoomSpec",
     "HotelAhu",
+    "HotelFixKind",
+    "HotelIntervention",
     "HotelScenario",
     "HotelUse",
     "MauSpec",
@@ -77,6 +79,7 @@ GUEST_FAULTS = frozenset(
 )
 """Fault kinds that act on guest rooms: their evidence is in the room trends, so they must fall
 inside the GRMS trend window."""
+HotelFixKind = Literal["pool_cover"]
 
 
 def _windows(raw: list[list[str]]) -> tuple[Window, ...]:
@@ -452,6 +455,61 @@ class DistrictPlant(_Model):
     electricity_kwh_per_tr_h: float = Field(gt=0)
 
 
+class HotelIntervention(_Model):
+    """A work order carried out on ``date``, which M&V measures over its baseline and reporting periods.
+
+    ``pool_cover`` covers the pool in the clock windows ``params.hours``: the evaporation the pool
+    hall unit removes (and half reheats) falls by ``params.evaporation_cut`` in those hours, from
+    ``date`` on. The unit named in ``entities.equipment`` keeps its schedule and set point.
+    """
+
+    id: str
+    kind: HotelFixKind
+    fixes: str | None = None
+    """The planted fault it repairs, if any; a measure on the design itself repairs none."""
+    title: str
+    action: str
+    building: str
+    date: dt.date
+    entities: dict[str, tuple[str, ...]]
+    params: dict[str, float | list[list[str]]]
+    mv: dict[str, tuple[dt.date, dt.date] | str]
+
+    def number(self, name: str) -> float:
+        value = self.params[name]
+        if isinstance(value, int | float):
+            return float(value)
+        msg = f"{self.id}: parameter {name!r} must be a number"
+        raise TypeError(msg)
+
+    def windows(self, name: str) -> tuple[Window, ...]:
+        value = self.params[name]
+        if isinstance(value, list):
+            return _windows(value)
+        msg = f"{self.id}: parameter {name!r} must be a list of clock windows"
+        raise TypeError(msg)
+
+    def period(self, name: Literal["baseline", "reporting"]) -> tuple[dt.date, dt.date]:
+        """An M&V period, inclusive on both ends."""
+        window = self.mv[name]
+        if isinstance(window, str):
+            msg = f"{self.id}: mv.{name} must be [start, end]"
+            raise TypeError(msg)
+        return window
+
+    @property
+    def reporting(self) -> tuple[dt.date, dt.date]:
+        return self.period("reporting")
+
+    @property
+    def meter(self) -> str:
+        value = self.mv["meter"]
+        if not isinstance(value, str):
+            msg = f"{self.id}: mv.meter must be a meter id"
+            raise TypeError(msg)
+        return value
+
+
 @dataclass(frozen=True, slots=True)
 class GuestRoomSpec:
     """One guest room, expanded from the tower template, with every id that belongs to it."""
@@ -487,6 +545,7 @@ class HotelScenario(_Model):
     occupancy: OccupancySpec
     function_space: FunctionSpace
     scenarios: tuple[Scenario, ...]
+    interventions: tuple[HotelIntervention, ...] = ()
 
     @property
     def start(self) -> dt.date:
@@ -616,9 +675,43 @@ class HotelScenario(_Model):
                 for entity in entities
                 if entity not in known
             ]
+        problems += [p for fix in self.interventions for p in self._fix_problems(fix, known)]
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def _fix_problems(self, fix: HotelIntervention, known: frozenset[str]) -> list[str]:
+        """A work order must name known entities, sit in the period and be measurable before and after."""
+        problems = [
+            f"{fix.id}: unknown {role} id {entity!r}"
+            for role, entities in fix.entities.items()
+            for entity in entities
+            if entity not in known
+        ]
+        if fix.id in {s.id for s in self.scenarios}:
+            problems.append(f"{fix.id}: a work order and a planted fault share the id")
+        if fix.building != self.building.id:
+            problems.append(f"{fix.id}: unknown building {fix.building!r}")
+        baseline, reporting = fix.period("baseline"), fix.period("reporting")
+        if not self.start <= baseline[0] <= baseline[1] < fix.date:
+            problems.append(f"{fix.id}: the baseline must fall in the period, before the work")
+        if not reporting[0] == fix.date <= reporting[1] <= self.end:
+            problems.append(
+                f"{fix.id}: the reporting period must start on the work's date and end in the period"
+            )
+        if fix.meter not in known:
+            problems.append(f"{fix.id}: unknown meter {fix.meter!r}")
+        if fix.kind == "pool_cover":
+            ahus = {a.id: a for a in self.building.ahus}
+            units = [ahus[a] for a in fix.entities.get("equipment", ()) if a in ahus]
+            if not units or not all(u.reheat_by_design and u.pool_evaporation_kg_h > 0 for u in units):
+                problems.append(
+                    f"{fix.id}: a pool cover acts on a pool hall unit (one that removes evaporation)"
+                )
+            if not 0.0 < fix.number("evaporation_cut") <= 1.0:
+                problems.append(f"{fix.id}: evaporation_cut is a share, above 0 and at most 1")
+            fix.windows("hours")
+        return problems
 
 
 def load_hotel_scenario(path: str | Path | None = None) -> HotelScenario:

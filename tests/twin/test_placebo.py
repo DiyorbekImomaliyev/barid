@@ -167,7 +167,8 @@ def test_no_fault_and_no_fix_acts_in_any_placebo_year(
 ) -> None:
     placebo = campus_on_calendar(campus, START, END)
     assert placebo.scenarios == () and placebo.interventions == ()
-    assert hotel_on_calendar(hotel, START, END).scenarios == ()
+    hotel_placebo = hotel_on_calendar(hotel, START, END)
+    assert hotel_placebo.scenarios == () and hotel_placebo.interventions == ()
     for year in YEARS:
         controls = _campus_run(campus, sizing, on_calendar(years_weather, year, calendar)).actual.controls
         assert (controls.capacity_factor == 1.0).all() and (controls.dt_factor == 1.0).all()

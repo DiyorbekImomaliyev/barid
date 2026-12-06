@@ -239,9 +239,11 @@ def campus_twin(campus: CampusScenario, sizing: Sizing, start: dt.date, end: dt.
 
 
 def hotel_on_calendar(hotel: HotelScenario, start: dt.date, end: dt.date) -> HotelScenario:
-    """The hotel over ``start``..``end`` with no planted fault."""
+    """The hotel over ``start``..``end`` with no planted fault and no work order."""
     period = {"start": start, "end": end}
-    return hotel.model_copy(update={"period": period, "design_period": dict(period), "scenarios": ()})
+    return hotel.model_copy(
+        update={"period": period, "design_period": dict(period), "scenarios": (), "interventions": ()}
+    )
 
 
 def hotel_sizing(hotel: HotelScenario, weather: Weather) -> HotelSizing:

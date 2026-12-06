@@ -4,8 +4,9 @@
 # bookings do not describe any real property, and no guest exists in it: a stay is a room,
 # two dates and a head count, nothing else (Qatar PDPPL; schema-v2 check no_personal_data).
 # Loads are simulated from the same ERA5 Doha weather as the campus by
-# barid.twin.hotel.simulate; the planted scenarios H1-H8 at the end are the ground truth the
-# hotel rules, M&V and the agent are scored against, and they stay out of the graph.
+# barid.twin.hotel.simulate; the planted scenarios H1-H8 near the end are the ground truth the
+# hotel rules and the agent are scored against, and they stay out of the graph. The work order
+# I3 after them is in the graph: M&V measures it, and the twin's run without it is its truth.
 #
 # Conventions (as doha_campus.yaml)
 #   * Times are local wall-clock time in Asia/Qatar (UTC+3, no daylight saving).
@@ -418,3 +419,36 @@ scenarios:
     end: 2026-10-31
     params: {}
     evidence: DOOR open with the fan-coil valve at its maximum and ZN_T not converging for 30 minutes.
+
+# Work orders the hotel carried out: the twin applies each from its date, and runs the same hotel
+# with it withheld, so M&V's estimate can be checked against a known saving. A fix sits on a
+# branch the hotel meters: a guest-room fix acts on a riser, where too few placebo units exist to
+# calibrate an interval (reports/mv/calibration/placebo_calibration.md), so the hotel's measured
+# fix is on an air unit with its own meter.
+interventions:
+  # The pool hall unit removes the pool's evaporation all night, when nobody swims. A cover on
+  # the water while the pool is closed stops most of it; the unit and its schedule are
+  # unchanged. It repairs no planted fault: it is a measure on the design itself.
+  - id: I3
+    kind: pool_cover
+    title: Cover the indoor pool overnight
+    action: >
+      The pool is covered from closing at 21:00 to opening at 07:00. The pool hall unit keeps
+      running at its set point; with the water covered it removes far less evaporation, and
+      reheats less of it.
+    building: QA-DOH-HTL
+    date: 2025-11-01
+    entities:
+      equipment: [HTL-AHU-POOL]
+      rooms: [HTL-POOL]
+      meters: [HTL-AHU-POOL-M-CHW, HTL-M-CHW]
+    params:
+      # The hours the pool is closed and covered: its use profile is zero outside 07:00-21:00.
+      hours: [["00:00", "07:00"], ["21:00", "24:00"]]
+      # Share of the evaporation a cover stops [assumption: covers are made to stop most of
+      # it; a cover that is pulled back, torn or badly fitted stops less].
+      evaporation_cut: 0.9
+    mv:
+      baseline: [2024-11-01, 2025-10-31]
+      reporting: [2025-11-01, 2026-10-31]
+      meter: HTL-M-CHW

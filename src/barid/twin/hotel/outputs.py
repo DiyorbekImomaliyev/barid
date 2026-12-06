@@ -8,7 +8,8 @@ trend window. ``streams.csv`` lists every stream with its file and interval.
 
 Ground truth comes from counterfactual runs, one planted fault switched off at a time, read
 at the building meter and at the branch meters where its fix acts; the evidence a detector
-should find is computed from the published streams and the GRMS clock. Calibration sets the
+should find is computed from the published streams and the GRMS clock. A work order's true
+saving comes from a run with it withheld, over its M&V reporting period. Calibration sets the
 hotel's annual intensities next to published hotel benchmarks, on three bases, because a
 district-cooled hotel buys chilled water while most benchmarked hotels make their own.
 """
@@ -25,7 +26,7 @@ import numpy.typing as npt
 import pandas as pd
 
 from barid.twin.hotel.grms import room_faults, room_steps
-from barid.twin.hotel.scenario import EIGHTY_DEGF_C, FOUR_DEGF_K, HotelScenario
+from barid.twin.hotel.scenario import EIGHTY_DEGF_C, FOUR_DEGF_K, HotelIntervention, HotelScenario
 from barid.twin.hotel.series import HotelSeries
 from barid.twin.hotel.simulate import HotelResult, MeterLoads
 from barid.twin.outputs import long_frame, weather_stream_info, write_parquet
@@ -144,7 +145,7 @@ def _window(index: pd.DatetimeIndex, start: dt.date, end: dt.date) -> BoolArray:
     return (dates >= start) & (dates <= end)
 
 
-def _impact(result: HotelResult, s: Scenario, mask: BoolArray) -> dict[str, Any]:
+def _impact(result: HotelResult, s: Scenario | HotelIntervention, mask: BoolArray) -> dict[str, Any]:
     hotel, layout = result.hotel, result.layout
     act = meter_watts(hotel, layout.risers, result.actual.meters)
     alt = meter_watts(hotel, layout.risers, result.counterfactuals[s.id])
@@ -337,9 +338,43 @@ def hotel_ground_truth(result: HotelResult, series: HotelSeries) -> dict[str, An
         "store": hotel.id,
         "scenario_version": hotel.version,
         "note": "Simulated ground truth: counterfactual runs with one planted fault switched off at a "
-        "time, over each fault's dates. Plant electricity converts chilled water at the district plant's "
+        "time, over each fault's dates, and with each work order withheld, over its M&V reporting "
+        "period. Plant electricity converts chilled water at the district plant's "
         f"{hotel.district_plant.electricity_kwh_per_tr_h} kWh per TR-hour. Values exclude sensor noise.",
         "scenarios": scenarios,
+        "interventions": [_intervention_truth(result, fix) for fix in hotel.interventions],
+    }
+
+
+def _intervention_truth(result: HotelResult, fix: HotelIntervention) -> dict[str, Any]:
+    """A work order's true saving at the building meter and at the branch meters it acts on."""
+    first, last = fix.reporting
+    mask = _window(result.index, first, last)
+    saved = {
+        k: {m: -v for m, v in value.items()} if isinstance(value, dict) else -value
+        for k, value in _impact(result, fix, mask).items()
+    }
+    chw = result.hotel.building.chw_meter_id
+    act = meter_watts(result.hotel, result.layout.risers, result.actual.meters)[chw]
+    alt = meter_watts(result.hotel, result.layout.risers, result.counterfactuals[fix.id])[chw]
+    frame = pd.DataFrame({"actual": act, "counterfactual": alt}, index=result.index)
+    monthly = frame.loc[mask].resample("MS").sum() / 1000.0
+    return {
+        "id": fix.id,
+        "kind": fix.kind,
+        "fixes": fix.fixes,
+        "title": fix.title,
+        "building": fix.building,
+        "date": fix.date.isoformat(),
+        "meter": fix.mv.get("meter"),
+        "reporting": [first.isoformat(), last.isoformat()],
+        "counterfactual": f"{fix.id} withheld: the hotel carries on as before {fix.date.isoformat()}",
+        "savings": saved,
+        "monthly_chw_savings_kwh_th": {
+            stamp.strftime("%Y-%m"): round(float(row.counterfactual - row.actual), 1)
+            for stamp, row in monthly.iterrows()
+            if isinstance(stamp, pd.Timestamp)
+        },
     }
 
 
