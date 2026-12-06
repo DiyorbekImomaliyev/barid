@@ -1,0 +1,19 @@
+# The content fingerprint of every committed store: a digest of the graph it holds (its nodes by
+# label and key with their properties, its relationships by type and endpoints), not of its file,
+# with the Relate and schema versions its Bundle node records. Generated: `barid stores build`
+# updates a store's line, `barid stores fingerprint --write` rewrites the file, `--check` compares
+# the stores with it and `make reproduce` rebuilds the site stores and compares them.
+#
+# store                fingerprint                                                              nodes  relationships  relate  schema
+bdg2-bull_edu.rl       sha256:60d97a5f756592ab7605e86dc28dccffe6f7d543d835e969a61f62ebfb31dc03  1488   1486           1.4.0   2.0.0
+bdg2-bull_other.rl     sha256:1d422f8e97195e3b8e7873c66af404cbc6ff6e1940d73fe9fcc6fc6d686e8558  1082   1080           1.4.0   2.0.0
+bdg2-cockatoo.rl       sha256:c6b82bc351ea5b440af1d41b92670d01ea8a95868c2c5bf96cd154d2f7058171  1696   1694           1.4.0   2.0.0
+bdg2-eagle.rl          sha256:88e91f4698f1ce15d150faa5e8984427c8c418fb6881837667207876ecdfdae6  2296   2294           1.4.0   2.0.0
+bdg2-fox_edu.rl        sha256:fa5ff94ecf0f4bc4086599c462b21b512b2dd8210bc8fb1813838ca686c71915  1377   1375           1.4.0   2.0.0
+bdg2-fox_other.rl      sha256:2bc5ad792c37d9aa42b1061dea34ba34393a85fd3a91342e1ff6780f18a58ae1  1243   1241           1.4.0   2.0.0
+bdg2-panther.rl        sha256:e7af571cb0c6f9cb89912bd8ea61648f7bae8484abc5c8ccb3c3a36fdba14b40  570    568            1.4.0   2.0.0
+federation.rl          sha256:9bc3dd1e28d80f52cb40239355a2b5239a19ce13c063cca6b64854a35a402fad  1016   3137           1.4.0   2.0.0
+lbnl-ahu.rl            sha256:27e62aa8e783d710f6a8642d67f2902d6c773413220abc447ee326e11bbec3a5  245    794            1.4.0   2.0.0
+qa-doh-campus-2025.rl  sha256:5620143a172fbe8e720257d343bb26e16b424b8463107c7ce945bac56f6f960e  9974   11453          1.4.0   2.0.0
+qa-doh-campus.rl       sha256:a39cc1b1475eecb9a825066a6d800b297b222fbfba05d95def31363aabce51ec  13875  15444          1.4.0   2.0.0
+qa-doh-hotel.rl        sha256:e17d8899cf10a08ce4a596fce21f72329a3468c510bf62f3cd7c089392383e05  21614  25824          1.4.0   2.0.0

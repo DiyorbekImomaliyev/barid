@@ -340,5 +340,15 @@
     "savings": "savings.json",
     "hourly": "hourly.json"
   },
-  "digest": "sha256:4cdc468ceeab82c5367e7fdacf8b8b77d79594fff29d25a57de0eadde13df84d"
+  "digest": "sha256:4cdc468ceeab82c5367e7fdacf8b8b77d79594fff29d25a57de0eadde13df84d",
+  "audit_pack": {
+    "file": "qa-doh-campus.audit.tar",
+    "format": "barid-audit-pack/1",
+    "bytes": 245760,
+    "sha256": "sha256:4333a739bf94db80d92053dc50f91c17955eed8967b13d5b7323402fe77c2684",
+    "store_fingerprint": "sha256:a39cc1b1475eecb9a825066a6d800b297b222fbfba05d95def31363aabce51ec",
+    "graph_fingerprint": "sha256:a5e209a5a4bf67db561b0a45741c2561f8546632ec62667b54aefd5527b812c0",
+    "events": 42,
+    "head": "sha256:4dfa7c4923637073b2fb0331a73be43db1f77276ecb59b1feb9b4a36d5a07fc2"
+  }
 }

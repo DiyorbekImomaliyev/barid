@@ -277,5 +277,15 @@
     "hourly": "hourly.json",
     "rooms": "rooms.json"
   },
-  "digest": "sha256:9a5873e57b3080aec3f3763f4ce88dd09e074d8c68541a56a2b6b891505eb13e"
+  "digest": "sha256:9a5873e57b3080aec3f3763f4ce88dd09e074d8c68541a56a2b6b891505eb13e",
+  "audit_pack": {
+    "file": "qa-doh-hotel.audit.tar",
+    "format": "barid-audit-pack/1",
+    "bytes": 1669120,
+    "sha256": "sha256:6eb7d238a952d9e8ff8aa1f8cfae94671b421f04684ec2fe0437f947d7576997",
+    "store_fingerprint": "sha256:e17d8899cf10a08ce4a596fce21f72329a3468c510bf62f3cd7c089392383e05",
+    "graph_fingerprint": "sha256:c6168c2c00ef56bd292f6e0ba236e9e306013487d69aaaa30afd0826c1b2b22e",
+    "events": 19,
+    "head": "sha256:1d5a24152a2602bb896bde508eac1decc83db627284f696683cc99b74b1876dd"
+  }
 }
