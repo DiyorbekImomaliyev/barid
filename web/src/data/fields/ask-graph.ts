@@ -4,14 +4,13 @@ import { stableStringify } from "@/data/cache";
 import { openYourCopy } from "@/data/commands";
 import { bundleFile } from "@/data/fields/bundle";
 import type { Read } from "@/data/fields/today";
-import type { RecordedAnswer } from "@/data/fields/ask";
-import { documentOf, SearchIndex, type SearchHit } from "@/lib/search";
+import { hitOf, searchParams, type SearchHit } from "@/lib/search";
 import type { QueryId, QueryParams } from "@/relate/catalogue";
 import type { RunResult } from "@/relate/types";
 
 /**
- * What Ask Barid reads from the visitor's copy of a site's graph without a model: the search corpus, the graph around
- * one node (`agent_affected`) and the days whose load shape is most alike (`agent_similar_days`, drawn with
+ * What Ask Barid reads from the visitor's copy of a site's graph without a model: search (`agent_search`), the graph
+ * around one node (`agent_affected`) and the days whose load shape is most alike (`agent_similar_days`, drawn with
  * `web_day_shapes`). The shaping is pure and tested; the hooks run the catalogue queries on the copy.
  */
 
@@ -285,6 +284,44 @@ export function dayFor(meter: MeterDays, preferred: string | null, kept: number)
 
 const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
 
+/** A search of a site's copy: its hits, the run (rows, the engine's time, digest) and the parameters it ran with. */
+export interface Searched {
+  site: string;
+  hits: SearchHit[];
+  run: RunResult;
+  params: ReturnType<typeof searchParams>;
+}
+
+/** The best `limit` hits for `query`, searched and ranked by Relate on the site's copy (`agent_search`). */
+export function searchCopy(site: string, query: string, limit: number): Promise<Searched> {
+  const params = searchParams(query, null, limit);
+  return runOnCopy(site, "agent_search", params).then((run) => ({ site, hits: run.rows.map(hitOf), run, params }));
+}
+
+/**
+ * The search of `query` on a site's copy, run again as the words change (one statement per keystroke). `latest` is
+ * the last search that finished, so the hits shown stay until the next ones arrive.
+ */
+export function useSearch(site: string, query: string, limit: number): { read: Read<Searched>; latest: Searched | null } {
+  const key = `${site}|${String(limit)}|${query}`;
+  const [state, setState] = useState<{ key: string; read: Read<Searched>; latest: Searched | null }>({ key, read: { phase: "loading" }, latest: null });
+  useEffect(() => {
+    let live = true;
+    searchCopy(site, query, limit).then(
+      (value) => {
+        if (live) setState({ key, read: { phase: "ready", value }, latest: value });
+      },
+      (error: unknown) => {
+        if (live) setState((last) => ({ key, read: { phase: "error", error: asError(error) }, latest: last.latest }));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, site, query, limit]);
+  return { read: state.key === key ? state.read : { phase: "loading" }, latest: state.latest?.site === site ? state.latest : null };
+}
+
 /** A promise as a read, again whenever `key` changes; null `start` stays loading. */
 export function usePromise<T>(key: string | null, start: (() => Promise<T>) | null): Read<T> {
   const [state, setState] = useState<{ key: string | null; read: Read<T> }>({ key, read: { phase: "loading" } });
@@ -330,22 +367,6 @@ export function copyLastDay(site: string): Promise<string | null> {
   return cached(`horizon:${site}`, () => runOnCopy(site, "agent_store_horizon", {}).then(({ rows }) => text(rows[0]?.last_day)));
 }
 
-/** A site's search index over its copy's corpus, built once per page. */
-export function searchIndex(site: string): Promise<SearchIndex> {
-  return cached(`search:${site}`, () => runOnCopy(site, "agent_search_corpus", {}).then(({ rows }) => new SearchIndex(rows.map(documentOf))));
-}
-
-/** The best `limit` hits for `query`, with how long the ranking took in the browser. */
-export function timedSearch(index: SearchIndex, query: string, limit: number): { hits: SearchHit[]; ms: number; total: number } {
-  const started = performance.now();
-  const hits = index.search(query, null, limit);
-  return { hits, ms: performance.now() - started, total: index.documents.length };
-}
-
-/** The recorded questions as their own small index, ranked as the graph is. */
-export function answerIndex(answers: readonly Pick<RecordedAnswer, "id" | "question">[]): SearchIndex {
-  return new SearchIndex(answers.map((a) => ({ kind: "answer", id: a.id, label: "", title: a.question, text: a.question, name: a.question })));
-}
 
 /** The chilled-water meters of a site with their daily totals. */
 export function siteMeters(site: string): Promise<MeterDays[]> {

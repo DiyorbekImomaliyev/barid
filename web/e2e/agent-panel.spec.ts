@@ -74,8 +74,16 @@ test.describe("Ask Barid on the campus", () => {
     await dock.locator("[data-ask-search]").fill("LH-AHU-1");
     const hit = dock.locator('[data-hit="LH-AHU-1"]');
     await expect(hit).toBeVisible({ timeout: 15_000 });
-    const ms = Number(await dock.locator("[data-search-ms]").getAttribute("data-search-ms"));
-    expect(ms).toBeLessThan(100);
+    // Relate searched the copy: the line says how, and the chip holds the one statement that did it.
+    const line = dock.locator("[data-search-ms]");
+    await expect(line).toContainText("Full-text + vector, fused in Relate");
+    expect(Number(await line.getAttribute("data-search-ms"))).toBeLessThan(100);
+    await dock.getByRole("button", { name: /^Query behind search/ }).click();
+    const chip = page.getByRole("dialog", { name: "Query: Search" });
+    await chip.getByRole("tab", { name: "Cypher" }).click();
+    await expect(chip.locator("pre")).toContainText("SEARCH e IN (FULLTEXT INDEX search_entry_text");
+    await expect(chip.locator("pre")).toContainText("SEARCH e IN (VECTOR INDEX search_entry_embedding");
+    await page.keyboard.press("Escape");
     expect(await axe(page)).toEqual([]);
 
     await hit.click();

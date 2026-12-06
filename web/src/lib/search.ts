@@ -1,53 +1,28 @@
 /**
- * Barid's hybrid search, as `barid.agent.search` ranks it: the words of a query and their character trigrams, fused
- * by reciprocal rank. The agent's `search` tool and this panel give the same hits in the same order for the same
- * corpus; `search.test.ts` holds this port to the fixture Python writes (`scripts/search_parity.py`).
- *
- * - **Words**: BM25 over terms split the way Relate's full-text index splits them (lowercased runs of letters and
- *   digits; no stemming, no stop words).
- * - **Vector**: cosine similarity of 384-dimension vectors made by hashing each lowercased word and its character
- *   trigrams (BLAKE2b, 8 bytes), the kind of embedder Relate's hybrid-recall recipe calls `hash-384`. It measures
- *   shared words and word pieces, not meaning, so "chillers" finds "chiller" and "1108" finds "Z1108".
- * - **Fusion**: each entry earns `1 / (60 + rank)` from each list it is in, ranks counted from 1; equal scores order
- *   by id.
- *
- * The corpus is the rows of the catalogue query `agent_search_corpus`, read from the visitor's copy of the graph.
- * Each row also carries the building trade's words for its label, so "fan coil" finds an FCU whose own text says
- * only "FCU". Its vector is made of its name (title, id and those words); BM25 reads all its words.
+ * What the browser does for a search, as `barid.agent.search` does it: the one step Relate cannot take. The search
+ * itself runs in Relate on the visitor's copy: the catalogue query `agent_search` reads the full-text index over the
+ * search entries' words and the vector index over their embeddings, adds the words of notes, and fuses the lists by
+ * reciprocal rank, in one statement. Relate 1.4 stores and searches vectors but makes none, so the words a person
+ * types become the statement's parameters here: their terms, and their hash-384 vector (each lowercased word and each
+ * character trigram of ` word ` hashed with BLAKE2b to a signed bucket of 384, scaled to unit length, to six places).
+ * `search.test.ts` holds this file to the fixture Python writes (`scripts/search_parity.py`): the same parameters,
+ * and the same rows from the same statement.
  */
 
 export const DIMENSIONS = 384;
-/** Relate's default fusion constant: one list's first place does not outweigh the other list. */
-export const RRF_CONSTANT = 60;
-/** How many entries of each list take part in the fusion. */
-const DEPTH = 50;
-/** BM25's term-frequency saturation and length normalisation, as Lucene and Neo4j's full-text index use. */
-const K1 = 1.2;
-const B = 0.75;
+/** A vector's precision: what a bundle carries, so the store and the visitor's copy score alike. */
+const VECTOR_DECIMALS = 6;
 
-/** What people in the building trade call each kind of node, added to its entry's words. */
-export const TRADE_WORDS: Readonly<Record<string, string>> = {
-  AHU: "air handling unit air handler AHU",
-  FCU: "fan coil unit FCU",
-  VAV: "variable air volume box VAV terminal",
-  MAU: "makeup air unit fresh air unit MAU",
-  ETS: "energy transfer station ETS district cooling heat exchanger",
-  CoolingPlant: "district cooling plant chiller plant",
-  ThermalStorage: "thermal energy storage tank TES",
-  Collection: "chilled water riser",
-  GuestRoom: "guest room hotel room",
-  Room: "room space",
-  Fault: "finding fault",
-  Rule: "rule check",
-  InboxItem: "card",
-};
-
-export const SEARCH_KINDS = ["card", "equipment", "finding", "room", "rule"] as const;
+/** What a hit can be: an entry's kind, or a note. */
+export const SEARCH_KINDS = ["card", "equipment", "finding", "note", "room", "rule"] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 const TERM = /[\p{L}\p{N}]+/gu;
 
-/** Lowercased runs of letters and digits: how Relate's full-text index splits text. */
+/**
+ * Lowercased runs of letters and digits: how Relate's full-text index splits text. Joined by spaces they are the words
+ * a full-text search is given, so no quote, bracket or operator a person types can make it fail.
+ */
 export function terms(text: string): string[] {
   return text.toLowerCase().match(TERM) ?? [];
 }
@@ -205,38 +180,23 @@ export function sparse(text: string): Map<number, number> {
   return unit;
 }
 
-/** Reciprocal rank fusion: each id earns `1 / (60 + rank)` from each list, ranks from 1. */
-export function fuse(lists: readonly (readonly string[])[]): Map<string, number> {
-  const scores = new Map<string, number>();
-  for (const ranked of lists) ranked.forEach((key, i) => scores.set(key, (scores.get(key) ?? 0) + 1 / (RRF_CONSTANT + i + 1)));
-  return scores;
+/**
+ * The hash-384 vector of `text`, dense and to six places; zero for no words. `toFixed` rounds the exact value of the
+ * double, as Python's `round` does; the two differ only on an exact half, which a unit vector of fewer than 16,384
+ * word features cannot hold.
+ */
+export function embed(text: string): number[] {
+  const vector = new Array<number>(DIMENSIONS).fill(0);
+  for (const [index, x] of sparse(text)) vector[index] = Number(x.toFixed(VECTOR_DECIMALS)) || 0;
+  return vector;
 }
 
-// --- The index -------------------------------------------------------------------------------------------------
-
-/** One searchable entry; `name`, when given, is what its vector is made of, so a long text does not dilute it. */
-export interface SearchDocument {
-  kind: string;
-  id: string;
-  label: string;
-  title: string;
-  text: string;
-  name: string | null;
+/** The parameters of `agent_search` for what a person typed: its words, their vector, the kinds wanted, how many. */
+export function searchParams(text: string, kinds: readonly SearchKind[] | null, limit: number) {
+  return { text: terms(text).join(" "), vector: embed(text), kinds: [...(kinds ?? SEARCH_KINDS)].sort(), limit };
 }
 
-/** A corpus value as Python's f-string prints it: the corpus holds only text, and a missing value reads "None". */
-const said = (value: unknown): string => (typeof value === "string" ? value : value === null || value === undefined ? "None" : JSON.stringify(value));
-
-/** A row of `agent_search_corpus` as an entry: the trade's words for its label join its words and its name. */
-export function documentOf(row: Readonly<Record<string, unknown>>): SearchDocument {
-  const label = row.label === null || row.label === undefined || row.label === "" ? "" : said(row.label);
-  const title = said(row.title);
-  const id = said(row.id);
-  const trade = TRADE_WORDS[label] ?? "";
-  return { kind: said(row.kind), id, label, title, text: `${said(row.text)} ${trade}`.trim(), name: `${title} ${id} ${trade}`.trim() };
-}
-
-/** One fused result, with its place in each list (null when the list did not return it). */
+/** One hit of `agent_search`: what it is, each list's rank and score, and where it is. */
 export interface SearchHit {
   kind: string;
   id: string;
@@ -245,94 +205,39 @@ export interface SearchHit {
   rrf: number;
   wordsRank: number | null;
   vectorRank: number | null;
+  wordsScore: number | null;
+  vectorScore: number | null;
+  building: string | null;
+  floor: string | null;
+  servedBy: string[];
+  /** The node a card's finding, a finding or a note is about. */
+  about: string | null;
 }
 
-const byScoreThenId = (a: [number, string], b: [number, string]) => b[0] - a[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
-/** BM25 postings and hash-384 vectors over a fixed set of entries, built once; a query touches only what it shares. */
-export class SearchIndex {
-  readonly documents: readonly SearchDocument[];
-  private readonly postings = new Map<string, [number, number][]>();
-  private readonly lengths: number[] = [];
-  private readonly vectors = new Map<number, [number, number][]>();
-  private readonly mean: number;
+/** A row of `agent_search` as a hit. */
+export function hitOf(row: Readonly<Record<string, unknown>>): SearchHit {
+  return {
+    kind: str(row.kind) ?? "",
+    id: str(row.id) ?? "",
+    label: str(row.label) ?? "",
+    title: str(row.title) ?? str(row.id) ?? "",
+    rrf: num(row.rrf) ?? 0,
+    wordsRank: num(row.words_rank),
+    vectorRank: num(row.vector_rank),
+    wordsScore: num(row.words_score),
+    vectorScore: num(row.vector_score),
+    building: str(row.building),
+    floor: str(row.floor),
+    servedBy: Array.isArray(row.served_by) ? row.served_by.filter((x): x is string => typeof x === "string") : [],
+    about: str(row.about),
+  };
+}
 
-  constructor(documents: readonly SearchDocument[]) {
-    this.documents = [...documents].sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    this.documents.forEach((doc, n) => {
-      const counts = new Map<string, number>();
-      for (const term of terms(doc.text)) counts.set(term, (counts.get(term) ?? 0) + 1);
-      let length = 0;
-      for (const [term, tf] of counts) {
-        length += tf;
-        const list = this.postings.get(term);
-        if (list) list.push([n, tf]);
-        else this.postings.set(term, [[n, tf]]);
-      }
-      this.lengths.push(length);
-      for (const [bucket, value] of sparse(doc.name ?? doc.text)) {
-        const list = this.vectors.get(bucket);
-        if (list) list.push([n, value]);
-        else this.vectors.set(bucket, [[n, value]]);
-      }
-    });
-    const total = this.lengths.reduce((s, x) => s + x, 0);
-    this.mean = this.documents.length ? total / this.documents.length : 1;
-  }
-
-  private ranked(scores: Map<number, number>, kinds: ReadonlySet<string> | null, depth: number): string[] {
-    const kept: [number, string][] = [];
-    for (const [n, score] of scores) {
-      const doc = this.documents[n];
-      if (doc && score > 0 && (!kinds || kinds.has(doc.kind))) kept.push([score, doc.id]);
-    }
-    return kept
-      .sort(byScoreThenId)
-      .slice(0, depth)
-      .map(([, id]) => id);
-  }
-
-  /** Entry ids by BM25 score for the query's terms, best first; ones with no term are left out. */
-  words(text: string, kinds: ReadonlySet<string> | null = null, depth = DEPTH): string[] {
-    const n = this.documents.length;
-    const scores = new Map<number, number>();
-    for (const term of new Set(terms(text))) {
-      const postings = this.postings.get(term) ?? [];
-      const idf = Math.log(1 + (n - postings.length + 0.5) / (postings.length + 0.5));
-      for (const [doc, tf] of postings) {
-        const norm = tf + K1 * (1 - B + (B * (this.lengths[doc] ?? 0)) / this.mean);
-        scores.set(doc, (scores.get(doc) ?? 0) + (idf * tf * (K1 + 1)) / norm);
-      }
-    }
-    return this.ranked(scores, kinds, depth);
-  }
-
-  /** Entry ids by cosine similarity to the hash-384 vector of the query, best first, above zero. */
-  vector(text: string, kinds: ReadonlySet<string> | null = null, depth = DEPTH): string[] {
-    const scores = new Map<number, number>();
-    for (const [bucket, weight] of sparse(text)) {
-      for (const [doc, value] of this.vectors.get(bucket) ?? []) scores.set(doc, (scores.get(doc) ?? 0) + weight * value);
-    }
-    return this.ranked(scores, kinds, depth);
-  }
-
-  /** The best `limit` entries for `text` by reciprocal rank fusion of the two lists. */
-  search(text: string, kinds: readonly string[] | null = null, limit = 10): SearchHit[] {
-    const allowed = kinds ? new Set(kinds) : null;
-    const words = this.words(text, allowed);
-    const vector = this.vector(text, allowed);
-    const fused = fuse([words, vector]);
-    const byId = new Map(this.documents.map((d) => [d.id, d]));
-    return [...fused]
-      .map(([id, score]): [number, string] => [score, id])
-      .sort(byScoreThenId)
-      .slice(0, limit)
-      .flatMap(([rrf, id]) => {
-        const doc = byId.get(id);
-        if (!doc) return [];
-        const w = words.indexOf(id);
-        const r = vector.indexOf(id);
-        return [{ kind: doc.kind, id, label: doc.label, title: doc.title, rrf, wordsRank: w < 0 ? null : w + 1, vectorRank: r < 0 ? null : r + 1 }];
-      });
-  }
+/** How many of the words of `query` `text` holds: a recorded question is offered when it shares one. */
+export function sharedWords(query: string, text: string): number {
+  const held = new Set(terms(text));
+  return new Set(terms(query).filter((t) => held.has(t))).size;
 }

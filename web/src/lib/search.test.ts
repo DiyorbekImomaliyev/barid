@@ -1,7 +1,7 @@
 /**
- * Search parity: the browser's port ranks a site's corpus as `barid.agent.search` does. The corpus is read from the
- * committed bundle in Relate WASM, as the visitor's copy reads it; Python ranked the same rows from the store and
- * recorded the hits (`scripts/search_parity.py`, checked by `tests/agent/test_search_parity.py`).
+ * Search parity: the browser makes `agent_search`'s parameters from a person's words as `barid.agent.search` does,
+ * and Relate WASM, running the statement on the committed bundle as the visitor's copy does, returns the rows the
+ * native engine returned on the store (`scripts/search_parity.py`, checked by `tests/agent/test_search_parity.py`).
  */
 import { readFileSync } from "node:fs";
 
@@ -9,28 +9,28 @@ import { describe, expect, it } from "vitest";
 
 import { Catalogue } from "@/relate/catalogue";
 import { Engine, prepareStore } from "@/relate/engine";
-import type { CatalogQuery } from "@/relate/types";
+import type { CatalogQuery, Row } from "@/relate/types";
 import { bundle, newDb } from "@/test/relate";
 
-import { blake2b64, bucketOf, documentOf, fuse, SearchIndex, sparse, terms } from "./search";
+import { blake2b64, bucketOf, embed, searchParams, sharedWords, terms, type SearchKind } from "./search";
 
 interface Expected {
   limit: number;
   buckets: { feature: string; index: number; sign: number }[];
-  sparse: { text: string; vector: [number, number][] }[];
   sites: Record<
     string,
     {
-      corpus: { rows: number; digest: string };
-      queries: { text: string; kinds?: string[]; hits: { id: string; kind: string; rrf: number; words_rank: number | null; vector_rank: number | null }[] }[];
+      entries: number;
+      queries: { text: string; kinds?: SearchKind[]; words: string; vector: [number, number][]; rows: Row[] }[];
     }
   >;
 }
 
 const REPO = new URL("../../../", import.meta.url);
 const expected = JSON.parse(readFileSync(new URL("tests/agent/fixtures/search_parity.json", REPO), "utf8")) as Expected;
+const nonZero = (vector: number[]) => vector.flatMap((x, i): [number, number][] => (x ? [[i, x]] : []));
 
-describe("the hashed word pieces", () => {
+describe("the words and their vector", () => {
   it("BLAKE2b with an 8-byte digest gives the RFC 7693 answers", () => {
     // Python's hashlib.blake2b(data, digest_size=8).hexdigest(): empty, short, more than one block, exactly two.
     const hex = ([hi, lo]: [number, number]) => hi.toString(16).padStart(8, "0") + lo.toString(16).padStart(8, "0");
@@ -44,28 +44,26 @@ describe("the hashed word pieces", () => {
     for (const b of expected.buckets) expect(bucketOf(b.feature), b.feature).toEqual([b.index, b.sign]);
   });
 
-  it("makes Python's unit vector of a text", () => {
-    for (const s of expected.sparse) {
-      const vector = [...sparse(s.text)].sort((a, b) => a[0] - b[0]);
-      expect(vector.map(([i]) => i)).toEqual(s.vector.map(([i]) => i));
-      vector.forEach(([, x], k) => {
-        expect(x).toBeCloseTo(s.vector[k]?.[1] ?? Number.NaN, 14);
-      });
-    }
-  });
-
   it("splits words as Relate's full-text index does", () => {
     expect(terms("HTL-Z1108-FCU: Low ΔT, (valve) 26.7°C")).toEqual(["htl", "z1108", "fcu", "low", "δt", "valve", "26", "7", "c"]);
+    expect(terms('"AND" OR (NOT) -x^2')).toEqual(["and", "or", "not", "x", "2"]);
     expect(terms("snake_case")).toEqual(["snake", "case"]);
   });
 
-  it("fuses by reciprocal rank", () => {
-    const fused = fuse([
-      ["a", "b"],
-      ["b", "c"],
-    ]);
-    expect(fused.get("b")).toBeCloseTo(1 / 62 + 1 / 61, 15);
-    expect(fused.get("c")).toBeCloseTo(1 / 62, 15);
+  it("makes Python's words and vector, to the last digit, for every query of the fixture", () => {
+    for (const site of Object.values(expected.sites)) {
+      for (const q of site.queries) {
+        const params = searchParams(q.text, q.kinds ?? null, expected.limit);
+        expect(params.text, q.text).toBe(q.words);
+        expect(nonZero(params.vector), q.text).toEqual(q.vector);
+      }
+    }
+    expect(embed("-- !").every((x) => x === 0)).toBe(true);
+  });
+
+  it("offers a recorded question that shares a word", () => {
+    expect(sharedWords("Library AHU-2", "Why is the library's AHU 2 cooling at night?")).toBe(3);
+    expect(sharedWords("pool", "Why is the library's AHU 2 cooling at night?")).toBe(0);
   });
 });
 
@@ -75,32 +73,21 @@ describe.each(Object.entries(expected.sites))("search parity on %s", (site, want
   const db = newDb();
   prepareStore(db, manifest.schema, graph, manifest.types);
   const catalogue = new Catalogue(new Engine(db, "memory"), queries);
-  const corpus = catalogue.run("agent_search_corpus", {});
 
-  it("reads the corpus Python ranked (else the bundle is stale: run `make web-data`)", async () => {
-    const run = await corpus;
-    expect(run.rows.length).toBe(want.corpus.rows);
-    expect(run.digest).toBe(want.corpus.digest);
+  it("holds the store's search entries (else the bundle is stale: run `make web-data`)", () => {
+    expect(graph.nodes.filter((n) => n.labels.includes("SearchEntry")).length).toBe(want.entries);
   });
 
-  it("returns Python's hits, in Python's order, with Python's ranks", async () => {
-    const index = new SearchIndex((await corpus).rows.map(documentOf));
+  it("returns the native engine's rows, in its order, from the browser's own parameters", async () => {
     for (const q of want.queries) {
-      const got = index.search(q.text, q.kinds ?? null, expected.limit);
-      expect(
-        got.map((h) => [h.id, h.kind, h.wordsRank, h.vectorRank]),
-        q.text,
-      ).toEqual(q.hits.map((h) => [h.id, h.kind, h.words_rank, h.vector_rank]));
-      got.forEach((h, i) => {
-        expect(Math.abs(h.rrf - (q.hits[i]?.rrf ?? 0)), `${q.text}: ${h.id}`).toBeLessThan(5e-7);
-      });
+      const run = await catalogue.run("agent_search", searchParams(q.text, q.kinds ?? null, expected.limit));
+      expect(run.rows, q.text).toEqual(q.rows);
     }
   });
 
-  it("answers a query in well under 100 ms once the index is built", async () => {
-    const index = new SearchIndex((await corpus).rows.map(documentOf));
-    const started = performance.now();
-    for (const q of want.queries) index.search(q.text, q.kinds ?? null, expected.limit);
-    expect((performance.now() - started) / want.queries.length).toBeLessThan(100);
+  it("answers a query in under 100 ms on the copy", async () => {
+    const times: number[] = [];
+    for (const q of want.queries) times.push((await catalogue.run("agent_search", searchParams(q.text, q.kinds ?? null, expected.limit))).ms);
+    expect(times.reduce((s, x) => s + x, 0) / times.length).toBeLessThan(100);
   });
 });
