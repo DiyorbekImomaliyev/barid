@@ -1519,7 +1519,7 @@
       "small": true
     },
     {
-      "model": "federated forecaster: Local LightGBM",
+      "model": "federated forecaster - Local LightGBM",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_edu",
@@ -1534,7 +1534,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Local LightGBM",
+      "model": "federated forecaster - Local LightGBM",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_other",
@@ -1549,7 +1549,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Local LightGBM",
+      "model": "federated forecaster - Local LightGBM",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_edu",
@@ -1564,7 +1564,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Local LightGBM",
+      "model": "federated forecaster - Local LightGBM",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_other",
@@ -1579,7 +1579,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Local LightGBM",
+      "model": "federated forecaster - Local LightGBM",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "panther",
@@ -1594,7 +1594,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Local LightGBM",
+      "model": "federated forecaster - Local LightGBM",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "cockatoo",
@@ -1609,7 +1609,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Local LightGBM",
+      "model": "federated forecaster - Local LightGBM",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "eagle",
@@ -1624,7 +1624,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: FedAvg",
+      "model": "federated forecaster - FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_edu",
@@ -1639,7 +1639,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: FedAvg",
+      "model": "federated forecaster - FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_other",
@@ -1654,7 +1654,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: FedAvg",
+      "model": "federated forecaster - FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_edu",
@@ -1669,7 +1669,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: FedAvg",
+      "model": "federated forecaster - FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_other",
@@ -1684,7 +1684,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: FedAvg",
+      "model": "federated forecaster - FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "panther",
@@ -1699,7 +1699,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: FedAvg",
+      "model": "federated forecaster - FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "cockatoo",
@@ -1714,7 +1714,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: FedAvg",
+      "model": "federated forecaster - FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "eagle",
@@ -1729,7 +1729,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg",
+      "model": "federated forecaster - Clustered FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_edu",
@@ -1744,7 +1744,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg",
+      "model": "federated forecaster - Clustered FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_other",
@@ -1759,7 +1759,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg",
+      "model": "federated forecaster - Clustered FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_edu",
@@ -1774,7 +1774,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg",
+      "model": "federated forecaster - Clustered FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_other",
@@ -1789,7 +1789,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg",
+      "model": "federated forecaster - Clustered FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "panther",
@@ -1804,7 +1804,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg",
+      "model": "federated forecaster - Clustered FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "cockatoo",
@@ -1819,7 +1819,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg",
+      "model": "federated forecaster - Clustered FedAvg",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "eagle",
@@ -1834,7 +1834,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg + fine-tune",
+      "model": "federated forecaster - Clustered FedAvg + fine-tune",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_edu",
@@ -1849,7 +1849,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg + fine-tune",
+      "model": "federated forecaster - Clustered FedAvg + fine-tune",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "fox_other",
@@ -1864,7 +1864,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg + fine-tune",
+      "model": "federated forecaster - Clustered FedAvg + fine-tune",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_edu",
@@ -1879,7 +1879,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg + fine-tune",
+      "model": "federated forecaster - Clustered FedAvg + fine-tune",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "building type",
       "slice": "bull_other",
@@ -1894,7 +1894,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg + fine-tune",
+      "model": "federated forecaster - Clustered FedAvg + fine-tune",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "panther",
@@ -1909,7 +1909,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg + fine-tune",
+      "model": "federated forecaster - Clustered FedAvg + fine-tune",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "cockatoo",
@@ -1924,7 +1924,7 @@
       "note": "a client is one site and use group; the interval is seed spread only"
     },
     {
-      "model": "federated forecaster: Clustered FedAvg + fine-tune",
+      "model": "federated forecaster - Clustered FedAvg + fine-tune",
       "data_source": "BDG2 real chilled-water meters",
       "kind": "data source",
       "slice": "eagle",

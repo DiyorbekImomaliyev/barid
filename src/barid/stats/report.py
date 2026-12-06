@@ -416,7 +416,7 @@ def _federated(root: Path) -> list[Json]:
             value, spread = float(cell["cv_rmse"]), float(cell["cv_rmse_sd"])
             rows.append(
                 _row(
-                    f"{model}: {label}",
+                    f"{model} - {label}",
                     source,
                     "building type" if client.endswith(("_edu", "_other")) else "data source",
                     client,
