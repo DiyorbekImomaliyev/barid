@@ -18,7 +18,7 @@
 //   building: Building id the intervention was applied in.
 //   intervention: Intervention id, the same as in the site store.
 //   kind: What kind of fix it was.
-//   start: The day it took effect.
+//   started: The day it took effect.
 //   causes: Causes it was applied against, at most 10.
 //   verdict: verified, verified_not_g14_compliant, inconclusive or increased.
 //   simulated: True when the data are simulated.
@@ -38,7 +38,7 @@ RETURN s.id AS site,
        b.id AS building,
        i.id AS intervention,
        i.kind AS kind,
-       toString(i.start) AS start,
+       toString(i.start) AS started,
        COLLECT { MATCH (i)-[:ADDRESSES]->(c:Cause) RETURN c.id ORDER BY c.id LIMIT 10 } AS causes,
        o.verdict AS verdict,
        o.simulated AS simulated,
