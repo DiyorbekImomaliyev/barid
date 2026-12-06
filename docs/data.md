@@ -19,6 +19,7 @@ and verifies them. Raw downloads go to `data/raw/` and are never committed
 | D006 | Overture Maps buildings | ODbL 1.0 | nothing |
 | D007 | Qatar University dataset (QUD) | none | nothing |
 | D008 | ERA5 hourly reanalysis through Open-Meteo, 2018 to 2022 | CC BY 4.0, Copernicus licence | the no-fix placebo runs of both twins (`reports/twin/placebo.md`) |
+| D009 | Power consumption of Tetouan city (UCI, 2017), Salam and El Hibaoui, doi 10.24432/C5B034 | CC BY 4.0 | the Ramadan load-shape figures (`reports/ml/ramadan.md`) |
 
 ### D001: Building Data Genome 2
 

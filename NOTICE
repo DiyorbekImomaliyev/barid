@@ -20,6 +20,9 @@ verifies checksums. Full citations are in docs/data.md.
   Service), accessed through the Open-Meteo historical API, CC BY 4.0.
   Weather data by Open-Meteo.com. Contains modified Copernicus Climate Change
   Service information.
+* Power consumption of Tetouan city (Salam and El Hibaoui, 2018, IRSEC; UCI Machine
+  Learning Repository, doi 10.24432/C5B034), CC BY 4.0. Only aggregate Ramadan
+  load-shape figures are committed.
 * Brick Schema ontology (https://brickschema.org), BSD 3-Clause.
   src/barid/twin/brick_classes.json is a class table derived from the Brick
   1.2.1, 1.4.4 and 1.5.0 release files, which include RealEstateCore (REC)

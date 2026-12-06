@@ -1,0 +1,26 @@
+{
+ "id": "D009",
+ "slug": "tetouan",
+ "title": "Power consumption of Tetouan city (UCI, 2017, ten-minute, three zones)",
+ "homepage": "https://archive.ics.uci.edu/dataset/849/power+consumption+of+tetouan+city",
+ "citation": "Salam A., El Hibaoui A. (2018). Comparison of Machine Learning Algorithms for the Power Consumption Prediction: Case Study of Tetouan city. 2018 6th International Renewable and Sustainable Energy Conference (IRSEC), 1-5, IEEE. Dataset: UCI Machine Learning Repository, doi:10.24432/C5B034.",
+ "redistribution": "CC BY 4.0, as stated on the publisher's dataset page: sharing and adaptation for any purpose, provided appropriate credit is given. Derived aggregates may be committed with the citation; the raw file is not committed.",
+ "default_variant": "uci-849",
+ "variants": {
+  "uci-849": {
+   "licence": "CC BY 4.0",
+   "source": "https://archive.ics.uci.edu/dataset/849/power+consumption+of+tetouan+city",
+   "note": "Real 10-minute readings of three distribution zones of a Moroccan city in 2017, with temperature, humidity, wind speed and two solar flows. A city network, not a building.",
+   "files": [
+    {
+     "path": "tetouan_power_2017.csv",
+     "method": "http",
+     "url": "https://archive.ics.uci.edu/static/public/849/data.csv",
+     "bytes": 4222390,
+     "sha256": "ca8b2f30cf07dd872cb7f2aa45dac110ee38dbe5fc5910a6ff4bcc530dae3a40",
+     "note": "52,416 rows and a header; pinned at first fetch"
+    }
+   ]
+  }
+ }
+}
