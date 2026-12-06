@@ -34,16 +34,19 @@ from typing import Any
 import claude_agent_sdk
 import relate
 from claude_agent_sdk import (
+    AssistantMessage,
     ClaudeAgentOptions,
     HookMatcher,
     ResultMessage,
     ToolAnnotations,
+    ToolUseBlock,
     create_sdk_mcp_server,
     query,
     tool,
 )
 from claude_agent_sdk.types import McpServerConfig, McpStdioServerConfig
 
+from barid.agent.cost import MAX_OUTPUT_TOKENS, turn_cost
 from barid.agent.diagnosis import AgentReport, output_schema
 from barid.agent.explore import Explorer, result_text
 from barid.agent.guard import (
@@ -58,7 +61,7 @@ from barid.agent.guard import (
 )
 from barid.agent.horizon import store_horizon
 from barid.agent.mcp import ENV, server_args
-from barid.agent.prompt import prompt_hash, system_prompt
+from barid.agent.prompt import CAMPUS, prompt_hash, system_prompt
 from barid.agent.resolve import resolve
 from barid.agent.session import SessionRecord, ToolCall, Usage, result_facts
 from barid.agent.settings import AgentSettings, store_label
@@ -85,6 +88,7 @@ __all__ = [
     "live_backend",
     "run_session",
     "store_label",
+    "store_site",
 ]
 
 Backend = Callable[[str, Any], AsyncIterator[Any]]
@@ -105,6 +109,7 @@ class Recorder:
 
     def before(self, tool_use_id: str, tool: str, tool_input: dict[str, Any]) -> dict[str, Any]:
         """PreToolUse: decide, record, and return the hook output."""
+        started = time.perf_counter()
         decision = self.guard.decide(tool, tool_input)
         if self.explorer is not None and tool == READ_CYPHER:
             decision = self.explorer.vet(decision, tool_input)
@@ -121,9 +126,11 @@ class Recorder:
                 statement=str(tool_input.get("statement")) if decision.explore else None,
                 explore=decision.explore,
             )
+            if not decision.allow:
+                call.ms = _ms_since(started)
             self.calls.append(call)
             self._by_id[tool_use_id] = call
-            self._started[tool_use_id] = time.perf_counter()
+            self._started[tool_use_id] = started
         output: dict[str, Any] = {
             "hookEventName": "PreToolUse",
             "permissionDecision": "allow" if decision.allow else "deny",
@@ -141,6 +148,7 @@ class Recorder:
         facts = result_facts(tool, response)
         call.row_count, call.digest, call.error = facts.row_count, facts.digest, facts.error
         call.listing = facts.listing
+        self._timed(tool_use_id, call)
         self._trace(tool_use_id, call, rows=facts.row_count or 0, error=facts.error)
         text = facts.model_text
         if call.explore and call.statement is not None:
@@ -160,13 +168,33 @@ class Recorder:
         call = self._by_id.get(tool_use_id)
         if call is not None:
             call.error = error
+            self._timed(tool_use_id, call)
             self._trace(tool_use_id, call, rows=0, error=error)
         return {}
+
+    def charge(self, turns: dict[str, tuple[dict[str, Any], list[str]]], model: str) -> None:
+        """Give each call the cost of the turn that asked for it, shared among that turn's calls.
+
+        ``turns`` maps an API message id to its usage and the tool-use ids it holds, as the
+        session's assistant messages reported them.
+        """
+        for usage, tool_use_ids in turns.values():
+            calls = [self._by_id[t] for t in tool_use_ids if t in self._by_id]
+            if not calls:
+                continue
+            share = turn_cost(model, usage) / len(calls)
+            for call in calls:
+                call.cost_usd = round(share, 6)
+
+    def _timed(self, tool_use_id: str, call: ToolCall) -> None:
+        started = self._started.get(tool_use_id)
+        if started is not None:
+            call.ms = _ms_since(started)
 
     def _trace(self, tool_use_id: str, call: ToolCall, *, rows: int, error: str | None) -> None:
         """Emit the ``QueryTrace`` of an allowed catalogue call (wall time of the MCP round trip)."""
         started = self._started.pop(tool_use_id, None)
-        if call.query_id is None or call.decision != "allow" or started is None:
+        if call.query_id is None or call.decision != "allow" or started is None or call.ms is None:
             return
         self.traces.append(
             emit(
@@ -174,12 +202,16 @@ class Recorder:
                     query_id=call.query_id,
                     params_digest=params_digest(call.params),
                     rows=rows,
-                    ms=round((time.perf_counter() - started) * 1000, 3),
+                    ms=call.ms,
                     surface="mcp",
                     timed_out=error is not None and TIMED_OUT in error,
                 )
             )
         )
+
+
+def _ms_since(started: float) -> float:
+    return round((time.perf_counter() - started) * 1000, 3)
 
 
 def _hooks(recorder: Recorder) -> dict[Any, Any]:
@@ -247,7 +279,7 @@ def build_options(
         max_turns=settings.max_turns,
         max_budget_usd=settings.max_budget_usd,
         effort=settings.effort,
-        env=ENV,
+        env={**ENV, "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(MAX_OUTPUT_TOKENS)},
     )
 
 
@@ -271,14 +303,20 @@ async def run_session(
     toolbox = Toolbox(db=db, guard=guard)
     created = datetime.now(UTC)
     horizon = store_horizon(db, catalog)
-    system = system_prompt(horizon, explore=settings.explore)
+    site = store_site(db)
+    system = system_prompt(horizon, explore=settings.explore, site=site or CAMPUS)
     result: Any = None
-    async for message in backend(question, build_options(store, settings, recorder, toolbox, system=system)):
-        if isinstance(message, ResultMessage):
+    turns: dict[str, tuple[dict[str, Any], list[str]]] = {}
+    options = build_options(store, settings, recorder, toolbox, system=system)
+    async for message in backend(question, options):
+        if isinstance(message, AssistantMessage):
+            _turn(turns, message)
+        elif isinstance(message, ResultMessage):
             result = message
     if result is None:
         msg = "the agent session ended without a result"
         raise RuntimeError(msg)
+    recorder.charge(turns, settings.model)
     report, report_error = _report(result.structured_output)
     if report is None and result.subtype != "success":
         report_error = f"session stopped: {result.subtype}"
@@ -312,6 +350,7 @@ async def run_session(
         model=settings.model,
         prompt_hash=prompt_hash(question, settings.model, system),
         store=store_label(store),
+        site=site,
         explore=settings.explore,
         created_at=created.isoformat(timespec="seconds"),
         as_of=None if horizon is None else horizon.last_day.isoformat(),
@@ -324,6 +363,28 @@ async def run_session(
         usage=usage,
         stop_reason=result.subtype,
     )
+
+
+def _turn(turns: dict[str, tuple[dict[str, Any], list[str]]], message: Any) -> None:
+    """Note one assistant message: its API turn's usage and the tool calls it asked for.
+
+    The CLI streams a turn's content blocks as several messages that share the turn's id; the
+    last usage seen for an id is the turn's.
+    """
+    if message.parent_tool_use_id is not None or message.message_id is None:
+        return
+    usage, ids = turns.get(message.message_id, ({}, []))
+    ids = ids + [b.id for b in message.content if isinstance(b, ToolUseBlock)]
+    turns[message.message_id] = (message.usage or usage, ids)
+
+
+_SITE = "MATCH (s:Site) RETURN s.id AS id ORDER BY id LIMIT 2"
+
+
+def store_site(db: relate.Connection) -> str | None:
+    """The id of the one Site the store holds; None when it holds none or several."""
+    rows = db.execute(_SITE).fetchall()
+    return str(rows[0]["id"]) if len(rows) == 1 else None
 
 
 def _report(structured: Any) -> tuple[AgentReport | None, str | None]:

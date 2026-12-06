@@ -9,6 +9,7 @@ an API key.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -24,10 +25,12 @@ from barid.agent.savings import SavingEstimate
 
 __all__ = [
     "FORMAT",
+    "MODEL_ROWS_CHARS",
     "ResultFacts",
     "SessionRecord",
     "ToolCall",
     "Usage",
+    "carried_by",
     "content_text",
     "load_session",
     "result_facts",
@@ -60,6 +63,16 @@ class ToolCall(BaseModel):
         default=None, description="For list_queries: the ids of the entries the model was shown."
     )
     error: str | None = None
+    ms: float | None = Field(
+        default=None,
+        description="Wall time from the guard's decision to the result, in ms; a denied call's is the "
+        "guard's own time. Not compared by replay.",
+    )
+    cost_usd: float | None = Field(
+        default=None,
+        description="The cost of the model turn that asked for this call, at list prices, shared "
+        "equally among the calls that turn made (barid.agent.cost). Not compared by replay.",
+    )
 
 
 class Usage(BaseModel):
@@ -89,6 +102,9 @@ class SessionRecord(BaseModel):
     model: str
     prompt_hash: str
     store: str
+    site: str | None = None
+    """The id of the Site the store holds when recorded; a store carries the session's judgments only
+    when it holds the same site (:func:`carried_by`). None in recordings made before it was kept."""
     explore: bool
     created_at: str
     as_of: str | None = None
@@ -173,14 +189,11 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
         error = data.get("error")
         columns = [str(c) for c in data.get("columns") or []]
         rows: list[Any] = list(data.get("rows") or [])
-        compact: dict[str, Any] = {"row_count": len(rows), "columns": columns, "rows": rows}
-        if error:
-            compact["error"] = error
         return ResultFacts(
             row_count=len(rows),
             digest=rows_digest(columns, rows),
             error=str(error) if error else None,
-            model_text=json.dumps(compact, ensure_ascii=False, default=str),
+            model_text=_model_rows(columns, rows, error),
         )
     if tool == GET_SCHEMA and isinstance(data, dict):
         return ResultFacts(row_count=len(data), digest=schema_digest(data), error=None, model_text=None)
@@ -193,6 +206,49 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
         model_text=None,
         listing=listing_ids(data) if tool == LIST_QUERIES and not error else None,
     )
+
+
+MODEL_ROWS_CHARS = 40_000
+"""The most result text one query shows the model. A hotel-wide query returns up to 155,000
+characters (391 guest-room findings), which would cost more than the rest of the session and add
+nothing a narrower call would not. Rows past the limit are left out whole and the model is told how
+many; the digest still covers every row, so replay checks the full result."""
+
+
+def _model_rows(columns: list[str], rows: list[Any], error: Any) -> str:
+    compact: dict[str, Any] = {"row_count": len(rows), "columns": columns, "rows": rows}
+    if error:
+        compact["error"] = error
+    text = json.dumps(compact, ensure_ascii=False, default=str)
+    if len(text) <= MODEL_ROWS_CHARS:
+        return text
+    shown: list[Any] = []
+    size = len(text) - len(json.dumps(rows, ensure_ascii=False, default=str)) + 200
+    for row in rows:
+        size += len(json.dumps(row, ensure_ascii=False, default=str)) + 2
+        if size > MODEL_ROWS_CHARS:
+            break
+        shown.append(row)
+    compact["rows"] = shown
+    compact["rows_left_out"] = (
+        f"{len(rows) - len(shown)} of {len(rows)} rows are not shown, to keep the session small; "
+        "narrow the parameters (a building, a unit, a shorter window) to read them"
+    )
+    return json.dumps(compact, ensure_ascii=False, default=str)
+
+
+def carried_by(record: SessionRecord, *, sites: Collection[str], last_day: dt.date | None) -> bool:
+    """Whether a store that holds ``sites`` and whose data ends on ``last_day`` carries the session.
+
+    A judgment is a claim about one site as of one day. A store of another site must not hold it,
+    and neither may a store whose data ends before that day: the judgment would come from the
+    store's future. So the end-2025 campus carries only sessions as of 2025-12-31 or earlier, while
+    the campus to 2026-10-31 carries those and its own. A recording made before sessions kept their
+    site is judged by its day alone.
+    """
+    if record.site is not None and record.site not in sites:
+        return False
+    return record.as_of is None or last_day is None or dt.date.fromisoformat(record.as_of) <= last_day
 
 
 def save_session(record: SessionRecord, directory: Path) -> Path:
