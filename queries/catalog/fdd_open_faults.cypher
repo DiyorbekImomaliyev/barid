@@ -22,7 +22,7 @@
 //   severity: Severity 0 to 1 (how far and how long beyond the threshold).
 //   severity_level: low, medium or high.
 //   equipment: Id of the equipment or zone the fault is on.
-//   equipment_label: Its label, e.g. AHU, ETS or Zone.
+//   equipment_label: Its primary label, e.g. AHU, ETS or Zone.
 //   buildings: Buildings whose zones show the symptoms, at most 100.
 //   zones: Zones showing symptoms (the fault's own zone, or zones downstream of its equipment),
 //     at most 1000 (a site's zones).
@@ -59,7 +59,7 @@ RETURN f.id AS fault,
        f.severity AS severity,
        f.severity_level AS severity_level,
        eq.id AS equipment,
-       labels(eq)[0] AS equipment_label,
+       eq.primary_label AS equipment_label,
        buildings,
        zones,
        [r IN rooms | r.id] AS rooms,

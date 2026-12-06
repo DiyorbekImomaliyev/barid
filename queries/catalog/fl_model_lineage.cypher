@@ -18,7 +18,7 @@
 //   clients: Clients the round included, with their sample counts, at most 1000.
 //   weights_sha256: Fingerprint of the exact weights.
 // ---
-MATCH path = (start:ModelVersion {id: $model})-[:DERIVED_FROM*0..300]->(ancestor:ModelVersion)
+MATCH path = (model:ModelVersion {id: $model}) (()-[:DERIVED_FROM]->()){0,300} (ancestor:ModelVersion)
 OPTIONAL MATCH (ancestor)-[:TRAINED_IN]->(r:FedRound)
 RETURN length(path) AS depth,
        ancestor.id AS model,

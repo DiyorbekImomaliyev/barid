@@ -24,7 +24,7 @@
 //     description: Maximum number of candidates to return.
 // returns:
 //   candidate: Id of the upstream unit.
-//   label: Its label (VAV, FCU, AHU, ETS or CoolingPlant).
+//   label: Its primary label (VAV, FCU, MAU, AHU, ETS or CoolingPlant).
 //   symptomatic_zones: How many symptomatic zones it serves.
 //   served_zones: How many zones it serves in all, counted up to 1000 (a site's zones).
 //   share_symptomatic: symptomatic_zones / served_zones.
@@ -33,27 +33,27 @@
 //   total_symptomatic: Symptomatic zones in scope, the same on every row.
 // ---
 MATCH (zf:Fault {status: 'open'})-[:ON]->(z:Zone)
-WHERE ($rules IS NULL OR zf.rule_id IN $rules)
+WHERE ($rules IS NULL OR EXISTS { MATCH (zf)-[:DETECTED_BY]->(r:Rule) WHERE r.id IN $rules })
   AND ($building IS NULL OR EXISTS {
     MATCH (z)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(:Building {id: $building})
   })
 WITH collect(DISTINCT z) AS symptomatic
 UNWIND symptomatic AS z
-MATCH (up) (()-[:SERVES|FEEDS|CHW_SUPPLIES|SUPPLIES_ETS]->()){1,4} (z)
+MATCH (z) (()<-[:SERVES|FEEDS|CHW_SUPPLIES|SUPPLIES_ETS]-()){1,4} (up)
 WITH symptomatic, up, collect(DISTINCT z.id) AS explained
 WITH symptomatic, up, explained, COLLECT {
   MATCH (up) (()-[:SERVES|FEEDS|CHW_SUPPLIES|SUPPLIES_ETS]->()){1,4} (s:Zone)
   RETURN DISTINCT s.id LIMIT 1000
 } AS served
 RETURN up.id AS candidate,
-       labels(up)[0] AS label,
+       up.primary_label AS label,
        size(explained) AS symptomatic_zones,
        size(served) AS served_zones,
        round(toFloat(size(explained)) / size(served), 3) AS share_symptomatic,
        explained AS zones,
        COLLECT {
-         MATCH (own:Fault {status: 'open'})-[:ON]->(up)
-         RETURN DISTINCT own.rule_id LIMIT 100
+         MATCH (up)<-[:ON]-(:Fault {status: 'open'})-[:DETECTED_BY]->(r:Rule)
+         RETURN DISTINCT r.id LIMIT 100
        } AS own_faults,
        size(symptomatic) AS total_symptomatic
 ORDER BY symptomatic_zones DESC, share_symptomatic DESC, candidate

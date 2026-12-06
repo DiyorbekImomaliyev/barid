@@ -35,7 +35,7 @@
 //   title: Rule title.
 //   diagnosis: Fault class the rule points to.
 //   equipment: Id of the equipment or zone the fault is on.
-//   equipment_label: Its label.
+//   equipment_label: Its primary label.
 //   buildings: Buildings where the fault's symptom zones are, at most 100.
 //   severity: Rule-derived severity score in [0, 1].
 //   severity_level: low, medium, high or critical.
@@ -48,7 +48,7 @@
 //   zones: Symptom zones, at most 1000 (a site's zones).
 // ---
 MATCH (f:Fault)-[:ON]->(eq)
-WHERE ($rule IS NULL OR f.rule_id = $rule)
+WHERE ($rule IS NULL OR EXISTS { MATCH (f)-[:DETECTED_BY]->(:Rule {id: $rule}) })
   AND ($status IS NULL OR f.status = $status)
   AND ($since IS NULL OR date(f.last_seen) >= date($since))
   AND ($until IS NULL OR date(f.first_seen) <= date($until))
@@ -63,7 +63,7 @@ RETURN f.id AS fault,
        f.title AS title,
        f.diagnosis AS diagnosis,
        eq.id AS equipment,
-       labels(eq)[0] AS equipment_label,
+       eq.primary_label AS equipment_label,
        buildings,
        f.severity AS severity,
        f.severity_level AS severity_level,

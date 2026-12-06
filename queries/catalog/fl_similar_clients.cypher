@@ -18,7 +18,7 @@
 // ---
 MATCH (c:Client)
 SEARCH c IN (VECTOR INDEX client_signature FOR $signature LIMIT $k) SCORE AS score
-OPTIONAL MATCH (c)-[:USES_MODEL]->(:ModelVersion)-[:DERIVED_FROM*0..1]->(m:ModelVersion {kind: 'cluster'})
+OPTIONAL MATCH (c)-[:USES_MODEL]->(:ModelVersion) (()-[:DERIVED_FROM]->()){0,1} (m:ModelVersion {kind: 'cluster'})
 RETURN c.id AS client, c.cluster AS cluster, score, m.id AS cluster_model
 ORDER BY score DESC
 LIMIT $k

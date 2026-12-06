@@ -27,9 +27,9 @@
 //   note: The fault's account in words (also what full-text search indexes).
 //   rule: The rule {id, source, diagnosis, symptom, causes, thresholds}.
 //   equipment: Id of the equipment or zone the fault is on.
-//   equipment_label: Its label.
+//   equipment_label: Its primary label.
 //   points: Its points [{stream_id, brick_class, unit, quality}], at most 100.
-//   upstream: Ids of units upstream of it, at most 100.
+//   upstream: Ids of units upstream of it, the farthest first, at most 100.
 //   zones: Symptomatic zones [{id, setpoint_c}], at most 1000 (a site's zones).
 //   rooms: Rooms in those zones [{id, use, capacity, courses}], at most 1000.
 //   events: Overlapping site events [{id, kind, name, start, end}], the first 100.
@@ -56,14 +56,15 @@ RETURN f.id AS fault,
        f.note AS note,
        r {.id, .source, .diagnosis, .symptom, .causes, .thresholds} AS rule,
        eq.id AS equipment,
-       labels(eq)[0] AS equipment_label,
+       eq.primary_label AS equipment_label,
        COLLECT {
          MATCH (p:Point)-[:POINT_OF]->(eq)
          RETURN p {.stream_id, .brick_class, .unit, quality: coalesce(p.quality, 'ok')} ORDER BY p.stream_id LIMIT 100
        } AS points,
        COLLECT {
-         MATCH (up) (()-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]->()){1,4} (eq)
-         RETURN DISTINCT up.id LIMIT 100
+         MATCH p = (eq) (()<-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]-()){1,4} (up)
+         WITH up, max(length(p)) AS hops
+         RETURN up.id ORDER BY hops DESC, up.id LIMIT 100
        } AS upstream,
        COLLECT {
          MATCH (f)-[:SYMPTOM_IN]->(z:Zone)

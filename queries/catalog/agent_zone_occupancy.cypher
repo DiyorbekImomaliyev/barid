@@ -33,7 +33,7 @@
 //   open_zone_faults: Open faults on the zone, at most 1000.
 // ---
 MATCH (:Building {id: $building})-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(z:Zone)
-OPTIONAL MATCH (unit)-[:FEEDS|SERVES*1..2]->(z)
+OPTIONAL MATCH (z) (()<-[:FEEDS|SERVES]-()){1,2} (unit)
 WHERE unit:AHU OR unit:FCU
 WITH z, collect(DISTINCT unit.id) AS units, COLLECT {
   MATCH (z)-[:HAS_ROOM]->(r:Room)
@@ -55,13 +55,13 @@ RETURN z.id AS zone,
          RETURN s.end_min - s.start_min LIMIT 2000
        } | total + minutes) / 60.0, 1) AS weekly_class_hours,
        round(reduce(total = 0.0, minutes IN COLLECT {
-         MATCH (f:Fault {rule_id: 'zone_overcooled_unscheduled'})-[:ON]->(z)
+         MATCH (z)<-[:ON]-(f:Fault)-[:DETECTED_BY]->(:Rule {id: 'zone_overcooled_unscheduled'})
          RETURN f.active_minutes ORDER BY f.id LIMIT 1000
        } | total + minutes) / 60.0, 1) AS overcooled_hours,
        round(reduce(total = 0.0, minutes IN COLLECT {
-         MATCH (f:Fault {rule_id: 'zone_too_cold'})-[:ON]->(z)
+         MATCH (z)<-[:ON]-(f:Fault)-[:DETECTED_BY]->(:Rule {id: 'zone_too_cold'})
          RETURN f.active_minutes ORDER BY f.id LIMIT 1000
        } | total + minutes) / 60.0, 1) AS too_cold_hours,
-       COLLECT { MATCH (f:Fault {status: 'open'})-[:ON]->(z) RETURN f.id ORDER BY f.id LIMIT 1000 } AS open_zone_faults
+       COLLECT { MATCH (z)<-[:ON]-(f:Fault {status: 'open'}) RETURN f.id ORDER BY f.id LIMIT 1000 } AS open_zone_faults
 ORDER BY overcooled_hours DESC, zone
 LIMIT $limit

@@ -23,7 +23,7 @@
 //     description: Maximum number of rows to return.
 // returns:
 //   id: The floor, building, fresh-air unit, riser or air unit.
-//   kind: Its label (Floor, Building, MAU, Collection or AHU).
+//   kind: Its primary label (Floor, Building, MAU, Collection or AHU).
 //   name: Its name, or null.
 //   level: A floor's level, else null.
 //   alarmed: How many of the findings' zones it holds or serves.
@@ -42,7 +42,7 @@ WITH z, COLLECT { MATCH (z)<-[:HAS_ZONE]-(x:Floor) RETURN x LIMIT 1 }
 UNWIND things AS u
 WITH u, z ORDER BY z.id
 WITH u, collect(z.id) AS zones
-RETURN u.id AS id, coalesce(u.primary_label, head(labels(u))) AS kind, u.name AS name, u.level AS level, size(zones) AS alarmed,
+RETURN u.id AS id, u.primary_label AS kind, u.name AS name, u.level AS level, size(zones) AS alarmed,
        size(COLLECT {
          MATCH (u) (()-[:HAS_FLOOR|HAS_ZONE|SERVES|HAS_PART|FEEDS]->()){1,2} (s:Zone)
          WHERE ($scope IS NULL AND EXISTS { (s)-[:HAS_ROOM]->(:GuestRoom) }) OR s.id IN $scope

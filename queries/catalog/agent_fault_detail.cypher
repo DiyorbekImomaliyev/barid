@@ -29,7 +29,9 @@
 //   peak: Peak excess beyond the threshold, in unit.
 //   unit: Unit of magnitude and peak.
 //   note: Human-readable account of the fault.
-//   supply_path: Ids from the cooling plant down to the equipment.
+//   supply_path: Ids from the cooling plant down to the equipment, along the longest chain; between
+//     chains of one length (a guest room's fan-coil unit and its corridor's make-up air unit), the
+//     first by the kinds of its units, then by their ids.
 //   zones: Symptom zones, each with its rooms and their weekly scheduled meetings; at most 1000
 //     zones (a site's zones) of at most 100 rooms.
 //   schedules: Operating schedules in force during the fault, each {unit, schedule, from, until,
@@ -41,11 +43,13 @@
 // ---
 MATCH (f:Fault {id: $fault})-[:ON]->(eq)
 OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
-OPTIONAL MATCH path = (:CoolingPlant)-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES*0..4]->(eq)
-WITH f, eq, r, path ORDER BY length(path) DESC LIMIT 1
+OPTIONAL MATCH path = (eq) (()<-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]-()){0,4} (:CoolingPlant)
+WITH f, eq, r, path
+ORDER BY length(path) DESC, [n IN nodes(path) | n.primary_label], [n IN nodes(path) | n.id]
+LIMIT 1
 RETURN f.id AS fault,
        r {.id, .code, .title, .source, .symptom, .causes} AS rule,
-       {id: eq.id, label: labels(eq)[0], name: eq.name} AS equipment,
+       {id: eq.id, label: eq.primary_label, name: eq.name} AS equipment,
        f.severity AS severity,
        f.severity_level AS severity_level,
        f.status AS status,
@@ -56,7 +60,7 @@ RETURN f.id AS fault,
        f.peak AS peak,
        f.unit AS unit,
        f.note AS note,
-       CASE WHEN path IS NULL THEN [eq.id] ELSE [n IN nodes(path) | n.id] END AS supply_path,
+       CASE WHEN path IS NULL THEN [eq.id] ELSE [n IN reverse(nodes(path)) | n.id] END AS supply_path,
        COLLECT {
          MATCH (f)-[:SYMPTOM_IN]->(z:Zone)
          RETURN {zone: z.id, rooms: COLLECT {
@@ -67,7 +71,7 @@ RETURN f.id AS fault,
          }} ORDER BY z.id LIMIT 1000
        } AS zones,
        COLLECT {
-         MATCH (u)-[:FEEDS|SERVES*0..2]->(eq)
+         MATCH (eq) (()<-[:FEEDS|SERVES]-()){0,2} (u)
          MATCH (u)-[v:FOLLOWS_SCHEDULE]->(s:OperatingSchedule)
          WHERE (v.from IS NULL OR date(v.from) <= date(coalesce(f.last_seen, f.first_seen)))
            AND (v.until IS NULL OR date(v.until) >= date(f.first_seen))

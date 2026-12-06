@@ -46,7 +46,7 @@ RETURN e.id AS ets,
        toString(peak.day) AS peak_day,
        round(peak.peak_kwh / 3.516853 / e.contracted_tr, 3) AS peak_share,
        COLLECT {
-         MATCH (f:Fault {rule_id: 'ets_low_delta_t'})-[:ON]->(e)
+         MATCH (e)<-[:ON]-(f:Fault)-[:DETECTED_BY]->(:Rule {id: 'ets_low_delta_t'})
          RETURN {fault: f.id, status: f.status, severity: f.severity, first_seen: toString(f.first_seen),
                  last_seen: toString(f.last_seen), hours: round(f.active_minutes / 60.0, 1)}
          ORDER BY f.first_seen LIMIT 1000

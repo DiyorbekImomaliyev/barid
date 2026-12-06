@@ -27,6 +27,10 @@
 // ---
 MATCH (b:Building)
 OPTIONAL MATCH (ets:ETS)-[:SERVES_BUILDING]->(b)
+OPTIONAL MATCH (b)-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(:Zone)<-[:SYMPTOM_IN]-(f:Fault)
+WITH b, ets,
+     count(DISTINCT CASE WHEN f.status = 'open' THEN f END) AS open_faults,
+     count(DISTINCT CASE WHEN f.status = 'resolved' THEN f END) AS resolved_faults
 RETURN b.id AS building,
        b.name AS name,
        b.use_type AS use_type,
@@ -40,13 +44,7 @@ RETURN b.id AS building,
          MATCH (b)-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(:Zone)-[:HAS_ROOM]->(r:Room)
          WHERE EXISTS { (r)<-[:SCHEDULED_IN]-(:Course) }
        } AS timetabled_rooms,
-       COUNT {
-         MATCH (f:Fault {status: 'open'})
-         WHERE EXISTS { (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b) }
-       } AS open_faults,
-       COUNT {
-         MATCH (f:Fault {status: 'resolved'})
-         WHERE EXISTS { (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b) }
-       } AS resolved_faults
+       open_faults,
+       resolved_faults
 ORDER BY building
 LIMIT $limit

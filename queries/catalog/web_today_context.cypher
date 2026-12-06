@@ -19,8 +19,9 @@ MATCH (c:InboxItem)-[:RAISED_FOR]->(f:Finding)
 OPTIONAL MATCH (b:Building {id: c.building})
 OPTIONAL MATCH (f)-[:ON]->(unit)
 OPTIONAL MATCH (w:Intervention {id: c.work_order})
-OPTIONAL MATCH (fl:Floor)-[:HAS_ZONE]->(z:Zone)
+OPTIONAL MATCH (z:Zone)
 WHERE z.id IN coalesce(c.zones, [])
+OPTIONAL MATCH (z)<-[:HAS_ZONE]-(fl:Floor)
 WITH c, b, unit, w, fl
 ORDER BY fl.id
 WITH c, b, unit, w, collect(DISTINCT fl {.id, .name}) AS floors

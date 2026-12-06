@@ -28,7 +28,7 @@ RETURN j {.id, .model, .claim, .confidence, .status, .prompt_hash, .session, .qu
           .measured_kwh, .measured_unit, .outcome_verdict, .grade_basis, .approved_by, .simulated,
           as_of: toString(j.as_of), created_at: toString(j.created_at), approved_at: toString(j.approved_at),
           graded_at: toString(j.graded_at)} AS judgment,
-       COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, label: labels(x)[0]} ORDER BY x.id LIMIT 100 } AS about,
+       COLLECT { MATCH (j)-[:ABOUT]->(x) RETURN {id: x.id, label: x.primary_label} ORDER BY x.id LIMIT 100 } AS about,
        COLLECT {
          MATCH (j)-[:EVIDENCED_BY]->(q:QueryRun)
          RETURN q {.id, .query_id, .params_json, .row_count, .rows_hash, at: toString(q.at)} ORDER BY q.id LIMIT 100
