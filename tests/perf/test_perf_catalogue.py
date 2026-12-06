@@ -23,7 +23,7 @@ from barid.store import run
 REPO = Path(__file__).resolve().parents[2]
 STORES = REPO / "stores"
 CAMPUS, FEDERATION, CLIENT = "qa-doh-campus", "federation", "bdg2-panther"
-HOTEL = "qa-doh-hotel"
+HOTEL, PORTFOLIO = "qa-doh-hotel", "qa-doh-portfolio"
 MEDIAN_MS, P95_MS = 100.0, 150.0
 WARMUP, RUNS, ATTEMPTS = 2, 20, 2
 
@@ -133,6 +133,14 @@ PARAMS: dict[str, tuple[str, str]] = {
         "RETURN {signature: c.signature, k: 3} AS p",
     ),
     "mv_anomalies": (CAMPUS, "RETURN {meter: null, since: null, until: null, limit: 500} AS p"),
+    "portfolio_energy_by_month": (
+        PORTFOLIO,
+        "RETURN {building: null, since: '2024-01-01', until: '2026-12-31', limit: 5000} AS p",
+    ),
+    "portfolio_outcomes": (PORTFOLIO, "RETURN {limit: 500} AS p"),
+    "portfolio_repeat_causes": (PORTFOLIO, "RETURN {min_sites: 1, limit: 500} AS p"),
+    "portfolio_rule_waste": (PORTFOLIO, "RETURN {limit: 500} AS p"),
+    "portfolio_sites": (PORTFOLIO, "RETURN {} AS p"),
     "mv_outcomes": (CAMPUS, "RETURN {limit: 500} AS p"),
     "mv_unverified_interventions": (CAMPUS, "RETURN {limit: 500} AS p"),
     "web_audit_events": (CAMPUS, "RETURN {limit: 500} AS p"),

@@ -26,9 +26,10 @@ from barid.catalog import Catalog, CatalogError, normalise, statement_params
 REPO = Path(__file__).resolve().parents[1]
 STORES = REPO / "stores"
 CAMPUS, LBNL, FEDERATION, HOTEL = "qa-doh-campus", "lbnl-ahu", "federation", "qa-doh-hotel"
+PORTFOLIO = "qa-doh-portfolio"
 """The 2026 campus (the longest data and the ledger), the LBNL AHU (the most faults and points on
-one unit), the federation and the hotel (the guest rooms): between them the largest lists every
-catalogue entry can return."""
+one unit), the federation, the hotel (the guest rooms) and the portfolio (both sites added up):
+between them the largest lists every catalogue entry can return."""
 
 _STRING = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
 _COLLECT = re.compile(r"\bCOLLECT\s*\{", re.IGNORECASE)
@@ -295,7 +296,7 @@ def test_engine_is_the_pinned_release() -> None:
 @pytest.fixture(scope="module")
 def stores() -> Iterator[dict[str, relate.Connection]]:
     """The committed bundles the catalogue reads, opened read-only (a writable open rewrites one)."""
-    names = (CAMPUS, LBNL, FEDERATION, HOTEL)
+    names = (CAMPUS, LBNL, FEDERATION, HOTEL, PORTFOLIO)
     missing = [name for name in names if not (STORES / f"{name}.rl").exists()]
     if missing:
         pytest.skip(f"committed stores not built: {missing}")
@@ -306,6 +307,8 @@ def stores() -> Iterator[dict[str, relate.Connection]]:
 
 
 def _store_of(query_id: str) -> str:
+    if query_id.startswith("portfolio_"):
+        return PORTFOLIO
     return FEDERATION if query_id.startswith("fl_") else CAMPUS
 
 
@@ -386,12 +389,25 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
         "RETURN {model: m.id} AS p",
     ),
     "mv_outcomes": ((CAMPUS,), "RETURN {limit: 500} AS p"),
+    "portfolio_energy_by_month": (
+        (PORTFOLIO,),
+        "MATCH (b:Building) "
+        "RETURN {building: b.id, since: '2024-01-01', until: '2026-12-31', limit: 5000} AS p",
+    ),
+    "portfolio_outcomes": ((PORTFOLIO,), "RETURN {limit: 500} AS p"),
+    "portfolio_repeat_causes": ((PORTFOLIO,), "RETURN {min_sites: 1, limit: 500} AS p"),
+    "portfolio_rule_waste": ((PORTFOLIO,), "RETURN {limit: 500} AS p"),
+    "portfolio_sites": ((PORTFOLIO,), "RETURN {} AS p"),
     "mv_unverified_interventions": ((CAMPUS,), "RETURN {limit: 500} AS p"),
 }
 """For every entry with a COLLECT {}: the stores and a statement listing its parameter sets, one per
 entity where the entry takes one (for a lineage, every leaf: its walk covers every ancestor), else
 the widest single call."""
-TOP_N = {"fdd_fault_context": frozenset({20}), "agent_affected": frozenset({20})}
+TOP_N = {
+    "fdd_fault_context": frozenset({20}),
+    "agent_affected": frozenset({20}),
+    "portfolio_sites": frozenset({12}),
+}
 """Inner limits that are a top-N the entry states in its returns, not a safety bound."""
 
 

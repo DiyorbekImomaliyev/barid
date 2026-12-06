@@ -79,8 +79,8 @@ def _violations(db: relate.Connection) -> dict[str, int]:
     return {check.id: len(db.execute(check.statement).fetchall()) for check in CHECKS}
 
 
-def test_the_ci_gate_runs_27_checks() -> None:
-    assert len(CHECKS) == 27
+def test_the_ci_gate_runs_30_checks() -> None:
+    assert len(CHECKS) == 30
 
 
 def test_well_formed_store_passes_every_check(db: relate.Connection) -> None:
@@ -211,9 +211,16 @@ TOPOLOGY_CHECKS = {
 }
 """The checks schema 1.x had; their defects are in this file and tests/stores/test_invariants.py."""
 
+PORTFOLIO_CHECKS = {
+    "check_portfolio_aggregates_only",
+    "check_portfolio_links_back",
+    "check_portfolio_tallies",
+}
+"""The portfolio store's checks; their defects are in tests/stores/test_portfolio.py."""
+
 
 def test_every_schema_2_check_has_a_defect() -> None:
-    assert set(DEFECTS) == set(BY_ID) - TOPOLOGY_CHECKS
+    assert set(DEFECTS) == set(BY_ID) - TOPOLOGY_CHECKS - PORTFOLIO_CHECKS
 
 
 @pytest.mark.parametrize("check_id", sorted(DEFECTS))

@@ -22,7 +22,7 @@ import shutil
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import relate
 
@@ -65,17 +65,23 @@ class StoreSpec:
     builder can make several stores (the campus snapshot's ``horizon``)."""
     after: tuple[str, ...] = field(default=())
     """Stores a build of this one reads, so ``--all`` builds them first (see :func:`build_order`)."""
+    schema: str = "barid.schema:apply_schema"
+    """``"package.module:function"`` that applies the store's graph type and indexes to a connection:
+    the shared Barid schema for every site store, the portfolio's own for the portfolio."""
 
     def load_builder(self) -> Builder:
-        return _load(self.builder)
+        return cast("Builder", _load(self.builder))
 
     def load_hooks(self) -> list[Builder]:
-        return [_load(name) for name in self.post_build]
+        return [cast("Builder", _load(name)) for name in self.post_build]
+
+    def load_schema(self) -> Callable[[relate.Connection], int]:
+        return cast("Callable[[relate.Connection], int]", _load(self.schema))
 
 
-def _load(name: str) -> Builder:
+def _load(name: str) -> Any:
     module_name, _, attr = name.partition(":")
-    return cast("Builder", getattr(importlib.import_module(module_name), attr))
+    return getattr(importlib.import_module(module_name), attr)
 
 
 _CAMPUS_HOOKS = (
@@ -156,6 +162,24 @@ STORES: dict[str, StoreSpec] = {
             sources=("D001",),
         ),
         StoreSpec(
+            id="qa-doh-portfolio",
+            title=(
+                "QA-DOH Portfolio: the campus and the hotel added up per building, with simulated data: "
+                "plants, rules and their findings, measured outcomes, electricity by month, the calendar"
+            ),
+            builder="barid.stores.portfolio:build_portfolio_store",
+            licence=_CAMPUS_LICENCE,
+            sources=(
+                "stores/qa-doh-campus.rl",
+                "stores/qa-doh-hotel.rl",
+                "stores/timeseries/qa-doh-campus/meters.parquet",
+                "stores/timeseries/qa-doh-hotel/meters.parquet",
+            ),
+            # It adds up the committed site bundles, so they are built first.
+            after=("qa-doh-campus", "qa-doh-hotel"),
+            schema="barid.schema.portfolio:apply_portfolio_schema",
+        ),
+        StoreSpec(
             id="lbnl-ahu",
             title="LBNL single-duct AHU (simulated): Brick topology, points and the scored fault cases",
             builder="barid.fdd.lbnl_store:build_from_context",
@@ -226,7 +250,7 @@ def stamp_bundle(store: Path, spec: StoreSpec) -> None:
         "barid_version": __version__,
         "relate_version": relate.__version__,
     }
-    db = open_store(store)
+    db = _open(store, spec)
     try:
         db.execute(_STAMP, {"id": spec.id, "props": props}).consume()
         db.execute(_LEDGER_HEAD, {"id": spec.id}).consume()
@@ -235,8 +259,15 @@ def stamp_bundle(store: Path, spec: StoreSpec) -> None:
         db.close()
 
 
-def _stamp_labels(store: Path) -> None:
-    db = open_store(store)
+def _open(store: Path, spec: StoreSpec) -> relate.Connection:
+    """Open a working store for writing with its own schema applied (idempotent)."""
+    db = open_store(store, schema=False)
+    spec.load_schema()(db)
+    return db
+
+
+def _stamp_labels(store: Path, spec: StoreSpec) -> None:
+    db = _open(store, spec)
     try:
         stamp_labels(db)
     finally:
@@ -262,7 +293,7 @@ def build(store_id: str, *, root: Path | None = None, data_dir: Path | None = No
     )
     counts = dict(spec.load_builder()(ctx))
     for hook in spec.load_hooks():
-        _stamp_labels(work)  # each hook (the agent's replay among them) reads a labelled store
+        _stamp_labels(work, spec)  # each hook (the agent's replay among them) reads a labelled store
         counts |= hook(ctx)
     stamp_bundle(work, spec)
     bundle = clone(work, bundle_path(root, store_id), overwrite=True)

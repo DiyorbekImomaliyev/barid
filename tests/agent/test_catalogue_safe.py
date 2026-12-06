@@ -25,6 +25,7 @@ from barid.store import relate_cli
 REPO = Path(__file__).resolve().parents[2]
 CAMPUS = REPO / "stores" / "qa-doh-campus.rl"
 FEDERATION = REPO / "stores" / "federation.rl"
+PORTFOLIO = REPO / "stores" / "qa-doh-portfolio.rl"
 
 needs_relate = pytest.mark.skipif(shutil.which("relate") is None, reason="relate CLI not on PATH")
 
@@ -54,6 +55,7 @@ STATIC: dict[str, Any] = {
     "findings": ["no-such-finding"],
     "scope": None,
     "site": "QA-DOH",
+    "min_sites": 1,
 }
 LOOKUP = {
     "fault": "MATCH (f:Fault) RETURN f.id AS v ORDER BY f.active_minutes DESC, v LIMIT 1",
@@ -153,11 +155,13 @@ async def _run_all(store: Path, queries: list[Query]) -> dict[str, str]:
 @needs_relate
 def test_every_catalogue_entry_runs_on_the_safe_server(catalog: Catalog) -> None:
     """All of them, not only the agent's: a COLLECT {} without an inner LIMIT would be refused."""
-    if not (CAMPUS.exists() and FEDERATION.exists()):
+    if not (CAMPUS.exists() and FEDERATION.exists() and PORTFOLIO.exists()):
         pytest.skip("committed stores not built")
     entries = catalog.of_kind("catalog")
-    failures = asyncio.run(_run_all(CAMPUS, [q for q in entries if not q.id.startswith("fl_")]))
-    failures |= asyncio.run(_run_all(FEDERATION, [q for q in entries if q.id.startswith("fl_")]))
+    own = {"fl_": FEDERATION, "portfolio_": PORTFOLIO}
+    failures = asyncio.run(_run_all(CAMPUS, [q for q in entries if not q.id.startswith(tuple(own))]))
+    for prefix, store in own.items():
+        failures |= asyncio.run(_run_all(store, [q for q in entries if q.id.startswith(prefix)]))
     assert not failures
 
 
