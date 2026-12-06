@@ -15,7 +15,9 @@ Static rules over every catalogue entry, rule and check:
 * a full-text or vector search is narrowed right after ``SCORE AS``, where 1.4 applies the
   filter before the search's ``LIMIT``, never by a later ``WHERE`` that drops matches the limit
   already counted;
-* catalogue entries take their inputs as parameters only and bound every ``COLLECT {}``.
+* catalogue entries take their inputs as parameters only, bound every ``COLLECT {}``, and find
+  the nodes a list of ids names by unwinding it into key lookups, never by testing every node's
+  id against the list.
 
 The rewrites that brought the queries to these rules change how the engine runs them, not what
 they return: ``REWRITES`` keeps each earlier form beside the current one, and a test proves both
@@ -27,6 +29,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -156,6 +159,7 @@ _FIRST_LABEL = re.compile(r"\blabels\s*\([^()]*\)\s*\[|\bhead\s*\(\s*labels\s*\(
 _RULE_ID_FILTER = re.compile(r"\brule_id\s*(?:=|<>|\bIN\b)|\{[^{}]*\brule_id\s*:")
 _NODE_JOIN = re.compile(r"\(\s*\w*\s*(?::\w+)+\s*\{[^{}]*?\b\w+\s*:\s*(?:coalesce\(\s*)?([A-Za-z_]\w*\.\w+)")
 _WHERE_JOIN = re.compile(r"\b[A-Za-z_]\w*\.id\s*(?:=|\bIN\b)\s*(?:coalesce\(\s*)?([A-Za-z_]\w*\.\w+)")
+_UNWIND_JOIN = re.compile(r"\bUNWIND\s+(?:coalesce\(\s*)?([A-Za-z_]\w*\.\w+)")
 
 _NO_CARD_ZONES = "a card's zones: no relationship from InboxItem to Zone"
 _NO_CARD_BUILDING = "a card's building: no relationship from InboxItem to Building"
@@ -199,9 +203,9 @@ the graph lacks. A join not listed fails, so a new one is a relationship walk or
 
 
 def property_joins(statement: str) -> set[str]:
-    """The ``var.prop`` values a node is looked up by, or an id is compared with."""
+    """The ``var.prop`` values a node is looked up by, an id is compared with, or a list is unwound from."""
     text = code(statement)
-    return {m.group(1) for m in _NODE_JOIN.finditer(text)} | {m.group(1) for m in _WHERE_JOIN.finditer(text)}
+    return {m.group(1) for pattern in (_NODE_JOIN, _WHERE_JOIN, _UNWIND_JOIN) for m in pattern.finditer(text)}
 
 
 def test_ids_are_looked_up_under_a_label(catalogue: Catalog) -> None:
@@ -268,6 +272,17 @@ def unbounded_collects(statement: str) -> list[str]:
     return found
 
 
+_ID_LIST_LOOKUP = re.compile(
+    r"\b(OPTIONAL\s+)?MATCH\s*\(\s*([A-Za-z_]\w*)\s*:[^()]*\)[^\n]*\n?\s*WHERE\s+\2\.id\s+IN\s+(?!\$)"
+)
+
+
+def id_list_lookups(statement: str) -> list[str]:
+    """Plain ``MATCH`` clauses that find a node by testing its id against a list the row holds."""
+    text = code(statement)
+    return [" ".join(m.group(0).split()) for m in _ID_LIST_LOOKUP.finditer(text) if not m.group(1)]
+
+
 _START = re.compile(r"(?<![\w.$])start\b(?!\s*:)")
 _TEMPLATE = re.compile(r"%\(|%s\b|\{\d+\}|\$\{")
 
@@ -281,6 +296,17 @@ def test_every_collect_subquery_in_the_catalogue_is_bounded(catalogue: Catalog) 
     """``--safe`` refuses a ``COLLECT {}`` without its own ``LIMIT``; tests/test_catalog.py proves
     that none of them cuts a row."""
     found = {q.id: c for q in catalogue.of_kind("catalog") if (c := unbounded_collects(q.statement))}
+    assert not found
+
+
+def test_the_catalogue_finds_an_id_list_by_key_lookups(catalogue: Catalog) -> None:
+    """``UNWIND ids AS id MATCH (x:Label {id: id})`` seeks the key once per id, and its plan names the
+    index. ``MATCH (x:Label) WHERE x.id IN ids`` reaches the same index in 1.4 (with 200,000 notes in
+    the hotel, the inbox's note lookup took about 1 ms in both forms), but its plan reads as a
+    filtered expand, so the plan table cannot tell it from a scan. ``OPTIONAL MATCH`` keeps the
+    ``IN`` form, since unwinding an empty list would drop the row; so does a ``$parameter`` list,
+    which the planner seeks directly (unwound, it starts elsewhere: see fdd_shared_cause)."""
+    found = {q.id: f for q in catalogue.of_kind("catalog") if (f := id_list_lookups(q.statement))}
     assert not found
 
 
@@ -314,6 +340,13 @@ def test_each_rule_catches_the_form_it_forbids() -> None:
     assert property_joins("MATCH (c:InboxItem) MATCH (b:Building {id: c.building}) RETURN b.id") == {
         "c.building"
     }
+    unwound = "MATCH (c:InboxItem) UNWIND coalesce(c.zones, []) AS id MATCH (z:Zone {id: id}) RETURN z.id"
+    assert property_joins(unwound) == {"c.zones"}
+    in_list = "MATCH (c:InboxItem) RETURN COLLECT { MATCH (z:Zone)\n WHERE z.id IN c.zones RETURN z LIMIT 9 }"
+    assert id_list_lookups(in_list) == ["MATCH (z:Zone) WHERE z.id IN"]
+    assert id_list_lookups(unwound) == []
+    assert id_list_lookups("MATCH (c:InboxItem) OPTIONAL MATCH (z:Zone) WHERE z.id IN c.zones RETURN z") == []
+    assert id_list_lookups("MATCH (f:Finding) WHERE f.id IN $findings RETURN f.id") == []
     late = (
         "MATCH (f:Fault) SEARCH f IN (FULLTEXT INDEX fault_text FOR $text LIMIT 5) SCORE AS score "
         "MATCH (f)-[:ON]->(eq) WHERE f.status = 'open' RETURN f.id"
@@ -368,6 +401,14 @@ _SIGNATURES = "MATCH (c:Client) WHERE c.signature IS NOT NULL RETURN {signature:
 _SUPPLY = "SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES"
 _UP = "SUPPLIES_ETS|SERVES_BUILDING|CHW_SUPPLIES|FEEDS|SERVES|HAS_ROOM"
 _IN_BUILDING = "EXISTS { (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b) }"
+_EVERY_BUILDING_AND_SITE = (
+    "UNWIND [null] + COLLECT { MATCH (b:Building) RETURN b.id ORDER BY b.id } AS building "
+    "RETURN {building: building, limit: 500} AS p"
+)
+_NOTE_LOOKUP = (
+    "UNWIND coalesce(c.note_ids, []) AS note MATCH (n:Feedback {id: note})-[:ABOUT]->(x)",
+    "MATCH (n:Feedback)-[:ABOUT]->(x) WHERE n.id IN coalesce(c.note_ids, [])",
+)
 
 REWRITES: dict[str, tuple[tuple[tuple[str, str], ...], dict[str, str]]] = {
     "agent_campus_overview": (
@@ -388,6 +429,13 @@ REWRITES: dict[str, tuple[tuple[tuple[str, str], ...], dict[str, str]]] = {
             CAMPUS: "RETURN {limit: 100} AS p",
             HOTEL: "RETURN {limit: 100} AS p",
             LBNL: "RETURN {limit: 100} AS p",
+        },
+    ),
+    "agent_inbox": (
+        (_NOTE_LOOKUP,),
+        {
+            CAMPUS: _EVERY_BUILDING_AND_SITE,
+            HOTEL: _EVERY_BUILDING_AND_SITE,
         },
     ),
     "agent_equipment": (
@@ -655,7 +703,55 @@ def test_the_earlier_forms_break_the_rules(catalogue: Catalog) -> None:
             or _OLD_RANGE.search(text)
             or _UNLABELLED_ID.search(text)
             or _RULE_ID_FILTER.search(text)
+            or id_list_lookups(before)
         ), query_id
+
+
+_NOTES = """
+MATCH (c:InboxItem) WHERE c.zone IS NOT NULL
+WITH c ORDER BY c.rank LIMIT 4
+MATCH (z:Zone {id: c.zone})
+WITH collect([c, z]) AS cards
+UNWIND range(0, size(cards) - 1) AS i
+WITH cards[i][0] AS c, cards[i][1] AS z, i
+UNWIND range(0, i % 3) AS k
+CREATE (n:Feedback:Addressable {id: 'F-test-' + toString(i) + '-' + toString(k), primary_label: 'Feedback',
+        kind: 'note', text: 'Note ' + toString(k) + '.', by_role: 'facility-manager', scope: 'zone',
+        source_command: 'cmd-test-' + toString(i) + '-' + toString(k),
+        valid_from: datetime('2026-12-01T09:00:00+03:00') + duration({hours: k}),
+        recorded_at: datetime('2026-12-01T09:00:00+03:00') + duration({hours: k})})-[:ABOUT]->(z)
+WITH c, z, collect(n.id) AS ids
+CREATE (:Feedback:Addressable {id: 'F-test-closed-' + c.id, primary_label: 'Feedback', kind: 'note',
+        text: 'Retracted.', by_role: 'engineer', scope: 'zone', source_command: 'cmd-test-closed-' + c.id,
+        valid_from: datetime('2026-11-01T09:00:00+03:00'), recorded_at: datetime('2026-11-01T09:00:00+03:00'),
+        closed_at: datetime('2026-11-02T09:00:00+03:00'), closed_reason: 'retracted'})-[:ABOUT]->(z)
+SET c.note_ids = ids
+"""
+"""On four cards, one to three notes in force about the card's zone (listed in the card's
+``note_ids``) and a retracted one about the same zone (not listed)."""
+
+
+def test_the_note_lookup_returns_the_notes_of_the_earlier_form(catalogue: Catalog, tmp_path: Path) -> None:
+    """The committed stores hold no notes yet, so the inbox's note lookup is compared on copies
+    that do."""
+    statement = catalogue.get("agent_inbox").statement
+    before = earlier(statement, (_NOTE_LOOKUP,))
+    for store in (CAMPUS, HOTEL):
+        if not (STORES / f"{store}.rl").exists():
+            pytest.skip(f"committed store not built: {store}")
+        copy = tmp_path / f"{store}.rl"
+        shutil.copyfile(STORES / f"{store}.rl", copy)
+        db = relate.connect(str(copy))
+        try:
+            db.execute(_NOTES).consume()
+            shown = 0
+            for case in db.execute(_EVERY_BUILDING_AND_SITE).fetchall():
+                params = _params(case["p"])
+                assert _rows(db, statement, params) == _rows(db, before, params), f"{store}: {params}"
+                shown += sum(len(r["notes"]) for r in db.execute(statement, params).fetchall())
+            assert shown, f"{store}: no card showed a note"
+        finally:
+            db.close()
 
 
 # --- The search filter --------------------------------------------------------------------------------

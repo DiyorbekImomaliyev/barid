@@ -125,8 +125,8 @@ RETURN c.id AS id,
        {suppressed_by: c.suppressed_by, rank_lowered_by: c.rank_lowered_by,
         conflict: coalesce(c.conflict, false), review_due: coalesce(c.review_due, false)} AS flags,
        COLLECT {
-         MATCH (n:Feedback)-[:ABOUT]->(x)
-         WHERE n.id IN coalesce(c.note_ids, [])
+         UNWIND coalesce(c.note_ids, []) AS note
+         MATCH (n:Feedback {id: note})-[:ABOUT]->(x)
          RETURN {id: n.id, kind: n.kind, text: n.text, by_role: n.by_role, scope: n.scope, about: x.id,
                  recorded_at: toString(n.recorded_at), valid_to: toString(n.valid_to),
                  review_at: toString(n.review_at), closed_reason: n.closed_reason}
