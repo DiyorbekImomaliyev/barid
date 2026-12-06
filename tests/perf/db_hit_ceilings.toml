@@ -1,0 +1,123 @@
+# The most db hits each catalogue query may take on each site's committed store, checked by
+# tests/perf/test_query_plans.py against a fresh PROFILE of the calls in scripts/query_plans.py.
+#
+# Each ceiling is the measured count (reports/relate/query-plans.json) times one and a half,
+# rounded up to two significant figures, and never under 50. A query that starts scanning a
+# label or the whole store crosses its ceiling many times over; a store that grows past the
+# headroom is a reason to review the number with the plan table beside it, not to raise it blindly.
+#
+# agent_connection and web_today_path: Relate 1.4.0 reports no db hits for the expansion of a
+# SHORTEST path, so their ceilings bound the lookups around it; tests/perf/test_perf_catalogue.py
+# bounds the search itself by time.
+
+[campus]
+agent_affected = 65
+agent_calendar = 60
+agent_campus_overview = 1_700
+agent_connection = 50
+agent_daily_energy = 3_200
+agent_energy_by_day_type = 3_200
+agent_entity_lookup = 50
+agent_equipment = 63
+agent_ets_capacity = 3_200
+agent_expected_use = 3_000
+agent_fault_detail = 50
+agent_fault_severity = 60
+agent_faults = 3_000
+agent_feedback_in_force = 130
+agent_hourly_profile = 3_200
+agent_inbox = 630
+agent_judgment_trace = 50
+agent_ledger_accuracy = 50
+agent_meter_subtree = 77
+agent_observability = 130
+agent_outcome_lookup = 60
+agent_room_stays = 93
+agent_saving_days = 1_600
+agent_saving_zone_inputs = 1_600
+agent_schema_examples = 4_300
+agent_search_corpus = 950
+agent_similar_days = 50
+agent_store_horizon = 19_000
+agent_stream_health = 50
+agent_zone_occupancy = 340
+fdd_blast_radius = 400
+fdd_fault_context = 270
+fdd_fault_search = 610
+fdd_open_faults = 2_300
+fdd_room_findings = 50
+fdd_shared_cause = 1_100
+mv_anomalies = 850
+mv_outcomes = 50
+mv_unverified_interventions = 130
+web_audit_events = 220
+web_day_shapes = 75
+web_explore_campus = 2_700
+web_explore_faults = 1_400
+web_explore_rules = 50
+web_live_state = 50
+web_savings_outcomes = 50
+web_savings_waiting = 50
+web_today_context = 370
+web_today_outcome = 120
+web_today_path = 50
+
+[hotel]
+agent_affected = 7_800
+agent_calendar = 50
+agent_campus_overview = 12_000
+agent_connection = 50
+agent_daily_energy = 3_200
+agent_energy_by_day_type = 3_200
+agent_entity_lookup = 50
+agent_equipment = 50
+agent_ets_capacity = 3_200
+agent_expected_use = 1_100
+agent_fault_detail = 50
+agent_fault_severity = 60
+agent_faults = 21_000
+agent_feedback_in_force = 140
+agent_hourly_profile = 3_200
+agent_inbox = 9_400
+agent_judgment_trace = 50
+agent_ledger_accuracy = 50
+agent_meter_subtree = 50
+agent_observability = 96
+agent_outcome_lookup = 50
+agent_room_stays = 13_000
+agent_saving_days = 1_600
+agent_saving_zone_inputs = 1_600
+agent_schema_examples = 7_700
+agent_search_corpus = 4_500
+agent_similar_days = 50
+agent_store_horizon = 16_000
+agent_stream_health = 50
+agent_zone_occupancy = 16_000
+fdd_blast_radius = 12_000
+fdd_fault_context = 600
+fdd_fault_search = 2_000
+fdd_open_faults = 2_100
+fdd_room_findings = 11_000
+fdd_shared_cause = 15_000
+mv_anomalies = 50
+mv_outcomes = 50
+mv_unverified_interventions = 50
+web_audit_events = 120
+web_day_shapes = 75
+web_explore_campus = 5_200
+web_explore_faults = 7_200
+web_explore_rules = 50
+web_live_state = 50
+web_savings_outcomes = 50
+web_savings_waiting = 50
+web_today_context = 1_900
+web_today_outcome = 50
+web_today_path = 120
+
+[federation]
+fl_contamination = 1_900
+fl_model_lineage = 1_300
+fl_similar_clients = 50
+
+[client]
+fl_client_signature = 190
