@@ -32,7 +32,7 @@
 //   status: open or resolved.
 //   severity: Severity 0 to 1.
 //   equipment: Id of the equipment or zone the fault is on.
-//   equipment_label: Its label.
+//   equipment_label: Its primary label.
 //   upstream: Ids of units upstream of it (at most four hops), the farthest first, at most 100.
 //   buildings: Buildings whose zones show the symptoms, at most 100.
 //   zones: Zones showing symptoms, at most 1000 (a site's zones).
@@ -43,12 +43,15 @@
 // ---
 MATCH (f:Fault)
 SEARCH f IN (FULLTEXT INDEX fault_text FOR $text LIMIT $limit) SCORE AS score
+WHERE ($status IS NULL OR f.status = $status)
+  AND ($building IS NULL OR EXISTS {
+    MATCH (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(:Building {id: $building})
+  })
 MATCH (f)-[:ON]->(eq)
 WITH f, eq, score, COLLECT {
   MATCH (f)-[:SYMPTOM_IN]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)
   RETURN DISTINCT b.id ORDER BY b.id LIMIT 100
 } AS buildings
-WHERE ($building IS NULL OR $building IN buildings) AND ($status IS NULL OR f.status = $status)
 RETURN f.id AS fault,
        score,
        f.code AS code,
@@ -56,7 +59,7 @@ RETURN f.id AS fault,
        f.status AS status,
        f.severity AS severity,
        eq.id AS equipment,
-       labels(eq)[0] AS equipment_label,
+       eq.primary_label AS equipment_label,
        COLLECT {
          MATCH p = (eq) (()<-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]-()){1,4} (up)
          WITH up, max(length(p)) AS hops
