@@ -111,7 +111,6 @@ class Impact:
             "grid_kgco2_per_kwh": self.grid_kgco2_per_kwh,
             "saved_tco2": round(self.saved_tco2, 2),
             "tariff_qar_per_kwh": self.tariff_qar_per_kwh,
-            "saved_qar": round(self.saved_qar, 0),
             "impact_assumptions": self.assumptions,
         }
         if self.plant_kw_per_tr is not None:
