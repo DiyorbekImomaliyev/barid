@@ -1,0 +1,36 @@
+# Link check for the README and the docs (run by the "Links" job of .github/workflows/ci.yml).
+#
+#   lychee --config lychee.toml --offline README.md 'docs/**/*.md'   # files and anchors only
+#   lychee --config lychee.toml README.md 'docs/**/*.md'             # and other sites too
+#
+# Files and anchors are checked in every run. Links to other sites are checked on request
+# (see the workflow), with the allow-list below for sites that refuse robots.
+
+# A link to a heading must find that heading in the file it points to.
+include_fragments = true
+
+# Other sites: be patient and polite.
+max_redirects = 10
+max_retries = 3
+retry_wait_time = 5
+timeout = 30
+max_concurrency = 8
+user_agent = "Mozilla/5.0 (compatible; link-check)"
+
+# Rate limiting (429) is not a broken link.
+accept = ["200..=299", "429"]
+
+# Not links to check: a server the reader runs themselves, and the examples in the text.
+exclude_loopback = true
+exclude_path = ["web/node_modules", "web/dist", ".venv", "node_modules"]
+
+# Allow-list: sites that answer a robot with 403 or a captcha while the page is fine in a browser.
+exclude = [
+  '^https://(www\.)?thepeninsulaqatar\.com',
+  '^https://(www\.)?thenationalnews\.com',
+  '^https://(www\.)?gulf-times\.com',
+  '^https://km\.qa',
+  '^https://doi\.org',
+  '^https://(www\.)?ilo\.org',
+  '^https://elmi\.hbku\.edu\.qa',
+]
