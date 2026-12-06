@@ -110,6 +110,7 @@ __all__ = [
     "ets_states",
     "plant_cop",
     "run",
+    "run_controls",
     "simulate",
     "size_equipment",
 ]
@@ -475,7 +476,25 @@ def run(
     extended: frozenset[str] = frozenset(),
 ) -> Run:
     """One simulation run. ``sizing=None`` means unconstrained coils (the sizing run)."""
-    c = controls(campus, layout, occ, active, extended)
+    return run_controls(
+        campus, layout, occ, weather, controls(campus, layout, occ, active, extended), sizing=sizing
+    )
+
+
+def run_controls(
+    campus: CampusScenario,
+    layout: Layout,
+    occ: Occupancy,
+    weather: Weather,
+    c: Controls,
+    *,
+    sizing: Sizing | None,
+) -> Run:
+    """One simulation run on given BMS controls: :func:`run` once :func:`controls` has set them.
+
+    A caller that changes the controls itself (the what-if preview, :mod:`barid.live.whatif`)
+    steps the same physics; the run starts from the occupied setpoint at the first hour of ``occ``.
+    """
     n, nz, nu = len(occ.index), layout.n_zones, layout.n_units
     light, plug = _internal_gains(layout, occ, c.on)
     q_int = occ.people * SENSIBLE_W_PER_PERSON + light + plug

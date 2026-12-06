@@ -107,6 +107,7 @@ __all__ = [
     "HotelSizing",
     "MeterLoads",
     "build_hotel_layout",
+    "hotel_drivers",
     "simulate_hotel",
 ]
 
@@ -997,3 +998,20 @@ def simulate_hotel(
         actual=actual,
         counterfactuals=alternatives,
     )
+
+
+def hotel_drivers(
+    hotel: HotelScenario,
+    layout: HotelLayout,
+    index: pd.DatetimeIndex,
+    *,
+    occupants: Occupants,
+    bookings: tuple[Booking, ...],
+    active: list[Scenario],
+) -> Drivers:
+    """The drivers of one run with the planted scenarios in ``active``, for a caller that steps
+    :func:`run` itself on a part of the period (the what-if preview, :mod:`barid.live.whatif`).
+
+    Exactly what :func:`simulate_hotel` hands :func:`run`; every array is hourly on ``index``.
+    """
+    return _drivers(hotel, layout, index, occupants=occupants, bookings=bookings, active=active)
