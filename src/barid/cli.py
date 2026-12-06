@@ -18,6 +18,7 @@ from barid.catalog import Catalog
 from barid.export import notebook
 from barid.schema import SCHEMA_VERSION
 from barid.store import open_store
+from barid.stores import onboard
 
 app = typer.Typer(
     name="barid",
@@ -79,6 +80,7 @@ _mount_everyday_groups()
 
 app.command("notebook")(notebook.notebook_command)
 app.command("notebook-import")(notebook.import_command)
+app.add_typer(onboard.app, name="onboard", help="Load a building in one command, through Relate extensions.")
 
 
 @app.command()

@@ -1,0 +1,129 @@
+# A sample Brick model for `barid onboard brick`: a fictional two-storey teaching annex
+# cooled by one air-cooled chiller, two air handlers with VAV boxes, and a fan coil unit for
+# its comms room. Written for Barid under the repository's licence (Apache-2.0); no real
+# building, person or organisation is described. Every class is from Brick 1.4 or REC 4, and
+# every point names its time series, so Barid's fault rules can bind to it unchanged.
+
+@prefix brick: <https://brickschema.org/schema/Brick#> .
+@prefix rec: <https://w3id.org/rec#> .
+@prefix ref: <https://brickschema.org/schema/Brick/ref#> .
+@prefix unit: <http://qudt.org/vocab/unit/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix : <urn:example:teaching-annex#> .
+
+# Places: site, building, two floors, five HVAC zones, eight rooms.
+
+:site a brick:Site ; rdfs:label "Sample campus" ; brick:hasPart :annex .
+:annex a brick:Building ; rdfs:label "Teaching annex" ;
+    brick:area [ brick:value "1850" ; brick:hasUnit unit:M2 ] ;
+    brick:hasPart :level-0, :level-1 .
+
+:level-0 a brick:Floor ; rdfs:label "Ground floor" ; brick:hasPart :zone-0-east, :zone-0-west .
+:level-1 a brick:Floor ; rdfs:label "First floor" ; brick:hasPart :zone-1-east, :zone-1-west, :zone-1-comms .
+
+:zone-0-east a brick:HVAC_Zone ; rdfs:label "Ground floor east" ; brick:hasPart :room-g01, :room-g02 .
+:zone-0-west a brick:HVAC_Zone ; rdfs:label "Ground floor west" ; brick:hasPart :room-g03 .
+:zone-1-east a brick:HVAC_Zone ; rdfs:label "First floor east" ; brick:hasPart :room-101, :room-102 .
+:zone-1-west a brick:HVAC_Zone ; rdfs:label "First floor west" ; brick:hasPart :room-103, :room-104 .
+:zone-1-comms a brick:HVAC_Zone ; rdfs:label "Comms room" ; brick:hasPart :room-105 .
+
+:room-g01 a rec:Classroom ; rdfs:label "Classroom G01" ; brick:area [ brick:value "120" ; brick:hasUnit unit:M2 ] .
+:room-g02 a rec:Classroom ; rdfs:label "Classroom G02" ; brick:area [ brick:value "120" ; brick:hasUnit unit:M2 ] .
+:room-g03 a rec:ConferenceRoom ; rdfs:label "Seminar room G03" ; brick:area [ brick:value "90" ; brick:hasUnit unit:M2 ] .
+:room-101 a rec:Classroom ; rdfs:label "Classroom 101" ; brick:area [ brick:value "110" ; brick:hasUnit unit:M2 ] .
+:room-102 a rec:Classroom ; rdfs:label "Classroom 102" ; brick:area [ brick:value "110" ; brick:hasUnit unit:M2 ] .
+:room-103 a rec:OfficeRoom ; rdfs:label "Staff office 103" ; brick:area [ brick:value "60" ; brick:hasUnit unit:M2 ] .
+:room-104 a rec:OfficeRoom ; rdfs:label "Staff office 104" ; brick:area [ brick:value "60" ; brick:hasUnit unit:M2 ] .
+:room-105 a rec:DataServerRoom ; rdfs:label "Comms room 105" ; brick:area [ brick:value "25" ; brick:hasUnit unit:M2 ] .
+
+# Plant: the chiller feeds both air handlers and the comms-room fan coil.
+
+:chiller a brick:Air_Cooled_Chiller ; rdfs:label "Roof chiller" ; brick:feeds :ahu-1, :ahu-2, :fcu-comms ;
+    brick:hasPoint :chiller-chws-temp .
+:chiller-chws-temp a brick:Chilled_Water_Supply_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/chiller/chws_temp" ] .
+
+# Air handlers: each with a supply fan, a chilled-water coil and an outside-air damper as parts.
+
+:ahu-1 a brick:AHU ; rdfs:label "AHU-1, ground floor" ;
+    brick:feeds :vav-0-east, :vav-0-west ;
+    brick:hasPart :ahu-1-fan, :ahu-1-coil, :ahu-1-oad ;
+    brick:hasPoint :ahu-1-sat, :ahu-1-sat-sp, :ahu-1-mat, :ahu-1-rat, :ahu-1-oat, :ahu-1-occ .
+:ahu-1-fan a brick:Supply_Fan ; brick:hasPoint :ahu-1-fan-status .
+:ahu-1-coil a brick:Chilled_Water_Coil ; brick:hasPoint :ahu-1-ccv-cmd .
+:ahu-1-oad a brick:Outside_Damper ; brick:hasPoint :ahu-1-oad-cmd .
+:ahu-1-sat a brick:Supply_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/sat" ] .
+:ahu-1-sat-sp a brick:Supply_Air_Temperature_Setpoint ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/sat_sp" ] .
+:ahu-1-mat a brick:Mixed_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/mat" ] .
+:ahu-1-rat a brick:Return_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/rat" ] .
+:ahu-1-oat a brick:Outside_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/oat" ] .
+:ahu-1-occ a brick:Occupancy_Status ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/occ" ] .
+:ahu-1-fan-status a brick:Fan_Status ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/fan" ] .
+:ahu-1-ccv-cmd a brick:Valve_Position_Command ; brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/ccv_cmd" ] .
+:ahu-1-oad-cmd a brick:Damper_Position_Command ; brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-1/oad_cmd" ] .
+
+:ahu-2 a brick:AHU ; rdfs:label "AHU-2, first floor" ;
+    brick:feeds :vav-1-east, :vav-1-west ;
+    brick:hasPart :ahu-2-fan, :ahu-2-coil, :ahu-2-oad ;
+    brick:hasPoint :ahu-2-sat, :ahu-2-sat-sp, :ahu-2-mat, :ahu-2-rat, :ahu-2-oat, :ahu-2-occ .
+:ahu-2-fan a brick:Supply_Fan ; brick:hasPoint :ahu-2-fan-status .
+:ahu-2-coil a brick:Chilled_Water_Coil ; brick:hasPoint :ahu-2-ccv-cmd .
+:ahu-2-oad a brick:Outside_Damper ; brick:hasPoint :ahu-2-oad-cmd .
+:ahu-2-sat a brick:Supply_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/sat" ] .
+:ahu-2-sat-sp a brick:Supply_Air_Temperature_Setpoint ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/sat_sp" ] .
+:ahu-2-mat a brick:Mixed_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/mat" ] .
+:ahu-2-rat a brick:Return_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/rat" ] .
+:ahu-2-oat a brick:Outside_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/oat" ] .
+:ahu-2-occ a brick:Occupancy_Status ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/occ" ] .
+:ahu-2-fan-status a brick:Fan_Status ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/fan" ] .
+:ahu-2-ccv-cmd a brick:Valve_Position_Command ; brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/ccv_cmd" ] .
+:ahu-2-oad-cmd a brick:Damper_Position_Command ; brick:hasUnit unit:PERCENT ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/ahu-2/oad_cmd" ] .
+
+# Terminal units: one VAV box per teaching zone; the fan coil serves the comms room.
+
+:vav-0-east a brick:VAV ; brick:feeds :zone-0-east .
+:vav-0-west a brick:VAV ; brick:feeds :zone-0-west .
+:vav-1-east a brick:VAV ; brick:feeds :zone-1-east .
+:vav-1-west a brick:VAV ; brick:feeds :zone-1-west .
+:fcu-comms a brick:Fan_Coil_Unit ; rdfs:label "Comms room fan coil" ; brick:feeds :zone-1-comms .
+
+# Zone temperatures, each on its zone.
+
+:zone-0-east brick:hasPoint :zone-0-east-temp .
+:zone-0-west brick:hasPoint :zone-0-west-temp .
+:zone-1-east brick:hasPoint :zone-1-east-temp .
+:zone-1-west brick:hasPoint :zone-1-west-temp .
+:zone-1-comms brick:hasPoint :zone-1-comms-temp .
+:zone-0-east-temp a brick:Zone_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/zone-0-east/temp" ] .
+:zone-0-west-temp a brick:Zone_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/zone-0-west/temp" ] .
+:zone-1-east-temp a brick:Zone_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/zone-1-east/temp" ] .
+:zone-1-west-temp a brick:Zone_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/zone-1-west/temp" ] .
+:zone-1-comms-temp a brick:Zone_Air_Temperature_Sensor ; brick:hasUnit unit:DEG_C ;
+    ref:hasExternalReference [ ref:hasTimeseriesId "annex/zone-1-comms/temp" ] .
+
+# Meters: the building's electricity and the chiller's cooling energy.
+
+:meter-elec a brick:Building_Electrical_Meter ; brick:meters :annex ; brick:hasUnit unit:KiloW-HR .
+:meter-chw a brick:Thermal_Power_Meter ; brick:meters :chiller ; brick:hasUnit unit:KiloW-HR .

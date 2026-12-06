@@ -7,8 +7,17 @@ Relate store, mapped onto Barid's graph type: `brick:feeds` becomes `CHW_SUPPLIE
 dampers are attached to their AHU with `part_class` set. Barid's fault rules bind through
 exactly these hops, so they run unchanged on an imported model.
 
-The package is `extension.json` (the manifest) and `brick_import.py` (the executable: a
-standard-library MCP client; the Relate host owns the store and is the server).
+The package is `extension.json` (the manifest), `brick_import.py` (the executable: a
+standard-library MCP client; the Relate host owns the store and is the server) and
+`samples/teaching-annex.ttl`, a small fictional Brick model written for this repository
+(Apache-2.0, like the rest of it): a two-storey teaching annex with an air-cooled chiller, two
+AHUs, four VAVs, a fan-coil unit, eight rooms in five zones, two meters and 24 trended points.
+
+In one command, from the repository: `uv run barid onboard brick [MODEL.ttl]` maps the model,
+creates a Barid store under `stores/work/onboard/`, checks and installs the extension into a
+private config folder, runs it, runs every store check on the result, and prints the counts by
+label, which of Barid's AHU fault rules can run on the model (and why the others cannot), and
+the starter queries. With no file it loads the sample annex.
 
 ## Install
 
@@ -79,4 +88,6 @@ Either prints one summary line and three starter queries, for example
 host, and (marked `cli`) runs `extension check`, `install --from` and `run` through the
 real Relate host into a Barid store, under a temporary `XDG_CONFIG_HOME` so your own
 extensions are untouched. It checks that the import matches Barid's own writer node for
-node and passes every store check.
+node and passes every store check. `tests/extensions/test_onboard.py` loads the sample annex
+through `barid onboard brick`, and proves that a model the graph type refuses (a set point
+written as text) leaves the store empty.

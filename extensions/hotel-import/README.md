@@ -9,7 +9,12 @@ not local law) and the ballroom rules act on.
 
 The package is `extension.json` (the manifest), `hotel_import.py` (the executable: a
 standard-library MCP client; the Relate host owns the store and is the server) and `samples/`
-(two invented feeds, used by the tests).
+(two invented feeds, used by the tests and by `barid onboard hotel`).
+
+In one command, from the repository: `uv run barid onboard hotel [ROOMS] [--events EVENTS]`
+checks and installs the extension into a private config folder, runs it into a copy of the
+simulated hotel's store under `stores/work/onboard/` (never the committed bundle), runs every
+store check on the result, and prints what changed. With no file it loads the samples.
 
 ## Install
 
@@ -34,13 +39,10 @@ the hotel twin, or by `brick-import`). Any python3 from 3.9 on runs it, with no 
 | `--building` | the store's one hotel | The building whose rooms the feeds name |
 | `-d`, `--database` | `:memory:` | The store to import into |
 
-It prints a summary, for example:
+It prints a one-line summary (the host prints `report_output` text as one line), for example:
 
 ```
-hotel-import: QA-DOH-HTL from rooms.csv (sha256 …): 29 rows read, 24 accepted, 5 rejected; fields dropped by the allow-list: card_last4, company, …
-  rejected 1: room_id names no guest room of the building (rows 25)
-  …
-  stays: 6 new, 0 updated, 0 removed, 0 unchanged; 6 rooms' known nights widened
+hotel-import: QA-DOH-HTL from rooms.csv (sha256 …): 29 rows read, 24 accepted, 5 rejected; fields dropped by the allow-list: card_last4, company, …. rejected 1: room_id names no guest room of the building (rows 25). …. stays: 6 new, 0 updated, 3 ended, 0 removed, 0 unchanged; 6 rooms' known nights widened
 ```
 
 ## The allow-list
