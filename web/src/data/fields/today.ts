@@ -117,6 +117,9 @@ export function standingOf(card: InboxCard): { running: boolean; text: string } 
 /** The one line a page says about approving; it is not repeated on the cards. */
 export const APPROVING_LINE = "Approving opens a work order and starts the measurement. Barid never touches equipment.";
 
+/** Tonight's line: no meter sees a guest room, so most of its cards are watched rather than measured. */
+export const APPROVING_LINE_HOTEL = "Approving opens a work order; Barid then measures or watches the result. Barid never touches equipment.";
+
 /** The one sentence the store wrote on what approving does. */
 export function effectLines(card: InboxCard): string[] {
   return card.effect_text

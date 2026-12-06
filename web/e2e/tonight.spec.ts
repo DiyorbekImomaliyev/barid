@@ -27,7 +27,7 @@ test.describe("Tonight on the hotel's graph", () => {
     expect(await needsCards(page).locator("h3").allTextContents()).toEqual(expected.map((c) => c.title));
     await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(expected.length));
     await expect(page.locator("[data-clock]")).toHaveText("Data to 31 Oct 2026, 23:00");
-    await expect(page.getByText("Approving opens a work order and starts the measurement. Barid never touches equipment.")).toBeVisible();
+    await expect(page.getByText("Approving opens a work order; Barid then measures or watches the result. Barid never touches equipment.")).toBeVisible();
     await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
   });
 

@@ -39,7 +39,7 @@ import {
   type HotelNight,
 } from "@/data/fields/hotel";
 import {
-  APPROVING_LINE,
+  APPROVING_LINE_HOTEL,
   endedUndecided,
   isRunning,
   reasonWord,
@@ -594,7 +594,7 @@ function TonightScreen() {
             <h1 className="type-heading-24 text-text">Tonight</h1>
             <CopyStrip copy={copy} />
           </header>
-          <p className="-mt-2 type-copy-13 text-text-2">{APPROVING_LINE}</p>
+          <p className="-mt-2 type-copy-13 text-text-2">{APPROVING_LINE_HOTEL}</p>
           <div role="status" aria-label="Hotel status" className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <Stat icon={<StatusIcon status="waste" size="sm" />} value={inbox.phase === "ready" ? needs.length : "–"} word="need you" />
             <Stat
