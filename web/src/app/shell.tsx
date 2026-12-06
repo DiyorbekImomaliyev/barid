@@ -60,9 +60,10 @@ function Freshness() {
   const { pathname } = useLocation();
   if (pathname.startsWith("/tonight")) return <HotelFreshness />;
   // Today and Review read the visitor's copy of the store, so their one "now" is the copy's last day of data.
-  if (pathname === "/" || pathname === "/today" || pathname.startsWith("/findings/")) return <StoreFreshness />;
-  // Explore's clock is the store's last hour of data.
-  if (pathname.startsWith("/explore")) return <ExploreFreshness />;
+  if (pathname === "/" || pathname === "/today") return <StoreFreshness />;
+  if (pathname.startsWith("/findings/")) return <CopyFreshness />;
+  // Explore's clock is the store's last hour of data; on the hotel, the hotel's own.
+  if (pathname.startsWith("/explore")) return <ChartsFreshness />;
   if (pathname === "/audit" || pathname === "/savings") return <CopyFreshness />;
   if (pathname === "/settings" || pathname === "/help") return <BundleFreshness />;
   if (pathname === "/charts") return <ChartsFreshness />;
@@ -70,7 +71,7 @@ function Freshness() {
   return <BundleFreshness />;
 }
 
-/** Audit and Savings read the visitor's copy of the campus store; the hotel has neither yet and keeps its clock. */
+/** Review, Audit and Savings read the visitor's copy of the site's store; the hotel keeps its own clock. */
 function CopyFreshness() {
   return useSite() === "hotel" ? <HotelFreshness /> : <StoreFreshness />;
 }
@@ -84,7 +85,7 @@ function CampusBundleFreshness() {
   return <DayFreshness day={useBundleLastHour()} />;
 }
 
-/** Charts moves the app time like Explore does, so it shows the same clock; the hotel keeps its own. */
+/** Explore and Charts move the app time, so they show the store's last hour; the hotel keeps its own clock. */
 function ChartsFreshness() {
   return useSite() === "hotel" ? <HotelFreshness /> : <ExploreFreshness />;
 }
@@ -515,7 +516,10 @@ function TimeFromUrl() {
   return null;
 }
 
-/** The site follows the page that belongs to one site; `?site=hotel` sets it for photographs of Savings and Audit. */
+/**
+ * The site follows the page that belongs to one site: Today and its findings, Tonight. `?site=` sets it for any page.
+ * Every other page keeps the site it is opened on, so the hotel's rail stays on the hotel.
+ */
 function SiteFromPath() {
   const { pathname } = useLocation();
   const [p] = useSearchParams();
@@ -523,7 +527,7 @@ function SiteFromPath() {
   useEffect(() => {
     if (param === "hotel" || param === "campus") setSite(param);
     else if (pathname.startsWith("/tonight")) setSite("hotel");
-    else if (/^\/(today|explore|charts|findings)/.test(pathname)) setSite("campus");
+    else if (/^\/(today|findings)/.test(pathname)) setSite("campus");
   }, [pathname, param]);
   return null;
 }

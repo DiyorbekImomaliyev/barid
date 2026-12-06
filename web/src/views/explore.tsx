@@ -1,7 +1,7 @@
-import { ChevronRight, CircleAlert, PanelRight, X } from "lucide-react";
+import { BedDouble, ChevronRight, CircleAlert, PanelRight, X } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { setAsk, useAsk } from "@/components/ask-store";
@@ -17,10 +17,11 @@ import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { isActive } from "@/data/episodes";
 import { coldWhileEmptyAt, pickEpisode, useExplore, useHops } from "@/data/explore";
-import { useCardDetail } from "@/data/fields/today";
+import { useCardDetail, useScreenReady } from "@/data/fields/today";
 import { buildingOf } from "@/data/model";
 import { affectsLine, kindOf, type NodeKind } from "@/data/topology";
 import { tempText, zoneReading } from "@/data/readings";
+import { setSite, useSite } from "@/data/prefs";
 import { useNow } from "@/data/time";
 import { cn } from "@/lib/cn";
 import { tokenNumber } from "@/lib/tokens";
@@ -534,7 +535,47 @@ export function ExploreError({ error, retry }: { error: Error; retry: () => void
   );
 }
 
+/**
+ * Explore draws the campus's graph; the hotel's tower, its rooms and the units that serve them are drawn on Tonight.
+ * On the hotel this page says so and reads nothing, so no campus figure appears under the hotel's name.
+ */
+function HotelExplore() {
+  const navigate = useNavigate();
+  useScreenReady(true);
+  return (
+    <EmptyState
+      className="flex-1"
+      level={1}
+      alert={false}
+      icon={BedDouble}
+      title="The hotel is explored on Tonight"
+      body="Tonight draws the tower floor by floor: each room's state, its stay and the units that serve it. Explore here walks the campus's graph."
+      action={
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void navigate("/tonight");
+            }}
+          >
+            Open Tonight
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setSite("campus");
+            }}
+          >
+            See the campus
+          </Button>
+        </div>
+      }
+    />
+  );
+}
+
 export function Explore() {
+  if (useSite() === "hotel") return <HotelExplore />;
   return (
     <ErrorBoundary fallback={(e, retry) => <ExploreError error={e} retry={retry} />}>
       <Suspense fallback={<ExploreLoading />}>
