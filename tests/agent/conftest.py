@@ -169,18 +169,20 @@ def scripted(direct: DirectExecutor) -> Callable[..., Scripted]:
 
 
 LEDGER_GRAPH = """
-CREATE (s:Site {id: 'S', simulated: true}), (b:Building {id: 'B'})-[:LOCATED_AT]->(s),
-       (z:Zone {id: 'Z1'}), (a:AHU {id: 'A1'}), (r:Rule {id: 'zone_overcooled_unscheduled', title: 't'}),
-       (f:Fault:Finding {id: 'zone_overcooled_unscheduled:Z1:1', status: 'resolved', severity: 0.7,
-                 severity_level: 'high'}),
+CREATE (s:Site:Addressable {id: 'S', simulated: true}), (b:Building:Addressable {id: 'B'})-[:LOCATED_AT]->(s),
+       (z:Zone:Addressable {id: 'Z1'}), (a:AHU:Addressable {id: 'A1'}),
+       (r:Rule:Addressable {id: 'zone_overcooled_unscheduled', title: 't'}),
+       (f:Fault:Finding:Addressable {id: 'zone_overcooled_unscheduled:Z1:1', status: 'resolved',
+                                     severity: 0.7, severity_level: 'high'}),
        (f)-[:ON]->(z), (f)-[:DETECTED_BY]->(r),
-       (i:Intervention {id: 'I1', action: 'standby', status: 'approved'}),
-       (o:Outcome {id: 'I1-outcome', saved_kwh: 174561.0, unit: 'kWh_th',
+       (i:Intervention:Addressable {id: 'I1', action: 'standby', status: 'approved'}),
+       (o:Outcome:Addressable {id: 'I1-outcome', saved_kwh: 174561.0, unit: 'kWh_th',
                    verdict: 'verified_not_g14_compliant',
                    verdict_reason: 'The 90 % interval excludes zero, but the baseline fails Guideline 14.',
                    ci_low: 152224.0, ci_high: 196898.0, simulated: true}),
        (i)-[:APPLIED_TO]->(z), (i)-[:VERIFIED_BY]->(o)
 """
+"""A built store's nodes carry ``Addressable`` (``stamp_labels``), which the ledger's id lookups use."""
 
 
 @pytest.fixture

@@ -57,7 +57,7 @@ _JUDGMENT = (
     "SET j += $props, j.created_at = datetime($created_at), j.as_of = date($as_of) "
     "WITH j "
     "UNWIND $about AS target "
-    "MATCH (x {id: target}) "
+    f"MATCH (x:{Label.ADDRESSABLE} {{id: target}}) "
     f"WHERE NOT x:{Label.JUDGMENT} AND NOT x:{Label.QUERY_RUN} "
     f"MERGE (j)-[:{Rel.ABOUT}]->(x)"
 )
@@ -96,7 +96,7 @@ _RECOMMENDS = (
     f"MERGE (j)-[:{Rel.RECOMMENDS}]->(i) "
     "WITH i "
     "UNWIND $targets AS target "
-    "MATCH (x {id: target}) "
+    f"MATCH (x:{Label.ADDRESSABLE} {{id: target}}) "
     "WHERE any(label IN labels(x) WHERE label IN $kinds) "
     f"MERGE (i)-[:{Rel.APPLIED_TO}]->(x)"
 )
