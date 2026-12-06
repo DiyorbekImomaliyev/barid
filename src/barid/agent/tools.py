@@ -5,8 +5,9 @@ in free form: ``list_queries`` describes the catalogue, ``estimate_saving`` is d
 code over the harness's own connection, so its numbers are facts the model can quote but
 not produce (ADR-005), ``search`` runs the catalogue's hybrid search in the store, and
 ``get_enhanced_schema`` adds example values and similar catalogue entries to ``get_schema``
-for Explore. The same :class:`Toolbox` serves a live session (through the SDK) and a replay
-(called directly).
+for Explore. ``whatif_preview`` gives the twin's preview of a fix through the :class:`Previewer`
+seam, so the agent asks the twin without importing it. The same :class:`Toolbox` serves a live
+session (through the SDK) and a replay (called directly).
 
 **Versions.** The listing a recorded session saw must replay unchanged, so its shape is
 versioned (:data:`LISTING`, kept on the record as ``listing_shape``; older records give their
@@ -19,12 +20,13 @@ listing (27,954 of 53,061 characters) and nothing the model could use.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import relate
 
-from barid.agent.guard import ENHANCED_SCHEMA, ESTIMATE_SAVING, LIST_QUERIES, SEARCH, Guard
+from barid.agent.guard import ENHANCED_SCHEMA, ESTIMATE_SAVING, LIST_QUERIES, SEARCH, WHATIF_PREVIEW, Guard
 from barid.agent.savings import EstimateError, SavingEstimate, estimate
 from barid.agent.search import KINDS, content_words, search, similarity
 from barid.catalog import Query
@@ -41,6 +43,9 @@ __all__ = [
     "SEARCH_DESCRIPTION",
     "SEARCH_INPUT",
     "SEARCH_KINDS",
+    "WHATIF_DESCRIPTION",
+    "WHATIF_INPUT",
+    "Previewer",
     "Toolbox",
     "similar_queries",
 ]
@@ -120,6 +125,44 @@ ENHANCED_SCHEMA_DESCRIPTION = (
     "answers the question."
 )
 
+WHATIF_TARGET = re.compile(r"[A-Za-z0-9][A-Za-z0-9_:.+-]{1,119}")
+"""A card (``C-...``), work order (``WO-...``, ``INT-...``) or intervention (``I1``) id."""
+WHATIF_INPUT: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "target": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "pattern": f"^{WHATIF_TARGET.pattern}$",
+            "description": "The card, work order or intervention id whose fix to preview.",
+        }
+    },
+    "required": ["target"],
+    "additionalProperties": False,
+}
+WHATIF_DESCRIPTION = (
+    "Barid's twin preview of a fix before it is approved: the twin run over a stated window with and "
+    "without the card's fix, on the same weather, occupancy and calendar. Gives the electricity it would "
+    "avoid (kWh, with the range the year's weather moves it over), the hours each room in its scope leaves "
+    "the comfort band, and the comfort guard's verdict, which refuses a fix that saves energy by leaving "
+    "occupied rooms uncomfortable and names them.\n"
+    "Use it when asked what a fix would do or whether it is safe for comfort. It is a simulation: quote it "
+    "as a twin preview, never as a measured saving (M&V Outcomes: mv_outcomes)."
+)
+WHATIF_QUERY = "agent_whatif_preview"
+
+
+class Previewer(Protocol):
+    """The what-if seam: previews a fix on the twin (:class:`barid.live.whatif.StorePreviewer`).
+
+    The agent never imports the simulator; the composition layer hands one in. Without one, the
+    tool reads the previews the store build wrote (``agent_whatif_preview``).
+    """
+
+    def preview(self, target: str, *, site: str | None = None) -> list[dict[str, Any]]: ...
+
+
 EXAMPLE_THRESHOLD = 0.2
 """Least hash-384 cosine similarity, over content words, between a question and a catalogue entry's title and
 description for the entry to be shown as an Explore example. Set on the twelve golden questions
@@ -159,6 +202,7 @@ class Toolbox:
     guard: Guard
     estimates: dict[str, SavingEstimate] = field(default_factory=dict[str, SavingEstimate])
     listing: int = 3
+    whatif: Previewer | None = None
 
     def list_queries(self) -> list[dict[str, Any]]:
         entries = sorted(self.guard.queries.values(), key=lambda q: q.id)
@@ -222,6 +266,23 @@ class Toolbox:
             ],
         }
 
+    def whatif_preview(self, target: str) -> dict[str, Any]:
+        """The twin preview of ``target``'s fix: simulated now if a previewer is wired in, else as
+        the store build wrote it. Labelled a twin preview, never a saving."""
+        if not WHATIF_TARGET.fullmatch(target):
+            return {"error": "whatif_preview takes one card, work order or intervention id."}
+        if self.whatif is not None:
+            try:
+                previews = self.whatif.preview(target)
+            except LookupError as exc:
+                return {"error": str(exc)}
+        else:
+            rows = run(self.db, self.guard.catalog.get(WHATIF_QUERY), {"id": target, "limit": 20})
+            previews = [dict(r) for r in rows]
+        if not previews:
+            return {"error": f"no twin preview of {target} in this store."}
+        return {"kind": "twin preview", "simulated": True, "target": target, "previews": previews}
+
     def call(self, tool: str, arguments: dict[str, Any]) -> tuple[str, bool]:
         """Run one tool by its full name; returns the JSON text and whether it is an error."""
         try:
@@ -238,6 +299,8 @@ class Toolbox:
                 )
             elif tool == ENHANCED_SCHEMA:
                 payload = self.enhanced_schema(str(arguments.get("question") or ""))
+            elif tool == WHATIF_PREVIEW:
+                payload = self.whatif_preview(str(arguments.get("target") or ""))
             else:
                 payload = {"error": f"unknown tool {tool}"}
         except EstimateError as exc:

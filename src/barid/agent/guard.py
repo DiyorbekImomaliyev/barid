@@ -49,6 +49,7 @@ __all__ = [
     "READ_CYPHER",
     "SEARCH",
     "STRUCTURED_OUTPUT",
+    "WHATIF_PREVIEW",
     "Decision",
     "Guard",
     "agent_queries",
@@ -62,11 +63,20 @@ LIST_QUERIES = "mcp__barid__list_queries"
 ESTIMATE_SAVING = "mcp__barid__estimate_saving"
 SEARCH = "mcp__barid__search"
 ENHANCED_SCHEMA = "mcp__barid__get_enhanced_schema"
+WHATIF_PREVIEW = "mcp__barid__whatif_preview"
 STRUCTURED_OUTPUT = "StructuredOutput"
 """The SDK's synthetic tool that carries the final structured answer."""
 
-ALLOWED_TOOLS = (READ_CYPHER, GET_SCHEMA, LIST_QUERIES, ESTIMATE_SAVING, SEARCH, ENHANCED_SCHEMA)
-BARID_TOOLS = (LIST_QUERIES, ESTIMATE_SAVING, SEARCH, ENHANCED_SCHEMA)
+ALLOWED_TOOLS = (
+    READ_CYPHER,
+    GET_SCHEMA,
+    LIST_QUERIES,
+    ESTIMATE_SAVING,
+    SEARCH,
+    ENHANCED_SCHEMA,
+    WHATIF_PREVIEW,
+)
+BARID_TOOLS = (LIST_QUERIES, ESTIMATE_SAVING, SEARCH, ENHANCED_SCHEMA, WHATIF_PREVIEW)
 """Barid's in-process tools: read-only, and deterministic over the harness's own connection."""
 AGENT_PREFIXES = ("agent_", "fdd_", "mv_")
 BOUNDS = {"limit": 500, "k": 50}
