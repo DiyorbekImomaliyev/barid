@@ -8,6 +8,9 @@ then M&V, each a post-build hook on the working folder store. The agent has thre
 outcomes and judgments every other hook writes, and :func:`write_search_entries` last of all,
 because search reads the cards too.
 
+The hotel has its own ledger hook, :func:`write_hotel_agent_ledger`: only the sessions recorded
+against the hotel, and no approvals.
+
 It replays every packaged session and writes the ledger only of the sessions that verify. A
 session is verified against the store it was recorded against: the working store when that is
 the store being built, else the recorded bundle. The 2026 campus therefore carries judgments
@@ -50,6 +53,7 @@ __all__ = [
     "ledger_from_sessions",
     "record_chain",
     "write_agent_ledger",
+    "write_hotel_agent_ledger",
     "write_hotel_inbox_cards",
     "write_inbox_cards",
     "write_search_entries",
@@ -67,18 +71,22 @@ def ledger_from_sessions(
     label: str | None = None,
     root: Path = REPO_ROOT,
     approvals: Path | None = APPROVALS,
+    own_only: bool = False,
 ) -> dict[str, int]:
     """Replace the agent's ledger in the folder ``store`` with that of the sessions that verify.
 
     ``label`` is ``store`` as a session records it (``stores/<id>.rl``). A session recorded
     against ``label``, or every session when ``label`` is None, is verified against ``store``;
-    any other against the bundle it names, under ``root``. Then ``approvals`` are applied.
+    any other against the bundle it names, under ``root``, unless ``own_only`` leaves it out.
+    Then ``approvals`` are applied.
 
     The ambient workflow's recorded card calls (``sessions/cards/``, :mod:`barid.agent.workflow`)
     are sessions too: one that verifies writes the judgment that explains its card.
     """
     paths = [*sorted(sessions.glob("*.json")), *sorted((sessions / CARD_CALLS).glob("*.json"))]
     records = [load_session(path) for path in paths]
+    if own_only:
+        records = [r for r in records if r.store == label]
     catalog = Catalog.load(QUERIES)
     plan = None if approvals is None else load_approvals(approvals)
     db = open_store(store)
@@ -138,6 +146,19 @@ def write_agent_ledger(ctx: BuildContext) -> dict[str, int]:
     """Post-build hook: the packaged sessions' judgments and approvals, after fault detection and M&V."""
     label = bundle_path(ctx.root, ctx.store_id).relative_to(ctx.root).as_posix()
     return ledger_from_sessions(ctx.work_dir, SESSIONS, label=label, root=ctx.root)
+
+
+def write_hotel_agent_ledger(ctx: BuildContext) -> dict[str, int]:
+    """Post-build hook on the hotel: the judgments of the sessions recorded against the hotel itself.
+
+    A session recorded on the campus is about the campus, so it is left out rather than verified
+    elsewhere and written here. No approvals file names a hotel card, so none is applied: the
+    hotel's ledger holds no decision or grade that nobody made.
+    """
+    label = bundle_path(ctx.root, ctx.store_id).relative_to(ctx.root).as_posix()
+    return ledger_from_sessions(
+        ctx.work_dir, SESSIONS, label=label, root=ctx.root, approvals=None, own_only=True
+    )
 
 
 def write_inbox_cards(ctx: BuildContext) -> dict[str, int]:

@@ -18,6 +18,8 @@ __all__ = [
     "CAMPUS_BUNDLE",
     "CAMPUS_STORES",
     "DEFAULT_MODEL",
+    "HOTEL_BUNDLE",
+    "LEDGER_STORES",
     "MODEL_ENV",
     "QUERIES",
     "REPORTS",
@@ -43,6 +45,10 @@ CAMPUS_BUNDLE = REPO_ROOT / "stores" / "qa-doh-campus.rl"
 ledger command and the demo's closing trail read."""
 CAMPUS_STORES = (SNAPSHOT, CAMPUS_BUNDLE)
 """Both carry the sessions' ledger, so they are shipped together."""
+HOTEL_BUNDLE = REPO_ROOT / "stores" / "qa-doh-hotel.rl"
+"""The hotel: its own ledger chain, and the judgments of the sessions recorded against it."""
+LEDGER_STORES = (*CAMPUS_STORES, HOTEL_BUNDLE)
+"""Every committed store with a ledger chain: what the audit commands check by default."""
 
 MODEL_ENV = "BARID_AGENT_MODEL"
 DEFAULT_MODEL = "claude-opus-5-5"

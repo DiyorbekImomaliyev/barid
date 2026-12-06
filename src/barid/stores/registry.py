@@ -136,6 +136,7 @@ STORES: dict[str, StoreSpec] = {
             post_build=(
                 "barid.fdd.hooks:detect_hotel_faults",
                 "barid.mv.hooks:verify_hotel_interventions",
+                "barid.agent.build:write_hotel_agent_ledger",
                 "barid.agent.build:write_hotel_inbox_cards",
                 "barid.agent.build:write_search_entries",
             ),

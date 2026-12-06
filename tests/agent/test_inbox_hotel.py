@@ -8,10 +8,11 @@ on such a card: preview, approve, then undo, each written to the ledger.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import shutil
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,15 +21,21 @@ import relate
 from jsonschema import Draft202012Validator
 
 from barid.agent.audit import events, verify
-from barid.agent.build import write_hotel_inbox_cards
+from barid.agent.build import ledger_from_sessions, write_hotel_inbox_cards
 from barid.agent.commands import apply, approval_effect, parse, preview, undo
+from barid.agent.guard import READ_CYPHER
 from barid.agent.inbox import InboxCard, read_cards
-from barid.agent.settings import QUERIES
+from barid.agent.ledger import judgment_id
+from barid.agent.mcp import McpExecutor
+from barid.agent.runner import run_session
+from barid.agent.session import SessionRecord, save_session
+from barid.agent.settings import QUERIES, SESSIONS, AgentSettings
 from barid.catalog import Catalog
 from barid.fdd.estimate import CHECKED_ROOM_RULES, RECOVERY_HOURS, ROOM_RULES
 from barid.fdd.hotel_cards import after_checkout
 from barid.fdd.hotel_rules import UNSOLD_EXHAUST_REPAIR
 from barid.paths import BuildContext
+from barid.store import clone
 
 REPO = Path(__file__).resolve().parents[2]
 HOTEL = REPO / "stores" / "qa-doh-hotel.rl"
@@ -38,6 +45,7 @@ CARD_SCHEMA = Draft202012Validator(
     json.loads((REPO / "queries" / "contract" / "inbox_card.schema.json").read_text(encoding="utf-8"))
 )
 AT = "2026-12-03T09:00:00+03:00"
+needs_relate = pytest.mark.skipif(shutil.which("relate") is None, reason="relate CLI not on PATH")
 MOST_OPEN = 15
 """The open cards a hotel's inbox may show: single digits or the low teens, never one per room."""
 
@@ -317,6 +325,100 @@ def test_running_the_hook_again_writes_the_same_cards(tmp_path: Path, *, strip: 
     db = relate.connect(str(work), read_only=True)
     try:
         assert [dict(r) for r in db.execute(_CARDS).fetchall()] == before
+        assert verify(db).ok
+    finally:
+        db.close()
+
+
+# --------------------------------------------------------------------------- the hotel's own judgments
+
+_HOTEL_LABEL = "stores/qa-doh-hotel.rl"
+
+
+def _hotel_session(store: Path, catalog: Catalog, scripted: Callable[..., Any]) -> SessionRecord:
+    """A scripted session (no model) on the hotel's first open unit card's finding, recorded on ``store``.
+
+    A unit's card, not a guest room's: a card that groups rooms keeps the rule's words, since one
+    judgment about one room does not speak for the rest.
+    """
+    db = relate.connect(str(store), read_only=True)
+    try:
+        row = db.execute(
+            "MATCH (c:InboxItem {state: 'new'})-[:RAISED_FOR]->(f:Fault)-[:ON]->(e) WHERE NOT e:Zone "
+            "RETURN f.id AS fault, e.id AS on ORDER BY c.rank, f.id LIMIT 1"
+        ).fetchall()[0]
+        fault, on = str(row["fault"]), str(row["on"])
+        report = {
+            "building": "QA-DOH-HTL",
+            "summary": "s",
+            "open_questions": [],
+            "findings": [
+                {
+                    "claim": f"{on} has a running fault.",
+                    "fault_ids": [fault],
+                    "entity_ids": [on],
+                    "evidence": [{"query_id": "agent_fault_detail", "params": {"fault": fault}}],
+                    "recommended_action": "Check it tonight.",
+                    "estimate_id": None,
+                    "confidence": 0.7,
+                }
+            ],
+        }
+        model = scripted(
+            [(READ_CYPHER, {"statement": "agent_fault_detail", "parameters": {"fault": fault}})], report
+        )
+
+        async def record() -> SessionRecord:
+            async with McpExecutor.open(store) as executor:
+                model.executor = executor
+                return await run_session(
+                    f"What is wrong with {on}?",
+                    store=store,
+                    db=db,
+                    catalog=catalog,
+                    settings=AgentSettings(),
+                    backend=model,
+                    question_id="h1",
+                )
+
+        return asyncio.run(record()).model_copy(update={"store": _HOTEL_LABEL})
+    finally:
+        db.close()
+
+
+@needs_relate
+def test_the_hotel_ledger_holds_the_judgments_recorded_on_the_hotel_and_no_decision(
+    tmp_path: Path, *, catalog: Catalog, scripted: Callable[..., Any]
+) -> None:
+    """A session recorded on the hotel writes its judgment there, on an open card; a campus one does not."""
+    root = tmp_path / "repo"
+    (root / "stores").mkdir(parents=True)
+    recorded = root / _HOTEL_LABEL
+    shutil.copyfile(_bundle(), recorded)
+    hotel = _hotel_session(recorded, catalog, scripted)
+    sessions = tmp_path / "sessions"
+    save_session(hotel, sessions)
+    shutil.copy(SESSIONS / "s1.json", sessions / "s1.json")  # recorded on the campus snapshot
+
+    work = clone(_bundle(), tmp_path / "work")  # a build's working folder, as the hook gets it
+    counts = ledger_from_sessions(
+        work, sessions, label=_HOTEL_LABEL, root=root, approvals=None, own_only=True
+    )
+    assert counts == {"Judgment": 1, "QueryRun": 1, "agent_sessions": 1, "agent_sessions_stale": 0}
+    write_hotel_inbox_cards(
+        BuildContext(store_id="qa-doh-hotel", root=REPO, work_dir=work, data_dir=tmp_path)
+    )
+
+    jid = judgment_id(hotel.id, 0, hotel.diagnosis.findings[0].claim)
+    db = relate.connect(str(work), read_only=True)
+    try:
+        [card] = [c for c in read_cards(db, catalog) if c.get("judgment") == jid]
+        assert card["state"] == "new" and card["text_source"] == "model"
+        assert db.execute("MATCH (d:Decision) RETURN count(d) AS n").fetchall()[0]["n"] == 0
+        graded = "MATCH (j:Judgment) WHERE j.graded_at IS NOT NULL RETURN count(j) AS n"
+        assert db.execute(graded).fetchall()[0]["n"] == 0
+        kinds = [e.kind for e in events(db)]
+        assert kinds.count("judgment_written") == 1 and "decided" not in kinds and "graded" not in kinds
         assert verify(db).ok
     finally:
         db.close()

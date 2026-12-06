@@ -64,6 +64,8 @@ from barid.agent.settings import (
     APPROVALS,
     CAMPUS_BUNDLE,
     CAMPUS_STORES,
+    HOTEL_BUNDLE,
+    LEDGER_STORES,
     MODEL_ENV,
     QUERIES,
     REPO_ROOT,
@@ -926,12 +928,12 @@ def inbox_apply_command(
 @audit_app.command("decisions")
 def audit_decisions_command(
     stores: Annotated[
-        list[Path] | None, typer.Argument(help="Stores to clone (default: the campus bundle).")
+        list[Path] | None, typer.Argument(help="Stores to clone (default: the campus and the hotel).")
     ] = None,
     out: Annotated[Path, typer.Option(help="Where the clones go, one folder per site.")] = DECISIONS,
 ) -> None:
     """Refresh the decisions clone: each store's decision subgraph in the json codec, for `git diff`."""
-    for store in stores or [CAMPUS_BUNDLE]:
+    for store in stores or [CAMPUS_BUNDLE, HOTEL_BUNDLE]:
         if not store.exists():
             _fail(
                 f"no store at {store}",
@@ -1005,7 +1007,7 @@ def audit_verify_command(
     stores: Annotated[
         list[Path] | None,
         typer.Argument(
-            help="Stores to verify (default: both campus bundles); with --pack, the pack's store."
+            help="Stores to verify (default: the campus bundles and the hotel); with --pack, the pack's store."
         ),
     ] = None,
     pack: Annotated[
@@ -1023,7 +1025,7 @@ def audit_verify_command(
         return
     failed = 0
     results: list[dict[str, Any]] = []
-    for store in stores or list(CAMPUS_STORES):
+    for store in stores or list(LEDGER_STORES):
         if not store.exists():
             _fail(
                 f"no store at {store}",
