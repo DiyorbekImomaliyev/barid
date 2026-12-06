@@ -27,9 +27,9 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
-# The demo needs the domain (twin), agent (MCP client) and live extras of the package.
+# The barid command loads every stage at start, so the demo needs all of the package's extras.
 # `uv run` installs them on a clean clone; with UV_NO_SYNC set it leaves the environment alone.
-run=(uv run --no-dev --extra domain --extra agent --extra live)
+run=(uv run --no-dev --all-extras)
 
 started=$SECONDS
 step_start=$SECONDS

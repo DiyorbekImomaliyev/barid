@@ -35,8 +35,8 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
-# The demo needs the domain (twin), agent (MCP client) and live extras of the package.
-extras=(--extra domain --extra agent --extra live)
+# The barid command loads every stage at start, so the demo needs all of the package's extras.
+extras=(--all-extras)
 uvrun=(uv run --no-dev "${extras[@]}")
 names=()
 seconds=()
