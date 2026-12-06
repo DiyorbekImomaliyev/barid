@@ -420,7 +420,7 @@ def test_energy_by_month_is_the_meter_streams(stores: dict[str, relate.Connectio
         building=None,
         since="2000-01-01",
         until="2100-12-31",
-        limit=5000,
+        limit=500,
     )
     got = {(r["building"], r["month"]): r for r in rows}
     for sid in SITE_STORES:
@@ -466,7 +466,7 @@ def test_sites_side_by_side(stores: dict[str, relate.Connection]) -> None:
             building=None,
             since="2000-01-01",
             until="2100-12-31",
-            limit=5000,
+            limit=500,
         )
         months = sorted({r["month"] for r in energy if r["site"] == row["site"]})[-12:]
         year = sum(r["kwh"] for r in energy if r["site"] == row["site"] and r["month"] in months)

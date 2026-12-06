@@ -22,7 +22,7 @@
 //     description: Last month, as any day in it (YYYY-MM-DD).
 //   limit:
 //     type: int
-//     range: [1, 5000]
+//     range: [1, 500]
 //     description: Maximum number of rows to return.
 // returns:
 //   month: The month, YYYY-MM.

@@ -392,7 +392,7 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
     "portfolio_energy_by_month": (
         (PORTFOLIO,),
         "MATCH (b:Building) "
-        "RETURN {building: b.id, since: '2024-01-01', until: '2026-12-31', limit: 5000} AS p",
+        "RETURN {building: b.id, since: '2024-01-01', until: '2026-12-31', limit: 500} AS p",
     ),
     "portfolio_outcomes": ((PORTFOLIO,), "RETURN {limit: 500} AS p"),
     "portfolio_repeat_causes": ((PORTFOLIO,), "RETURN {min_sites: 1, limit: 500} AS p"),

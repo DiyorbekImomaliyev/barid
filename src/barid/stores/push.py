@@ -382,18 +382,18 @@ CONSOLE = (
         """MATCH (s:Site)-[:DETAILED_IN]->(st:SiteStore)
 MATCH (b:Building)-[:LOCATED_AT]->(s)
 OPTIONAL MATCH (b)-[f:FLAGGED_BY]->(:Rule)
-WITH s, st, b, sum(f.open_findings) AS open
+WITH s, st, b, sum(f.open_findings) AS still_open
 RETURN s.id AS site, st.id AS site_store, s.simulated AS simulated, count(b) AS buildings,
-       sum(open) AS open_findings
+       sum(still_open) AS open_findings
 ORDER BY site""",
     ),
     ConsoleQuery(
         "Which rule wastes the most electricity across the sites (open findings priced a year ahead)",
         """MATCH (s:Site)<-[:LOCATED_AT]-(b:Building)-[f:FLAGGED_BY]->(r:Rule)
 WHERE f.open_kwh_per_year IS NOT NULL
-WITH r, s, sum(f.open_findings) AS open, sum(f.open_kwh_per_year) AS kwh
+WITH r, s, sum(f.open_findings) AS still_open, sum(f.open_kwh_per_year) AS kwh
 ORDER BY r.id, s.id
-WITH r, collect(s.id) AS sites, sum(open) AS open_findings, sum(kwh) AS kwh
+WITH r, collect(s.id) AS sites, sum(still_open) AS open_findings, sum(kwh) AS kwh
 RETURN r.id AS rule, sites, open_findings, round(kwh, 1) AS open_kwh_per_year
 ORDER BY open_kwh_per_year DESC, rule
 LIMIT 5""",
@@ -401,9 +401,9 @@ LIMIT 5""",
     ConsoleQuery(
         "Where the same cause repeats: causes the rules found at more than one site",
         """MATCH (s:Site)<-[:LOCATED_AT]-(:Building)-[f:FLAGGED_BY]->(:Rule)-[:DIAGNOSES]->(c:Cause)
-WITH c, s, sum(f.findings) AS findings, sum(f.open_findings) AS open
+WITH c, s, sum(f.findings) AS findings, sum(f.open_findings) AS still_open
 ORDER BY c.id, s.id
-WITH c, collect(s.id) AS sites, sum(findings) AS findings, sum(open) AS open_findings
+WITH c, collect(s.id) AS sites, sum(findings) AS findings, sum(still_open) AS open_findings
 WHERE size(sites) > 1
 RETURN c.id AS cause, sites, findings, open_findings
 ORDER BY findings DESC, cause""",
@@ -437,12 +437,9 @@ def console_markdown(rows: Sequence[Sequence[dict[str, Any]]]) -> str:
 
 
 def _cell(value: Any) -> str:
-    if isinstance(value, list):
-        return "[" + ", ".join(_cell(v) for v in value) + "]"  # pyright: ignore[reportUnknownVariableType]
-    if isinstance(value, bool):
-        return str(value).lower()
-    if isinstance(value, float):
-        return f"{value:,.1f}"
+    """A value as the console shows it: lists and booleans in JSON, numbers unformatted."""
+    if isinstance(value, (list, bool)):
+        return json.dumps(value)
     return str(value)
 
 

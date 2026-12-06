@@ -135,7 +135,7 @@ PARAMS: dict[str, tuple[str, str]] = {
     "mv_anomalies": (CAMPUS, "RETURN {meter: null, since: null, until: null, limit: 500} AS p"),
     "portfolio_energy_by_month": (
         PORTFOLIO,
-        "RETURN {building: null, since: '2024-01-01', until: '2026-12-31', limit: 5000} AS p",
+        "RETURN {building: null, since: '2024-01-01', until: '2026-12-31', limit: 500} AS p",
     ),
     "portfolio_outcomes": (PORTFOLIO, "RETURN {limit: 500} AS p"),
     "portfolio_repeat_causes": (PORTFOLIO, "RETURN {min_sites: 1, limit: 500} AS p"),
