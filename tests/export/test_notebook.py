@@ -181,6 +181,7 @@ def test_names_are_ids_and_notes_carry_only_the_allow_list(vaults: dict[str, Vau
             extra = set(front) - COMMON - MARKDOWN_KEYS - set(FIELDS[label]) - links
             assert not extra, f"{path.relative_to(report.path)} carries {sorted(extra)}"
             assert "title" not in front  # the 1.4 key rule: a title can be filed in place of the key
+            assert "" not in front.values()  # in 1.4 it would block a body section of that name
 
 
 def test_nothing_of_a_guest_or_a_booking_reaches_the_hotel_vault(vaults: dict[str, VaultReport]) -> None:

@@ -353,7 +353,9 @@ def note_properties(b: Building, node: Node) -> dict[str, Any]:
         if node.props.get(key) is not None:
             props[key] = _plain(node.props[key])
     props["body"] = note_body(b, node)
-    return props
+    # Relate 1.4 writes an empty text property to the front matter, and a body section of the same
+    # name added later then makes the note unreadable ("arrives twice"): write none.
+    return {key: value for key, value in props.items() if value != ""}
 
 
 # --------------------------------------------------------------------------- the notes' text
@@ -459,7 +461,7 @@ def _finding_body(b: Building, node: Node) -> list[str]:
 
 
 def _rule_body(b: Building, node: Node) -> list[str]:
-    lines = [f"Raised when {node.props.get('symptom') or node.caption}."]
+    lines = [f"Raised when {node.props.get('symptom') or node.caption or node.id}."]
     causes = node.props.get("causes") or []
     if causes:
         lines += ["", "Likely causes:", *(f"- {c}" for c in causes)]
