@@ -5,7 +5,7 @@ export DO_NOT_TRACK := 1
 # Scripts must see full CLI output, even inside agent environments.
 export RELATE_AGENT_MODE := 0
 
-.PHONY: help setup relate check lint imports format types test data stores reproduce demo live web-data web clean
+.PHONY: help setup relate check lint imports format types test data stores reproduce demo live serve aura web-data web clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[1m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -51,6 +51,12 @@ demo: ## Replay the recorded agent session and the live twin, offline, and print
 
 live: ## The live twin over MQTT: Mosquitto, the consumer and the 2:07 a.m. scene (needs Mosquitto or Docker)
 	scripts/live.sh
+
+serve: ## Serve a store read-only on 127.0.0.1 over HTTP and Bolt (STORE=id, bundle or folder; default the portfolio)
+	uv run barid stores serve $(or $(STORE),qa-doh-portfolio)
+
+aura: ## Push the portfolio store to Neo4j Aura (AURA_ENV=credentials file); serves it locally if Aura is not reached
+	scripts/push-portfolio.sh
 
 # The hotel's core and recent stays fill most of the default node budget; 300 more keep the last
 # 30 days of its 10 meters, the days Ask Barid's "Days like this" compares.

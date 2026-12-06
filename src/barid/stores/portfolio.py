@@ -527,8 +527,10 @@ def fingerprint(db: relate.Connection, *, without: Iterable[str] = ()) -> str:
     relationships) are left out: a working store has no ``Bundle`` until it is packaged.
 
     A ``.rl`` file is not byte-for-byte reproducible, so two builds of the same graph differ as
-    files; their fingerprints are equal. Nodes are named by ``id``; a store whose relationships
-    join nodes without one cannot be told apart this way, and no Barid store has such a node.
+    files; their fingerprints are equal. Values are compared as JSON text, so a date and its ISO
+    string are the same value: a copy read back from a remote that keeps dates as strings still
+    matches. Nodes are named by ``id``; a store whose relationships join nodes without one cannot
+    be told apart this way, and no Barid store has such a node.
     """
     skip = {"skip": sorted(without)}
     nodes = db.execute(

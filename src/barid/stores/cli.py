@@ -1,4 +1,5 @@
-"""``barid stores``: build the registered stores, list the bundles, fingerprint and reproduce them."""
+"""``barid stores``: build the registered stores, list the bundles, fingerprint and reproduce them,
+serve one over HTTP and Bolt, and push the portfolio."""
 
 from __future__ import annotations
 
@@ -6,6 +7,7 @@ import json
 import shutil
 import tempfile
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
@@ -13,6 +15,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from barid.stores import push, serve
 from barid.stores.fingerprint import (
     FINGERPRINTS,
     Entry,
@@ -215,3 +218,107 @@ def reproduce_command(
         console.print(f"the builds are in {folder}", highlight=False)
     elif scratch is None:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+@app.command("serve")
+def serve_command(
+    store: Annotated[
+        str, typer.Argument(help="A store id, a .rl bundle, or a folder store (served live).")
+    ] = "qa-doh-portfolio",
+    *,
+    http: Annotated[int, typer.Option(help="HTTP Query API port.")] = serve.DEFAULT_HTTP_PORT,
+    bolt: Annotated[int, typer.Option(help="Bolt port.")] = serve.DEFAULT_BOLT_PORT,
+    timeout: Annotated[int, typer.Option(help="A statement's default budget, seconds.")] = serve.TIMEOUT_S,
+    ceiling: Annotated[int, typer.Option(help="The most a request may ask for, seconds.")] = serve.CEILING_S,
+    no_auth: Annotated[
+        bool, typer.Option("--no-auth", help="Serve without a password (a local page polling it).")
+    ] = False,
+) -> None:
+    """Serve a store read-only on 127.0.0.1 over the HTTP Query API and Bolt until Ctrl-C.
+
+    A bundle is served as a snapshot, a folder store live (readers follow its writer). A fresh
+    password is made for each run; every write is refused, and so is any statement over its
+    budget.
+    """
+    try:
+        path = serve.resolve_store(store, repo_root())
+    except FileNotFoundError as error:
+        console.print(f"[red]{error}[/]")
+        raise typer.Exit(code=2) from None
+    serving = serve.Serving(path, http, bolt, timeout, ceiling)
+    if no_auth:
+        serving = replace(serving, password=None)
+    _serve_until_stopped(serving)
+
+
+def _serve_until_stopped(serving: serve.Serving) -> None:
+    server = serve.Server(serving)
+    try:
+        server.start()
+    except (RuntimeError, TimeoutError, ValueError) as error:
+        console.print(f"[red]{error}[/]")
+        raise typer.Exit(code=1) from None
+    try:
+        mode = "live (follows its writer)" if serving.live else "a snapshot taken now"
+        console.print(f"[green]serving[/] {serving.store} read-only, {mode}")
+        console.print(f"  HTTP Query API  POST {serving.query_url}")
+        console.print(f"  Bolt            {serving.bolt}  (Neo4j Browser, cypher-shell, a driver)")
+        if serving.password is None:
+            console.print("  auth            none")
+        else:
+            console.print(f"  user            {serving.user}\n  password        {serving.password}")
+        console.print(
+            f"  budget          {serving.timeout_s} s a statement, at most {serving.ceiling_s} s on request; "
+            "Ctrl-C stops"
+        )
+        user = "" if serving.password is None else f"-u {serving.user}:{serving.password} "
+        statement = '{"statement": "MATCH (s:Site) RETURN s.id AS site, s.name AS name LIMIT 10"}'
+        console.print(
+            f"  try             curl -s {user}-H 'Content-Type: application/json' -d '{statement}' "
+            f"{serving.query_url}",
+            soft_wrap=True,
+        )
+        server.wait()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.stop()
+
+
+@app.command("push")
+def push_command(
+    to: Annotated[
+        Path,
+        typer.Option(
+            "--to",
+            help="Credentials file (NEO4J_URI, NEO4J_USERNAME, NEO4J_PASSWORD), passed by path, never read.",
+        ),
+    ] = Path(".env.aura"),
+    *,
+    serve_on_failure: Annotated[
+        bool, typer.Option(help="If Aura is not used, serve the same store locally until Ctrl-C.")
+    ] = False,
+) -> None:
+    """Push the portfolio store to Neo4j Aura, read it back, and write reports/portfolio/.
+
+    A connection error is retried three times over about ten minutes. The record says which ran:
+    Aura (pushed and read back equal) or local (why not; the same store is served on 127.0.0.1).
+    """
+    root = repo_root()
+    credentials = to if to.is_absolute() else root / to
+    run = push.push_store(credentials, root=root, say=lambda line: console.print(f"  {line}"))
+    push.write_console(root)
+    record = run.record
+    if run.ran == "aura":
+        back = record["read_back"]
+        console.print(
+            f"[green]pushed[/] {record['store']} to Aura and read it back equal: "
+            f"{sum(back['nodes'].values())} nodes, {sum(back['relationships'].values())} relationships"
+        )
+        console.print("  record: reports/portfolio/push.md; console queries: reports/portfolio/console.md")
+        return
+    console.print(f"[yellow]Aura not used[/]: {record['reason']}")
+    console.print("  record: reports/portfolio/push.md (ran: local)")
+    if serve_on_failure:
+        _serve_until_stopped(serve.Serving(serve.resolve_store(str(record["store"]), root)))
+    raise typer.Exit(code=1)
