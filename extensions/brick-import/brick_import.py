@@ -315,12 +315,12 @@ def walk(client: Client, envelope: dict[str, Any]) -> None:
                 f"{n_rels} relationships ({_counter(results, 'relationships_created')} new)"
             ),
             "starters": [
-                "MATCH (n) WHERE n.building IS NOT NULL RETURN n.building AS building, "
-                "labels(n)[0] AS label, count(*) AS n ORDER BY building, n DESC LIMIT 50",
+                "MATCH (n:Addressable) WHERE n.building IS NOT NULL RETURN n.building AS building, "
+                "n.primary_label AS label, count(*) AS n ORDER BY building, n DESC LIMIT 50",
                 "MATCH (a:AHU)-[:FEEDS]->(v:VAV) OPTIONAL MATCH (v)-[:SERVES]->(z:Zone) "
                 "RETURN a.id AS ahu, count(DISTINCT v) AS vavs, count(DISTINCT z) AS zones "
                 "ORDER BY vavs DESC LIMIT 10",
-                "MATCH (p:Point)-[:POINT_OF]->(e) RETURN labels(e)[0] AS on, p.brick_class AS class, "
+                "MATCH (p:Point)-[:POINT_OF]->(e) RETURN e.primary_label AS on, p.brick_class AS class, "
                 "count(*) AS n ORDER BY n DESC LIMIT 20",
             ],
         },

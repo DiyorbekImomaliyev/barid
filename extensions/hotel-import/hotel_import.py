@@ -716,12 +716,13 @@ class Report:
     bookings: Changes = field(default_factory=Changes)
 
     def text(self) -> str:
+        """The run's summary: one line, as ``relate run`` prints ``report_output`` text."""
         lines = [f"{NAME}: {self.building} from {self.rooms.summary()}", *self.rooms.reasons()]
-        lines.append(f"  {self.stays.summary('stays')}; {len(self.known)} rooms' known nights widened")
+        lines.append(f"{self.stays.summary('stays')}; {len(self.known)} rooms' known nights widened")
         if self.events is not None:
-            lines += [f"  events from {self.events.summary()}", *self.events.reasons()]
-            lines.append(f"  {self.bookings.summary('bookings')}")
-        return "\n".join(lines)
+            lines += [f"events from {self.events.summary()}", *self.events.reasons()]
+            lines.append(self.bookings.summary("bookings"))
+        return ". ".join(line.strip() for line in lines)
 
 
 def _feed(path: Path, allowed: frozenset[str]) -> tuple[list[dict[str, str]], Feed]:
