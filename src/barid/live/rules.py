@@ -4,8 +4,9 @@ Nothing here judges or words anything. Each closed window runs the batch code ov
 cut at the watermark: :func:`barid.fdd.engine.evaluate_bindings` and
 :func:`~barid.fdd.engine.fault_records` with the store's own fault-detection settings, the same
 estimates, :func:`barid.fdd.writer.write_run`, then :func:`barid.agent.inbox.build_cards` and
-:func:`barid.agent.build.record_chain` for the ledger. A batch build over the same series
-therefore writes the same findings and the same cards (tests hold them equal).
+:func:`barid.agent.build.record_chain` for the ledger, and the search entries of what changed
+(:func:`barid.agent.search.write_entries`). A batch build over the same series therefore writes
+the same findings and the same cards (tests hold them equal).
 
 What is live is only how much is written. The rules are bound once; a fault case is written
 again only when it changed (by its digest), with the rest of its rule and unit; the writer keeps
@@ -28,6 +29,7 @@ import relate
 
 from barid.agent.build import record_chain
 from barid.agent.inbox import build_cards
+from barid.agent.search import write_entries
 from barid.catalog import Catalog
 from barid.fdd.binding import bind, rule_queries
 from barid.fdd.config import FddConfig, StreamThresholds, WeatherThresholds
@@ -195,10 +197,13 @@ class Deriver:
         written += self._write_gaps(series, until, force=bool(silent))
         written += self._write_unknown(unknown or {})
         new_cards: tuple[NewCard, ...] = ()
-        if written or self._carded_day != until.date():
+        posted = bool(written) or self._carded_day != until.date()
+        if posted:
             new_cards = self._post_cards(until)
         if written or new_cards:
             stamp_labels(self._db)
+        if posted:
+            write_entries(self._db)  # a card's words can change without a new card
         return Derived(written, new_cards, round(time.perf_counter() - started, 3))
 
     def _write_unknown(self, unknown: Mapping[str, tuple[dt.datetime, dt.datetime]]) -> int:

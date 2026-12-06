@@ -132,7 +132,11 @@ CASES: dict[str, str | dict[str, str]] = {
         "MATCH (f:Fault)-[:ON]->(:Zone) WITH f ORDER BY f.id LIMIT 1 RETURN {fault: f.id} AS p"
     ),
     "agent_schema_examples": "RETURN {} AS p",
-    "agent_search_corpus": "RETURN {} AS p",
+    "agent_search": (
+        "MATCH (e:SearchEntry {kind: 'equipment'}) WITH e ORDER BY e.id LIMIT 1 "
+        "RETURN {text: e.title, vector: toFloatList(e.embedding), "
+        "kinds: ['card', 'equipment', 'finding', 'note', 'room', 'rule'], limit: 10} AS p"
+    ),
     "agent_similar_days": ("MATCH (d:DayProfile) WITH d ORDER BY d.id LIMIT 1 RETURN {day: d.id, k: 5} AS p"),
     "agent_store_horizon": "RETURN {} AS p",
     "agent_stream_health": f"{_AHU}RETURN {{id: e.id, limit: 500}} AS p",

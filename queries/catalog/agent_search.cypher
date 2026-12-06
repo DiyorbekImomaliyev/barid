@@ -1,0 +1,113 @@
+// ---
+// id: agent_search
+// title: Search the graph by the words a person types - full-text and vector search, fused
+// description: >
+//   Hybrid search in one statement. Three ranked lists are read and fused by reciprocal rank,
+//   as Relate's hybrid-recall recipe does: the full-text index over the search entries' words
+//   (BM25, accents folded), the vector index over their embeddings (cosine, rescaled to [0, 1];
+//   only scores above 0.5, a positive cosine, count) and the full-text index over the words of
+//   notes. An entry DESCRIBES one room, unit, finding, rule or card (barid.agent.search). Each
+//   list keeps its best 50 of the kinds asked for, the kind filtered inside the vector search
+//   and right after the full-text one, equal scores in id order; a hit earns 1 / (60 + rank)
+//   from each list it is in, ranks from 1, and equal sums order by id. Each hit comes with
+//   where it is: the building and floor when it has one of each, up to three units that serve
+//   or supply it, and the node a card's finding, a finding or a note is about.
+// audience: harness
+// params:
+//   text:
+//     type: string
+//     description: The words to search for, lowercased and split into terms (barid.agent.search.terms); '' searches by the vector alone.
+//   vector:
+//     type: numbers
+//     description: The hash-384 vector of the same words (barid.agent.search.embed); all zero finds nothing by vector.
+//   kinds:
+//     type: strings
+//     values: [card, equipment, finding, note, room, rule]
+//     description: The kinds of hit wanted.
+//   limit:
+//     type: int
+//     range: [1, 50]
+//     description: Most hits returned.
+// returns:
+//   kind: card, equipment, finding, note, room or rule.
+//   id: The node's id.
+//   label: Its primary label.
+//   title: What to show for it.
+//   rrf: Its fused score, the sum of 1 / (60 + rank) over the lists it is in.
+//   words_rank: Its place in the full-text list (of entries, or of notes for a note), or null.
+//   vector_rank: Its place in the vector list, or null.
+//   words_score: Its full-text (BM25) score, or null.
+//   vector_score: Its vector score in [0, 1], or null.
+//   building: The building it is in or serves, when exactly one.
+//   floor: The floor it is on or serves, when exactly one.
+//   served_by: Up to three ids of the units that serve it or supply it, in id order.
+//   about: The node a card's finding, a finding or a note is about, or null.
+// ---
+WITH COLLECT {
+       WITH $text AS words WHERE words <> ''
+       MATCH (e:SearchEntry)
+       SEARCH e IN (FULLTEXT INDEX search_entry_text FOR words LIMIT 50) SCORE AS score
+       WHERE e.kind IN $kinds
+       MATCH (e)-[:DESCRIBES]->(x)
+       RETURN {node: x, kind: e.kind, title: e.title, score: score} AS hit ORDER BY score DESC, x.id LIMIT 50
+     } AS words,
+     COLLECT {
+       MATCH (e:SearchEntry)
+       SEARCH e IN (VECTOR INDEX search_entry_embedding FOR $vector WHERE e.kind IN $kinds LIMIT 50) SCORE AS score
+       WITH e, score WHERE score > 0.5
+       MATCH (e)-[:DESCRIBES]->(x)
+       RETURN {node: x, kind: e.kind, title: e.title, score: score} AS hit ORDER BY score DESC, x.id LIMIT 50
+     } AS vector,
+     COLLECT {
+       WITH $text AS words WHERE words <> '' AND 'note' IN $kinds
+       MATCH (n:Feedback)
+       SEARCH n IN (FULLTEXT INDEX feedback_text FOR words LIMIT 50) SCORE AS score
+       RETURN {node: n, kind: 'note', title: n.text, score: score} AS hit ORDER BY score DESC, n.id LIMIT 50
+     } AS notes
+UNWIND [i IN range(0, size(words) - 1) | words[i] + {words_rank: i + 1, words_score: words[i].score}]
+     + [i IN range(0, size(notes) - 1) | notes[i] + {words_rank: i + 1, words_score: notes[i].score}]
+     + [i IN range(0, size(vector) - 1) | vector[i] + {vector_rank: i + 1, vector_score: vector[i].score}] AS hit
+WITH hit.node AS x, hit.kind AS kind, hit.title AS title,
+     min(hit.words_rank) AS words_rank, max(hit.words_score) AS words_score,
+     min(hit.vector_rank) AS vector_rank, max(hit.vector_score) AS vector_score
+WITH x, kind, title, words_rank, words_score, vector_rank, vector_score,
+     coalesce(1.0 / (60 + words_rank), 0.0) + coalesce(1.0 / (60 + vector_rank), 0.0) AS fused
+ORDER BY fused DESC, x.id
+LIMIT $limit
+WITH x, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+     coalesce(COLLECT { MATCH (x)-[:RAISED_FOR]->(:Finding)-[:ON]->(a) RETURN a LIMIT 1 }[0],
+              COLLECT { MATCH (x:Finding)-[:ON]->(a) RETURN a LIMIT 1 }[0],
+              COLLECT { MATCH (x:Feedback)-[:ABOUT]->(a) RETURN a LIMIT 1 }[0], x) AS at
+WITH x, at, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+     COLLECT { MATCH (at:Zone) RETURN at LIMIT 1 }
+     + COLLECT { MATCH (z:Zone)-[:HAS_ROOM]->(at) RETURN z LIMIT 10 }
+     + COLLECT { MATCH (at)-[:FEEDS|HAS_PART]->{0,1}()-[:SERVES]->(z:Zone) RETURN DISTINCT z LIMIT 1000 } AS zones
+WITH x, at, zones, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+     COLLECT {
+       UNWIND zones AS z
+       MATCH (b:Building)-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(z)
+       RETURN DISTINCT b.name AS name LIMIT 100
+       UNION
+       MATCH (at)-[:SERVES_BUILDING]->(b:Building)
+       RETURN b.name AS name LIMIT 100
+       UNION
+       MATCH (at:Building)
+       RETURN at.name AS name LIMIT 1
+     } AS buildings,
+     COLLECT { UNWIND zones AS z MATCH (f:Floor)-[:HAS_ZONE]->(z) RETURN DISTINCT f.name AS name LIMIT 1000 } AS floors,
+     CASE WHEN at:Zone OR at:Room
+       THEN COLLECT { UNWIND zones AS z MATCH (s)-[:SERVES]->(z) RETURN DISTINCT s.id AS id ORDER BY id LIMIT 3 }
+       ELSE COLLECT {
+         MATCH (s)-[:CHW_SUPPLIES|SUPPLIES_ETS|SERVES_BUILDING|FEEDS|HAS_PART]->(at)
+         RETURN DISTINCT s.id AS id ORDER BY id LIMIT 3
+       }
+     END AS served_by
+RETURN kind, x.id AS id, x.primary_label AS label, title,
+       round(fused, 6) AS rrf, words_rank, vector_rank,
+       round(words_score, 4) AS words_score, round(vector_score, 4) AS vector_score,
+       CASE WHEN size(buildings) = 1 THEN buildings[0] END AS building,
+       CASE WHEN size(floors) = 1 THEN floors[0] END AS floor,
+       served_by,
+       CASE WHEN at <> x THEN at.id END AS about
+ORDER BY fused DESC, id
+LIMIT $limit

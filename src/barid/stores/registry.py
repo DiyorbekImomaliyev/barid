@@ -91,6 +91,7 @@ _CAMPUS_HOOKS = (
     "barid.mv.hooks:detect_unexplained_energy",
     "barid.agent.build:write_agent_ledger",
     "barid.agent.build:write_inbox_cards",
+    "barid.agent.build:write_search_entries",
 )
 _CAMPUS_LICENCE = "CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)"
 _CAMPUS_SOURCES = ("src/barid/twin/scenarios/doha_campus.yaml", "D005")
@@ -132,7 +133,11 @@ STORES: dict[str, StoreSpec] = {
             builder="barid.twin.hotel.build:build_hotel_store",
             licence=_CAMPUS_LICENCE,
             sources=("src/barid/twin/scenarios/doha_hotel.yaml", "D005"),
-            post_build=("barid.fdd.hooks:detect_hotel_faults", "barid.agent.build:write_hotel_inbox_cards"),
+            post_build=(
+                "barid.fdd.hooks:detect_hotel_faults",
+                "barid.agent.build:write_hotel_inbox_cards",
+                "barid.agent.build:write_search_entries",
+            ),
             # The hotel copies the campus's weather drivers (same ERA5 cell, same period).
             after=("qa-doh-campus",),
         ),
@@ -239,7 +244,7 @@ SET b.ledger_head = e.hash
 def stamp_bundle(store: Path, spec: StoreSpec) -> None:
     """Write the store's provenance into it, so a bundle passed on alone still states its licence.
 
-    Then every node gets its ``primary_label`` and ``Addressable`` label (schema 2.0.0), whatever
+    Then every node gets its ``primary_label`` and ``Addressable`` label (schema 2.x), whatever
     builder or hook wrote it.
     """
     props = {

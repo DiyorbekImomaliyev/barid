@@ -367,7 +367,13 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
     ),
     "agent_saving_zone_inputs": ((CAMPUS,), "MATCH (f:Fault)-[:ON]->(:Zone) RETURN {fault: f.id} AS p"),
     "agent_schema_examples": ((CAMPUS, HOTEL), "RETURN {} AS p"),
-    "agent_search_corpus": ((CAMPUS, HOTEL), "RETURN {} AS p"),
+    "agent_search": (
+        (CAMPUS, HOTEL),
+        "MATCH (e:SearchEntry) WITH e ORDER BY e.id LIMIT 1 "
+        "UNWIND ['cooling', 'guest room 1108 fan coil', 'air handler on the weekend'] AS text "
+        "RETURN {text: text, vector: toFloatList(e.embedding), "
+        "kinds: ['card', 'equipment', 'finding', 'note', 'room', 'rule'], limit: 50} AS p",
+    ),
     "agent_zone_occupancy": ((CAMPUS,), "MATCH (b:Building) RETURN {building: b.id, limit: 500} AS p"),
     "fdd_blast_radius": ((CAMPUS, LBNL), "RETURN {building: null, rules: null, limit: 500} AS p"),
     "fdd_fault_context": ((CAMPUS, LBNL), "MATCH (f:Fault) RETURN {fault: f.id} AS p"),
@@ -411,6 +417,7 @@ the widest single call."""
 TOP_N = {
     "fdd_fault_context": frozenset({20}),
     "agent_affected": frozenset({20}),
+    "agent_search": frozenset({3, 50}),
     "portfolio_sites": frozenset({12}),
 }
 """Inner limits that are a top-N the entry states in its returns, not a safety bound."""

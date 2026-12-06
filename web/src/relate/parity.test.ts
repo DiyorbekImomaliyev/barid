@@ -81,6 +81,8 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
   const fault = first("Fault");
   const taught = graph.rels.filter((r) => r.type === "SCHEDULED_IN").map((r) => r.t).sort()[0] ?? first("Room");
   const card = first("InboxItem");
+  const entry = graph.nodes.find((n) => n.labels.includes("SearchEntry"));
+  const vector = (entry?.props.embedding as { values?: number[] } | undefined)?.values ?? [];
   const guestZones = new Set(graph.rels.filter((r) => r.type === "HAS_ROOM" && labelOf.get(r.t)?.includes("GuestRoom")).map((r) => r.s));
   const roomFindings = graph.rels.filter((r) => r.type === "ON" && guestZones.has(r.t)).map((r) => r.s).sort();
   const window = { since, until };
@@ -110,7 +112,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_saving_days: { day_types: ["term", "break", "ramadan", "saturday", "closed"], fault: zoneFault },
     agent_saving_zone_inputs: { fault: zoneFault },
     agent_schema_examples: {},
-    agent_search_corpus: {},
+    agent_search: { kinds: ["card", "equipment", "finding", "note", "room", "rule"], limit: 50, text: "cooling", vector },
     agent_similar_days: { day: first("DayProfile"), k: 5 },
     agent_store_horizon: {},
     agent_stream_health: { id: first("AHU"), limit: 100 },

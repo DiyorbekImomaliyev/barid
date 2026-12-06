@@ -3,9 +3,10 @@
 The campus ships as two bundles cut from one simulation (``barid stores build``): the
 end-2025 snapshot ``qa-doh-campus-2025``, which the sessions are recorded against, and
 ``qa-doh-campus``, which carries on to 2026-10-31. Each is the twin, then fault detection,
-then M&V, each a post-build hook on the working folder store. The agent has two hooks:
-:func:`write_agent_ledger`, then :func:`write_inbox_cards`, which runs last of all because a
-card reads the findings, outcomes and judgments every other hook writes.
+then M&V, each a post-build hook on the working folder store. The agent has three hooks:
+:func:`write_agent_ledger`, then :func:`write_inbox_cards`, because a card reads the findings,
+outcomes and judgments every other hook writes, and :func:`write_search_entries` last of all,
+because search reads the cards too.
 
 It replays every packaged session and writes the ledger only of the sessions that verify. A
 session is verified against the store it was recorded against: the working store when that is
@@ -37,6 +38,7 @@ from barid.agent.inbox import build_cards
 from barid.agent.ledger import clear_agent_ledger, write_judgments
 from barid.agent.mcp import McpExecutor
 from barid.agent.replay import replay
+from barid.agent.search import write_entries
 from barid.agent.session import SessionRecord, load_session
 from barid.agent.settings import APPROVALS, QUERIES, REPO_ROOT, SESSIONS
 from barid.catalog import Catalog
@@ -50,6 +52,7 @@ __all__ = [
     "write_agent_ledger",
     "write_hotel_inbox_cards",
     "write_inbox_cards",
+    "write_search_entries",
 ]
 
 
@@ -155,6 +158,15 @@ def write_hotel_inbox_cards(ctx: BuildContext) -> dict[str, int]:
     (:mod:`barid.fdd.groups`). Then :func:`record_chain`, as for the campus.
     """
     return _write_cards(ctx, by_cause=True)
+
+
+def write_search_entries(ctx: BuildContext) -> dict[str, int]:
+    """Post-build hook, run after the cards: what search reads (:func:`barid.agent.search.write_entries`)."""
+    db = open_store(ctx.work_dir)
+    try:
+        return write_entries(db)
+    finally:
+        db.close()
 
 
 def _write_cards(ctx: BuildContext, *, by_cause: bool) -> dict[str, int]:

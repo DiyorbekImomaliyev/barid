@@ -1,13 +1,16 @@
-"""Write the search parity fixture: what Barid's hybrid search returns for fixed words on each site.
+"""Write the search parity fixture: what ``agent_search`` returns for fixed words on each site's store.
 
-Python ranks the rows of the catalogue query ``agent_search_corpus`` with ``barid.agent.search``:
-BM25 over the words, cosine over a hash-384 vector of words and word pieces, fused by reciprocal
-rank. The browser ranks the same rows, read from its own copy of the site's bundle, with its port
-(``web/src/lib/search.ts``) and must return the same hits in the same order with the same ranks
-(``web/src/lib/search.test.ts``). This file records, per site, the digest of the corpus rows (so a
-stale bundle fails loudly rather than as a ranking difference), the hits of every labelled query of
-``tests/agent/search_labelled.yaml`` and of a few edge cases, and the hashed buckets of some word
-features; ``tests/agent/test_search_parity.py`` checks it against a fresh run.
+Search runs in Relate: ``agent_search`` reads the full-text and vector indexes over the search
+entries and fuses their ranks in one statement. What runs outside it is turning the words a person
+types into the statement's parameters, its words and their hash-384 vector, in Python
+(``barid.agent.search``) and in the browser (``web/src/lib/search.ts``). This file records, per
+site, how many entries the store holds (so a stale bundle fails loudly rather than as a ranking
+difference) and, for every labelled query of ``tests/agent/search_labelled.yaml`` and a few edge
+cases, the words and the vector Python makes and the rows the native engine returns; and the
+hashed buckets of some word features. The browser makes its own parameters from the same text, runs
+the same statement in Relate WASM over its copy of the site's bundle, and must match all of it
+(``web/src/lib/search.test.ts``); ``tests/agent/test_search_parity.py`` checks the file against a
+fresh run.
 
 Usage: uv run python scripts/search_parity.py [--check]
 """
@@ -22,16 +25,14 @@ from typing import Any
 
 import yaml
 
-from barid.agent.digest import rows_digest
-from barid.agent.search import Document, Index, sparse
 from barid.agent.search import _bucket as bucket  # pyright: ignore[reportPrivateUsage]
+from barid.agent.search import params, search
 from barid.catalog import Catalog
 from barid.store import open_store
 
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE = REPO / "tests" / "agent" / "fixtures" / "search_parity.json"
 LABELLED = REPO / "tests" / "agent" / "search_labelled.yaml"
-CORPUS = "agent_search_corpus"
 SITES = {
     "qa-doh-campus": ("campus", REPO / "stores" / "qa-doh-campus.rl"),
     "qa-doh-hotel": ("hotel", REPO / "stores" / "qa-doh-hotel.rl"),
@@ -47,62 +48,50 @@ EDGE_CASES: list[dict[str, Any]] = [
     {"text": "too cold", "kinds": ["card", "finding"]},
     {"text": "rule chilled-water ΔT (valve)"},
     {"text": "1108", "kinds": ["room", "equipment"]},
+    {"text": 'AND "OR" (NOT'},
+    {"text": "room 1108"},
 ]
 """Words beside the labelled ones: a stop word, letters that match only by word pieces, no words at all, an id
-fragment, kind filters, punctuation and a Greek letter."""
+fragment, kind filters, punctuation and a Greek letter, the full-text operators, and words that hundreds of
+entries share with equal scores."""
 
 FEATURES = ["w:chiller", "t: ch", "t:er ", "w:δt", "w:z1108", "t:08 ", "w:ballroom", "w:"]
-SPARSE_TEXTS = [
-    "Library air unit 2 LIB-AHU-2 air handling unit air handler AHU",
-    "Room 1108 HTL-R1108 guest room hotel room",
-]
 
 
-def corpus(store: Path) -> tuple[list[dict[str, Any]], str]:
-    """The corpus rows of a store, and their digest as the browser computes it over the same rows."""
-    query = Catalog.load(REPO / "queries").get(CORPUS)
-    db = open_store(store, read_only=True)
-    try:
-        result = db.execute(query.statement, {})
-        columns = [str(c) for c in result.columns]
-        rows = [dict(r) for r in result.fetchall()]
-    finally:
-        db.close()
-    return rows, rows_digest(columns, rows)
-
-
-def hits(index: Index, text: str, kinds: list[str] | None) -> list[dict[str, Any]]:
-    return [
-        {"id": h.id, "kind": h.kind, "rrf": h.rrf, "words_rank": h.words_rank, "vector_rank": h.vector_rank}
-        for h in index.search(text, kinds, LIMIT)
-    ]
+def _sparse(vector: list[float]) -> list[list[float]]:
+    return [[i, x] for i, x in enumerate(vector) if x]
 
 
 def expectation() -> dict[str, Any]:
     labelled: dict[str, list[dict[str, Any]]] = yaml.safe_load(LABELLED.read_text("utf-8"))
+    catalog = Catalog.load(REPO / "queries")
     sites: dict[str, Any] = {}
     for site, (key, store) in SITES.items():
-        rows, rows_hash = corpus(store)
-        index = Index([Document.of(r) for r in rows])
         cases: list[dict[str, Any]] = [{"text": str(item["text"])} for item in labelled[key]] + EDGE_CASES
-        sites[site] = {
-            "corpus": {"rows": len(rows), "digest": rows_hash},
-            "queries": [{**case, "hits": hits(index, case["text"], case.get("kinds"))} for case in cases],
-        }
+        db = open_store(store, read_only=True)
+        try:
+            entries = int(db.execute("MATCH (e:SearchEntry) RETURN count(e) AS n").fetchall()[0]["n"])
+            queries = []
+            for case in cases:
+                p = params(case["text"], case.get("kinds"), LIMIT)
+                rows = search(db, catalog, case["text"], case.get("kinds"), LIMIT)
+                queries.append({**case, "words": p["text"], "vector": _sparse(p["vector"]), "rows": rows})
+        finally:
+            db.close()
+        sites[site] = {"entries": entries, "queries": queries}
     return {
         "limit": LIMIT,
         "buckets": [{"feature": f, "index": bucket(f)[0], "sign": bucket(f)[1]} for f in FEATURES],
-        "sparse": [{"text": t, "vector": sorted([i, v] for i, v in sparse(t).items())} for t in SPARSE_TEXTS],
         "sites": sites,
     }
 
 
 def _pretty(value: Any, depth: int = 0) -> str:
-    """JSON with one line per object or list that holds no other, so a hit or a bucket reads as one line."""
+    """JSON with one line per object or list that holds no other, and per list of pairs (a sparse vector)."""
     nested = isinstance(value, dict | list) and any(
         isinstance(v, dict | list) and v for v in (value.values() if isinstance(value, dict) else value)
     )
-    if not nested:
+    if not nested or (isinstance(value, list) and all(isinstance(v, list) for v in value)):
         return json.dumps(value, ensure_ascii=False, separators=(", ", ": "))
     pad, inner = " " * depth, " " * (depth + 1)
     if isinstance(value, dict):

@@ -3,7 +3,7 @@
 They run in this process, beside the Relate MCP server. None reads the twin for the model
 in free form: ``list_queries`` describes the catalogue, ``estimate_saving`` is deterministic
 code over the harness's own connection, so its numbers are facts the model can quote but
-not produce (ADR-005), ``search`` ranks what one catalogue query reads, and
+not produce (ADR-005), ``search`` runs the catalogue's hybrid search in the store, and
 ``get_enhanced_schema`` adds example values and similar catalogue entries to ``get_schema``
 for Explore. The same :class:`Toolbox` serves a live session (through the SDK) and a replay
 (called directly).
@@ -23,7 +23,7 @@ import relate
 
 from barid.agent.guard import ENHANCED_SCHEMA, ESTIMATE_SAVING, LIST_QUERIES, SEARCH, Guard
 from barid.agent.savings import EstimateError, SavingEstimate, estimate
-from barid.agent.search import Document, Index, content_words
+from barid.agent.search import KINDS, content_words, search, similarity
 from barid.catalog import Query
 from barid.store import run
 
@@ -57,7 +57,7 @@ ESTIMATE_INPUT: dict[str, Any] = {
     "required": ["fault_ids"],
     "additionalProperties": False,
 }
-SEARCH_KINDS = ("equipment", "room", "finding", "rule", "card")
+SEARCH_KINDS = KINDS
 SEARCH_INPUT: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -70,7 +70,7 @@ SEARCH_INPUT: dict[str, Any] = {
         "kinds": {
             "type": "array",
             "items": {"enum": list(SEARCH_KINDS)},
-            "description": "Only these kinds of entry; leave out for all five.",
+            "description": "Only these kinds of hit; leave out for all six.",
         },
         "limit": {"type": "integer", "minimum": 1, "maximum": 50, "description": "Most hits returned (10)."},
     },
@@ -100,10 +100,12 @@ ESTIMATE_DESCRIPTION = (
     "Outcomes: mv_outcomes), and never compute a saving yourself."
 )
 SEARCH_DESCRIPTION = (
-    "Hybrid search (Neo4j's full-text and vector search, fused by reciprocal rank) over the cooling "
-    "graph: equipment (district cooling plant, thermal storage, ETS, AHU, FCU, VAV, fresh-air unit, "
-    "chilled-water riser), rooms and guest rooms, findings (faults), rules and inbox cards. Each hit shows "
-    "its rank in the words list (BM25) and in the vector list. Quotes and parentheses carry no meaning.\n"
+    "Hybrid search run in the graph database (Neo4j's full-text and vector search in one Cypher "
+    "statement, fused by reciprocal rank) over the cooling graph: equipment (district cooling plant, "
+    "thermal storage, ETS, AHU, FCU, VAV, fresh-air unit, chilled-water riser), rooms and guest rooms, "
+    "findings (faults), rules, inbox cards and notes. Each hit shows its rank and score in the words list "
+    "(BM25) and in the vector list, and where it is: building, floor and the units that serve it. Quotes "
+    "and parentheses carry no meaning.\n"
     "Use it to turn a person's words ('ballroom air handler', 'room 1204', 'low delta-T') into graph ids; "
     "not for counts, energy or anything a catalogue query answers."
 )
@@ -122,7 +124,6 @@ description for the entry to be shown as an Explore example. Set on the twelve g
 from 0.15 to 0.22 and falls to 6 of 12 at 0.25."""
 EXAMPLES = 3
 
-CORPUS = "agent_search_corpus"
 SCHEMA_EXAMPLES = "agent_schema_examples"
 
 
@@ -131,14 +132,13 @@ def _entry_text(query: Query) -> str:
 
 
 def similar_queries(queries: dict[str, Query], question: str) -> list[tuple[Query, float]]:
-    """Up to three catalogue entries most like ``question``, each at or above :data:`EXAMPLE_THRESHOLD`."""
-    index = Index([Document("query", q.id, "", q.title, _entry_text(q)) for q in queries.values()])
-    ranked = [
-        (queries[key], score)
-        for key, score in index.similar(content_words(question))
-        if score >= EXAMPLE_THRESHOLD
-    ]
-    return ranked[:EXAMPLES]
+    """Up to three catalogue entries most like ``question``, each at or above :data:`EXAMPLE_THRESHOLD`,
+    best first (ties by id)."""
+    words = content_words(question)
+    scored = sorted(
+        ((similarity(words, _entry_text(q)), q.id) for q in queries.values()), key=lambda s: (-s[0], s[1])
+    )
+    return [(queries[key], score) for score, key in scored if score >= EXAMPLE_THRESHOLD][:EXAMPLES]
 
 
 @dataclass(slots=True)
@@ -152,7 +152,6 @@ class Toolbox:
     guard: Guard
     estimates: dict[str, SavingEstimate] = field(default_factory=dict[str, SavingEstimate])
     listing: int = 2
-    _index: Index | None = None
 
     def list_queries(self) -> list[dict[str, Any]]:
         entries = sorted(self.guard.queries.values(), key=lambda q: q.id)
@@ -188,7 +187,8 @@ class Toolbox:
         return result.model_dump()
 
     def search(self, text: str, kinds: list[str] | None = None, limit: int = 10) -> dict[str, Any]:
-        """The hybrid search, with the lists' ranks beside each hit so the ranking can be checked."""
+        """The hybrid search as the store runs it (``agent_search``), with each list's rank and score
+        beside each hit so the ranking can be checked."""
         unknown = sorted(set(kinds or []) - set(SEARCH_KINDS))
         if unknown or not text.strip() or not 1 <= limit <= 50:
             return {
@@ -196,29 +196,7 @@ class Toolbox:
                 "limit "
                 "from 1 to 50."
             }
-        hits = self.index().search(text, kinds, limit)
-        return {
-            "text": text,
-            "hits": [
-                {
-                    "kind": h.kind,
-                    "id": h.id,
-                    "label": h.label,
-                    "title": h.title,
-                    "rrf": h.rrf,
-                    "words_rank": h.words_rank,
-                    "vector_rank": h.vector_rank,
-                }
-                for h in hits
-            ],
-        }
-
-    def index(self) -> Index:
-        """The search index over the store, read once per session through the corpus query."""
-        if self._index is None:
-            rows = run(self.db, self.guard.catalog.get(CORPUS), {})
-            self._index = Index([Document.of(r) for r in rows])
-        return self._index
+        return {"text": text, "hits": search(self.db, self.guard.catalog, text, kinds, limit)}
 
     def enhanced_schema(self, question: str) -> dict[str, Any]:
         """Example values of enum-like properties, and the catalogue entries most like the question."""

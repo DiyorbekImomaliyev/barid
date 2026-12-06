@@ -52,6 +52,7 @@ STATIC: dict[str, Any] = {
     "subject": None,
     "at": "2026-12-03T09:00:00+03:00",
     "known_at": None,
+    "kinds": ["card", "equipment", "finding", "note", "room", "rule"],
     "findings": ["no-such-finding"],
     "scope": None,
     "site": "QA-DOH",
@@ -69,6 +70,7 @@ LOOKUP = {
     "client": "MATCH (c:Client) RETURN c.id AS v ORDER BY v LIMIT 1",
     "signature": "MATCH (c:Client) RETURN c.signature AS v ORDER BY c.id LIMIT 1",
     "model": "MATCH (m:ModelVersion {kind: 'personalised'}) RETURN m.id AS v ORDER BY v LIMIT 1",
+    "vector": "MATCH (e:SearchEntry) RETURN e.embedding AS v ORDER BY e.id LIMIT 1",
 }
 """Parameters that must name something in the store; a lookup with no row passes null."""
 

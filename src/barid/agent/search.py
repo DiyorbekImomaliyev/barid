@@ -1,25 +1,23 @@
-"""Hybrid search: the words of a question and its character trigrams, fused by reciprocal rank.
+"""Search: the one step Relate cannot take for it, and the entries it searches.
 
-Two ranked lists over the same documents, both deterministic and offline:
+Relate runs the search. The catalogue query ``agent_search`` reads two ranked lists over the
+search entries in one statement, the full-text index over their words (BM25, accents folded) and
+the vector index over their embeddings, adds a third over the words of notes, and fuses the lists
+by reciprocal rank. Two things stay outside the engine, here and in the browser's port
+(``web/src/lib/search.ts``, held equal to this module by ``scripts/search_parity.py``):
 
-* **Words**: BM25 over terms split the way Relate's full-text index splits them (lowercased runs
-  of letters and digits; no stemming, no stop words), so a list ranks as the engine's own
-  ``SEARCH ... FULLTEXT INDEX`` would over the same text.
-* **Vector**: cosine similarity of 384-dimension embeddings made by hashing each lowercased word
-  and its character trigrams, the same kind of embedder as the ``hash-384`` one of Relate's
-  hybrid-recall recipe. It measures shared words and word pieces, not meaning, so it finds
-  ``chiller`` from ``chillers`` and ``Z1108`` from ``1108``, and needs no model download and no key.
-
-Reciprocal rank fusion merges them as Relate defines it (the ``CALL () { ... UNION ALL ... }``
-form and the preview ``COMBINE ... USING WRRF``): an entry earns ``1 / (60 + rank)`` from each
-list it is in, ranks counted from 1, and equal fused scores order by id.
-
-The stores hold a full-text index on ``Fault(code, note)`` only and no text embeddings, so the
-two lists are computed here, over the documents the catalogue query ``agent_search_corpus``
-reads from the store. Each document also carries the building trade's words for its label
-(:data:`TRADE_WORDS`), so "fan coil" finds an FCU whose own text says only ``FCU``. Its vector
-is made of its name (title, id and those words) and BM25 reads all its words, so a card's long
-summary helps the words list without blurring the vector.
+* **A text's vector.** Relate 1.4 stores and searches vectors but makes none, so a text becomes
+  one here: each lowercased word, and each character trigram of `` word ``, is hashed (BLAKE2b, 8
+  bytes) to a signed bucket of 384, and the sum is scaled to unit length: the ``hash-384``
+  embedder of Relate's hybrid-recall recipe. It measures shared words and word pieces, not
+  meaning, so it finds ``chiller`` from ``chillers`` and ``Z1108`` from ``1108``, needs no model and
+  no key, and gives the same vector on every machine.
+* **The entries.** :func:`write_entries` reads every searchable node (``search_entries.cypher``)
+  and writes the ``SearchEntry`` that DESCRIBES it: its words with the building trade's words for
+  its label (:data:`TRADE_WORDS`), so "fan coil" finds an FCU whose own text says only ``FCU``, and
+  the vector of its name (title, id and those words), so a card's long summary helps the words
+  list without blurring the vector. A store build writes them last; the live twin rewrites the ones
+  that changed whenever it writes findings or cards.
 """
 
 from __future__ import annotations
@@ -28,34 +26,46 @@ import functools
 import hashlib
 import math
 import re
-from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from importlib import resources
 from typing import Any
+
+import relate
+
+from barid.catalog import Catalog
+from barid.schema import SEARCH_DIM, Label, Rel
+from barid.store import run, transaction
 
 __all__ = [
     "DIMENSIONS",
-    "RRF_CONSTANT",
+    "ENTRY_PREFIX",
+    "KINDS",
+    "QUERY",
     "STOP_WORDS",
     "TRADE_WORDS",
-    "Document",
-    "Hit",
-    "Index",
+    "Entry",
     "content_words",
-    "cosine",
     "embed",
-    "fuse",
+    "params",
+    "read_entries",
+    "search",
+    "similarity",
     "sparse",
     "terms",
+    "write_entries",
 ]
 
-DIMENSIONS = 384
-RRF_CONSTANT = 60
-"""Relate's default fusion constant: it keeps one list's first place from outweighing the other list."""
-DEPTH = 50
-"""How many entries of each list take part in the fusion."""
-K1, B = 1.2, 0.75
-"""BM25's term-frequency saturation and length normalisation, as Lucene and Neo4j's full-text index use."""
+QUERY = "agent_search"
+"""The catalogue query that searches, on both sites."""
+DIMENSIONS = SEARCH_DIM
+VECTOR_DECIMALS = 6
+"""A vector's precision: what a bundle carries (``barid.export.wire``), so the store, the bundle
+and the browser's copy hold the same FLOAT32 values and score alike."""
+KINDS = ("card", "equipment", "finding", "note", "room", "rule")
+"""What a hit can be: an entry's kind, or a note."""
+ENTRY_PREFIX = "S-"
+"""A search entry's id is this and the id of the node it describes."""
 
 TRADE_WORDS = {
     "AHU": "air handling unit air handler AHU",
@@ -72,7 +82,7 @@ TRADE_WORDS = {
     "Rule": "rule check",
     "InboxItem": "card",
 }
-"""What people in the building trade call each kind of node, added to its document's text."""
+"""What people in the building trade call each kind of node, added to its entry's words and name."""
 
 STOP_WORDS = frozenset(
     {
@@ -133,13 +143,18 @@ STOP_WORDS = frozenset(
     }
 )
 """English function words, left out where a question is compared with prose (:func:`content_words`);
-the search index keeps them, as Relate's analyzer does."""
+search keeps them, as Relate's analyzer does."""
 
 _TERM = re.compile(r"[^\W_]+")
 
 
 def terms(text: str) -> list[str]:
-    """Lowercased runs of letters and digits: how Relate's full-text index splits text."""
+    """Lowercased runs of letters and digits: how Relate's full-text index splits text.
+
+    Joined by spaces they are the words a full-text search is given: no quote, bracket or operator
+    survives (Relate reads ``AND``, ``OR`` and ``NOT`` as operators only in capitals), so no text a
+    person types can make the search fail.
+    """
     return _TERM.findall(text.lower())
 
 
@@ -150,7 +165,7 @@ def content_words(text: str) -> str:
 
 @functools.cache
 def _bucket(feature: str) -> tuple[int, float]:
-    """The bucket of a feature and its sign, from a keyed-free BLAKE2b hash: the same on every machine."""
+    """The bucket of a feature and its sign, from an unkeyed BLAKE2b hash: the same on every machine."""
     value = int.from_bytes(hashlib.blake2b(feature.encode(), digest_size=8).digest(), "big")
     return value % DIMENSIONS, 1.0 if value >> 63 else -1.0
 
@@ -175,144 +190,142 @@ def sparse(text: str) -> dict[int, float]:
 
 
 def embed(text: str) -> list[float]:
-    """The unit-length hash-384 vector of ``text``, dense."""
+    """The hash-384 vector of ``text``, dense and to :data:`VECTOR_DECIMALS` places; zero for no words."""
     vector = [0.0] * DIMENSIONS
     for index, value in sparse(text).items():
-        vector[index] = value
+        vector[index] = round(value, VECTOR_DECIMALS)
     return vector
 
 
-def cosine(a: Sequence[float], b: Sequence[float]) -> float:
-    """Cosine similarity of two unit vectors, in [-1, 1]."""
-    return sum(x * y for x, y in zip(a, b, strict=True))
+def similarity(a: str, b: str) -> float:
+    """Cosine similarity of the hash-384 vectors of two texts, in [-1, 1]; 0 when either has no words."""
+    left, right = sparse(a), sparse(b)
+    return sum(value * right.get(index, 0.0) for index, value in left.items())
 
 
-def fuse(lists: Iterable[Sequence[str]]) -> dict[str, float]:
-    """Reciprocal rank fusion: each id earns ``1 / (RRF_CONSTANT + rank)`` from each list, ranks from 1."""
-    scores: dict[str, float] = {}
-    for ranked in lists:
-        for rank, key in enumerate(ranked, start=1):
-            scores[key] = scores.get(key, 0.0) + 1.0 / (RRF_CONSTANT + rank)
-    return scores
+# --- Searching ------------------------------------------------------------------------------------
+
+
+def params(text: str, kinds: Iterable[str] | None = None, limit: int = 10) -> dict[str, Any]:
+    """The parameters of ``agent_search`` for what a person typed: its words, their vector, the kinds
+    of hit wanted (all when None) and how many."""
+    return {
+        "text": " ".join(terms(text)),
+        "vector": embed(text),
+        "kinds": sorted(KINDS if kinds is None else set(kinds)),
+        "limit": limit,
+    }
+
+
+def search(
+    db: relate.Connection,
+    catalog: Catalog,
+    text: str,
+    kinds: Iterable[str] | None = None,
+    limit: int = 10,
+) -> list[dict[str, Any]]:
+    """The best ``limit`` hits for ``text``, as ``agent_search`` ranks them in the store."""
+    return [dict(row) for row in run(db, catalog.get(QUERY), params(text, kinds, limit))]
+
+
+# --- The entries ----------------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
-class Document:
-    """One searchable entry: what it is, its id, a title to show and the text to search.
+class Entry:
+    """The search entry of one node: what it is, a title to show, its words, and the text its vector
+    is made of."""
 
-    ``name``, when given, is what the vector is made of instead of ``text``: a short name keeps
-    a long description from diluting it, while BM25 still reads every word of ``text``.
-    """
-
+    node: str
     kind: str
-    id: str
-    label: str
     title: str
     text: str
-    name: str | None = None
+    name: str
+
+    @property
+    def id(self) -> str:
+        return ENTRY_PREFIX + self.node
 
     @classmethod
-    def of(cls, row: Mapping[str, Any]) -> Document:
-        """A row of ``agent_search_corpus``: the trade's words for its label are added to its text, and its
-        vector is made of its title, id and those words."""
-        label, title, key = str(row["label"] or ""), str(row["title"]), str(row["id"])
+    def of(cls, row: Mapping[str, Any]) -> Entry:
+        """A row of ``search_entries.cypher``, with the trade's words for its label."""
+        label, title, node = str(row["label"] or ""), str(row["title"] or row["id"]), str(row["id"])
         trade = TRADE_WORDS.get(label, "")
-        text = f"{row['text']} {trade}".strip()
-        return cls(str(row["kind"]), key, label, title, text, name=f"{title} {key} {trade}".strip())
+        return cls(
+            node=node,
+            kind=str(row["kind"]),
+            title=title,
+            text=f"{row['text']} {trade}".strip(),
+            name=f"{title} {node} {trade}".strip(),
+        )
 
 
-@dataclass(frozen=True, slots=True)
-class Hit:
-    """One fused result, with its place in each list (None when the list did not return it)."""
+_SEARCHABLE = resources.files(__package__).joinpath("search_entries.cypher").read_text(encoding="utf-8")
+_WRITTEN = f"""
+MATCH (e:{Label.SEARCH_ENTRY})
+OPTIONAL MATCH (e)-[:{Rel.DESCRIBES}]->(x)
+RETURN e.id AS id, x.id AS node, e.kind AS kind, e.title AS title, e.text AS text
+LIMIT $limit
+"""
+_WRITE = f"""
+UNWIND $rows AS row
+MATCH (x:{Label.ADDRESSABLE} {{id: row.node}})
+MERGE (e:{Label.SEARCH_ENTRY} {{id: row.id}})
+SET e.kind = row.kind, e.title = row.title, e.text = row.text,
+    e.embedding = vector(row.embedding, {DIMENSIONS}, FLOAT32), e.primary_label = '{Label.SEARCH_ENTRY}'
+MERGE (e)-[:{Rel.DESCRIBES}]->(x)
+"""
+_REMOVE = f"""
+MATCH (e:{Label.SEARCH_ENTRY})
+WHERE e.id IN $ids
+DETACH DELETE e
+"""
+_LIMIT = 100_000
 
-    kind: str
-    id: str
-    label: str
-    title: str
-    rrf: float
-    words_rank: int | None
-    vector_rank: int | None
+
+def read_entries(db: relate.Connection) -> list[Entry]:
+    """The entries the store's searchable nodes call for, by id; a node read twice counts once."""
+    by_node: dict[str, Entry] = {}
+    for row in db.execute(_SEARCHABLE).fetchall():
+        entry = Entry.of(row)
+        by_node.setdefault(entry.node, entry)
+    return sorted(by_node.values(), key=lambda e: e.id)
 
 
-@dataclass(slots=True)
-class Index:
-    """BM25 postings and hash-384 vectors over a fixed set of documents, built once.
+def write_entries(db: relate.Connection) -> dict[str, int]:
+    """Bring the store's search entries up to date with its nodes, in one transaction.
 
-    Both lists are scored through inverted indexes (term to documents, bucket to documents), so a
-    query touches only the documents that share something with it.
+    An entry whose words, title and node are unchanged is left as it is; the others are written in
+    id order, and the entries of nodes no longer searchable (or gone) are removed. A first write
+    therefore creates every entry in id order, the order a bundle loads them in the browser: when
+    more entries score alike than a list keeps, Relate takes them in that order on both sites.
+    Idempotent; returns the number of entries, and how many were written and removed.
     """
-
-    documents: list[Document]
-    _postings: dict[str, list[tuple[int, int]]] = field(init=False)
-    _lengths: list[int] = field(init=False)
-    _buckets: dict[int, list[tuple[int, float]]] = field(init=False)
-
-    def __post_init__(self) -> None:
-        self.documents = sorted(self.documents, key=lambda d: (d.kind, d.id))
-        self._postings, self._lengths, self._buckets = {}, [], {}
-        for n, doc in enumerate(self.documents):
-            counts = Counter(terms(doc.text))
-            self._lengths.append(sum(counts.values()))
-            for term, tf in counts.items():
-                self._postings.setdefault(term, []).append((n, tf))
-            for bucket, value in sparse(doc.text if doc.name is None else doc.name).items():
-                self._buckets.setdefault(bucket, []).append((n, value))
-
-    def _ranked(self, scores: dict[int, float], kinds: frozenset[str] | None, depth: int) -> list[str]:
-        kept = [
-            (score, self.documents[n].id)
-            for n, score in scores.items()
-            if score > 0 and (kinds is None or self.documents[n].kind in kinds)
-        ]
-        kept.sort(key=lambda s: (-s[0], s[1]))
-        return [key for _, key in kept[:depth]]
-
-    def words(self, text: str, kinds: frozenset[str] | None = None, depth: int = DEPTH) -> list[str]:
-        """Document ids by BM25 score for the query's terms, best first; ones with no term are left out."""
-        n = len(self.documents)
-        mean = (sum(self._lengths) / n) if n else 1.0
-        scores: dict[int, float] = {}
-        for term in dict.fromkeys(terms(text)):
-            postings = self._postings.get(term, [])
-            idf = math.log(1 + (n - len(postings) + 0.5) / (len(postings) + 0.5))
-            for doc, tf in postings:
-                norm = tf + K1 * (1 - B + B * self._lengths[doc] / mean)
-                scores[doc] = scores.get(doc, 0.0) + idf * tf * (K1 + 1) / norm
-        return self._ranked(scores, kinds, depth)
-
-    def _cosines(self, text: str) -> dict[int, float]:
-        scores: dict[int, float] = {}
-        for bucket, weight in sparse(text).items():
-            for doc, value in self._buckets.get(bucket, []):
-                scores[doc] = scores.get(doc, 0.0) + weight * value
-        return scores
-
-    def vector(self, text: str, kinds: frozenset[str] | None = None, depth: int = DEPTH) -> list[str]:
-        """Document ids by cosine similarity to the hash-384 vector of the query, best first, above zero."""
-        return self._ranked(self._cosines(text), kinds, depth)
-
-    def similar(self, text: str) -> list[tuple[str, float]]:
-        """Every document's cosine similarity to ``text``, best first (ties by id)."""
-        scores = self._cosines(text)
-        ranked = [(doc.id, scores.get(n, 0.0)) for n, doc in enumerate(self.documents)]
-        return sorted(ranked, key=lambda s: (-s[1], s[0]))
-
-    def search(self, text: str, kinds: Iterable[str] | None = None, limit: int = 10) -> list[Hit]:
-        """The best ``limit`` documents for ``text`` by reciprocal rank fusion of the two lists."""
-        allowed = None if kinds is None else frozenset(kinds)
-        words, vector = self.words(text, allowed), self.vector(text, allowed)
-        fused = fuse([words, vector])
-        by_id = {d.id: d for d in self.documents}
-        best = sorted(fused, key=lambda key: (-fused[key], key))[:limit]
-        return [
-            Hit(
-                kind=by_id[key].kind,
-                id=key,
-                label=by_id[key].label,
-                title=by_id[key].title,
-                rrf=round(fused[key], 6),
-                words_rank=words.index(key) + 1 if key in words else None,
-                vector_rank=vector.index(key) + 1 if key in vector else None,
-            )
-            for key in best
-        ]
+    wanted = read_entries(db)
+    held = {
+        str(row["id"]): (row["node"], row["kind"], row["title"], row["text"])
+        for row in db.execute(_WRITTEN, {"limit": _LIMIT}).fetchall()
+    }
+    changed = [e for e in wanted if held.get(e.id) != (e.node, e.kind, e.title, e.text)]
+    gone = sorted(set(held) - {e.id for e in wanted})
+    rows = [
+        {
+            "id": e.id,
+            "node": e.node,
+            "kind": e.kind,
+            "title": e.title,
+            "text": e.text,
+            "embedding": embed(e.name),
+        }
+        for e in changed
+    ]
+    with transaction(db):
+        if gone:
+            db.execute(_REMOVE, {"ids": gone}).consume()
+        if rows:
+            db.execute(_WRITE, {"rows": rows}).consume()
+    return {
+        "SearchEntry": len(wanted),
+        "search_entries_written": len(rows),
+        "search_entries_removed": len(gone),
+    }
