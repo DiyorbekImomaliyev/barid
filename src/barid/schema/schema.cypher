@@ -17,11 +17,10 @@ CREATE INDEX stream_health IF NOT EXISTS FOR (n:Point) ON (n.health);
 CREATE INDEX anomaly_day IF NOT EXISTS FOR (n:Anomaly) ON (n.day);
 CREATE INDEX room_stay_arrive IF NOT EXISTS FOR (n:RoomStay) ON (n.arrive);
 
-// Inbox, memory and ledger. As-of ranges seek only with a literal or a typed parameter
-// (a Python datetime or date), never with datetime($p) or date($p).
+// Inbox, memory and ledger. A temporal range seeks its index with a literal or a typed parameter
+// (a Python datetime or date). datetime($p) inline in a WHERE plans a label scan; bound once by
+// WITH datetime($p) AS t, the plan still names a label scan but reads only the matching rows.
 CREATE INDEX inbox_state IF NOT EXISTS FOR (n:InboxItem) ON (n.state);
-CREATE INDEX feedback_valid_from IF NOT EXISTS FOR (n:Feedback) ON (n.valid_from);
-CREATE INDEX feedback_valid_to IF NOT EXISTS FOR (n:Feedback) ON (n.valid_to);
 CREATE INDEX feedback_review_at IF NOT EXISTS FOR (n:Feedback) ON (n.review_at);
 CREATE INDEX ledger_seq IF NOT EXISTS FOR (n:LedgerEvent) ON (n.seq);
 

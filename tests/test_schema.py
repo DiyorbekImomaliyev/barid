@@ -49,8 +49,6 @@ def test_every_index_in_the_script_exists(db: relate.Connection) -> None:
     assert named <= present
     assert {
         "stream_health",
-        "feedback_valid_from",
-        "feedback_valid_to",
         "feedback_text",
         "feedback_review_at",
         "search_entry_embedding",
