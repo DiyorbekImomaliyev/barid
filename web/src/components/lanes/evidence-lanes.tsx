@@ -533,8 +533,9 @@ export function EvidenceLanes({
         {/* Shared overlay: day lines, waste bands, cursor. */}
         <div className={cn("pointer-events-none absolute inset-y-0 right-0 left-(--lane-gutter)", !ready && "[&>div>*:not(.day)]:hidden")}>
           <div ref={plotRef} className="absolute inset-0">
+            {/* A window of whole days ends on a day line: it is drawn inside the plot, not a pixel past the page's edge. */}
             {days.map((d) => (
-              <span key={d} className={cn("day absolute bottom-0 w-px bg-border-subtle", below)} style={{ left: x(d) }} />
+              <span key={d} className={cn("day absolute bottom-0 w-px bg-border-subtle", below)} style={{ left: Math.min(x(d), Math.max(0, width - 1)) }} />
             ))}
             {/* The band's 2 px top rule runs over every lane; the 10 % fill sits on value lanes only. */}
             {set.waste.map((w) => (
