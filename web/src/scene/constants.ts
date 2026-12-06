@@ -135,7 +135,6 @@ export const SCENE = {
   chromeGap: 16,
   /** How far the legend rises when it stacks above the camera toolbar. */
   legendLift: 44,
-  pinOffset: 12,
   tooltipOffset: 14,
   /**
    * Contact shadow on the ground: a blurred footprint texture in two layers (blur in metres, alpha of the layer),

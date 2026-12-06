@@ -465,6 +465,29 @@ function growRect(seed: Vec2, avoid: Rect[], limit: Rect, step = 1): Rect {
   return r;
 }
 
+function equalBesidesStatus(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((x, i) => equalBesidesStatus(x, b[i]));
+  }
+  const ra = a as Record<string, unknown>;
+  const rb = b as Record<string, unknown>;
+  const keys = Object.keys(ra).filter((k) => k !== "status");
+  if (keys.length !== Object.keys(rb).filter((k) => k !== "status").length) return false;
+  return keys.every((k) => k in rb && equalBesidesStatus(ra[k], rb[k]));
+}
+
+/**
+ * Whether two site models differ only in their statuses: the same buildings, floors, room groups and geometry. The
+ * layout never depends on a status, so a new hour or a new set of cards gives the same shape; the 3D view then restyles
+ * the scene it has instead of building another (a new WebGL context costs a second or more where WebGL runs on the processor).
+ */
+export function sameShape(a: SiteModel, b: SiteModel): boolean {
+  return equalBesidesStatus(a, b);
+}
+
 export function buildSite(campus: Campus, twin: Twin): SiteModel {
   const lat0 = campus.buildings.reduce((s, b) => s + b.lat, 0) / campus.buildings.length;
   const lon0 = campus.buildings.reduce((s, b) => s + b.lon, 0) / campus.buildings.length;

@@ -11,10 +11,13 @@ import { cn } from "@/lib/cn";
 import { SCENE } from "@/scene/constants";
 import type { Focus, Insets, PathHop, ZoneValue } from "@/scene/contract";
 import type { SiteModel } from "@/scene/layout";
+import { SceneGrid, ScenePlaceholder } from "@/scene/placeholder";
+import { renderMode } from "@/scene/render-mode";
+import { whenScreenReady } from "@/scene/start";
 import type { CameraMode, Hover, ScreenPoint, ViewLevel } from "@/scene/twin-scene";
 import type { TwinScene } from "@/scene/twin-scene";
 
-// three.js loads with the first scene, not with the page that holds it.
+// three.js loads with the first scene, not with the page that holds it, and only once the page is ready.
 const loadScene = () => import("@/scene/twin-scene");
 
 export type { PathHop } from "@/scene/contract";
@@ -23,8 +26,6 @@ interface Props {
   site: SiteModel;
   selection: { building: string | null; floor: string | null };
   onSelect?: (floor: string | null, building: string | null) => void;
-  /** The findings on each floor, for the pins and the floor strip; none when the caller passes none. */
-  findingsByFloor?: Map<string, { id: string; status: Status }[]>;
   /** "auto" (default): perspective at Site and Building, orthographic at Floor and on the path. */
   camera?: CameraMode;
   level: ViewLevel;
@@ -62,7 +63,6 @@ interface Props {
   /** Given, the camera bar offers 3D or Plan (the view owns the state, e.g. in its URL). */
   onPlan?: (on: boolean) => void;
   chrome?: boolean;
-  compact?: boolean;
   /** Fraction of the canvas to shift the framing by (legacy; prefer `insets`). */
   centerOffset?: [number, number];
   label: string;
@@ -77,10 +77,15 @@ type Place = (s: TwinScene) => (ScreenPoint & { hide?: boolean }) | null;
 const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 /** Without WebGL, a 2D floor strip selects the same things, with a note. */
-function FloorStrip({ site, selection, onSelect, findingsByFloor = new Map(), className, children }: Props) {
+function FloorStrip({ site, selection, onSelect, label, className, children }: Props) {
   const buildings = site.buildings.filter((b) => !selection.building || b.id === selection.building);
   return (
-    <div className={cn("relative flex flex-col items-center justify-center gap-4 overflow-auto bg-canvas p-6", className)}>
+    <div
+      role="group"
+      aria-label={label}
+      data-render-mode="flat"
+      className={cn("relative flex flex-col items-center justify-center gap-4 overflow-auto bg-canvas p-6", className)}
+    >
       <p className="type-copy-13 text-text-2">3D is not available on this device. The floors below select the same things.</p>
       <div className="flex flex-wrap items-end justify-center gap-6">
         {buildings.map((b) => (
@@ -88,7 +93,6 @@ function FloorStrip({ site, selection, onSelect, findingsByFloor = new Map(), cl
             {[...b.floors]
               .sort((p, q) => q.level - p.level)
               .map((f) => {
-                const n = findingsByFloor.get(f.id)?.length ?? 0;
                 const selected = f.id === selection.floor;
                 return (
                   <button
@@ -105,11 +109,6 @@ function FloorStrip({ site, selection, onSelect, findingsByFloor = new Map(), cl
                     <span className="w-12 type-copy-12 text-text-2">{floorWord(f.level)}</span>
                     {f.status ? <StatusIcon status={f.status} size="sm" /> : null}
                     <span className="flex-1 type-copy-13 text-text">{f.status ? STATUS_WORD[f.status] : "Normal"}</span>
-                    {n ? (
-                      <span className="type-copy-12 tabular text-text-2">
-                        {n} {n === 1 ? "finding" : "findings"}
-                      </span>
-                    ) : null}
                   </button>
                 );
               })}
@@ -124,33 +123,32 @@ function FloorStrip({ site, selection, onSelect, findingsByFloor = new Map(), cl
 
 /** While the data loads, the canvas shows the ground grid and a caption, never a grey box. */
 export function TwinSkeleton({ className, children }: { className?: string; children?: ReactNode }) {
-  const lines = Array.from({ length: 13 }, (_, i) => i - 6);
   return (
     <div className={cn("relative isolate flex items-center justify-center overflow-hidden bg-canvas", className)} role="status" aria-live="polite">
-      <svg
-        aria-hidden
-        className="absolute inset-0 size-full text-border [mask-image:var(--scene-edge-mask)]"
-        viewBox="-300 -160 600 320"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        <g stroke="currentColor" strokeWidth="1" fill="none" transform="translate(0 40) scale(1 0.5) rotate(35)">
-          {lines.map((i) => (
-            <line key={`x${String(i)}`} x1={i * 40} y1={-260} x2={i * 40} y2={260} />
-          ))}
-          {lines.map((i) => (
-            <line key={`z${String(i)}`} x1={-260} y1={i * 40} x2={260} y2={i * 40} />
-          ))}
-        </g>
-      </svg>
+      <SceneGrid />
       <p className="relative type-copy-13 text-text-2">Loading the campus model</p>
       {children}
     </div>
   );
 }
 
-/** The 3D twin, or the floor strip when WebGL is missing. */
+/**
+ * The 3D twin, or the floor strip when WebGL is missing, cannot start, or the visitor asked for none (`?webgl=off`).
+ * Where WebGL runs on the processor the twin stays 3D and draws lighter (`render-mode.ts`).
+ */
 export function TwinView(props: Props) {
-  return props.webgl === false ? <FloorStrip {...props} /> : <TwinCanvas {...props} />;
+  const [mode] = useState(renderMode);
+  const [failed, setFailed] = useState(false);
+  if (props.webgl === false || mode === "flat" || failed) return <FloorStrip {...props} />;
+  return (
+    <TwinCanvas
+      {...props}
+      software={mode === "software"}
+      onFail={() => {
+        setFailed(true);
+      }}
+    />
+  );
 }
 
 /** URL flag: `?twin=edges` holds the loading state for a screenshot. */
@@ -169,12 +167,13 @@ function twinFlags(): { edges: boolean; plan: boolean; unit: string | null } {
   return { edges: list.includes("edges"), plan: list.includes("plan"), unit: unit ? unit.slice(5) : null };
 }
 
-/** The 3D twin: render on demand, HTML labels, one pin per finding. */
+/** The 3D twin: render on demand, HTML labels. */
 function TwinCanvas({
+  software,
+  onFail,
   site,
   selection,
   onSelect,
-  findingsByFloor = new Map(),
   camera = "auto",
   level,
   onLevel,
@@ -195,12 +194,11 @@ function TwinCanvas({
   plan: planProp,
   onPlan,
   chrome = true,
-  compact = false,
   centerOffset = [0, 0],
   label,
   className,
   children,
-}: Props) {
+}: Props & { software: boolean; onFail: () => void }) {
   const flags = useMemo(() => twinFlags(), []);
   const selectedUnit = unitProp ?? flags.unit;
   // 2D only where the explore view shows it; the reasoning walk keeps its own camera.
@@ -212,8 +210,10 @@ function TwinCanvas({
   const childBox = useRef<HTMLDivElement>(null);
   const northRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
-  // A new scene (new site, or a hot reload) gets a new generation: it is styled and framed again, without animation.
+  // A new scene (a site of another shape, or a hot reload) gets a new generation: it is styled and framed again, without animation.
   const [gen, setGen] = useState(0);
+  // Until the scene's first frame the placeholder shows; tests about the scene wait for `data-scene="drawn"`.
+  const [drawn, setDrawn] = useState(false);
   const [sceneError, setSceneError] = useState<Error | null>(null);
   if (sceneError) throw sceneError;
   const first = useRef(true);
@@ -287,56 +287,84 @@ function TwinCanvas({
     if (northRef.current) northRef.current.style.transform = `rotate(${String(Math.round(s.northAngle()))}deg)`;
   }, []);
 
-  // Create the scene once per site.
+  // What the scene starts from when it starts, which is later than the render that asked for it.
+  const siteRef = useRef(site);
+  const labelRef = useRef(label);
+  const onFailRef = useRef(onFail);
+  useEffect(() => {
+    onFailRef.current = onFail;
+  });
+  useEffect(() => {
+    labelRef.current = label;
+    sceneRef.current?.renderer.domElement.setAttribute("aria-label", label);
+  }, [label]);
+
+  // A site of the same shape (another hour, the cards arriving) restyles the scene in place; another shape builds anew.
+  const [shape, setShape] = useState(0);
+  useEffect(() => {
+    siteRef.current = site;
+    const s = sceneRef.current;
+    if (s && !s.setSite(site)) setShape((n) => n + 1);
+  }, [site]);
+
+  // One scene per shape of site, started once the page is ready: the page never waits for it.
   useEffect(() => {
     const el = host.current;
     if (!el) return;
     let dispose: (() => void) | null = null;
     let gone = false;
-    loadScene().then(
-      ({ TwinScene: Scene }) => {
-        if (gone) return;
-        const s = new Scene(el, site, camera, { introHold: twinFlags().edges });
-        s.renderer.domElement.setAttribute("role", "img");
-        s.renderer.domElement.setAttribute("aria-label", label);
-        sceneRef.current = s;
-        s.onRender = position;
-        s.onHover = setHover;
-        s.onPick = (floor, building) => onSelectRef.current?.(floor, building);
-        s.onPickZone = (zone) => {
-          const fn = onSelectZoneRef.current;
-          if (!fn) return false;
-          fn(zone);
-          return true;
-        };
-        const observer = new MutationObserver(() => {
-          s.setTheme();
-        });
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-        first.current = true;
-        firstHop.current = true;
-        setGen((g) => g + 1);
-        dispose = () => {
-          observer.disconnect();
-          s.dispose();
-          sceneRef.current = null;
-        };
-      },
-      (error: unknown) => {
+    const create = ({ TwinScene: Scene }: Awaited<ReturnType<typeof loadScene>>) => {
+      if (gone) return;
+      let s: TwinScene;
+      try {
+        s = new Scene(el, siteRef.current, camera, { introHold: twinFlags().edges, software });
+      } catch {
+        // WebGL answered the probe but gave no context: the floor strip stands in.
+        onFailRef.current();
+        return;
+      }
+      s.renderer.domElement.setAttribute("role", "img");
+      s.renderer.domElement.setAttribute("aria-label", labelRef.current);
+      sceneRef.current = s;
+      s.onRender = () => {
+        position();
+        setDrawn(true);
+      };
+      s.onHover = setHover;
+      s.onPick = (floor, building) => onSelectRef.current?.(floor, building);
+      s.onPickZone = (zone) => {
+        const fn = onSelectZoneRef.current;
+        if (!fn) return false;
+        fn(zone);
+        return true;
+      };
+      const observer = new MutationObserver(() => {
+        s.setTheme();
+      });
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+      first.current = true;
+      firstHop.current = true;
+      setGen((g) => g + 1);
+      dispose = () => {
+        observer.disconnect();
+        s.dispose();
+        sceneRef.current = null;
+        setDrawn(false);
+      };
+    };
+    const cancel = whenScreenReady(() => {
+      loadScene().then(create, (error: unknown) => {
         if (!gone) setSceneError(error instanceof Error ? error : new Error("The 3D view could not load."));
-      },
-    );
+      });
+    });
     return () => {
       gone = true;
+      cancel();
       dispose?.();
     };
-    // The aria label and camera are updated below; the scene is rebuilt only for a new site.
+    // The site and the label are read from refs and the camera is set below; a new scene only for a new shape.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [site]);
-
-  useEffect(() => {
-    sceneRef.current?.renderer.domElement.setAttribute("aria-label", label);
-  }, [label]);
+  }, [shape]);
 
   // Legend and toolbar share the bottom edge; when they do not fit side by side the legend sits above the toolbar.
   // Only right and bottom insets (a dock sheet) move the controls; top and left ones (a banner, a caption card) only move the framing.
@@ -477,45 +505,6 @@ function TwinCanvas({
     [site, focus, focusSet],
   );
 
-  const pinGroups = useMemo(() => {
-    const out: { key: string; anchorFloor: string; floor: string | null; building: string; label: string; count: number; status: Status }[] = [];
-    for (const b of site.buildings) {
-      const open = level === "floor" && Boolean(selection.floor);
-      if (open) continue;
-      const perFloor = level !== "site" && b.id === selection.building;
-      const floors = [...b.floors].sort((p, q) => q.level - p.level);
-      if (perFloor) {
-        for (const f of floors) {
-          const list = findingsByFloor.get(f.id) ?? [];
-          if (!list.length) continue;
-          out.push({
-            key: `pin-${f.id}`,
-            anchorFloor: f.id,
-            floor: f.id,
-            building: b.id,
-            label: `${b.name} L${String(f.level)}`,
-            count: list.length,
-            status: highest([f.status, ...list.map((x) => x.status)]) ?? "waste",
-          });
-        }
-      } else {
-        const list = [...new Map(floors.flatMap((f) => findingsByFloor.get(f.id) ?? []).map((x) => [x.id, x])).values()];
-        const top = floors[0];
-        if (!list.length || !top) continue;
-        out.push({
-          key: `pin-${b.id}`,
-          anchorFloor: top.id,
-          floor: null,
-          building: b.id,
-          label: b.name,
-          count: list.length,
-          status: highest([b.status, ...list.map((x) => x.status)]) ?? "waste",
-        });
-      }
-    }
-    return out;
-  }, [site, level, selection.building, selection.floor, findingsByFloor]);
-
   const step = (dir: 1 | -1) => {
     if (!building) return;
     const sorted = [...building.floors].sort((a, b) => a.level - b.level);
@@ -545,13 +534,20 @@ function TwinCanvas({
   const legendFill = focus?.status ?? null;
 
   return (
-    <div className={cn("relative isolate overflow-hidden bg-canvas", className)} onKeyDown={onKey}>
-      <div ref={host} className="absolute inset-0" tabIndex={0} aria-describedby="twin-help" />
+    <div
+      className={cn("relative isolate overflow-hidden bg-canvas", className)}
+      onKeyDown={onKey}
+      data-render-mode={software ? "software" : "full"}
+      data-scene={drawn ? "drawn" : "loading"}
+    >
+      {drawn ? null : <ScenePlaceholder caption="Loading the 3D view" />}
+      {/* An opaque canvas is black until its first frame: it shows only once it has drawn. */}
+      <div ref={host} className={cn("absolute inset-0", !drawn && "invisible")} tabIndex={0} aria-describedby="twin-help" />
       <p id="twin-help" className="sr-only">
         Arrow keys: floors. Escape: all floors. Plus, minus: zoom.
       </p>
 
-      {/* Overlay layer: labels never take pointer events except pins and buttons. */}
+      {/* Overlay layer: labels never take pointer events except buttons. */}
       <div className="pointer-events-none absolute inset-0 z-(--z-labels)">
         {/* Floor label column (Codrops column, Tandem level pill). */}
         {building &&
@@ -613,41 +609,6 @@ function TwinCanvas({
             Cooling plant
           </div>
         ) : null}
-
-        {/* Pins (Willow): per floor inside the selected building, per building elsewhere; none on an open floor. */}
-        {mode === "explore" && !compact
-          ? pinGroups.map((g) => (
-              <button
-                key={g.key}
-                type="button"
-                ref={register(g.key, (s) => {
-                  const a = s.floorAnchor(g.anchorFloor, "right");
-                  if (!a) return null;
-                  const p = s.toScreen(a);
-                  return { ...p, x: p.x + SCENE.pinOffset };
-                })}
-                onClick={() => onSelect?.(g.floor, g.building)}
-                aria-label={`${g.label}: ${String(g.count)} ${g.count === 1 ? "finding" : "findings"}, ${STATUS_WORD[g.status]}`}
-                className={cn(
-                  "pointer-events-auto absolute flex size-(--pin) -translate-y-1/2 items-center justify-center rounded-(--radius-full) shadow-e2",
-                  // 1 px -fg edge keeps light Wasting (1.63:1 fill) at 3:1 on the canvas.
-                  "border",
-                  g.status === "fault"
-                    ? "border-fault-fg bg-fault-fill"
-                    : g.status === "waste"
-                      ? "border-waste-fg bg-waste-fill"
-                      : "border-verify-fg bg-verify-fill",
-                )}
-              >
-                <StatusIcon status={g.status} size="sm" onFill />
-                {g.count > 1 ? (
-                  <span className="absolute -top-2 -right-2.5 inline-flex h-(--badge) min-w-(--badge) items-center justify-center rounded-(--radius-full) border border-bg bg-text px-1 type-label-12 text-bg tabular">
-                    {g.count}
-                  </span>
-                ) : null}
-              </button>
-            ))
-          : null}
 
         {/* 2D: every room group is named, as on a floor plan; its value joins the name where the 3D view would show it. */}
         {plan && openFloor

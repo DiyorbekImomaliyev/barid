@@ -10,7 +10,7 @@ import { bezier, duration, easing, token, tokenNumber } from "@/lib/tokens";
 import { SCENE } from "@/scene/constants";
 import type { Focus, HopTarget, Insets, PathHop } from "@/scene/contract";
 import * as G from "@/scene/geometry";
-import type { BuildingModel, FloorModel, PartModel, SiteModel, TileModel, Vec2 } from "@/scene/layout";
+import { sameShape, type BuildingModel, type FloorModel, type PartModel, type SiteModel, type TileModel, type Vec2 } from "@/scene/layout";
 
 export type CameraMode = "auto" | "ortho" | "persp";
 /** Kept for older imports. */
@@ -238,6 +238,7 @@ interface Tween {
   ease: [number, number, number, number];
   step: (k: number) => void;
   done?: () => void;
+  key?: string;
 }
 
 interface CamState {
@@ -392,17 +393,23 @@ export class TwinScene {
   onHover: ((h: Hover | null) => void) | null = null;
   onPick: ((floor: string | null, building: string | null) => void) | null = null;
   onPickZone: ((zone: string) => boolean) | null = null;
+  /**
+   * WebGL runs on the processor here (`render-mode.ts`): no multisampling, pixel ratio 1, and no motion, so a change
+   * draws one frame. Every frame is read back to be shown and a new GL state costs hundreds of milliseconds there.
+   */
+  readonly software: boolean;
 
-  constructor(container: HTMLElement, site: SiteModel, cameraMode: CameraMode, opts: { introHold?: boolean } = {}) {
+  constructor(container: HTMLElement, site: SiteModel, cameraMode: CameraMode, opts: { introHold?: boolean; software?: boolean } = {}) {
     this.container = container;
     this.site = site;
     this.cameraMode = cameraMode;
+    this.software = Boolean(opts.software);
     this.palette = readPalette();
     const coarse = matchMedia("(pointer: coarse)").matches;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: !this.software, preserveDrawingBuffer: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? SCENE.coarsePixelRatio : SCENE.maxPixelRatio));
+    this.renderer.setPixelRatio(this.software ? 1 : Math.min(devicePixelRatio, coarse ? SCENE.coarsePixelRatio : SCENE.maxPixelRatio));
     this.renderer.setClearColor(this.palette.canvas);
     const el = this.renderer.domElement;
     el.style.display = "block";
@@ -428,7 +435,8 @@ export class TwinScene {
     );
     this.camera = this.ortho;
     this.controls = new OrbitControls(this.camera, el);
-    this.controls.enableDamping = true;
+    // Damping draws a tail of frames after every drag; in software each of them is read back.
+    this.controls.enableDamping = !this.software;
     this.controls.dampingFactor = SCENE.damping;
     this.controls.minPolarAngle = THREE.MathUtils.degToRad(90 - SCENE.elevationMax);
     this.controls.maxPolarAngle = THREE.MathUtils.degToRad(90 - SCENE.elevationMin);
@@ -1047,9 +1055,13 @@ export class TwinScene {
 
   // ------------------------------------------------------------------ intro
 
+  /** No motion: the visitor asked for reduced motion, or WebGL runs on the processor. */
+  private get still(): boolean {
+    return this.software || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
   private intro(hold: boolean) {
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce && !hold) return;
+    if (this.still && !hold) return;
     this.introK = 0;
     this.applyOpacity();
     if (hold) return;
@@ -1269,7 +1281,7 @@ export class TwinScene {
    */
   private updateTints(fade: boolean) {
     const p = this.palette;
-    const ms = fade && !matchMedia("(prefers-reduced-motion: reduce)").matches ? duration("dur-2") : 0;
+    const ms = fade && !this.still ? duration("dur-2") : 0;
     const now = performance.now();
     for (const f of this.floors.values()) {
       for (const t of f.tiles) {
@@ -1333,6 +1345,36 @@ export class TwinScene {
     this.activeKey = k;
     this.activeZones = zones ? new Set(zones) : null;
     this.updateTints(true);
+  }
+
+  /**
+   * A site that differs from the one drawn only in its statuses (another hour, the cards arriving): the scene takes the
+   * new models and restyles in place, keeping its WebGL context, its camera and whatever the visitor turned. Returns
+   * false when the buildings, floors or room groups differ; the caller then builds a new scene.
+   */
+  setSite(site: SiteModel): boolean {
+    if (site === this.site) return true;
+    if (!sameShape(this.site, site)) return false;
+    this.site = site;
+    for (const b of site.buildings) {
+      const node = this.buildings.get(b.id);
+      if (!node) continue;
+      node.model = b;
+      for (const r of node.roofs) r.building = b;
+      for (const f of b.floors) {
+        const fn = this.floors.get(f.id);
+        if (!fn) continue;
+        fn.model = f;
+        fn.building = b;
+        // Tiles were built in the floor model's order, which a status never changes.
+        f.tiles.forEach((t, i) => {
+          const tn = fn.tiles[i];
+          if (tn) tn.model = t;
+        });
+      }
+    }
+    this.applyStyles(false);
+    return true;
   }
 
   setTheme() {
@@ -1690,15 +1732,12 @@ export class TwinScene {
     this.hops = hops;
     this.activeHop = active;
     this.hoverHop = hover;
-    if (changed && active !== null) {
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      this.pulse = reduce || !animate ? null : { start: performance.now(), ms: tokenNumber("scene-pulse-dur") };
-    }
+    if (changed && active !== null) this.pulse = this.still || !animate ? null : { start: performance.now(), ms: tokenNumber("scene-pulse-dur") };
     if (active === null) this.pulse = null;
     // Entering a zones hop: the zones light one by one, dur-2 apart (all at once under reduced motion).
     const now = this.hopTarget(active);
     this.litAt.clear();
-    if (changed && now?.kind === "zones" && before?.kind !== "zones" && animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (changed && now?.kind === "zones" && before?.kind !== "zones" && animate && !this.still) {
       const t0 = performance.now();
       const step = duration("dur-2");
       now.zones.forEach((z, i) => this.litAt.set(z, t0 + i * step));
@@ -2072,11 +2111,10 @@ export class TwinScene {
       effective === "site" && !plan && fov > 0
         ? this.fitSite(fov, margin)
         : this.fit(this.pointsFor(effective), az, plan ? SCENE.elevation.plan : elev, fov, margin);
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.updateSafeUniform();
     this.updateCull(to, effective);
-    this.updateContextFade(effective, animate && !reduce);
-    this.moveTo(to, animate && !reduce);
+    this.updateContextFade(effective, animate && !this.still);
+    this.moveTo(to, animate && !this.still);
   }
 
   /** Building and Floor views fade the flat site context around the focus building; other views show all of it. */
@@ -2089,14 +2127,21 @@ export class TwinScene {
     const to = new THREE.Vector4(bn?.model.x ?? (bd.x0 + bd.x1) / 2, bn?.model.z ?? (bd.z0 + bd.z1) / 2, r0, r0 + (bn ? C.width : all));
     const v = this.focusU.value;
     if (!animate) {
+      this.stopTweens("contextFade");
       v.copy(to);
       this.requestRender();
       return;
     }
     const from = v.clone();
-    this.tween(duration("dur-7"), easing("ease-standard"), (k) => {
-      v.copy(from).lerp(to, k);
-    });
+    this.tween(
+      duration("dur-7"),
+      easing("ease-standard"),
+      (k) => {
+        v.copy(from).lerp(to, k);
+      },
+      undefined,
+      "contextFade",
+    );
   }
 
   /**
@@ -2157,8 +2202,11 @@ export class TwinScene {
       }
     };
     if (!animate) {
+      // A cut wins over a move still in flight (a resize while the camera flies), which would otherwise land on its stale target.
+      this.stopTweens("camera");
       this.applyCam(to);
       setLimits();
+      this.controls.enabled = true;
       this.controls.update();
       this.requestRender();
       return;
@@ -2192,6 +2240,7 @@ export class TwinScene {
         this.controls.enabled = true;
         this.controls.update();
       },
+      "camera",
     );
   }
 
@@ -2395,15 +2444,22 @@ export class TwinScene {
 
   // ------------------------------------------------------------------ loop
 
-  private tween(ms: number, ease: [number, number, number, number], step: (k: number) => void, done?: () => void) {
-    if (ms <= 0) {
+  /** A tween with a `key` replaces the one in flight with the same key: the newest camera move or fade wins. */
+  private tween(ms: number, ease: [number, number, number, number], step: (k: number) => void, done?: () => void, key?: string) {
+    if (key) this.stopTweens(key);
+    if (ms <= 0 || this.software) {
       step(1);
       done?.();
       this.requestRender();
       return;
     }
-    this.tweens.push({ start: performance.now(), ms, ease, step, ...(done ? { done } : {}) });
+    this.tweens.push({ start: performance.now(), ms, ease, step, ...(done ? { done } : {}), ...(key ? { key } : {}) });
     this.requestRender();
+  }
+
+  /** Drops the tweens in flight with this key, without their `done`. */
+  private stopTweens(key: string) {
+    this.tweens = this.tweens.filter((t) => t.key !== key);
   }
 
   readonly requestRender = () => {
