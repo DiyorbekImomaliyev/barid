@@ -125,6 +125,12 @@ export function effectLines(card: InboxCard): string[] {
     .filter(Boolean);
 }
 
+/**
+ * A card on a place no meter sees (a guest room): approving it is followed by watching whether the finding stops, not
+ * by a measurement. The store's effect sentence says so in these words (`effect_text` in `barid.agent.inbox`).
+ */
+export const isWatched = (card: InboxCard): boolean => card.effect_text.includes("as no meter sees it");
+
 /** A finding with a saving to win is waste; one with no saving to estimate is a fault to fix. */
 export const statusOf = (card: InboxCard): Status => (card.value.basis === "none" ? "fault" : "waste");
 
@@ -677,15 +683,15 @@ export interface CardDetail {
   runs: { path: RunResult; measured: RunResult };
 }
 
-/** One card's evidence path and what has been measured for it, read on the copy and again after each decision. */
-export function useCardDetail(card: string | null): Read<CardDetail> {
+/** One card's evidence path and what has been measured for it, read on the site's copy and again after each decision. */
+export function useCardDetail(card: string | null, site: string = SITE): Read<CardDetail> {
   const forcedState = useForcedState();
-  const { phase, decisions } = useYourCopy();
+  const { phase, decisions } = useYourCopy(site);
   const [state, setState] = useState<{ card: string | null; read: Read<CardDetail> }>({ card, read: { phase: "loading" } });
   useEffect(() => {
     if (phase !== "open" || !card) return;
     let live = true;
-    openYourCopy()
+    openYourCopy(site)
       .then((copy) => Promise.all([copy.run(SCREEN_READS.path.query, { card }), copy.run(SCREEN_READS.measured.query, { card })]))
       .then(
         ([path, measured]) => {
@@ -698,15 +704,15 @@ export function useCardDetail(card: string | null): Read<CardDetail> {
     return () => {
       live = false;
     };
-  }, [phase, decisions, card]);
+  }, [site, phase, decisions, card]);
   return forced(forcedState, state.card === card ? state.read : never, (value) => value);
 }
 
-function useBundle<T>(name: string, shape: (json: unknown) => T): Read<T> {
+function useBundle<T>(name: string, shape: (json: unknown) => T, site: string = SITE): Read<T> {
   const [read, setRead] = useState<Read<T>>({ phase: "loading" });
   useEffect(() => {
     let live = true;
-    bundleFile(name).then(
+    bundleFile(name, site).then(
       (json) => {
         if (!live) return;
         try {
@@ -722,13 +728,13 @@ function useBundle<T>(name: string, shape: (json: unknown) => T): Read<T> {
     return () => {
       live = false;
     };
-  }, [name, shape]);
+  }, [name, shape, site]);
   return read;
 }
 
 /** The interval's coverage on real meters, from the bundle's `proofs.json`. */
-export function useProofs(): Read<Proofs> {
-  return useBundle(SCREEN_READS.proofs.file, proofsOf);
+export function useProofs(site: string = SITE): Read<Proofs> {
+  return useBundle(SCREEN_READS.proofs.file, proofsOf, site);
 }
 
 export interface Statement {

@@ -3,7 +3,10 @@ import { Popover, Tabs } from "radix-ui";
 import { useState, type ReactNode } from "react";
 
 import { openYourCopy } from "@/data/commands";
+import { SITE } from "@/data/fields/bundle";
 import { useStatements, type Read } from "@/data/fields/today";
+import { HOTEL_SITE } from "@/data/hotel";
+import { useSite } from "@/data/prefs";
 import { cn } from "@/lib/cn";
 import { highlightCypher } from "@/lib/cypher-highlight";
 import { formatMs, int } from "@/lib/format";
@@ -188,7 +191,7 @@ export function RunFacts({ run }: { run: RunResult }) {
   );
 }
 
-/** A catalogue query run on the visitor's copy when the chip opens, unless its run is given. */
+/** A catalogue query run on the visitor's copy of the site on screen when the chip opens, unless its run is given. */
 export function StoreQueryChip({
   query,
   params,
@@ -204,6 +207,7 @@ export function StoreQueryChip({
   className?: string;
 }) {
   const [read, setRead] = useState<Read<RunResult>>(given ? { phase: "ready", value: given } : { phase: "loading" });
+  const site = useSite() === "hotel" ? HOTEL_SITE : SITE;
   const statements = useStatements();
   const statement = statements.phase === "ready" ? statements.value.get(query) : undefined;
   const shown: Read<RunResult> = given ? { phase: "ready", value: given } : read;
@@ -214,7 +218,7 @@ export function StoreQueryChip({
       return;
     }
     const id: QueryId = query;
-    openYourCopy()
+    openYourCopy(site)
       // The worker checks the parameters against the query's declared kinds before it runs.
       .then((copy) => copy.run(id, params as never))
       .then(

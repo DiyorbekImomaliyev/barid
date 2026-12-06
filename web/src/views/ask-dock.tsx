@@ -22,9 +22,9 @@ export function AskDock() {
   const { pathname } = useLocation();
   const hotel = useSite() === "hotel" || pathname.startsWith("/tonight");
   const here = open && !pathname.startsWith("/explore");
-  // On a finding's Review, the panel opens on that card.
+  // On a finding's Review, the panel opens on that card, read from its own site's copy.
   const review = /^\/findings\/([^/]+)\/review/.exec(pathname)?.[1];
-  const card = review && !hotel ? decodeURIComponent(review) : null;
+  const card = review ? decodeURIComponent(review) : null;
   useEffect(() => {
     if (!here) return;
     const onKey = (e: KeyboardEvent) => {

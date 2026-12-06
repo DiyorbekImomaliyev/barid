@@ -1,6 +1,6 @@
 import { ArrowDownRight, CircleAlert, CircleCheck, Clock, Droplets, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { approveCard, dismissCard, expectCard, memoryActions, withdrawCard } from "@/components/decide";
 import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
@@ -442,6 +442,12 @@ function HotelCard({
       actions={
         <div className="flex items-center gap-1">
           <MoreMenu title={card.title} onDismiss={onDismiss} />
+          <Link
+            to={`/findings/${encodeURIComponent(card.id)}/review?site=hotel`}
+            className="inline-flex h-(--control) items-center rounded-(--radius-md) px-3 type-label-14 text-text-2 hover:bg-hover hover:text-text"
+          >
+            Review
+          </Link>
           <Button
             variant={isRunning(card) ? "primary" : "secondary"}
             onClick={() => {

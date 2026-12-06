@@ -98,12 +98,15 @@ export function MeasuredPanel({
   run,
   proofs,
   workOrder,
+  watched = false,
 }: {
   card: string;
   measured: readonly Measured[];
   run: RunResult;
   proofs: Read<Proofs>;
   workOrder: string;
+  /** No meter sees the card's place, so its work is watched on the finding instead of measured. */
+  watched?: boolean;
 }) {
   const own = measured.find((m) => m.own);
   const earlier = measured.filter((m) => !m.own && m.outcome);
@@ -115,7 +118,11 @@ export function MeasuredPanel({
         <p className="type-copy-13 text-text-2">
           {ownOutcome
             ? `Work order ${workOrder}, measured on the building meter.`
-            : `Work order ${workOrder} is ${own?.workOrder.status ?? "not opened yet"}. Barid measures the saving on the building meter once the site team applies it.`}
+            : `Work order ${workOrder} is ${own?.workOrder.status ?? "not opened yet"}. ${
+                watched
+                  ? "No meter sees this place, so once the site team applies it Barid watches whether the finding stops."
+                  : "Barid measures the saving on the building meter once the site team applies it."
+              }`}
         </p>
       </div>
       {own && ownOutcome ? (

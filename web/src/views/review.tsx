@@ -29,6 +29,7 @@ import {
   effectLines,
   figureOf,
   isRunning,
+  isWatched,
   runningNew,
   reasonWord,
   statusOf,
@@ -45,6 +46,9 @@ import {
 } from "@/data/fields/today";
 import { SCREEN_READS } from "@/data/fields/registry";
 import { hopsOf } from "@/data/fields/today-path";
+import { SITE } from "@/data/fields/bundle";
+import { HOTEL_SITE } from "@/data/hotel";
+import { useSite } from "@/data/prefs";
 import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
 import { dayYear, int, time } from "@/lib/format";
@@ -56,7 +60,17 @@ import { workOrderOf } from "@/data/contract";
 
 const FACT_LABEL: Readonly<Record<CardEvidence["fact"], string>> = { finding: "The finding", reason: "The reasoning", value: "The figure" };
 
-const reviewPath = (card: string, all: boolean) => `/findings/${encodeURIComponent(card)}/review${all ? "?from=all" : ""}`;
+/** A card's Review; a hotel card's carries the site, since findings belong to the campus unless told otherwise. */
+const reviewPath = (card: string, all: boolean, hotel = false) =>
+  `/findings/${encodeURIComponent(card)}/review${all ? "?from=all" : hotel ? "?site=hotel" : ""}`;
+
+/** Where Review was opened from, and the copy it reads: Today on the campus, Tonight on the hotel. */
+function useReviewSite(): { hotel: boolean; store: string; home: { to: string; label: string } } {
+  const hotel = useSite() === "hotel";
+  return hotel
+    ? { hotel, store: HOTEL_SITE, home: { to: "/tonight", label: "Tonight" } }
+    : { hotel, store: SITE, home: { to: "/today", label: "Today" } };
+}
 
 // ---------------------------------------------------------------- pieces
 
@@ -106,14 +120,14 @@ function Lifecycle({ card }: { card: InboxCard }) {
   );
 }
 
-function BackLink({ to }: { to: string }) {
+function BackLink({ to, label }: { to: string; label: string }) {
   return (
     <Link
       to={to}
       className="inline-flex h-(--control-sm) items-center gap-1.5 rounded-(--radius-md) pr-2 pl-1 type-label-13 text-text-2 hover:bg-hover hover:text-text"
     >
       <ArrowLeft aria-hidden className="size-(--icon)" />
-      Today
+      {label}
     </Link>
   );
 }
@@ -179,8 +193,11 @@ function WhyModel({
   );
 }
 
-/** "Why": the model beside the numbered path; "Show why" plays it and opens the query, its rows and its time. */
-function Why({ items, item, detail }: { items: readonly TodayItem[]; item: TodayItem; detail: CardDetail }) {
+/**
+ * "Why": the model beside the numbered path; "Show why" plays it and opens the query, its rows and its time. The
+ * model is the campus's 3D; a hotel card shows the path alone.
+ */
+function Why({ items, item, detail, model = true }: { items: readonly TodayItem[]; item: TodayItem; detail: CardDetail; model?: boolean }) {
   const statements = useStatements();
   const play = usePlay(detail.path.length);
   const [hover, setHover] = useState<number | null>(null);
@@ -211,18 +228,25 @@ function Why({ items, item, detail }: { items: readonly TodayItem[]; item: Today
           </Button>
         </span>
       </div>
-      <div className="grid grid-cols-[1fr_var(--hop-list-w)] overflow-hidden rounded-(--radius-md) border border-border bg-surface max-tablet:grid-cols-1">
-        <div data-tour="why-model" className="min-w-0">
-          {/* The model's read of the campus is not Review's figures: it never marks the screen ready. */}
-          <ScreenContext value={false}>
-            <ErrorBoundary fallback={() => <p className="p-4 type-copy-13 text-text-2">The 3D model could not load. The path is on the right.</p>}>
-              <Suspense fallback={frame}>
-                <WhyModel items={items} item={item} steps={detail.path} play={play} hover={hover} />
-              </Suspense>
-            </ErrorBoundary>
-          </ScreenContext>
-        </div>
-        <div className="border-l border-border-subtle p-2 max-tablet:border-t max-tablet:border-l-0">
+      <div
+        className={cn(
+          "grid overflow-hidden rounded-(--radius-md) border border-border bg-surface max-tablet:grid-cols-1",
+          model ? "grid-cols-[1fr_var(--hop-list-w)]" : "grid-cols-1",
+        )}
+      >
+        {model ? (
+          <div data-tour="why-model" className="min-w-0">
+            {/* The model's read of the campus is not Review's figures: it never marks the screen ready. */}
+            <ScreenContext value={false}>
+              <ErrorBoundary fallback={() => <p className="p-4 type-copy-13 text-text-2">The 3D model could not load. The path is on the right.</p>}>
+                <Suspense fallback={frame}>
+                  <WhyModel items={items} item={item} steps={detail.path} play={play} hover={hover} />
+                </Suspense>
+              </ErrorBoundary>
+            </ScreenContext>
+          </div>
+        ) : null}
+        <div className={cn("p-2", model && "border-l border-border-subtle max-tablet:border-t max-tablet:border-l-0")}>
           <EvidencePath steps={detail.path} active={play.active ?? hover} playing={play.active} onHover={setHover} />
         </div>
       </div>
@@ -251,6 +275,7 @@ function DecisionRecord({ card }: { card: InboxCard }) {
 /** The decision, or what was decided: Approve and Dismiss on a new card; the receipt with Undo after an approval. */
 function DecideFooter({
   card,
+  store,
   busy,
   refused,
   onApprove,
@@ -258,6 +283,7 @@ function DecideFooter({
   onMeasured,
 }: {
   card: InboxCard;
+  store: string;
   busy: boolean;
   refused: string | null;
   onApprove: () => void;
@@ -319,7 +345,7 @@ function DecideFooter({
             disabled={busy}
             icon={<Undo2 aria-hidden className="size-(--icon-sm)" />}
             onClick={() => {
-              void withdrawCard(card);
+              void withdrawCard(card, store);
             }}
           >
             Undo
@@ -337,10 +363,10 @@ function DecideFooter({
 }
 
 /** The right sheet: the Review stage (what approving does, the change, the record) and the Measured stage. */
-function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | null; copy: CopyState }) {
+function Sheet({ item, detail, copy, store }: { item: TodayItem; detail: CardDetail | null; copy: CopyState; store: string }) {
   const { card } = item;
   const [params, setParams] = useSearchParams();
-  const proofs = useProofs();
+  const proofs = useProofs(store);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [dismissing, setDismissing] = useState(false);
@@ -356,7 +382,7 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
     if (busy || !open) return;
     setBusy(true);
     setRefused(null);
-    void approveCard(card)
+    void approveCard(card, store)
       .then((result) => {
         if (result.status === "refused") setRefused(`Not approved: ${result.reason}`);
       })
@@ -402,7 +428,7 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
         <Tabs.Content value="review" className="min-h-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
           {memoryOf(card) ? (
             <section className="px-5 pt-4">
-              <MemoryPanel card={card} act={memoryActions(card)} />
+              <MemoryPanel card={card} act={memoryActions(card, store)} />
             </section>
           ) : null}
           <SheetSection title="What approving does">
@@ -425,8 +451,8 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
             ) : (
               <p className="type-copy-13 text-text-2">
                 <span className="type-label-14 tabular text-text">{int(figure.kwh)}</span>&nbsp;kWh{figure.frame ? ` ${figure.frame}` : ""}, {figure.basis}
-                {figure.low !== null && figure.high !== null ? `, range ${int(figure.low)} to ${int(figure.high)}\u00a0kWh` : ""}. Measured on the building
-                meter once the site team applies it.
+                {figure.low !== null && figure.high !== null ? `, range ${int(figure.low)} to ${int(figure.high)}\u00a0kWh` : ""}.
+                {isWatched(card) ? " No meter sees this place: it is watched, not measured." : " Measured on the building meter once the site team applies it."}
               </p>
             )}
           </SheetSection>
@@ -438,7 +464,14 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
         </Tabs.Content>
         <Tabs.Content value="measured" className="min-h-0 flex-1 overflow-y-auto px-5 py-4 max-tablet:flex-none max-tablet:overflow-visible">
           {detail ? (
-            <MeasuredPanel card={card.id} measured={detail.measured} run={detail.runs.measured} proofs={proofs} workOrder={workOrderOf(card)} />
+            <MeasuredPanel
+              card={card.id}
+              measured={detail.measured}
+              run={detail.runs.measured}
+              proofs={proofs}
+              workOrder={workOrderOf(card)}
+              watched={isWatched(card)}
+            />
           ) : (
             <div role="status" aria-busy="true" aria-label="Reading what is measured" className="flex flex-col gap-3">
               <Skeleton className="w-2/3" />
@@ -449,6 +482,7 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
       </Tabs.Root>
       <DecideFooter
         card={card}
+        store={store}
         busy={busy}
         refused={refused}
         onApprove={approve}
@@ -466,8 +500,8 @@ function Sheet({ item, detail, copy }: { item: TodayItem; detail: CardDetail | n
           onOpenChange={(o) => {
             if (!o) setDismissing(false);
           }}
-          onDismiss={(code, note) => dismissCard(card, code, note, reasonWord(code))}
-          onExpect={(fields) => expectCard(card, fields)}
+          onDismiss={(code, note) => dismissCard(card, code, note, reasonWord(code), store)}
+          onExpect={(fields) => expectCard(card, fields, store)}
         />
       ) : null}
     </aside>
@@ -499,10 +533,11 @@ function ReviewScreen() {
   const { id = "" } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { copy, inbox, retry } = useInbox();
+  const { hotel, store, home } = useReviewSite();
+  const { copy, inbox, retry } = useInbox(store);
   const items = useMemo(() => (inbox.phase === "ready" ? inbox.value.items : []), [inbox]);
   const item = items.find((i) => i.card.id === id) ?? items.find((i) => i.card.judgment === id) ?? null;
-  const detail = useCardDetail(item?.card.id ?? null);
+  const detail = useCardDetail(item?.card.id ?? null, store);
   const all = params.get("from") === "all";
   // A card that is decided stays in the queue while it is open, so J and K keep their place.
   const queue = items.filter((i) => runningNew(i.card) || i.card.id === item?.card.id);
@@ -516,14 +551,14 @@ function ReviewScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [role=dialog], [role=menu]")) return;
-      if (e.key === "j" && next) void navigate(reviewPath(next.card.id, all));
-      else if (e.key === "k" && prev) void navigate(reviewPath(prev.card.id, all));
+      if (e.key === "j" && next) void navigate(reviewPath(next.card.id, all, hotel));
+      else if (e.key === "k" && prev) void navigate(reviewPath(prev.card.id, all, hotel));
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [next, prev, navigate, all]);
+  }, [next, prev, navigate, all, hotel]);
 
   if (inbox.phase === "loading") return <ReviewLoading />;
   if (inbox.phase === "error")
@@ -543,7 +578,13 @@ function ReviewScreen() {
     );
   if (!item)
     return (
-      <EmptyState className="flex-1" icon={CircleAlert} title="Finding not found" level={1} body="Your copy has no finding with this id. Open Today to see what needs you." />
+      <EmptyState
+        className="flex-1"
+        icon={CircleAlert}
+        title="Finding not found"
+        level={1}
+        body={`Your copy has no finding with this id. Open ${home.label} to see what needs you.`}
+      />
     );
 
   const { card } = item;
@@ -557,7 +598,7 @@ function ReviewScreen() {
         <div className="min-w-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
           <div className="flex flex-col gap-5 px-6 pt-4 pb-10 max-tablet:px-4">
             <div className="flex min-h-8 items-center gap-x-2 max-tablet:flex-wrap max-tablet:gap-y-2">
-              <BackLink to={all ? "/today?list=all" : "/today"} />
+              <BackLink to={all ? "/today?list=all" : home.to} label={home.label} />
               <span className="type-copy-12 whitespace-nowrap tabular text-text-2">
                 {runningNew(card) ? `${String(queue.filter((i) => runningNew(i.card)).indexOf(item) + 1)} of ${String(left)}` : left ? `${String(left)} left` : "None left"}
               </span>
@@ -567,7 +608,7 @@ function ReviewScreen() {
                 size="sm"
                 disabled={!prev}
                 onClick={() => {
-                  if (prev) void navigate(reviewPath(prev.card.id, all));
+                  if (prev) void navigate(reviewPath(prev.card.id, all, hotel));
                 }}
               >
                 <ChevronUp className="size-(--icon)" />
@@ -578,7 +619,7 @@ function ReviewScreen() {
                 size="sm"
                 disabled={!next}
                 onClick={() => {
-                  if (next) void navigate(reviewPath(next.card.id, all));
+                  if (next) void navigate(reviewPath(next.card.id, all, hotel));
                 }}
               >
                 <ChevronDown className="size-(--icon)" />
@@ -619,7 +660,7 @@ function ReviewScreen() {
             </header>
 
             {ready ? (
-              <Why items={items} item={item} detail={ready} />
+              <Why items={items} item={item} detail={ready} model={!hotel} />
             ) : detail.phase === "error" ? (
               <div className="rounded-(--radius-md) border border-border bg-surface">
                 <EmptyState icon={CircleAlert} title="Barid could not read the path" alert body={`${detail.error.message} Nothing was changed.`} />
@@ -646,7 +687,7 @@ function ReviewScreen() {
             </section>
           </div>
         </div>
-        <Sheet item={item} detail={ready} copy={copy} />
+        <Sheet item={item} detail={ready} copy={copy} store={store} />
       </div>
     </div>
   );

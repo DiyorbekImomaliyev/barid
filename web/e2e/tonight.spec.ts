@@ -136,6 +136,31 @@ test.describe("Tonight on the hotel's graph", () => {
     await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(needs - 2));
   });
 
+  test("a card opens in Review on the hotel's copy: its path, Show why, its figure and Approve", async ({ page }) => {
+    const unit = disk().cards.find((c) => c.state === "new" && c.open && c.zones.length === 0);
+    expect(unit, "an open card on a unit").toBeDefined();
+    const id = unit?.id ?? "";
+    await open(page, "/tonight?list=all");
+    await page.locator(`article[data-card="${id}"]`).getByRole("link", { name: "Review" }).click();
+    await expect(page).toHaveURL(/site=hotel/);
+    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(unit?.title ?? "");
+    await expect(page.getByRole("link", { name: "Tonight", exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("list", { name: /^Why/ }).getByRole("listitem").first()).toContainText("Cooling plant");
+    await page.getByRole("button", { name: "Show why" }).click();
+    const why = page.getByRole("region", { name: "The query behind the path" });
+    await expect(why).toContainText("MATCH (c:InboxItem {id: $card})");
+    await expect(why.getByRole("row")).not.toHaveCount(0);
+    await page.getByRole("button", { name: "Show the graph change" }).click();
+    await expect(page.getByLabel("The graph change approving makes")).toContainText("+ Decision");
+    await page.getByRole("button", { name: /^Approve/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
+    await expect(page.getByRole("main")).not.toContainText("Lecture Hall");
+    // Back on Tonight, the approval is on the hotel's copy.
+    await page.getByRole("link", { name: "Tonight", exact: true }).first().click();
+    await expect(page.locator("[data-decided]").filter({ hasText: unit?.title ?? "" })).toContainText("Approved · work order WO-");
+  });
+
   test("the humidity limit is the rule's, can be tried, and marks rooms apart from the findings", async ({ page }) => {
     await open(page, "/tonight");
     const d = disk();
