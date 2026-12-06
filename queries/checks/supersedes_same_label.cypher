@@ -19,7 +19,8 @@ RETURN a.id AS fact, b.id AS corrects,
        'a ' + coalesce(a.primary_label, 'node') + ' supersedes a ' + coalesce(b.primary_label, 'node') AS problem
 LIMIT 100
 UNION ALL
-MATCH (a)
-WHERE EXISTS { (a)-[:SUPERSEDES]->() } AND EXISTS { (a) (()-[:SUPERSEDES]->()){1,100} (a) }
+MATCH (a)-[:SUPERSEDES]->()
+WITH DISTINCT a
+WHERE EXISTS { (a) (()-[:SUPERSEDES]->()){1,100} (a) }
 RETURN a.id AS fact, null AS corrects, 'on a loop of corrections' AS problem
 LIMIT 100

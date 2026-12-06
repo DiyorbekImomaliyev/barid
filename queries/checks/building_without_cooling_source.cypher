@@ -10,7 +10,7 @@
 MATCH (b:Building)
 WHERE NOT EXISTS { MATCH (:ETS)-[:SERVES_BUILDING]->(b) }
   AND NOT EXISTS {
-    MATCH (:Chiller)-[:CHW_SUPPLIES]->(unit) (()-[:FEEDS|SERVES]->()){1,2} (:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b)
+    MATCH (b)-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(:Zone) (()<-[:FEEDS|SERVES]-()){1,2} (unit)<-[:CHW_SUPPLIES]-(:Chiller)
   }
 RETURN b.id AS building
 LIMIT 100

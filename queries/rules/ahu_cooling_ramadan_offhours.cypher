@@ -27,9 +27,9 @@
 MATCH (ahu:AHU)-[:FEEDS]->(:VAV)-[:SERVES]->(:Zone)<-[:HAS_ZONE]-(:Floor)<-[:HAS_FLOOR]-(b:Building)-[:LOCATED_AT]->(site:Site)
 WHERE ($equipment IS NULL OR ahu.id IN $equipment)
   AND EXISTS { MATCH (:Event {kind: 'ramadan'})-[:AFFECTS]->(site) }
-WITH ahu, head(collect(DISTINCT b)) AS b, head(collect(DISTINCT site)) AS site
-WHERE coalesce(b.use_type, '') <> 'hotel'
-WITH ahu, b, site, COLLECT {
+WITH ahu, head(collect(DISTINCT b)) AS building, head(collect(DISTINCT site)) AS site
+WHERE coalesce(building.use_type, '') <> 'hotel'
+WITH ahu, building AS b, site, COLLECT {
   MATCH (p:Point)-[:POINT_OF]->(ahu)
   WHERE p.stream_id IS NOT NULL AND coalesce(p.quality, 'ok') <> 'unreliable'
   RETURN p {.stream_id, .brick_class, part: CASE

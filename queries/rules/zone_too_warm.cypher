@@ -27,7 +27,7 @@ WITH z, COLLECT {
     AND p.brick_class IN ['Zone_Air_Temperature_Sensor', 'Air_Temperature_Sensor']
   RETURN p.stream_id ORDER BY p.id
 } AS temps, COLLECT {
-  MATCH (unit) (()-[:FEEDS|SERVES]->()){1,2} (z)
+  MATCH (z) (()<-[:FEEDS|SERVES]-()){1,2} (unit)
   WHERE unit:AHU OR unit:FCU
   RETURN unit ORDER BY unit.id
 } AS units
