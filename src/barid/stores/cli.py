@@ -15,6 +15,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from barid.output import JsonOption, emit_json
 from barid.stores import push, serve
 from barid.stores.fingerprint import (
     FINGERPRINTS,
@@ -59,14 +60,27 @@ def build_command(
 
 
 @app.command("list")
-def list_command() -> None:
+def list_command(as_json: JsonOption = False) -> None:
     """Show every registered store and the size of its bundle, if built."""
     table = Table("id", "bundle", "size", "licence", "title")
     root = repo_root()
+    rows: list[dict[str, object]] = []
     for spec in sorted(STORES.values(), key=lambda s: s.id):
         path = bundle_path(root, spec.id)
         size = f"{path.stat().st_size / 1e6:.2f} MB" if path.is_file() else "not built"
         table.add_row(spec.id, str(path.relative_to(root)), size, spec.licence, spec.title)
+        rows.append(
+            {
+                "id": spec.id,
+                "bundle": str(path.relative_to(root)),
+                "bytes": path.stat().st_size if path.is_file() else None,
+                "licence": spec.licence,
+                "title": spec.title,
+            }
+        )
+    if as_json:
+        emit_json(rows)
+        return
     console.print(table)
 
 

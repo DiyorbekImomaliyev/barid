@@ -60,10 +60,11 @@ def test_replay_of_a_missing_session_says_how_to_make_it(
     assert result.exit_code == 1 and "barid agent record" in result.output
 
 
-def test_ask_stops_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runner, "sign_in", lambda: None)
+def test_ask_stops_when_not_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(runner, "auth_status", lambda: False)
     result = invoke(cli.app, ["ask", "Is anything wrong?"])
-    assert result.exit_code == 2 and "No Claude credentials: run `claude auth login`" in result.output
+    assert result.exit_code == 3 and "not logged in" in result.output
 
 
 def test_record_takes_another_model_only_for_a_rehearsal() -> None:
@@ -102,7 +103,9 @@ def test_ask_renders_and_writes_the_ledger_of_a_folder_store(
     monkeypatch.setattr(runner, "auth_status", lambda: True)
     monkeypatch.setattr(runner, "run_session", fake)
     monkeypatch.setattr(cli, "SESSIONS", tmp_path / "sessions")
-    result = invoke(cli.app, ["ask", "Why is Z1 cold?", "--store", str(store), "--record", "--explore"])
+    result = invoke(
+        cli.app, ["ask", "Why is Z1 cold?", "--store", str(store), "--record", "--explore", "--yes"]
+    )
     assert result.exit_code == 0, result.output
     assert "EXPLORE MODE" in result.output and "Z1 is cooled while empty." in result.output
     assert "high 0.70" in result.output and "not run in this session" in result.output

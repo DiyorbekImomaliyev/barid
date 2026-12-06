@@ -15,6 +15,7 @@ import asyncio
 import datetime as dt
 import json
 import shutil
+import statistics
 import tempfile
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -63,6 +64,7 @@ from barid.agent.settings import (
     APPROVALS,
     CAMPUS_BUNDLE,
     CAMPUS_STORES,
+    MODEL_ENV,
     QUERIES,
     REPO_ROOT,
     REPORTS,
@@ -73,6 +75,9 @@ from barid.agent.settings import (
     store_label,
 )
 from barid.catalog import Catalog
+from barid.consent import PaidCall, YesOption, require_consent, require_credentials
+from barid.errors import EXIT_USAGE, fail
+from barid.output import JsonOption, emit_json
 from barid.store import clone, open_store
 from barid.twin.scenario import load_scenario
 
@@ -96,6 +101,31 @@ def _harness(store: Path, *, write: bool) -> relate.Connection:
 NO_CREDENTIALS = "No Claude credentials: run `claude auth login` or set ANTHROPIC_API_KEY."
 
 
+def _model_or_usage() -> str:
+    """The configured model; a name outside the allow-list is a usage error, not a crash."""
+    try:
+        return model_from_env()
+    except ValueError as err:
+        fail(
+            str(err),
+            "the model name is checked against a short allow-list",
+            f"unset {MODEL_ENV} to use the default",
+            code=EXIT_USAGE,
+        )
+
+
+def expected_session_cost(model: str) -> tuple[float | None, str]:
+    """What one session on ``model`` usually costs: the median of the recorded sessions that name it."""
+    costs = [
+        cost
+        for path in SESSIONS.glob("*.json")
+        if (record := load_session(path)).model == model and (cost := record.usage.cost_usd)
+    ]
+    if not costs:
+        return None, ""
+    return statistics.median(costs), f"median of {len(costs)} recorded sessions"
+
+
 @app.command("ask")
 def ask_command(
     question: Annotated[str, typer.Argument(help="The question, as a facility manager would ask it.")],
@@ -109,18 +139,24 @@ def ask_command(
     ] = None,
     max_turns: Annotated[int, typer.Option(help="Turn cap.")] = 40,
     budget: Annotated[float, typer.Option(help="Spend cap per session, USD.")] = 3.0,
+    yes: YesOption = False,
 ) -> None:
-    """Ask the guarded agent a question (calls the model; the model comes from BARID_AGENT_MODEL)."""
-    from barid.agent.runner import run_session, sign_in  # noqa: PLC0415 - the SDK is slow to import
+    """Ask the guarded agent a question (calls the model and costs money; asks first unless --yes).
+
+    The model comes from BARID_AGENT_MODEL. The command shows the model, the expected cost and the
+    cap, and waits for a yes; with no terminal it needs --yes.
+    """
+    from barid.agent.runner import auth_status, run_session, sign_in  # noqa: PLC0415 - the SDK is slow to import
 
     settings = AgentSettings(
-        model=model_from_env(), explore=explore, max_turns=max_turns, max_budget_usd=budget
+        model=_model_or_usage(), explore=explore, max_turns=max_turns, max_budget_usd=budget
     )
-    how = sign_in()
-    if how is None:
-        console.print(f"[red]{NO_CREDENTIALS}[/red]", highlight=False)
-        raise typer.Exit(2)
-    console.print(f"Signed in with {how}; model {settings.model}.", highlight=False)
+    require_credentials(logged_in=auth_status)
+    console.print(f"Signed in with {sign_in()}; model {settings.model}.", highlight=False)
+    expected, basis = expected_session_cost(settings.model)
+    require_consent(
+        PaidCall(model=settings.model, max_usd=budget, expected_usd=expected, basis=basis), yes=yes
+    )
     if explore:
         console.print(
             "[bold yellow]EXPLORE MODE[/]: free read-only Cypher is allowed; the server runs with --safe."
@@ -265,6 +301,7 @@ def findings_command(
     session: Annotated[
         str, typer.Argument(help="Session id (packaged recording) or path to a session JSON.")
     ],
+    as_json: JsonOption = False,
 ) -> None:
     """List a session's findings with the claim digests approvals.yaml names them by (no store)."""
     try:
@@ -276,7 +313,17 @@ def findings_command(
     for column in ("finding", "claim", "saving", "proposes", "text"):
         table.add_column(column)
     findings = record.diagnosis.findings
+    rows: list[dict[str, Any]] = []
     for number, (finding, view) in enumerate(zip(findings, saving_views(findings), strict=True), 1):
+        rows.append(
+            {
+                "finding": number,
+                "digest": claim_digest(finding.claim),
+                "saving": None if view is None else f"{view.estimate.estimate_id}: {view.status}",
+                "proposes": view is not None and view.carried,
+                "claim": finding.claim,
+            }
+        )
         table.add_row(
             str(number),
             claim_digest(finding.claim),
@@ -284,6 +331,9 @@ def findings_command(
             "yes" if view is not None and view.carried else "no",
             finding.claim[:100],
         )
+    if as_json:
+        emit_json({"session": record.id, "as_of": record.as_of, "findings": rows})
+        return
     console.print(table)
 
 
@@ -310,6 +360,7 @@ def grade_command(store: WritableStore) -> None:
 def ledger_command(
     store: StoreOption = CAMPUS_BUNDLE,
     judgment: Annotated[str | None, typer.Option(help="Show this judgment's full trail.")] = None,
+    as_json: JsonOption = False,
 ) -> None:
     """Show the ledger's accuracy per model, or one judgment's trail from claim to outcome.
 
@@ -321,6 +372,9 @@ def ledger_command(
     try:
         if judgment is None:
             rows = db.execute(catalog.get("agent_ledger_accuracy").statement, {"model": None}).fetchall()
+            if as_json:
+                emit_json([dict(r) for r in rows])
+                return
             render_ledger(console, [dict(r) for r in rows])
             return
         rows = db.execute(catalog.get("agent_judgment_trace").statement, {"judgment": judgment}).fetchall()
@@ -683,8 +737,7 @@ ReasonOption = Annotated[str | None, typer.Option(help="Why, in free text.")]
 
 def _fail(what: str, why: str, todo: str, *, code: int = 1) -> NoReturn:
     """Three lines, as every Barid error reads: what failed, why, and what to do."""
-    console.print(f"[red]{what}[/red]\n{why}\n{todo}")
-    raise typer.Exit(code)
+    fail(what, why, todo, code=code)
 
 
 @contextmanager
@@ -959,6 +1012,7 @@ def audit_verify_command(
         Path | None,
         typer.Option("--pack", help="Verify an audit pack on its own: files, graph, chain and claims."),
     ] = None,
+    as_json: JsonOption = False,
 ) -> None:
     """Recompute each store's ledger chain from its genesis; name the first event that breaks it.
 
@@ -968,6 +1022,7 @@ def audit_verify_command(
         _verify_pack(pack, stores or [])
         return
     failed = 0
+    results: list[dict[str, Any]] = []
     for store in stores or list(CAMPUS_STORES):
         if not store.exists():
             _fail(
@@ -981,6 +1036,20 @@ def audit_verify_command(
             verdict = verify(db)
         finally:
             db.close()
+        results.append(
+            {
+                "store": str(store),
+                "ok": verdict.ok,
+                "events": verdict.events,
+                "head": None if verdict.head is None else verdict.head.hash,
+                "published_head": verdict.published,
+                "first_bad": verdict.first_bad,
+                "problem": verdict.problem,
+            }
+        )
+        if as_json:
+            failed += not verdict.ok
+            continue
         if not verdict.ok:
             failed += 1
             console.print(f"[red]FAIL[/red] {store}: first bad event {verdict.first_bad}: {verdict.problem}")
@@ -996,5 +1065,7 @@ def audit_verify_command(
         console.print(
             f"ok {store}: {verdict.events} events, head {last.id} {last.hash}; {published}", highlight=False
         )
+    if as_json:
+        emit_json(results)
     if failed:
         raise typer.Exit(1)

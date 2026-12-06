@@ -16,6 +16,7 @@ from rich.table import Table
 
 from barid.data.derive import DERIVERS
 from barid.data.registry import DATASETS, FAILED, Dataset, FileStatus, fetch, present_variant, verify
+from barid.output import JsonOption, emit_json
 from barid.paths import repo_root
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -63,13 +64,24 @@ def _report(dataset: Dataset, results: list[FileStatus], *, verbose: bool) -> bo
 
 
 @app.command("list")
-def list_command(data_dir: DataDir = None) -> None:
+def list_command(data_dir: DataDir = None, as_json: JsonOption = False) -> None:
     """Show every registered dataset, its licence and which variant is on disk."""
     root = _raw_root(data_dir)
+    rows: list[dict[str, object]] = []
     table = Table("id", "title", "variant on disk", "files", "size", "licence")
     for dataset in (DATASETS[k] for k in sorted(DATASETS)):
         on_disk = present_variant(dataset, root)
         variant = dataset.variant(on_disk)
+        rows.append(
+            {
+                "id": dataset.id,
+                "title": dataset.title,
+                "variant_on_disk": on_disk,
+                "files": len(variant.files),
+                "bytes": dataset.total_bytes(on_disk),
+                "licence": variant.licence,
+            }
+        )
         table.add_row(
             dataset.id,
             dataset.title,
@@ -78,6 +90,9 @@ def list_command(data_dir: DataDir = None) -> None:
             f"{dataset.total_bytes(on_disk) / 1e6:,.1f} MB",
             variant.licence,
         )
+    if as_json:
+        emit_json(rows)
+        return
     console.print(table)
 
 

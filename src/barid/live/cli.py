@@ -28,6 +28,7 @@ from barid.live.applier import CommandQueue
 from barid.live.service import LiveOptions, LiveRun, Summary
 from barid.live.workspace import Workspace, WorkspaceError
 from barid.obs import TIMED_OUT
+from barid.output import JsonOption, emit_json
 from barid.paths import repo_root
 from barid.store import open_store, run
 from barid.twin.publish import LECTURE_HALL_NIGHT, SCENES, Scene, payloads, publish, window_readings
@@ -233,6 +234,7 @@ def status_command(
     work: _WorkOpt = None,
     stream: Annotated[str | None, typer.Option(help="Also show agent_stream_health for this id.")] = None,
     timeout: Annotated[float, typer.Option(help="Statement timeout in seconds for each read.")] = 5.0,
+    as_json: JsonOption = False,
 ) -> None:
     """How far the live twin has got (LiveState) and how its streams are, read-only."""
     space = Workspace.open(work or Workspace.default_root(store))
@@ -241,15 +243,27 @@ def status_command(
         db.statement_timeout = timeout
         state = live_state(db, _site(db))
         if state is None:
-            console.print("no LiveState yet: the live twin has not committed")
+            if as_json:
+                emit_json({"state": None, "streams": [], "stream_health": []})
+            else:
+                console.print("no LiveState yet: the live twin has not committed")
             return
-        console.print(json.dumps(state, indent=2, sort_keys=True, default=str))
-        for row in db.execute(_STATUS).fetchall():
-            console.print(f"{row['health']:<10} {row['streams']}")
+        health = [dict(row) for row in db.execute(_STATUS).fetchall()]
+        detail: list[dict[str, Any]] = []
         if stream is not None:
             query = Catalog.load(QUERIES).get("agent_stream_health")
-            for row in run(db, query, {"id": stream, "limit": 50}, surface="cli", timeout_s=timeout):
-                console.print(json.dumps(dict(row), sort_keys=True, default=str))
+            detail = [
+                dict(row)
+                for row in run(db, query, {"id": stream, "limit": 50}, surface="cli", timeout_s=timeout)
+            ]
+        if as_json:
+            emit_json({"state": state, "streams": health, "stream_health": detail})
+            return
+        console.print(json.dumps(state, indent=2, sort_keys=True, default=str))
+        for row in health:
+            console.print(f"{row['health']:<10} {row['streams']}")
+        for row in detail:
+            console.print(json.dumps(row, sort_keys=True, default=str))
     except relate.OperationalError as exc:
         if TIMED_OUT in str(exc):
             console.print(f"[red]query timed out after {timeout:g} s[/]")
