@@ -71,8 +71,30 @@ test.describe("Audit on the store", () => {
     await expect(page.getByText(/Nothing is graded yet/)).toBeVisible();
   });
 
-  test("the hotel has no decisions yet", async ({ page }) => {
+  test("the hotel's own ledger: approve on Tonight → Audit lists it → Verify passes", async ({ page }) => {
     await open(page, "/audit?site=hotel");
     await expect(page.getByRole("heading", { name: "No decisions yet" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open Tonight" })).toBeVisible();
+    // The hotel's record came with its data: its own chain, from its own genesis.
+    await expect(page.getByText(/\d+ events? came with Barid/)).toBeVisible();
+
+    await goTo(page, "/tonight?list=all");
+    const card = page.locator("article[data-card]").first();
+    const title = (await card.locator("h3").textContent()) ?? "";
+    await card.getByRole("button", { name: "Approve" }).click();
+    await expect(page.locator("[data-decided]").filter({ hasText: title })).toContainText("Approved");
+
+    await goTo(page, "/audit");
+    const rows = page.locator("li[data-event]");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Approved");
+    await expect(rows.first().getByRole("link")).toHaveAttribute("href", /site=hotel/);
+    await page.getByRole("button", { name: "Verify" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "hold together" })).toContainText("events hold together");
+    await expect(page.getByRole("main")).not.toContainText("Lecture Hall");
+
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download record" }).click();
+    expect((await saved).suggestedFilename()).toMatch(/^barid-ledger-QA-DOH-HOTEL-\d+\.jsonl$/);
   });
 });

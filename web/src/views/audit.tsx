@@ -11,7 +11,9 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useYourCopy } from "@/data/commands";
 import { useAudit, type Audit as AuditData } from "@/data/fields/audit";
+import { SITE } from "@/data/fields/bundle";
 import { useScreenReady } from "@/data/fields/today";
+import { HOTEL_SITE } from "@/data/hotel";
 import { useSite } from "@/data/prefs";
 import { pluralise } from "@/lib/format";
 
@@ -73,7 +75,7 @@ function Nothing({ hotel }: { hotel: boolean }) {
   );
 }
 
-function Log({ audit }: { audit: AuditData }) {
+function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
   const focus = useSearchParams()[0].get("finding");
   const built = audit.chain.length - audit.rows.length;
   return (
@@ -89,7 +91,7 @@ function Log({ audit }: { audit: AuditData }) {
             ))}
           </ul>
         ) : (
-          <Nothing hotel={false} />
+          <Nothing hotel={hotel} />
         )}
       </section>
       <section className="flex flex-col gap-2" aria-labelledby="chain">
@@ -111,9 +113,11 @@ function Log({ audit }: { audit: AuditData }) {
   );
 }
 
-function CampusAudit() {
-  const read = useAudit();
-  const copy = useYourCopy();
+/** The log of the site on screen, read from its own copy: the campus's or the hotel's ledger chain, with Verify. */
+function SiteAudit({ hotel }: { hotel: boolean }) {
+  const site = hotel ? HOTEL_SITE : SITE;
+  const read = useAudit(site);
+  const copy = useYourCopy(site);
   useScreenReady(read.phase !== "loading");
   if (read.phase === "error") return <Failed error={read.error} retry={() => window.location.reload()} />;
   return (
@@ -124,18 +128,8 @@ function CampusAudit() {
           <Skeleton className="h-48 w-full" />
         </div>
       ) : (
-        <Log audit={read.value} />
+        <Log audit={read.value} hotel={hotel} />
       )}
-    </Page>
-  );
-}
-
-/** The hotel's store holds no ledger yet, so its log is empty, and the page never opens a copy. */
-function HotelAudit() {
-  useScreenReady(true);
-  return (
-    <Page>
-      <Nothing hotel />
     </Page>
   );
 }
@@ -144,7 +138,9 @@ export function Audit() {
   const hotel = useSite() === "hotel";
   return (
     <ErrorBoundary fallback={(e, retry) => <Failed error={e} retry={retry} />}>
-      <Suspense fallback={<Loading />}>{hotel ? <HotelAudit /> : <CampusAudit />}</Suspense>
+      <Suspense fallback={<Loading />}>
+        <SiteAudit key={hotel ? "hotel" : "campus"} hotel={hotel} />
+      </Suspense>
     </ErrorBoundary>
   );
 }

@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { AuditRow, Verb } from "@/data/fields/audit";
+import { useSite } from "@/data/prefs";
 import { dayYear, time } from "@/lib/format";
 
 const WORD: Record<Verb, { what: string; icon: ReactNode }> = {
@@ -35,6 +36,8 @@ function RawRecord({ row }: { row: AuditRow }) {
 /** One decision or note in the log: what was decided, on what, by whom, when and why. */
 export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean }) {
   const [open, setOpen] = useState(false);
+  // A hotel card's Review carries the site: findings belong to the campus unless told otherwise.
+  const site = useSite() === "hotel" ? "&site=hotel" : "";
   const { what, icon } = WORD[row.verb];
   const { card } = row;
   const place = card?.building ?? null;
@@ -47,7 +50,7 @@ export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean })
           {what}
         </span>
         {card ? (
-          <Link to={`/findings/${encodeURIComponent(card.id)}/review?from=audit`} className="min-w-0 text-accent hover:underline">
+          <Link to={`/findings/${encodeURIComponent(card.id)}/review?from=audit${site}`} className="min-w-0 text-accent hover:underline">
             {card.title ?? card.id}
           </Link>
         ) : (
