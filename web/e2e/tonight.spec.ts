@@ -137,8 +137,9 @@ test.describe("Tonight on the hotel's graph", () => {
   });
 
   test("a card opens in Review on the hotel's copy: its path, Show why, its figure and Approve", async ({ page }) => {
-    const unit = disk().cards.find((c) => c.state === "new" && c.open && c.zones.length === 0);
-    expect(unit, "an open card on a unit").toBeDefined();
+    // A card on a unit, not on guest rooms: a unit card carries the agent's judgment once one is recorded.
+    const unit = disk().cards.find((c) => c.state === "new" && c.zones.length === 0);
+    expect(unit, "an undecided card on a unit").toBeDefined();
     const id = unit?.id ?? "";
     await open(page, "/tonight?list=all");
     await page.locator(`article[data-card="${id}"]`).getByRole("link", { name: "Review" }).click();
