@@ -144,6 +144,10 @@ CASES: dict[str, str | dict[str, str]] = {
     "agent_similar_days": ("MATCH (d:DayProfile) WITH d ORDER BY d.id LIMIT 1 RETURN {day: d.id, k: 5} AS p"),
     "agent_store_horizon": "RETURN {} AS p",
     "agent_stream_health": f"{_AHU}RETURN {{id: e.id, limit: 500}} AS p",
+    "agent_whatif_preview": (
+        "MATCH (:TwinPreview)-[:PREVIEWS]->(t:InboxItem) WITH t ORDER BY t.id LIMIT 1 "
+        "RETURN {id: t.id, limit: 500} AS p"
+    ),
     "agent_zone_occupancy": f"{_BUILDING}RETURN {{building: b.id, limit: 500}} AS p",
     "fdd_blast_radius": "RETURN {building: null, rules: null, limit: 500} AS p",
     "fdd_fault_context": f"{_FAULT}RETURN {{fault: f.id}} AS p",

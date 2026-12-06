@@ -117,6 +117,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_similar_days: { day: first("DayProfile"), k: 5 },
     agent_store_horizon: {},
     agent_stream_health: { id: first("AHU"), limit: 100 },
+    agent_whatif_preview: { id: first("InboxItem"), limit: 20 },
     agent_zone_occupancy: { building, limit: 100 },
     fdd_blast_radius: { building: null, limit: 50, rules: null },
     fdd_fault_context: { fault },
