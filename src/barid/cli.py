@@ -9,6 +9,7 @@ wait for them. The stage table below gives each group's one-line summary for the
 from __future__ import annotations
 
 import importlib
+import json
 import os
 import shutil
 import subprocess
@@ -291,6 +292,89 @@ def catalog(
         return
     for query in shown:
         console.print(f"[bold]{query.kind}/{query.id}[/]  {query.title}")
+
+
+@app.command(epilog="Example: barid whatif I1 --json")
+def whatif(
+    target: Annotated[
+        str | None,
+        typer.Argument(
+            help="Card, work order (WO-...) or intervention (I1) id; every open card and measured "
+            "intervention when left out."
+        ),
+    ] = None,
+    *,
+    site: Annotated[
+        str | None, typer.Option(help="campus or hotel; by default the store that holds the target.")
+    ] = None,
+    store: Annotated[
+        Path | None, typer.Option(help="Store to read; the site's committed store by default.")
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the previews as JSON.")] = False,
+    cache: Annotated[bool, typer.Option(help="Reuse previews cached under data/processed/whatif.")] = True,
+    report: Annotated[
+        bool, typer.Option(help="Write reports/whatif/ for both committed stores (no target).")
+    ] = False,
+) -> None:
+    """Preview a fix on the twin before approving it: kWh with a range, comfort, the guard's verdict.
+
+    A twin preview is a simulation, not a measured saving. The store is only read.
+    """
+    from barid.live import whatif as preview  # noqa: PLC0415 - the twin is slow to import
+
+    cache_dir = REPO_ROOT / preview.CACHE if cache else None
+    if report:
+        from barid.live.whatif_report import REPORT, write_whatif_report  # noqa: PLC0415 - as above
+
+        if target or site or store:
+            console.print("[red]--report covers every open card of both committed stores: give no target.[/]")
+            raise typer.Exit(2)
+        write_whatif_report(REPO_ROOT, cache_dir=cache_dir)
+        console.print(f"Wrote {REPORT.with_suffix('.md')} and {REPORT.name}")
+        return
+    try:
+        sites: list[preview.Site] = [preview.as_site(site)] if site else list(preview.STORES)
+    except ValueError as err:
+        console.print(f"[red]{err}[/]")
+        raise typer.Exit(2) from err
+    if target is None:
+        everything = {
+            name: preview.StorePreviewer(
+                name,
+                store or REPO_ROOT / "stores" / preview.STORES[name],
+                root=REPO_ROOT,
+                cache_dir=cache_dir,
+            ).runs()
+            for name in sites
+        }
+        if as_json:
+            payload = {
+                name: [r.preview | {"seconds": round(r.seconds, 2), "cached": r.cached} for r in runs]
+                for name, runs in everything.items()
+            }
+            typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+            return
+        for name, runs in everything.items():
+            console.print(preview.summary(name, runs))
+        return
+    for name in sites:
+        previewer = preview.StorePreviewer(
+            name, store or REPO_ROOT / "stores" / preview.STORES[name], root=REPO_ROOT, cache_dir=cache_dir
+        )
+        try:
+            runs = previewer.runs(target)
+        except LookupError as err:
+            if name == sites[-1]:
+                console.print(f"[red]{err}[/]")
+                raise typer.Exit(1) from err
+            continue
+        if as_json:
+            payload = [r.preview | {"seconds": round(r.seconds, 2), "cached": r.cached} for r in runs]
+            typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+            return
+        for r in runs:
+            console.print(preview.describe(r.preview, seconds=r.seconds, cached=r.cached))
+        return
 
 
 @app.command("check-stores", epilog="Example: barid check-stores --json")

@@ -91,6 +91,7 @@ _CAMPUS_HOOKS = (
     "barid.mv.hooks:detect_unexplained_energy",
     "barid.agent.build:write_agent_ledger",
     "barid.agent.build:write_inbox_cards",
+    "barid.live.whatif:write_campus_previews",
     "barid.agent.build:write_search_entries",
 )
 _CAMPUS_LICENCE = "CC BY 4.0 (Barid-authored; weather from ERA5 via Open-Meteo, CC BY 4.0)"
@@ -138,6 +139,7 @@ STORES: dict[str, StoreSpec] = {
                 "barid.mv.hooks:verify_hotel_interventions",
                 "barid.agent.build:write_hotel_agent_ledger",
                 "barid.agent.build:write_hotel_inbox_cards",
+                "barid.live.whatif:write_hotel_previews",
                 "barid.agent.build:write_search_entries",
             ),
             # The hotel copies the campus's weather drivers (same ERA5 cell, same period).

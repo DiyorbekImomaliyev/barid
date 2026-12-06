@@ -57,6 +57,8 @@ from barid.export.series import (
 )
 from barid.export.sessions import FILENAME as SESSIONS_FILE
 from barid.export.sessions import sessions_json
+from barid.export.whatif import FILENAME as PREVIEWS
+from barid.export.whatif import previews_json
 from barid.export.wire import ExportError, JsonValue
 from barid.mv.impact import MeterKind, impact
 from barid.schema import SCHEMA_VERSION, Label, split_statements
@@ -262,6 +264,8 @@ def export_connection(
     }
     if (savings := savings_series(db)) is not None:
         files["savings"] = ("savings.json", (_dump(savings) + "\n").encode())
+    if (previews := previews_json(db)) is not None:
+        files["previews"] = (PREVIEWS, previews)
     if options.timeseries is not None and calendar:
         last_day = dt.date.fromisoformat(str(calendar[-1][0]))
         hourly = hourly_readings(db, options.timeseries, last_day, options.hourly_days)
