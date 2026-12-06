@@ -6,12 +6,16 @@ store can be far larger, almost all of it DayProfile aggregates, so the export i
 
 1. **Core**: topology, meters, rules, faults and the judgment ledger. Always exported in
    full, because every view depends on it.
-2. **RoomStays** (a hotel's): only the stays in the last few days of the PMS's record, the
+2. **Search entries**: one per searchable core node (``barid.agent.search``), always exported
+   in full and outside the budget, because search in the browser reads them and they add
+   nothing to the twin. In id order, as the store wrote them, so Relate takes equal scores in
+   the same order on both sites.
+3. **RoomStays** (a hotel's): only the stays in the last few days of the PMS's record, the
    days the bundle's room readings cover. Older stays stay in the store.
-3. **DayProfiles**: the most recent days of every meter, spread evenly across meters, up to
+4. **DayProfiles**: the most recent days of every meter, spread evenly across meters, up to
    ``profile_days`` each while the budget allows. Older days stay in the store. They come
    before points because the browser's day search (``agent_similar_days``) reads them.
-4. **Points**: telemetry point metadata, shown in the inspector, to fill what is left of
+5. **Points**: telemetry point metadata, shown in the inspector, to fill what is left of
    the budget.
 
 Relationships follow their endpoints: one is exported when both of its nodes are.
@@ -40,8 +44,9 @@ _COUNT_LABELS = "MATCH (n) UNWIND labels(n) AS label RETURN label, count(*) AS n
 _COUNT_TYPES = "MATCH ()-[r]->() RETURN type(r) AS type, count(*) AS n ORDER BY type LIMIT $limit"
 _CORE_NODES = (
     f"MATCH (n) WHERE NOT n:`{Label.DAY_PROFILE}` AND NOT n:`{Label.POINT}` AND NOT n:`{Label.ROOM_STAY}` "
-    f"RETURN {_NODE_COLUMNS} ORDER BY id LIMIT $limit"
+    f"AND NOT n:`{Label.SEARCH_ENTRY}` RETURN {_NODE_COLUMNS} ORDER BY id LIMIT $limit"
 )
+_SEARCH_ENTRIES = f"MATCH (n:`{Label.SEARCH_ENTRY}`) RETURN {_NODE_COLUMNS} ORDER BY id LIMIT $limit"
 # The stays that overlap the last ``days`` days up to the PMS's last arrival.
 _RECENT_STAYS = (
     f"MATCH (s:`{Label.ROOM_STAY}`) WITH max(s.arrive) AS last "
@@ -68,7 +73,8 @@ class Budget:
     """How much of the store to send to the browser."""
 
     max_nodes: int = 3_000
-    """Target node count. Core nodes are always exported, even past this target."""
+    """Target node count. Core nodes are always exported, even past this target; search entries are
+    exported beside it."""
     profile_days: int = 30
     """At most this many recent DayProfiles per meter."""
     stay_days: int = 3
@@ -145,6 +151,7 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
     store_types = {str(r["type"]): int(r["n"]) for r in _rows(db, _COUNT_TYPES)}
 
     core = _encode_nodes(_rows(db, _CORE_NODES), types)
+    entries = _encode_nodes(_rows(db, _SEARCH_ENTRIES), types)
     has_stays = store_labels.get(Label.ROOM_STAY, 0) > 0
     stays = _encode_nodes(_rows(db, _RECENT_STAYS, days=budget.stay_days), types) if has_stays else []
     remaining = max(budget.max_nodes - len(core) - len(stays), 0)
@@ -155,7 +162,7 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
     remaining = max(remaining - len(profiles), 0)
     points = _encode_nodes(_rows(db, _POINTS, limit=remaining), types) if remaining else []
 
-    nodes = core + stays + points + profiles
+    nodes = core + entries + stays + points + profiles
     _check_unique(nodes)
     exported = {node["id"] for node in nodes}
     relationships: list[RelRow] = []
@@ -168,6 +175,7 @@ def select_graph(db: relate.Connection, budget: Budget) -> GraphSelection:
     types.seal()
     tiers = {
         "core": {"exported": len(core), "budget": budget.max_nodes},
+        "search_entries": {"exported": len(entries), "total": store_labels.get(Label.SEARCH_ENTRY, 0)},
         "points": {"exported": len(points), "total": store_labels.get(Label.POINT, 0)},
         "day_profiles": {
             "exported": len(profiles),

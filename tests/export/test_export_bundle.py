@@ -9,13 +9,14 @@ from typing import Any
 import pytest
 import relate
 
+from barid.agent.search import write_entries
 from barid.catalog import Catalog
 from barid.export import Budget, ExportError, ExportOptions, export_connection, export_store
 from barid.export.bundle import LEDGER_APPEND
 from barid.export.sample import SAMPLE_ID, Sample
 from barid.mv.impact import DEFAULT_FACTORS, MeterKind, impact
-from barid.schema import Label
-from barid.store import merge_nodes, open_store
+from barid.schema import SEARCH_DIM, Label, Rel
+from barid.store import clone, merge_nodes, open_store
 
 QUERIES = Path(__file__).resolve().parents[2] / "queries"
 READ_QUERY = """// ---
@@ -152,6 +153,30 @@ def test_day_profiles_then_points_fill_the_budget_and_core_is_kept(sample: Sampl
     assert tiny["subset"]["core"]["exported"] > 10
     assert tiny["subset"]["points"]["exported"] == 0
     assert tiny["subset"]["day_profiles"]["exported"] == 0
+
+
+def test_search_entries_are_exported_in_full_beside_the_budget_in_id_order(
+    sample: Sample, out: Path, tmp_path: Path
+) -> None:
+    budget = ExportOptions(budget=Budget(max_nodes=200, profile_days=30))
+    plain = _export(sample, out, budget)["subset"]
+    searchable = Sample(path=clone(sample.path, tmp_path / "searchable"), mv=sample.mv)
+    db = open_store(searchable.path)
+    try:
+        written = write_entries(db)["SearchEntry"]
+    finally:
+        db.close()
+    manifest = _export(searchable, out, budget)
+    subset = manifest["subset"]
+    assert written > 10
+    assert subset["search_entries"] == {"exported": written, "total": written}
+    assert plain.pop("search_entries") == {"exported": 0, "total": 0}
+    assert {k: subset[k] for k in plain} == plain
+    entries = [n["id"] for n in _lines(out / "nodes.jsonl") if Label.SEARCH_ENTRY in n["labels"]]
+    assert len(entries) == written and entries == sorted(entries)
+    assert manifest["types"]["vectors"] == {"embedding": SEARCH_DIM, "shape": 24}
+    described = [r for r in _lines(out / "rels.jsonl") if r["type"] == Rel.DESCRIBES]
+    assert len(described) == written
 
 
 def test_recent_profiles_are_chosen(sample: Sample, out: Path) -> None:
