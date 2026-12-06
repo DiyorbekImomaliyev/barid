@@ -34,6 +34,7 @@ from barid.agent.digest import digest
 from barid.agent.eval import evaluate, load_questions, summarise, write_report
 from barid.agent.inbox import read_cards
 from barid.agent.ledger import approve, grade, write_judgments
+from barid.agent.pack import PackError, build_pack, pack_name, verify_pack
 from barid.agent.render import (
     render_diagnosis,
     render_inbox,
@@ -50,6 +51,7 @@ from barid.agent.settings import (
     CAMPUS_BUNDLE,
     CAMPUS_STORES,
     QUERIES,
+    REPO_ROOT,
     REPORTS,
     SESSIONS,
     SNAPSHOT,
@@ -701,13 +703,83 @@ def audit_decisions_command(
         console.print(f"cloned the decisions of {store} to {target}", highlight=False)
 
 
+@audit_app.command("pack")
+def audit_pack_command(
+    site: Annotated[
+        str, typer.Argument(help="The site's store: a committed store id (qa-doh-hotel) or a path.")
+    ],
+    out: Annotated[
+        Path | None, typer.Option(help="The pack to write (default: <store id>.audit.tar here).")
+    ] = None,
+) -> None:
+    """Write a site's audit pack: its decisions and their proof as one tar a third party can check.
+
+    The pack holds the hash chain, the judgments with their evidence digests, the cards and
+    decisions, the work orders with their frozen M&V plans and outcomes, the rules, the store's
+    fingerprint and every file's SHA-256, as a Relate store in the open json codec.
+    """
+    store = Path(site) if Path(site).exists() else REPO_ROOT / "stores" / f"{site}.rl"
+    if not store.exists():
+        _fail(
+            f"no store {site}",
+            "it is neither a path nor a committed store id",
+            "build it with `barid stores build`",
+            code=3,
+        )
+    target = out or Path(pack_name(store.name.removesuffix(".rl")))
+    try:
+        pack = build_pack(store, target)
+    except PackError as exc:
+        _fail(f"cannot pack {store}", str(exc), "Check that the relate CLI is installed (make relate).")
+    summary = pack.summary()
+    console.print(
+        f"wrote {target} ({pack.bytes / 1e3:.0f} kB): {summary['events']} ledger events, "
+        f"head {summary['head']}; store fingerprint {summary['store_fingerprint']}",
+        highlight=False,
+        soft_wrap=True,
+    )
+
+
+def _verify_pack(pack: Path, stores: list[Path]) -> None:
+    if len(stores) > 1:
+        _fail(
+            "give one store with --pack",
+            "a pack comes from one store",
+            "Name the store the pack was made from.",
+            code=2,
+        )
+    if not pack.is_file():
+        _fail(
+            f"no pack at {pack}", "the path is not a file", "Make one with `barid audit pack <site>`.", code=3
+        )
+    checks = verify_pack(pack, store=stores[0] if stores else None)
+    for check in checks:
+        mark = "ok  " if check.ok else "[red]FAIL[/red]"
+        console.print(f"{mark} {check.name:<8} {check.detail}", highlight=False, soft_wrap=True)
+    if not all(check.ok for check in checks):
+        raise typer.Exit(1)
+
+
 @audit_app.command("verify")
 def audit_verify_command(
     stores: Annotated[
-        list[Path] | None, typer.Argument(help="Stores to verify (default: both campus bundles).")
+        list[Path] | None,
+        typer.Argument(
+            help="Stores to verify (default: both campus bundles); with --pack, the pack's store."
+        ),
+    ] = None,
+    pack: Annotated[
+        Path | None,
+        typer.Option("--pack", help="Verify an audit pack on its own: files, graph, chain and claims."),
     ] = None,
 ) -> None:
-    """Recompute each store's ledger chain from its genesis; name the first event that breaks it."""
+    """Recompute each store's ledger chain from its genesis; name the first event that breaks it.
+
+    With ``--pack``, check an audit pack instead, and the store's fingerprint when it is given.
+    """
+    if pack is not None:
+        _verify_pack(pack, stores or [])
+        return
     failed = 0
     for store in stores or list(CAMPUS_STORES):
         if not store.exists():

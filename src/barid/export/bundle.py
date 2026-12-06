@@ -15,6 +15,9 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
                     for the last few days, in the shape of hourly.json
     sessions.json   the recorded answers whose judgments the store carries, replayed without a
                     model (``barid.export.sessions``)
+    <id>.audit.tar  the site's audit pack, a static download (``barid.agent.pack``), when the store
+                    holds a ledger and the export asks for it; the manifest's ``audit_pack`` names
+                    it with its SHA-256 and the store's content fingerprint
 
 The parent folder also gets ``index.json``, which lists every bundle beside it so the
 explorer can offer a store switcher. Output is deterministic (sorted, no timestamps) so a
@@ -35,6 +38,7 @@ from typing import Any
 import relate
 
 from barid import __version__
+from barid.agent.pack import PackError, build_pack, pack_name
 from barid.agent.settings import SESSIONS
 from barid.catalog import Catalog, Query
 from barid.export.graph import Budget, select_graph
@@ -56,7 +60,7 @@ from barid.export.sessions import sessions_json
 from barid.export.wire import ExportError, JsonValue
 from barid.mv.impact import MeterKind, impact
 from barid.schema import SCHEMA_VERSION, Label, split_statements
-from barid.store import open_store
+from barid.store import count_rows, open_store
 
 __all__ = ["FORMAT", "LEDGER_APPEND", "ExportOptions", "export_connection", "export_store"]
 
@@ -103,6 +107,8 @@ class ExportOptions:
     sessions: Path | None = SESSIONS
     """The recorded sessions the bundle may ship (the packaged ones by default); ``None`` ships none."""
     update_index: bool = True
+    audit_pack: bool = False
+    """Write the site's audit pack beside the bundle (``export_store`` only: it reads the store file)."""
 
 
 def _schema_statements() -> list[str]:
@@ -225,8 +231,12 @@ def export_connection(
     source_name: str,
     options: ExportOptions,
     mv: Sequence[MvPoint] = (),
+    audit_pack: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Export from an open connection (only read) and return the manifest that was written."""
+    """Export from an open connection (only read) and return the manifest that was written.
+
+    ``audit_pack`` is what the manifest says about the audit pack written beside the bundle.
+    """
     selection = select_graph(db, options.budget)
     facts = _store_facts(db)
     provenance = _provenance(db, facts, options, source_name)
@@ -287,6 +297,8 @@ def export_connection(
         "files": {key: name for key, (name, _) in files.items()},
         "digest": f"sha256:{digest}",
     }
+    if audit_pack is not None:
+        manifest["audit_pack"] = dict(audit_pack)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", "utf-8")
 
     if options.update_index:
@@ -315,8 +327,25 @@ def export_store(store: Path, out: Path, options: ExportOptions | None = None) -
     if opts.timeseries is None and beside.is_dir():
         opts = replace(opts, timeseries=beside)
     mv = read_mv_series(opts.mv_series) if opts.mv_series else []
+    pack = _audit_pack(store, out) if opts.audit_pack else None
     db = open_store(store, read_only=True)
     try:
-        return export_connection(db, out, dataset_id=out.name, source_name=store.name, options=opts, mv=mv)
+        return export_connection(
+            db, out, dataset_id=out.name, source_name=store.name, options=opts, mv=mv, audit_pack=pack
+        )
     finally:
         db.close()
+
+
+_LEDGER = f"MATCH (e:`{Label.LEDGER_EVENT}`) RETURN count(e) AS n"
+
+
+def _audit_pack(store: Path, out: Path) -> dict[str, Any] | None:
+    """Write the site's audit pack into the bundle folder, when the store holds a ledger to audit."""
+    if count_rows(store, _LEDGER) == 0:
+        return None
+    try:
+        return build_pack(store, out / pack_name(out.name), store_id=out.name).summary()
+    except PackError as exc:
+        msg = f"the audit pack of {store.name} could not be written: {exc}"
+        raise ExportError(msg) from exc

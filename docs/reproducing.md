@@ -65,6 +65,8 @@ uv run barid stores list                      # id, bundle, size, licence
 uv run barid stores build qa-doh-campus       # one store
 make stores                                   # barid stores build --all
 uv run barid check-stores                     # every check on every bundle; exit 1 on a violation
+uv run barid stores fingerprint --check       # every bundle against stores/FINGERPRINTS
+make reproduce                                # rebuild the site stores in a scratch folder and compare
 ```
 
 A build writes a fresh `stores/work/<id>/`, runs the store's builder and post-build hooks,
@@ -82,6 +84,25 @@ reports under `stores/work/` instead, since they repeat the full store's.
 The federation store records seed 0 of the federated experiment. Building it reuses the
 outcome cached by `barid federated run`, and otherwise runs the experiment, which takes about
 an hour on a laptop.
+
+### Content fingerprints
+
+`relate clone` does not write the same bytes twice, so a store is compared by the graph it
+holds. Its content fingerprint is a SHA-256 over its nodes (labels and every property, with
+its type) and its relationships (type, properties and the ids of both ends), in a canonical
+order, so a `.rl` bundle, a folder store and a json-codec clone of one graph share it.
+`barid stores fingerprint <store>` prints it (`--json` adds a digest per label and per
+relationship type). [`stores/FINGERPRINTS`](../stores/FINGERPRINTS) lists every committed
+bundle's, with the Relate and schema versions its `Bundle` node records: `barid stores build`
+rewrites the line of each store it builds, `barid stores fingerprint --write` the whole file.
+No stored property holds a build time, so no property is left out.
+
+`make reproduce` rebuilds `qa-doh-campus-2025`, `qa-doh-campus` and `qa-doh-hotel` from the
+committed inputs alone (the scenario files in `src/barid/twin/scenarios/` and
+`stores/timeseries/qa-doh-campus/weather.parquet`) in a new temporary folder, never over a
+committed file, and prints one line per store: `same`, or `DIFFERS` followed by the labels,
+types and property values that differ. It exits 1 on a difference and keeps the folder.
+[`.github/workflows/reproduce.yml`](../.github/workflows/reproduce.yml) runs it on Linux.
 
 ## 4. Reports
 
@@ -118,6 +139,37 @@ uv run barid agent record         # record, ship the ledger, replay and score
 ```
 
 [agent.md](agent.md#recording-and-replay) describes the process.
+
+### Audit pack
+
+```bash
+uv run barid audit pack qa-doh-hotel --out qa-doh-hotel.audit.tar
+uv run barid audit verify --pack qa-doh-hotel.audit.tar stores/qa-doh-hotel.rl
+```
+
+A site's audit pack is one tar file with its decision record: the hash-chained ledger, the
+judgments with the query runs they rest on, the cards, decisions and notes, the work orders
+with their frozen M&V plans and outcomes, the rules with each rule's query digest, and the
+findings they are about. It is a Relate store in the open json codec (`relate clone
+--to-snapshot-format json`) with `pack.json` (the store's content fingerprint, the chain head,
+the versions and every file's SHA-256), `SHA256SUMS` and a README. Only allow-listed fields
+are copied: places and equipment by id and name, and no hotel stay. The same store gives the
+same bytes, and `make web-data` writes each site's pack beside its browser bundle.
+
+`barid audit verify --pack` checks the files, the graph's fingerprint, the chain from its
+genesis to the published head and each judgment's claim, and, given the store, its
+fingerprint. Without Barid, the Relate CLI, jq and shasum check the files and the chain; each
+line exits non-zero when its check fails:
+
+```bash
+tar -xf qa-doh-hotel.audit.tar
+cd qa-doh-hotel.audit && shasum -a 256 -c SHA256SUMS
+relate --no-agent-mode --load graph --jsonl -c "MATCH (e:LedgerEvent) RETURN e.id AS id, e.seq AS seq, e.kind AS kind, e.subject AS subject, toString(e.at) AS at, e.payload_json AS payload_json, e.prev_hash AS prev_hash, e.hash AS hash ORDER BY seq LIMIT 100000" > events.jsonl
+jq -cS 'del(.hash)' events.jsonl | while IFS= read -r e; do printf %s "$e" | shasum -a 256 | sed 's/ .*//;s/^/sha256:/'; done > hashes.txt
+jq -r .hash events.jsonl | diff - hashes.txt && echo "every event hashes to its stored hash"
+jq -se '[.[0].prev_hash == "sha256:" + "0" * 64] + [range(1; length) as $i | .[$i].prev_hash == .[$i - 1].hash] | all' events.jsonl
+jq -r .hash events.jsonl | grep -qxF "$(jq -r .ledger.published_head pack.json)" && echo "the published head is an event of the chain"
+```
 
 ## 6. Browser explorer
 

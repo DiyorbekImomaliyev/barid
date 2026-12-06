@@ -7,6 +7,7 @@ changes. Either way the browser would read something other than the store, so bo
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -24,7 +25,9 @@ def exported(tmp_path_factory: pytest.TempPathFactory) -> Path:
     if not STORE.exists():
         pytest.skip("campus store not built")
     out = tmp_path_factory.mktemp("bundle") / BUNDLE.name
-    export_store(STORE, out, ExportOptions(queries=REPO / "queries", mv_series=MV_SERIES))
+    if shutil.which("relate") is None:
+        pytest.skip("relate CLI not installed: the bundle's audit pack is made with `relate clone`")
+    export_store(STORE, out, ExportOptions(queries=REPO / "queries", mv_series=MV_SERIES, audit_pack=True))
     return out
 
 

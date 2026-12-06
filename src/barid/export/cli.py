@@ -63,6 +63,13 @@ def export(
     sample: Annotated[
         bool, typer.Option("--sample", help="Build and export the small simulated sample campus instead.")
     ] = False,
+    audit_pack: Annotated[
+        bool,
+        typer.Option(
+            "--audit-pack/--no-audit-pack",
+            help="Write the site's audit pack, <id>.audit.tar, beside the bundle when the store has a ledger",
+        ),
+    ] = True,
 ) -> None:
     """Export a store, read-only, as a bundle the browser explorer loads into Relate WASM."""
     options = ExportOptions(
@@ -75,6 +82,7 @@ def export(
         source=source,
         licence=licence,
         sample=sample,
+        audit_pack=audit_pack,
     )
     try:
         if sample:
@@ -113,3 +121,10 @@ def export(
         )
     for query_id, reason in manifest["catalog_skipped"].items():
         console.print(f"[yellow]catalogue query {query_id} not exported:[/] {reason}")
+    if pack := manifest.get("audit_pack"):
+        console.print(
+            f"  audit pack {pack['file']} ({pack['bytes'] / 1e3:.0f} kB, {pack['events']} ledger events), "
+            f"store fingerprint {pack['store_fingerprint']}",
+            highlight=False,
+            soft_wrap=True,
+        )
