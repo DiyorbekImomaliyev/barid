@@ -16,7 +16,7 @@ import relate
 from barid.catalog import Catalog
 from barid.fdd.binding import QUERIES
 from barid.fdd.groups import FindingGroup, group_room_findings
-from barid.schema import Label
+from barid.schema import Label, stamp_labels
 from barid.store import open_store
 
 HOTEL = """
@@ -52,8 +52,10 @@ DAY = dt.datetime(2026, 9, 1, 12, tzinfo=dt.timezone(dt.timedelta(hours=3)))
 
 @pytest.fixture
 def hotel() -> Iterator[relate.Connection]:
+    """The tiny hotel, its nodes labelled as a built store's are (``primary_label``, ``Addressable``)."""
     db = open_store(":memory:")
     db.execute(HOTEL).consume()
+    stamp_labels(db)
     yield db
     db.close()
 

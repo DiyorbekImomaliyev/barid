@@ -16,6 +16,7 @@ from barid.fdd.engine import fault_records, run_rules
 from barid.fdd.rules import rules_for
 from barid.fdd.series import FrameSource
 from barid.fdd.writer import write_run
+from barid.schema import stamp_labels
 
 Frame = Callable[..., pd.DataFrame]
 CATALOG = Catalog.load(Path(__file__).resolve().parents[2] / "queries")
@@ -32,7 +33,8 @@ CREATE (:Judgment {id: 'J1', model: 'test', claim: 'coil fouled', status: 'propo
 
 @pytest.fixture
 def faulty(campus: relate.Connection, frame_factory: Frame) -> relate.Connection:
-    """The fixture campus with an open capacity fault on A1 and an open cold-zone fault on Z1."""
+    """The fixture campus with an open capacity fault on A1 and an open cold-zone fault on Z1,
+    labelled as a built store is (``primary_label``, ``Addressable``)."""
     frame = frame_factory()
     late = frame.index >= frame.index[0] + pd.Timedelta(hours=1)
     frame.loc[late, "ccv_cmd"] = 1.0
@@ -42,6 +44,7 @@ def faulty(campus: relate.Connection, frame_factory: Frame) -> relate.Connection
     result = run_rules(campus, FrameSource(frame), config, rules=rules_for([AHU_FAULT, "zone_too_cold"]))
     write_run(campus, result, fault_records(result, config), config)
     campus.execute(LEDGER, {"rule": AHU_FAULT}).consume()
+    stamp_labels(campus)
     return campus
 
 
