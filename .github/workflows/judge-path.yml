@@ -1,0 +1,80 @@
+name: judge-path
+
+# The first five minutes of a judge: clone, install, make demo, three catalogue queries through
+# the stock Relate CLI, the ledger audit and the web app served locally, timed step by step
+# (scripts/judge-path.sh). Every shell block of the README that carries a readme-run marker runs
+# after it, in a fresh clone (scripts/readme-runner.py). No cache is restored on purpose: a
+# judge's machine has none.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: judge-path-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DO_NOT_TRACK: "1"
+  RELATE_AGENT_MODE: "0"
+  # A cold hosted runner has 2 to 4 cores and no GPU, slower than a laptop: the gate is the
+  # bar of five minutes plus a minute of runner slack. The table in the job summary shows the
+  # real time of every step.
+  JUDGE_BUDGET: "360"
+
+jobs:
+  judge-path:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: The judge path, timed
+        run: scripts/judge-path.sh
+
+      - name: The README commands, in a fresh clone
+        run: python3 scripts/readme-runner.py --fresh
+
+      - name: Keep the timing table and the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: judge-path-${{ matrix.os }}
+          path: |
+            stores/work/judge-path/
+            stores/work/demo/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  devcontainer:
+    name: devcontainer
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The container image and its features come from outside registries: a pull failure is
+    # reported, and does not hold the pull request back.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The judge path inside the dev container
+        uses: devcontainers/ci@v0.3
+        with:
+          runCmd: scripts/judge-path.sh
