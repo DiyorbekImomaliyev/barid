@@ -20,11 +20,11 @@ Dimension: 24<!--=src/barid/schema/vocabulary.py#DAY_PROFILE_DIM:d--> hourly val
 
 ## Method
 
-Share of the day's energy per local hour (negative readings are floored at zero before the division). The index is filtered by building, season and day of week, so a match comes from the same building. Similarity is cosine, rescaled to a unit range by the engine.
+Share of the day's energy per local hour (negative readings are floored at zero before the division). The index carries building, season and day of week as filter fields, and the query filters by building, so a match comes from the same building. Similarity is cosine, rescaled to a unit range by the engine.
 
 ## Metrics
 
-None. A descriptor has no error to measure. Whether the matches help a reader is judged in the agent evaluation (`reports/agent/eval.md`), not here.
+None. A descriptor has no error to measure, and no evaluation of how useful the matches are to a reader is committed.
 
 ## Slices
 
@@ -34,7 +34,7 @@ Not applicable: there is no metric to cut. The profile carries its day type, sea
 
 - An idle day (no use) has a flat shape; every idle day is a perfect match for every other.
 - Shape ignores size: a quiet and a busy day with the same shape match. Energy is shown beside each hit for that reason.
-- Within a building, the nearest days are mostly the same day type; across buildings the filter forbids matches.
+- Matches never cross buildings: the query filters by building, so a day with no similar day in its own building returns only poor matches.
 - A building with few days (a short history, the typical-day profiles of the federation stores) returns few and less varied neighbours.
 
 ## Privacy

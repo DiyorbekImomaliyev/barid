@@ -726,6 +726,16 @@ def build_ramadan(root: Path | None = None) -> Json:
             "ramadan_inside": "2017-05-27 to 2017-06-24",
             "scale": "a city feeder in Morocco: it can show the shape of the effect, not its Gulf size",
         },
+        "proposed_manifest_entry": {
+            "id": "D009",
+            "slug": "tetouan_power",
+            "title": "Power consumption of Tetouan city (UCI, 2017, ten-minute, three zones)",
+            "homepage": "https://archive.ics.uci.edu/dataset/849/power+consumption+of+tetouan+city",
+            "licence": "CC BY 4.0",
+            "redistribution": "derived aggregates and charts may be committed with attribution",
+            "pins": "bytes and sha256 are recorded on the first fetch; the download URL is read from "
+            "the dataset page then, not guessed here",
+        },
         "what_the_twin_assumes": [
             "campus: a compressed working and teaching day, 09:00 to 14:00, in Ramadan "
             "(src/barid/twin/scenarios/doha_campus.yaml); no evening peak is encoded",
