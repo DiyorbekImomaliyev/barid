@@ -40,13 +40,24 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from barid.agent.approvals import Approval, Approvals, FollowUp, claim_digest, load_approvals
 from barid.agent.commands import Scope, parse
-from barid.agent.cost import SIDE_CALL_USD, price_of, tokens_cost, turn_ceiling
+from barid.agent.cost import PRICES_SOURCE, SIDE_CALL_USD, price_of, tokens_cost, turn_ceiling
+from barid.agent.diagnosis import output_schema
 from barid.agent.guard import Guard
 from barid.agent.horizon import Horizon, store_horizon
 from barid.agent.prompt import prompt_hash, system_prompt
 from barid.agent.session import MODEL_ROWS_CHARS, SessionRecord, load_session, save_session
-from barid.agent.settings import AgentSettings
-from barid.agent.tools import Toolbox
+from barid.agent.settings import ALLOWED_MODELS, AgentSettings
+from barid.agent.tools import (
+    ENHANCED_SCHEMA_DESCRIPTION,
+    ENHANCED_SCHEMA_INPUT,
+    ESTIMATE_DESCRIPTION,
+    ESTIMATE_INPUT,
+    LIST_DESCRIPTION,
+    LIST_INPUT,
+    SEARCH_DESCRIPTION,
+    SEARCH_INPUT,
+    Toolbox,
+)
 from barid.catalog import Catalog
 
 __all__ = [
@@ -66,6 +77,7 @@ __all__ = [
     "one_turn_past_cap",
     "question_of",
     "record_plan",
+    "report_markdown",
     "shows",
     "usd_per_char",
 ]
@@ -392,6 +404,8 @@ class Reference:
     output_tokens: int
     cache_write: int
     cache_read: int
+    wrote_prefix: bool = False
+    """Whether it wrote the shared prompt prefix to the cache (the first of the run) or read it."""
 
 
 REFERENCE_LISTING_CHARS = 25_326
@@ -399,14 +413,18 @@ REFERENCE_LISTING_CHARS = 25_326
 REFERENCE_MODEL = "claude-opus-5-5"
 REFERENCE = (
     Reference("flagship", 46_257, 12, 6_515, 40_009, 117_694),
-    Reference("s1", 37_791, 16, 6_596, 38_033, 140_298),
+    Reference("s1", 37_791, 16, 6_596, 38_033, 140_298, wrote_prefix=True),
     Reference("s2", 31_990, 14, 7_317, 32_295, 114_120),
     Reference("s3", 18_020, 14, 4_213, 23_652, 108_254),
     Reference("s4", 21_792, 12, 5_003, 26_039, 90_950),
     Reference("s5", 13_114, 12, 3_706, 20_605, 81_799),
 )
 """The six sessions recorded on 2026-11-25 with claude-opus-5-5 (their usage blocks, and the length
-of their calls' results re-run on the end-2025 snapshot)."""
+of their calls' results re-run on the end-2025 snapshot). They ran back to back on one store between
+14:54 and 14:59 UTC, s1 first, so s1 wrote the prompt prefix to the cache and the others read it."""
+REFERENCE_PREFIX_CHARS = 11_548
+"""The campus prompt prefix (:func:`prefix_chars`) as it is today, standing in for the one the
+references were sent."""
 
 GOLDEN_CHARS = {"h1": 80_432, "h2": 5_280, "h3": 20_876, "h4": 40_670, "h5": 81_572, "h6": 43_017}
 """What the golden calls of each hotel question return on the hotel store, each result cut to
@@ -437,10 +455,20 @@ def reference_cost(r: Reference) -> float:
     )
 
 
+def prefix_cost(model: str, chars: int, *, first: bool) -> float:
+    """The prompt prefix's cost: written to the cache by the first session of a group, read by the rest."""
+    price = price_of(model)
+    return chars / CHARS_PER_TOKEN * (price.cache_write if first else price.cache_read) / 1_000_000
+
+
 def usd_per_char() -> float:
-    """Least squares through the origin: session cost against the characters its tools returned."""
+    """Least squares through the origin: session cost, the prompt prefix aside, against the
+    characters its tools returned."""
     xs = [r.tool_chars + REFERENCE_LISTING_CHARS for r in REFERENCE]
-    ys = [reference_cost(r) for r in REFERENCE]
+    ys = [
+        reference_cost(r) - prefix_cost(REFERENCE_MODEL, REFERENCE_PREFIX_CHARS, first=r.wrote_prefix)
+        for r in REFERENCE
+    ]
     return sum(x * y for x, y in zip(xs, ys, strict=True)) / sum(x * x for x in xs)
 
 
@@ -457,10 +485,46 @@ def _reads(session: PlannedSession) -> int:
     return reads + (EXPLORE_CHARS if session.explore else 0)
 
 
-def estimate(session: PlannedSession, *, listing_chars: int, model: str) -> float:
-    """The expected cost of one session at ``model``'s prices (the references are Opus 5.5)."""
+def estimate(
+    session: PlannedSession, *, listing_chars: int, model: str, prefix: Prefix | None = None
+) -> float:
+    """The expected cost of one session at ``model``'s prices (the references are Opus 5.5).
+
+    With ``prefix``, the prompt prefix the session shares with its group: written to the cache by
+    the first session of the group and read by the others.
+    """
     scale = price_of(model).cache_write / price_of(REFERENCE_MODEL).cache_write
-    return usd_per_char() * (listing_chars + _reads(session)) * scale
+    shared = 0.0 if prefix is None else prefix_cost(model, prefix.chars, first=prefix.first)
+    return usd_per_char() * (listing_chars + _reads(session)) * scale + shared
+
+
+RELATE_TOOLS_CHARS = 2_000
+"""The definitions of Relate's two MCP tools the session may call (read_cypher, get_schema), which
+this code does not hold: an allowance."""
+
+
+@dataclass(frozen=True, slots=True)
+class Prefix:
+    """What sessions of one group send before their question: the system prompt and the tools."""
+
+    key: tuple[str, bool]
+    """The store and the Explore setting: the system prompt is a function of the two."""
+    chars: int
+    first: bool
+    """Whether this session is the first of its group to be recorded in the run."""
+
+
+def prefix_chars(system: str) -> int:
+    """The characters before the question: the system prompt, Barid's tool definitions, the answer's
+    schema and an allowance for Relate's tools."""
+    definitions = [
+        (LIST_DESCRIPTION, LIST_INPUT),
+        (ESTIMATE_DESCRIPTION, ESTIMATE_INPUT),
+        (SEARCH_DESCRIPTION, SEARCH_INPUT),
+        (ENHANCED_SCHEMA_DESCRIPTION, ENHANCED_SCHEMA_INPUT),
+    ]
+    schema = json.dumps([definitions, output_schema()], ensure_ascii=False)
+    return len(system) + len(schema) + RELATE_TOOLS_CHARS
 
 
 def one_turn_past_cap(model: str) -> float:
@@ -479,6 +543,10 @@ class Row:
     question: str
     expected: float
     done: bool
+    model: str
+    """The model the session is recorded on: its record's when done (a promoted session keeps its
+    own), else the plan's."""
+    first_of_group: bool = False
     cost: float | None = None
 
 
@@ -493,6 +561,8 @@ class Run:
     recorded: list[str] = field(default_factory=list[str])
     not_started: list[str] = field(default_factory=list[str])
     spent: float = 0.0
+    listing_chars: int = 0
+    """The longest ``list_queries`` listing among the plan's stores, in characters."""
 
     @property
     def expected(self) -> float:
@@ -503,40 +573,52 @@ Runner = Callable[..., Any]
 """``run_session``'s signature: (question, *, store, db, catalog, settings, question_id) -> record."""
 
 
-def _done(session: PlannedSession, question: str, plan: Plan, facts: StoreFacts, sessions: Path) -> bool:
+def _system(session: PlannedSession, facts: StoreFacts) -> str:
+    site = next(iter(facts.sites)) if len(facts.sites) == 1 else session.site
+    return system_prompt(facts.horizon, explore=session.explore, site=site)
+
+
+def _done(session: PlannedSession, question: str, facts: StoreFacts, sessions: Path) -> SessionRecord | None:
+    """The session's record when it was asked of the planned store, with the planned question and
+    Explore setting, under today's prompt, on any allowed model (a promoted rehearsal keeps its own)."""
     path = sessions / f"{session.id}.json"
     if not path.exists():
-        return False
+        return None
     try:
         record = load_session(path)
     except ValueError:
-        return False
-    site = next(iter(facts.sites)) if len(facts.sites) == 1 else session.site
-    system = system_prompt(facts.horizon, explore=session.explore, site=site)
-    return (
+        return None
+    same = (
         record.store == session.store
         and record.explore == session.explore
-        and record.prompt_hash == prompt_hash(question, plan.model, system)
+        and record.model in ALLOWED_MODELS
+        and record.prompt_hash == prompt_hash(question, record.model, _system(session, facts))
     )
+    return record if same else None
 
 
 def plan_rows(
     plan: Plan, stores: Mapping[str, StoreFacts], *, sessions: Path, only: Sequence[str] | None = None
 ) -> list[Row]:
+    """The planned sessions in the order they run: grouped by store and Explore setting, so the
+    sessions that send the same prompt prefix run back to back and share its cache."""
+    chosen = [s for s in plan.sessions if not only or s.id in only]
+    groups = list(dict.fromkeys((s.store, s.explore) for s in chosen))
+    ordered = sorted(chosen, key=lambda s: groups.index((s.store, s.explore)))
     rows: list[Row] = []
-    for session in plan.sessions:
-        if only and session.id not in only:
-            continue
+    started: set[tuple[str, bool]] = set()
+    for session in ordered:
         question = question_of(session)
         facts = stores[session.store]
-        rows.append(
-            Row(
-                session,
-                question,
-                estimate(session, listing_chars=facts.listing_chars, model=plan.model),
-                _done(session, question, plan, facts, sessions),
-            )
-        )
+        record = _done(session, question, facts, sessions)
+        key = (session.store, session.explore)
+        first = record is None and key not in started
+        if record is None:
+            started.add(key)
+        prefix = Prefix(key, prefix_chars(_system(session, facts)), first)
+        model = plan.model if record is None else record.model
+        cost = estimate(session, listing_chars=facts.listing_chars, model=model, prefix=prefix)
+        rows.append(Row(session, question, cost, record is not None, model, first))
     return rows
 
 
@@ -572,6 +654,7 @@ def record_plan(
         session_cap,
         total_cap,
         total_cap + one_turn_past_cap(plan.model),
+        listing_chars=max(f.listing_chars for f in stores.values()),
     )
     for line in render(run, plan.model):
         say(line)
@@ -629,26 +712,104 @@ def _record_one(
 
 
 def render(run: Run, model: str) -> list[str]:
-    """The plan as the owner reads it before anything is spent."""
-    head = f"{'session':<15} {'site':<13} {'role':<17} {'explore':<7} {'shows':<28} {'expected':>8}  status"
+    """The plan as the person running it reads it before anything is spent, in the order it runs."""
+    head = (
+        f"{'session':<15} {'site':<13} {'role':<17} {'explore':<7} {'shows':<28} {'model':<18} "
+        f"{'expected':>8}  status"
+    )
     lines = [head]
     for row in run.rows:
         s = row.session
         cost = f"${row.expected:.2f}"
+        status = (
+            "done"
+            if row.done
+            else "to record" + (" (writes the shared prefix)" if row.first_of_group else "")
+        )
         lines.append(
             f"{s.id:<15} {s.site:<13} {s.role:<17} {'yes' if s.explore else 'no':<7} "
-            f"{', '.join(s.shows) or '-':<28} {cost:>8}  {'done' if row.done else 'to record'}"
+            f"{', '.join(s.shows) or '-':<28} {row.model:<18} {cost:>8}  {status}"
         )
     todo = sum(1 for r in run.rows if not r.done)
+    models = sorted({r.model for r in run.rows})
     lines += [
         "",
-        f"Model: {model} for every session. To record: {todo} of {len(run.rows)}.",
+        f"Model: {model} for the sessions to record. To record: {todo} of {len(run.rows)}."
+        + (f" Recorded on: {', '.join(models)}." if len(models) > 1 else ""),
         f"Expected: ${run.expected:.2f}. Per-session cap: ${run.session_cap:.2f}. "
         f"Total cap: ${run.total_cap:.2f}.",
         f"Hard maximum: ${run.hard_maximum:.2f} (the total cap plus one turn past it, at most "
         f"${run.hard_maximum - run.total_cap:.2f}).",
     ]
     return lines
+
+
+def report_markdown(run: Run, plan: Plan, *, listing_chars: int) -> str:
+    """``reports/agent/recording-plan.md``: the plan and its cost, as the dry run computes them."""
+    rows = [
+        f"| {r.session.id} | {r.session.site} | {r.session.store} | {r.session.role} | "
+        f"{'yes' if r.session.explore else 'no'} | {', '.join(r.session.shows) or '-'} | "
+        f"{r.session.card or '-'} | {r.model} | ${r.expected:.2f} |"
+        for r in run.rows
+    ]
+    steps = [
+        f"- {s.id}: {step.kind} by {step.role} at {step.at.isoformat(timespec='minutes')}"
+        + (
+            f" (work order {step.work_order} from {step.applied_on}, graded by its M&V Outcome)"
+            if step.graded
+            else ""
+        )
+        for s in plan.sessions
+        for step in s.after
+    ]
+    past = run.hard_maximum - run.total_cap
+    return "\n".join(
+        [
+            "# The recording plan and its cost",
+            "",
+            "Generated by `uv run barid agent record --dry-run --report reports/agent/recording-plan.md`",
+            "from `src/barid/agent/recordings.yaml`; do not edit by hand. Nothing is spent until the",
+            "person running `barid agent record` answers yes to the question it asks.",
+            "",
+            "## The sessions, in the order they run",
+            "",
+            "Sessions that send the same prompt prefix (the same store and Explore setting) run back to",
+            "back, so the first writes the prefix to the prompt cache and the others read it.",
+            "",
+            "| session | site | store | role | Explore | must show | card its answer explains | model "
+            "| expected |",
+            "|---|---|---|---|---|---|---|---|---|",
+            *rows,
+            "",
+            "## What people do after the answers",
+            "",
+            "Applied by the store build in time order (`src/barid/agent/approvals.yaml`).",
+            "",
+            *steps,
+            "",
+            "## The cost",
+            "",
+            "| | |",
+            "|---|---|",
+            f"| Model | {plan.model}, one model for the run |",
+            f"| Expected | ${sum(r.expected for r in run.rows):.2f} |",
+            f"| Per-session cap | ${run.session_cap:.2f} |",
+            f"| Total cap | ${run.total_cap:.2f} |",
+            f"| Hard maximum | ${run.hard_maximum:.2f} |",
+            "",
+            f"Prices are list prices per million tokens, from {PRICES_SOURCE} (`src/barid/agent/cost.py`).",
+            "The expected cost of a session follows the characters its tools return, fitted on six recorded",
+            f"sessions at ${usd_per_char() * 1e6:.2f} per million characters on {REFERENCE_MODEL} and scaled",
+            f"to the model's prices; the query listing is {listing_chars:,} characters. A session runs",
+            "under the per-session cap and starts only while the spend plus one cap fits under the total",
+            f"cap, so the run can pass the total cap by one turn at most (${past:.2f}: the output limit,",
+            "four full results written to the cache and a full context read).",
+            "",
+            "With a Claude Code login the figures are list-price equivalents of the account's usage, not",
+            "a bill.",
+            "",
+        ]
+    )
 
 
 # --- After the run --------------------------------------------------------------------------------

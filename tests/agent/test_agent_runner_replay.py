@@ -234,7 +234,8 @@ def test_a_row_change_fails_even_when_the_text_changed(
 
 
 def test_the_listing_digest_ignores_statements_but_not_entries(catalog: Catalog) -> None:
-    listing = Toolbox(db=None, guard=Guard(catalog)).list_queries()  # type: ignore[arg-type]
+    # Shape 2 still shows each entry's statement; sessions recorded with it replay against it.
+    listing = Toolbox(db=None, guard=Guard(catalog), listing=2).list_queries()  # type: ignore[arg-type]
     base = listing_digest(listing)
     edited = [{**e, "statement": e["statement"] + " // edited"} for e in listing]
     assert listing_digest(edited) == base

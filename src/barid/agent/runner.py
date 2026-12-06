@@ -29,7 +29,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import claude_agent_sdk
 import relate
@@ -87,6 +87,7 @@ __all__ = [
     "build_options",
     "live_backend",
     "run_session",
+    "sign_in",
     "store_label",
     "store_site",
 ]
@@ -331,6 +332,10 @@ async def run_session(
         report_error=report_error,
     )
     usage = _usage(result)
+    if turns:
+        first = next(iter(turns.values()))[0]
+        usage.first_turn_cache_read = int(first.get("cache_read_input_tokens", 0))
+        usage.first_turn_cache_write = int(first.get("cache_creation_input_tokens", 0))
     log(
         "agent.session",
         question_id=question_id,
@@ -352,6 +357,7 @@ async def run_session(
         store=store_label(store),
         site=site,
         explore=settings.explore,
+        listing_shape=toolbox.listing,
         created_at=created.isoformat(timespec="seconds"),
         as_of=None if horizon is None else horizon.last_day.isoformat(),
         sdk_version=claude_agent_sdk.__version__,
@@ -410,17 +416,36 @@ def _usage(result: Any) -> Usage:
     )
 
 
+def sign_in() -> str | None:
+    """How a session would be signed in, in words with nothing secret; None without credentials.
+
+    An API key in the environment comes first, as the CLI uses it; otherwise the Claude Code login.
+    """
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return "an API key (ANTHROPIC_API_KEY)"
+    status = _auth_status()
+    if not status.get("loggedIn"):
+        return None
+    return f"a Claude Code login ({status.get('authMethod') or 'unknown method'})"
+
+
 def auth_status() -> bool:
     """Whether the Claude Code CLI the SDK drives is logged in. Prints nothing secret."""
+    return bool(_auth_status().get("loggedIn"))
+
+
+def _auth_status() -> dict[str, Any]:
+    """``claude auth status --json``, or an empty dict when the CLI is missing or says nothing."""
     bundled = Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude"
     cli = str(bundled) if bundled.exists() else shutil.which("claude")
     if cli is None:
-        return False
+        return {}
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
     done = subprocess.run(  # noqa: S603 - fixed arguments, no shell
         [cli, "auth", "status", "--json"], capture_output=True, text=True, check=False, timeout=60, env=env
     )
     try:
-        return bool(json.loads(done.stdout).get("loggedIn"))
+        data: Any = json.loads(done.stdout)
     except json.JSONDecodeError:
-        return False
+        return {}
+    return cast("dict[str, Any]", data) if isinstance(data, dict) else {}

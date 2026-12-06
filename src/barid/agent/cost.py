@@ -5,13 +5,14 @@ counts into dollars where the SDK gives only tokens: one turn of a session (so e
 carry the cost of the turn that asked for it) and the estimate of a session not yet recorded
 (:mod:`barid.agent.recording`).
 
-**The prices.** Anthropic's list prices per million tokens, as published for each model (the
-Anthropic API skill's model table, cached 2026-11-03). The Claude Code CLI the SDK drives writes
-its prompt cache with the one-hour lifetime, billed at twice the input price; reads are a tenth of
-it, except where the price list states otherwise. :data:`SIDE_CALL_USD` is the CLI's own small
-call per session. Checked, not assumed: the six sessions recorded on 2026-11-25 cost exactly
-``tokens x PRICES["claude-opus-5-5"] + SIDE_CALL_USD`` (``tests/agent/test_cost.py`` holds every
-committed session to it), so a change of price or of caching shows up as a failing test.
+**The prices.** Anthropic's list prices per million tokens, from Anthropic's public pricing page
+(https://platform.claude.com/docs/en/about-claude/pricing, as read 2026-11-03). The Claude Code
+CLI the SDK drives writes its prompt cache with the one-hour lifetime, billed at twice the input
+price; reads are a tenth of it, except where the price list states otherwise.
+:data:`SIDE_CALL_USD` is the CLI's own small call per session. Checked, not assumed: the six
+sessions recorded on 2026-11-25 cost exactly ``tokens x PRICES["claude-opus-5-5"] + SIDE_CALL_USD``
+(``tests/agent/test_cost.py`` holds every committed session to it), so a change of price or of
+caching shows up as a failing test.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from typing import Any
 __all__ = [
     "MAX_OUTPUT_TOKENS",
     "PRICES",
+    "PRICES_SOURCE",
     "SIDE_CALL_USD",
     "Price",
     "price_of",
@@ -43,13 +45,19 @@ class Price:
     cache_read: float
 
 
-PRICES: dict[str, Price] = {
+PRICES_SOURCE = (
+    "Anthropic's public pricing page (platform.claude.com/docs/en/about-claude/pricing), read 2026-11-03"
+)
+
+PRICES: dict[str, Price] = {  # USD per million tokens, from PRICES_SOURCE
     "claude-opus-5-5": Price(input=4.00, output=20.00, cache_write=8.00, cache_read=0.20),
     "claude-sonnet-5-5": Price(input=2.00, output=10.00, cache_write=4.00, cache_read=0.10),
     "claude-haiku-5-5": Price(input=0.10, output=0.50, cache_write=0.20, cache_read=0.01),
 }
 """The allowed models (:data:`barid.agent.settings.ALLOWED_MODELS`). Haiku's prices hold for prompts
-up to 100,000 tokens, which a session stays under."""
+up to 100,000 tokens, which a session stays under. Only the Opus row is checked against billed
+sessions; the acceptance checks compare each new session's cost at these prices with what the SDK
+reports and flag a difference above one cent."""
 
 SIDE_CALL_USD = 0.00013
 """What the CLI spends per session outside the model's turns: the difference between each recorded

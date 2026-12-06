@@ -34,9 +34,11 @@
 # Times are local (Asia/Qatar). Every command falls inside the data of the store it applies in:
 # the snapshot ends 2025-12-31, the 2026 campus and the hotel end 2026-10-31.
 
-model: claude-opus-5-5
-session_cap_usd: 1.50
-total_cap_usd: 12.00
+# One model for the run. The caps are the ones set for claude-opus-5-5 ($1.50 and $12.00) scaled
+# to this model's prices (half).
+model: claude-sonnet-5-5
+session_cap_usd: 0.75
+total_cap_usd: 6.00
 
 sessions:
   # --- The campus --------------------------------------------------------------------------------

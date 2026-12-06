@@ -101,7 +101,7 @@ async def replay(
 ) -> ReplayResult:
     """Re-run every call of ``record`` and re-resolve its Diagnosis."""
     guard = Guard(catalog, explore=record.explore)
-    toolbox = Toolbox(db=db, guard=guard, listing=record.format)
+    toolbox = Toolbox(db=db, guard=guard, listing=record.listing_shape or record.format)
     explorer = Explorer(db) if record.explore else None
     checks = [await _check(call, guard, explorer, toolbox, executor) for call in record.tool_calls]
     diagnosis = resolve(

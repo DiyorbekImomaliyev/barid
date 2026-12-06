@@ -15,7 +15,7 @@ import json
 import shutil
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 import relate
@@ -26,10 +26,19 @@ from test_agent_ledger import assert_flagship_is_i2
 from barid.agent import build, runner
 from barid.agent.acceptance import accept
 from barid.agent.build import ledger_from_sessions, record_chain
+from barid.agent.cost import SIDE_CALL_USD, turn_cost
 from barid.agent.guard import ESTIMATE_SAVING, LIST_QUERIES, READ_CYPHER
 from barid.agent.inbox import build_cards
 from barid.agent.mcp import McpExecutor
-from barid.agent.recording import PlannedSession, Run, card_findings, load_plan, record_plan, write_follow_ups
+from barid.agent.recording import (
+    PlannedSession,
+    Run,
+    card_findings,
+    load_plan,
+    record_plan,
+    report_markdown,
+    write_follow_ups,
+)
 from barid.agent.session import FORMAT, load_session
 from barid.agent.settings import APPROVALS, QUERIES, AgentSettings
 from barid.catalog import Catalog
@@ -55,6 +64,13 @@ class Stub:
     Each turn is an assistant message with its usage, as the CLI streams it, so the recorder
     prices every call; the calls go through the session's own hooks, tools and store.
     """
+
+    total: ClassVar[dict[str, int]] = {
+        "input_tokens": 6,
+        "output_tokens": 300,
+        "cache_read_input_tokens": 20_000,
+    }
+    """The session's usage as the result reports it; its cost is priced from the table, as the SDK's is."""
 
     def __init__(self, store: Path, steps: list[tuple[str, dict[str, Any]]], report: dict[str, Any]) -> None:
         self.store, self.steps, self.report = store, steps, report
@@ -100,8 +116,8 @@ class Stub:
             is_error=False,
             num_turns=len(self.steps) + 1,
             session_id="stub",
-            total_cost_usd=0.05,
-            usage={"input_tokens": 6, "output_tokens": 300, "cache_read_input_tokens": 20_000},
+            total_cost_usd=turn_cost(options.model, self.total) + SIDE_CALL_USD,
+            usage=self.total,
             structured_output=self.report,
         )
 
@@ -344,14 +360,15 @@ def test_the_dry_run_spends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(runner, "run_session", no_model)
     monkeypatch.setattr(runner, "auth_status", no_model)
+    monkeypatch.setattr(runner, "sign_in", no_model)
     lines: list[str] = []
     plan = load_plan()
     run = record_plan(
         plan,
         root=REPO,
         sessions=REPO / "src/barid/agent/sessions",
-        session_cap=1.5,
-        total_cap=12,
+        session_cap=plan.session_cap_usd,
+        total_cap=plan.total_cap_usd,
         dry_run=True,
         consent=no_model,
         say=lines.append,
@@ -361,3 +378,10 @@ def test_the_dry_run_spends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     text = "\n".join(lines)
     assert "Expected: $" in text and "Hard maximum: $" in text and "Dry run: nothing was recorded." in text
     assert run.hard_maximum > run.total_cap and 0 < run.expected < run.total_cap
+    # Sessions with the same prompt prefix run back to back; the first of each group writes it.
+    keys = [(r.session.store, r.session.explore) for r in run.rows]
+    assert keys == sorted(keys, key=keys.index), "a group's sessions are consecutive"
+    assert sum(r.first_of_group for r in run.rows) == len(set(keys))
+    # The committed report is this dry run's, not typed by hand.
+    report = (REPO / "reports/agent/recording-plan.md").read_text(encoding="utf-8")
+    assert report == report_markdown(run, plan, listing_chars=run.listing_chars)

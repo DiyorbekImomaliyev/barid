@@ -88,6 +88,10 @@ class Usage(BaseModel):
     duration_ms: int = 0
     duration_api_ms: int = 0
     num_turns: int = 0
+    first_turn_cache_read: int | None = None
+    """Tokens the session's first API turn read from the prompt cache: the shared prefix when an
+    earlier session with the same prompt wrote it within the hour. None in older records."""
+    first_turn_cache_write: int | None = None
 
 
 class SessionRecord(BaseModel):
@@ -106,6 +110,9 @@ class SessionRecord(BaseModel):
     """The id of the Site the store holds when recorded; a store carries the session's judgments only
     when it holds the same site (:func:`carried_by`). None in recordings made before it was kept."""
     explore: bool
+    listing_shape: int | None = None
+    """The ``list_queries`` shape the session was shown (:data:`barid.agent.tools.LISTING`); None in
+    records made before it was kept, which saw the shape of their format."""
     created_at: str
     as_of: str | None = None
     """The store's last day of data when recorded (ISO date): "today" for the agent, and the date

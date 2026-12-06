@@ -9,8 +9,11 @@ for Explore. The same :class:`Toolbox` serves a live session (through the SDK) a
 (called directly).
 
 **Versions.** The listing a recorded session saw must replay unchanged, so its shape is
-versioned with the session format: format 1 sessions see each parameter's description, and
-format 2 sessions also see the type it accepts and the columns each entry returns.
+versioned (:data:`LISTING`, kept on the record as ``listing_shape``; older records give their
+format): shape 1 shows each parameter's description, shape 2 also the type it accepts and the
+columns each entry returns, and shape 3 is shape 2 without the Cypher text of each entry. The
+model runs a query by its id and the guard refuses any other statement, so the text was half the
+listing (27,954 of 53,061 characters) and nothing the model could use.
 """
 
 from __future__ import annotations
@@ -141,17 +144,21 @@ def similar_queries(queries: dict[str, Query], question: str) -> list[tuple[Quer
     return [(queries[key], score) for score, key in scored if score >= EXAMPLE_THRESHOLD][:EXAMPLES]
 
 
+LISTING = 3
+"""The ``list_queries`` shape a new session is shown."""
+
+
 @dataclass(slots=True)
 class Toolbox:
     """The in-process tools of one session, and the estimates they produced.
 
-    ``listing`` is the session format whose ``list_queries`` shape to give (see the module's Versions).
+    ``listing`` is the ``list_queries`` shape to give (see the module's Versions).
     """
 
     db: relate.Connection
     guard: Guard
     estimates: dict[str, SavingEstimate] = field(default_factory=dict[str, SavingEstimate])
-    listing: int = 2
+    listing: int = 3
 
     def list_queries(self) -> list[dict[str, Any]]:
         entries = sorted(self.guard.queries.values(), key=lambda q: q.id)
@@ -166,7 +173,7 @@ class Toolbox:
                 }
                 for q in entries
             ]
-        return [
+        listed = [
             {
                 "id": q.id,
                 "title": q.title,
@@ -180,6 +187,10 @@ class Toolbox:
             }
             for q in entries
         ]
+        if self.listing >= LISTING:
+            for entry in listed:
+                del entry["statement"]
+        return listed
 
     def estimate_saving(self, fault_ids: list[str]) -> dict[str, Any]:
         result = estimate(self.db, self.guard.catalog, fault_ids)

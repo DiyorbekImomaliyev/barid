@@ -36,6 +36,7 @@ from typing import Any
 
 import relate
 
+from barid.agent.cost import PRICES, SIDE_CALL_USD, tokens_cost
 from barid.agent.horizon import store_horizon
 from barid.agent.ledger import judgment_id
 from barid.agent.recording import CAPABILITIES, Plan, PlannedSession, card_findings, finding_for_card, shows
@@ -144,6 +145,8 @@ def check_record(
         problems.append(f"calls {untimed[:8]} carry no ms or cost_usd")
     if record.usage.cost_usd is None:
         problems.append("carries no session cost")
+    else:
+        _check_cost(record, verdict)
     if planned.card is not None:
         held = card_findings(db, planned.card)
         number = None if held is None else finding_for_card(record, held[1])
@@ -154,6 +157,43 @@ def check_record(
         else:
             verdict.notes.append(f"finding {number} explains {planned.card}")
     return verdict
+
+
+COST_TOLERANCE_USD = 0.01
+"""How far the cost at the table's prices may be from the cost the SDK reports."""
+
+
+def _check_cost(record: SessionRecord, verdict: Verdict) -> None:
+    """The prompt cache's tokens, and the session's cost at the table's prices against the SDK's."""
+    u = record.usage
+    first = (
+        ""
+        if u.first_turn_cache_read is None
+        else f"; first turn {u.first_turn_cache_write or 0:,} written, {u.first_turn_cache_read:,} read"
+    )
+    verdict.notes.append(
+        f"cache: {u.cache_creation_tokens:,} tokens written, {u.cache_read_tokens:,} read; "
+        f"{u.input_tokens:,} uncached in, {u.output_tokens:,} out{first}"
+    )
+    if record.model not in PRICES:
+        verdict.problems.append(f"no price for {record.model} in barid.agent.cost")
+        return
+    table = (
+        tokens_cost(
+            record.model,
+            input_tokens=u.input_tokens,
+            output_tokens=u.output_tokens,
+            cache_write=u.cache_creation_tokens,
+            cache_read=u.cache_read_tokens,
+        )
+        + SIDE_CALL_USD
+    )
+    reported = u.cost_usd or 0.0
+    line = f"cost ${table:.4f} at the table's prices, ${reported:.4f} reported by the SDK"
+    if abs(table - reported) > COST_TOLERANCE_USD:
+        verdict.problems.append(f"{line}: check the {record.model} prices in barid.agent.cost")
+    else:
+        verdict.notes.append(line)
 
 
 def _check_sentence(record: SessionRecord, verdict: Verdict) -> None:

@@ -96,3 +96,103 @@ def test_the_first_sentence_is_read_up_to_its_full_stop() -> None:
 def test_acceptance_and_the_export_refuse_the_same_text() -> None:
     ours, theirs = _PROBLEMS, export_sessions._PROBLEMS  # pyright: ignore[reportPrivateUsage]
     assert [(w, p.pattern) for w, p in ours] == [(w, p.pattern) for w, p in theirs]
+
+
+def test_the_listing_drops_the_cypher_text_and_keeps_every_query_a_session_must_show() -> None:
+    import json  # noqa: PLC0415
+
+    import relate  # noqa: PLC0415
+
+    from barid.agent.guard import Guard  # noqa: PLC0415
+    from barid.agent.recording import CAPABILITIES  # noqa: PLC0415
+    from barid.agent.settings import CAMPUS_BUNDLE, QUERIES  # noqa: PLC0415
+    from barid.agent.tools import LISTING, Toolbox  # noqa: PLC0415
+    from barid.catalog import Catalog  # noqa: PLC0415
+
+    if not CAMPUS_BUNDLE.exists():
+        pytest.skip("the committed campus store is not present")
+    db = relate.connect(str(CAMPUS_BUNDLE), read_only=True)
+    try:
+        guard = Guard(Catalog.load(QUERIES))
+        now = Toolbox(db=db, guard=guard).list_queries()
+        before = Toolbox(db=db, guard=guard, listing=2).list_queries()
+    finally:
+        db.close()
+    assert LISTING == 3 and all("statement" not in e for e in now)
+    assert [{k: v for k, v in e.items() if k != "statement"} for e in before] == now
+    assert len(json.dumps(now, ensure_ascii=False)) < len(json.dumps(before, ensure_ascii=False)) / 2
+    listed = {e["id"] for e in now}
+    needed = {CAPABILITIES[c][0] for s in load_plan().sessions for c in s.shows} - {None}
+    assert needed <= listed
+
+
+def test_the_sign_in_line_names_the_method_and_never_a_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+    from barid.agent import runner  # noqa: PLC0415
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-secret")
+    assert runner.sign_in() == "an API key (ANTHROPIC_API_KEY)"
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    status = {"loggedIn": True, "authMethod": "claude.ai", "email": "x"}
+    monkeypatch.setattr(runner, "_auth_status", lambda: status)
+    assert runner.sign_in() == "a Claude Code login (claude.ai)"
+    monkeypatch.setattr(runner, "_auth_status", dict)
+    assert runner.sign_in() is None
+
+
+def test_acceptance_flags_a_cost_the_price_table_does_not_reproduce() -> None:
+    from barid.agent import acceptance  # noqa: PLC0415
+    from barid.agent.session import load_session  # noqa: PLC0415
+
+    check = acceptance._check_cost  # pyright: ignore[reportPrivateUsage]
+    record = load_session(SESSIONS / "s5.json")
+    fine = acceptance.Verdict(record.id)
+    check(record, fine)
+    assert fine.ok and any("cache:" in n for n in fine.notes)
+    usage = record.usage.model_copy(update={"cost_usd": (record.usage.cost_usd or 0) + 0.02})
+    off = acceptance.Verdict(record.id)
+    check(record.model_copy(update={"usage": usage}), off)
+    assert off.problems and "check the claude-opus-5-5 prices" in off.problems[0]
+
+
+def test_the_sessions_of_a_group_send_the_cli_the_same_prefix() -> None:
+    """What reaches the CLI before the question is the same for every session of a group: the same
+    command line (system prompt, tools, servers, model), and the question goes on standard input."""
+    import dataclasses  # noqa: PLC0415
+
+    import relate  # noqa: PLC0415
+    from claude_agent_sdk._internal.transport.subprocess_cli import (  # noqa: PLC0415
+        SubprocessCLITransport,  # pyright: ignore[reportPrivateImportUsage]
+    )
+
+    from barid.agent.guard import Guard  # noqa: PLC0415
+    from barid.agent.horizon import store_horizon  # noqa: PLC0415
+    from barid.agent.prompt import system_prompt  # noqa: PLC0415
+    from barid.agent.runner import Recorder, build_options, store_site  # noqa: PLC0415
+    from barid.agent.settings import CAMPUS_BUNDLE, QUERIES, AgentSettings  # noqa: PLC0415
+    from barid.agent.tools import Toolbox  # noqa: PLC0415
+    from barid.catalog import Catalog  # noqa: PLC0415
+
+    if not CAMPUS_BUNDLE.exists():
+        pytest.skip("the committed campus store is not present")
+    catalog = Catalog.load(QUERIES)
+    plan = load_plan()
+    group = [s for s in plan.sessions if s.store == "stores/qa-doh-campus.rl" and not s.explore][:2]
+    db = relate.connect(str(CAMPUS_BUNDLE), read_only=True)
+    try:
+        commands: list[list[str]] = []
+        for session in group:
+            guard = Guard(catalog)
+            system = system_prompt(store_horizon(db, catalog), site=store_site(db) or session.site)
+            question = question_of(session)
+            assert question not in system and session.id not in system
+            settings = AgentSettings(model=plan.model, max_budget_usd=plan.session_cap_usd)
+            options = build_options(
+                CAMPUS_BUNDLE, settings, Recorder(guard), Toolbox(db=db, guard=guard), system=system
+            )
+            options = dataclasses.replace(options, cli_path="claude")
+            command = SubprocessCLITransport(prompt=question, options=options)._build_command()  # pyright: ignore[reportPrivateUsage]
+            assert not any(question in part for part in command)
+            commands.append(command)
+    finally:
+        db.close()
+    assert len(commands) == 2 and commands[0] == commands[1]

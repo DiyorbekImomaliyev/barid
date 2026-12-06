@@ -36,7 +36,15 @@ from barid.agent.eval import evaluate, load_questions, summarise, write_report
 from barid.agent.inbox import read_cards
 from barid.agent.ledger import approve, grade, write_judgments
 from barid.agent.pack import PackError, build_pack, pack_name, verify_pack
-from barid.agent.recording import PLAN, PlanError, Run, load_plan, record_plan, write_follow_ups
+from barid.agent.recording import (
+    PLAN,
+    PlanError,
+    Run,
+    load_plan,
+    record_plan,
+    report_markdown,
+    write_follow_ups,
+)
 from barid.agent.render import (
     render_diagnosis,
     render_inbox,
@@ -394,12 +402,24 @@ REBUILD = (
 )
 
 
-def _consent(run: Run, *, yes: bool) -> bool:
-    from barid.agent.runner import auth_status  # noqa: PLC0415 - the SDK is slow to import
+NO_CREDENTIALS = (
+    "No Claude credentials: run `claude auth login` or set ANTHROPIC_API_KEY. Nothing was recorded."
+)
 
-    if not auth_status():
-        console.print("[red]Claude Code is not logged in; nothing was recorded.[/red]")
+
+def _consent(run: Run, *, model: str, yes: bool) -> bool:
+    from barid.agent.runner import sign_in  # noqa: PLC0415 - the SDK is slow to import
+
+    how = sign_in()
+    if how is None:
+        console.print(f"[red]{NO_CREDENTIALS}[/red]", highlight=False)
         raise typer.Exit(2)
+    console.print(f"Signed in with {how}; model {model}.", highlight=False)
+    if "login" in how:
+        console.print(
+            "With a login the dollar figures are list-price equivalents of the account's usage, not a bill.",
+            highlight=False,
+        )
     todo = sum(1 for r in run.rows if not r.done)
     question = (
         f"Record {todo} sessions: expected ${run.expected:.2f}, at most ${run.hard_maximum:.2f}. Spend it?"
@@ -440,6 +460,9 @@ def record_command(
         float | None, typer.Option(help="Spend cap for the whole run, USD (default: the plan's).")
     ] = None,
     dry_run: Annotated[bool, typer.Option(help="Plan and estimate every session; call no model.")] = False,
+    report: Annotated[
+        Path | None, typer.Option(help="Also write the plan and its cost as Markdown here (with --dry-run).")
+    ] = None,
     yes: Annotated[
         bool, typer.Option(help="Answer the spend question with yes (it is still printed).")
     ] = False,
@@ -462,12 +485,15 @@ def record_command(
             total_cap=total_cap or loaded.total_cap_usd,
             only=only,
             dry_run=dry_run,
-            consent=lambda r: _consent(r, yes=yes),
+            consent=lambda r: _consent(r, model=loaded.model, yes=yes),
             say=lambda line: console.print(line, highlight=False, markup=False, soft_wrap=True),
             catalog=Catalog.load(QUERIES),
         )
     except PlanError as exc:
         _fail("record", str(exc), "fix recordings.yaml or the stores, then run again with --dry-run")
+    if report is not None:
+        report.write_text(report_markdown(run, loaded, listing_chars=run.listing_chars), encoding="utf-8")
+        console.print(f"wrote {report}", highlight=False)
     if dry_run or not run.recorded:
         return
     console.print(f"Recorded {len(run.recorded)} sessions for ${run.spent:.2f}.", highlight=False)
