@@ -39,6 +39,35 @@ approved intervention I1, run the fault rules (`barid fdd run`), and verify I1
 The campus build needs only the committed weather Parquet, so anyone with the repository
 can rebuild it.
 
+## Serve a store to other tools
+
+```bash
+barid stores serve                    # the portfolio; or a store id, a .rl bundle, a folder store
+make serve STORE=qa-doh-campus
+```
+
+It prints the HTTP Query API URL (`POST http://127.0.0.1:7474/db/neo4j/query/v2`), the Bolt
+URL (`bolt://127.0.0.1:7687`, for Neo4j Browser, cypher-shell or a driver) and a password made
+for that run. It listens on 127.0.0.1 only, and it is read-only: a bundle is a snapshot taken
+at start, a folder store is followed live as its writer commits (the live twin's
+`work/live/<id>/<id>`). Statements run in safe mode with a 10 s budget; a request can ask for
+less (`maxExecutionTime` over HTTP, in seconds; `tx_timeout` over Bolt) but never more than
+30 s. Ctrl-C stops it.
+
+## Push the portfolio to Neo4j Aura
+
+```bash
+scripts/push-portfolio.sh [CREDENTIALS_FILE]   # or: make aura; default .env.aura
+```
+
+The credentials file (`NEO4J_URI`, `NEO4J_USERNAME`, `NEO4J_PASSWORD`; mode 600, git-ignored)
+is passed to `relate push` and `relate pull` by path and never read. The script pushes
+`qa-doh-portfolio.rl`, reads every pushed id back and requires the same counts, fingerprint
+and answers. A connection error is retried three times over about ten minutes; if Aura is
+still not reached, the same store is served locally instead. `reports/portfolio/push.md`
+says which ran; `reports/portfolio/console.md` has three queries to run in the Aura console
+with the rows they return. The demo and the browser never call Aura.
+
 ## Bundles
 
 Sizes are those of the committed files.
@@ -112,6 +141,31 @@ This store records how the federation ran, with no client data and no model weig
   Federation node records the source, licence and data variant.
 * **Licence:** CC BY 4.0, derived from BDG2 v1.0 (Zenodo).
 * **Build:** `barid stores build federation`.
+
+### `qa-doh-portfolio.rl` (0.17 MB)
+
+The campus and the hotel added up, with nothing below building level: what an owner of
+several sites can share, or push to Aura. The data is **simulated**.
+
+* 2 sites, each `DETAILED_IN` the site store that holds its detail (its id and content
+  fingerprint), 5 buildings, 2 cooling plants and 5 ETS
+* the 14 rules the sites run and the 8 causes they diagnose; per building and rule
+  (`FLAGGED_BY`) the findings, the open ones and the electricity their cards price a year
+* the 2 measured interventions and their outcomes (`MeasuredOutcome`), with the causes
+  they addressed
+* electricity by building and month (`USED`, 34 months): the building's meter plus the
+  plant electricity its chilled water took
+* 39 calendar events, the ones both sites share stored once
+
+Every id is the one the site store uses, so an answer leads back into the detail. Its own
+graph type is `src/barid/schema/portfolio_graph_type.cypher`; three checks
+(`portfolio_*`) hold it to aggregates that add up and link back. Five catalogue queries
+(`portfolio_*`) answer across the sites: the rule that wastes most, the causes that repeat,
+the measured fixes, energy by month with its calendar, the sites side by side.
+
+* **Source:** `qa-doh-campus.rl`, `qa-doh-hotel.rl` and their meter streams.
+* **Licence:** CC BY 4.0, as the campus.
+* **Build:** `barid stores build qa-doh-portfolio`, after both site stores.
 
 ### `lbnl-ahu.rl` (0.21 MB)
 
