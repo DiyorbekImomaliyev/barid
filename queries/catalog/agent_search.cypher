@@ -83,9 +83,11 @@ WITH x, at, kind, title, words_rank, words_score, vector_rank, vector_score, fus
      + COLLECT { MATCH (z:Zone)-[:HAS_ROOM]->(at) RETURN z LIMIT 10 }
      + COLLECT { MATCH (at)-[:FEEDS|HAS_PART]->{0,1}()-[:SERVES]->(z:Zone) RETURN DISTINCT z LIMIT 1000 } AS zones
 WITH x, at, zones, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+     COLLECT { UNWIND zones AS z MATCH (f:Floor)-[:HAS_ZONE]->(z) RETURN DISTINCT f LIMIT 1000 } AS floors
+WITH x, at, zones, floors, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
      COLLECT {
-       UNWIND zones AS z
-       MATCH (b:Building)-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(z)
+       UNWIND floors AS f
+       MATCH (b:Building)-[:HAS_FLOOR]->(f)
        RETURN DISTINCT b.name AS name LIMIT 100
        UNION
        MATCH (at)-[:SERVES_BUILDING]->(b:Building)
@@ -94,7 +96,6 @@ WITH x, at, zones, kind, title, words_rank, words_score, vector_rank, vector_sco
        MATCH (at:Building)
        RETURN at.name AS name LIMIT 1
      } AS buildings,
-     COLLECT { UNWIND zones AS z MATCH (f:Floor)-[:HAS_ZONE]->(z) RETURN DISTINCT f.name AS name LIMIT 1000 } AS floors,
      CASE WHEN at:Zone OR at:Room
        THEN COLLECT { UNWIND zones AS z MATCH (s)-[:SERVES]->(z) RETURN DISTINCT s.id AS id ORDER BY id LIMIT 3 }
        ELSE COLLECT {
@@ -106,7 +107,7 @@ RETURN kind, x.id AS id, x.primary_label AS label, title,
        round(fused, 6) AS rrf, words_rank, vector_rank,
        round(words_score, 4) AS words_score, round(vector_score, 4) AS vector_score,
        CASE WHEN size(buildings) = 1 THEN buildings[0] END AS building,
-       CASE WHEN size(floors) = 1 THEN floors[0] END AS floor,
+       CASE WHEN size(floors) = 1 THEN floors[0].name END AS floor,
        served_by,
        CASE WHEN at <> x THEN at.id END AS about
 ORDER BY fused DESC, id
