@@ -4,8 +4,9 @@ A digest covers only what is a fact about the graph: the columns and rows of a q
 the payload of a Barid tool. Relate's MCP response also carries timings and a query plan,
 which change from run to run, so they are left out. The schema digest drops the ledger's
 own labels and relationship types, so a replay still verifies after the harness has added
-judgments to the store, and the bundle's provenance node, which the store registry stamps
-after the ledger is written and just before packaging.
+judgments to the store (and the twin's previews of the cards, written after them), and the
+bundle's provenance node, which the store registry stamps after the ledger is written and
+just before packaging.
 """
 
 from __future__ import annotations
@@ -26,8 +27,12 @@ __all__ = [
     "schema_digest",
 ]
 
-LEDGER_LABELS = frozenset({Label.JUDGMENT, Label.QUERY_RUN, Label.INTERVENTION, Label.OUTCOME})
-LEDGER_RELS = frozenset({Rel.ABOUT, Rel.EVIDENCED_BY, Rel.RECOMMENDS, Rel.APPLIED_TO, Rel.VERIFIED_BY})
+LEDGER_LABELS = frozenset(
+    {Label.JUDGMENT, Label.QUERY_RUN, Label.INTERVENTION, Label.OUTCOME, Label.TWIN_PREVIEW}
+)
+LEDGER_RELS = frozenset(
+    {Rel.ABOUT, Rel.EVIDENCED_BY, Rel.RECOMMENDS, Rel.APPLIED_TO, Rel.VERIFIED_BY, Rel.PREVIEWS}
+)
 PROVENANCE_LABELS = frozenset({Label.BUNDLE})
 
 

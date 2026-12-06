@@ -63,6 +63,7 @@ class Label(StrEnum):
     DECISION = "Decision"
     FEEDBACK = "Feedback"
     LEDGER_EVENT = "LedgerEvent"
+    TWIN_PREVIEW = "TwinPreview"  # the twin's what-if of a fix before approval: simulated, never an Outcome
 
     # Live operations
     LIVE_STATE = "LiveState"
@@ -152,6 +153,7 @@ class Rel(StrEnum):
     CLOSED_BY = "CLOSED_BY"  # Feedback -> LedgerEvent (the retraction or newer note that closed it)
     PREV = "PREV"  # LedgerEvent -> LedgerEvent (seq - 1)
     RECORDS = "RECORDS"  # LedgerEvent -> any entity
+    PREVIEWS = "PREVIEWS"  # TwinPreview -> InboxItem | Intervention (the card or work order it informs)
     OF_SITE = "OF_SITE"  # LiveState -> Site
 
     # Federation

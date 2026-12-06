@@ -159,6 +159,16 @@ ALTER CURRENT GRAPH TYPE SET {
   (ledger:LedgerEvent => {id :: STRING IS KEY, seq :: INTEGER NOT NULL, kind :: STRING NOT NULL,
     subject :: STRING NOT NULL, at :: ZONED DATETIME NOT NULL, payload_json :: STRING NOT NULL,
     prev_hash :: STRING NOT NULL, hash :: STRING NOT NULL}),
+  // The twin's what-if of a card's fix, written before anyone decides (barid.live.whatif): the
+  // twin with and without the fix over a stated window. Always simulated, never an Outcome; it
+  // PREVIEWS the card or work order it informs, as known on its as_of date.
+  (preview:TwinPreview => {id :: STRING IS KEY, target :: STRING NOT NULL, title :: STRING NOT NULL,
+    simulated :: BOOLEAN NOT NULL, method :: STRING NOT NULL, as_of :: DATE NOT NULL,
+    window_start :: DATE NOT NULL, window_end :: DATE NOT NULL, remedy :: STRING NOT NULL,
+    verdict :: STRING NOT NULL, reason :: STRING NOT NULL, digest :: STRING NOT NULL,
+    kwh :: FLOAT, kwh_low :: FLOAT, kwh_high :: FLOAT, kwh_th :: FLOAT, building_kwh :: FLOAT,
+    comfort_hours_before :: INTEGER, comfort_hours_after :: INTEGER, humid_hours_before :: INTEGER,
+    humid_hours_after :: INTEGER, in_force :: LIST<STRING NOT NULL>, refused_zones :: LIST<STRING NOT NULL>}),
 
   // Live operations: one per site; the UI shows commit lag from it.
   (live:LiveState => {id :: STRING IS KEY, watermark :: ZONED DATETIME, committed_at :: ZONED DATETIME,

@@ -8,8 +8,9 @@
 //   point of equipment, a part or a space; a part of equipment; a meter on a building or
 //   plant; a schedule a unit follows; a finding on equipment, a zone or a meter, and the zone
 //   where a fault's symptom shows; the judgment, note, intervention and ledger event that
-//   point at any node; and a correction between two decisions or two notes. A source or
-//   target outside the list is reported. Returns violations; zero rows means pass.
+//   point at any node; a twin preview of a card or a work order; and a correction between two
+//   decisions or two notes. A source or target outside the list is reported. Returns
+//   violations; zero rows means pass.
 // returns:
 //   type: Relationship type.
 //   source: Id of the source node.
@@ -31,6 +32,7 @@ WITH {
   ABOUT: {sources: ['Judgment', 'Feedback'], targets: null},
   APPLIED_TO: {sources: ['Intervention'], targets: null},
   RECORDS: {sources: ['LedgerEvent'], targets: null},
+  PREVIEWS: {sources: ['TwinPreview'], targets: ['InboxItem', 'Intervention']},
   SUPERSEDES: {sources: ['Decision', 'Feedback'], targets: ['Decision', 'Feedback']}
 } AS allowed
 MATCH (a)-[r]->(b)
