@@ -15,14 +15,14 @@ exhaustive = true
 # `|` makes siblings independent, `:` lets them import each other, and `(name)` is a layer
 # that does not exist yet.
 layers = [
-  "cli",                                       # entry point
+  "cli : cli_examples",                        # entry point
   "stores : export : (live)",                  # composition: the only place stages are wired
   "agent",                                     # AI
   "fdd | mv | federated",                      # analytics
   "twin | data | (ingest)",                    # data sources
   "features | stats",                          # shared libraries
   "store : schema : catalog : paths",         # graph access
-  "obs",                                       # logs and traces: every package uses it, it imports none
+  "obs : errors : consent : output",           # logs, errors, consent and JSON output: every package may use them
 ]
 
 [[tool.importlinter.contracts]]

@@ -1,89 +1,256 @@
 """The ``barid`` command-line interface.
 
-Subcommands are grouped by stage of the pipeline; each stage module registers its own
-Typer app here so ``barid --help`` reads as a table of contents for the project.
+Subcommands are grouped by stage of the pipeline; ``barid -h`` reads as a table of contents for
+the project. Each stage's command group is loaded only when it is used: a stage pulls in the
+machine-learning, solar and agent libraries, and ``barid --version`` or ``barid -h`` should not
+wait for them. The stage table below gives each group's one-line summary for the listing.
 """
 
 from __future__ import annotations
 
 import importlib
+import os
+import shutil
+import subprocess
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as dist_version
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any, NoReturn
 
 import typer
+import typer.main
 from rich.console import Console
+from typer.core import TyperGroup
 
 from barid import __version__
 from barid.catalog import Catalog
-from barid.export import notebook
+from barid.errors import BaridError, MissingError, debug_enabled
+from barid.output import JsonOption, emit_json
 from barid.schema import SCHEMA_VERSION
 from barid.store import open_store
-from barid.stores import onboard
 
-app = typer.Typer(
-    name="barid",
-    help="A graph twin of building cooling for hot climates, built on Relate.",
-    no_args_is_help=True,
-    add_completion=False,
-)
 console = Console()
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 QUERIES = REPO_ROOT / "queries"
 
-# Stage modules, in pipeline order. Each exposes ``app: typer.Typer`` in ``<module>/cli.py``
-# and is mounted as ``barid <name>``. Modules that are not present yet are skipped.
-_STAGES: dict[str, str] = {
-    "data": "Download and verify the public datasets.",
-    "twin": "Build building twins from Brick models and the Doha campus.",
-    "stores": "Build Relate stores and package them as .rl bundles.",
-    "fdd": "Run and evaluate the fault-detection rules.",
-    "mv": "Measurement and verification of savings.",
-    "federated": "Federated forecasting across building stores.",
-    "agent": "The diagnostic agent: live, replay and evaluation.",
-    "export": "Export stores for the browser explorer.",
-    "live": "The live twin: publish readings, ingest them, derive cards, apply commands.",
+# Stage groups, in pipeline order: name -> (module, attribute, one-line summary). The attribute is a
+# Typer app (a group) or a command function (one command); it is imported when the command is
+# used, never to draw a listing. A new command is one line here, for example
+#   "notebook": ("barid.export.notebook", "notebook_command", "One-line summary."),
+_STAGES: dict[str, tuple[str, str, str]] = {
+    "data": ("barid.data.cli", "app", "Download and verify the public datasets."),
+    "twin": ("barid.twin.cli", "app", "Build building twins from Brick models and the Doha campus."),
+    "stores": ("barid.stores.cli", "app", "Build Relate stores and package them as .rl bundles."),
+    "fdd": ("barid.fdd.cli", "app", "Run and evaluate the fault-detection rules."),
+    "mv": ("barid.mv.cli", "app", "Measurement and verification of savings."),
+    "federated": ("barid.federated.cli", "app", "Federated forecasting across building stores."),
+    "agent": ("barid.agent.cli", "app", "The diagnostic agent: live, replay and evaluation."),
+    "export": ("barid.export.cli", "app", "Export stores for the browser explorer."),
+    "live": (
+        "barid.live.cli",
+        "app",
+        "The live twin: publish readings, ingest them, derive cards, apply commands.",
+    ),
+    "inbox": ("barid.agent.cli", "inbox_app", "The inbox: list the cards, preview and apply commands."),
+    "audit": (
+        "barid.agent.cli",
+        "audit_app",
+        "Verify the hash-chained ledger; refresh the decisions clone.",
+    ),
+    "notebook": (
+        "barid.export.notebook",
+        "notebook_command",
+        "Write a field notebook per building: an Obsidian vault, by Relate's Markdown codec.",
+    ),
+    "notebook-import": (
+        "barid.export.notebook",
+        "import_command",
+        "Read technicians' notes back from a field notebook into a store.",
+    ),
+    "onboard": (
+        "barid.stores.onboard",
+        "app",
+        "Load a building in one command, through Relate extensions.",
+    ),
 }
 
+# The optional extra that provides each library a stage may import, for the "not installed" message.
+_EXTRA_OF_MODULE = {
+    "lightgbm": "ml",
+    "sklearn": "ml",
+    "scipy": "ml",
+    "pvlib": "domain",
+    "adhanpy": "domain",
+    "claude_agent_sdk": "agent",
+    "paho": "live",
+}
 
-def _mount_stages() -> None:
-    for name, summary in _STAGES.items():
+_FOOTER = (
+    "Exit codes: 0 ok, 1 a check failed, 2 usage, 3 missing data, store or credentials, "
+    "4 refused (a paid call not agreed to, or an unsafe request). "
+    "Add --json where a command prints a table. BARID_DEBUG=1 shows tracebacks."
+)
+
+
+class _LazyStage(TyperGroup):
+    """A stand-in listed in ``barid -h``; the stage's real group is imported when it is invoked."""
+
+    def __init__(self, name: str, module: str, attr: str, summary: str) -> None:
+        super().__init__(name=name, help=summary, short_help=summary)
+        self.module, self.attr, self.summary = module, attr, summary
+
+    def load(self) -> TyperGroup:
+        """Import the target: a Typer app becomes a group, a plain function becomes one command."""
+        sub = getattr(importlib.import_module(self.module), self.attr)
+        if isinstance(sub, typer.Typer):
+            group = typer.main.get_group(sub)
+        else:
+            single = typer.Typer(add_completion=False, context_settings=app.info.context_settings)
+            single.command(self.name)(sub)
+            group = typer.main.get_command(single)  # type: ignore[assignment]
+        group.name = self.name
+        group.help = group.help or self.summary
+        group.short_help = group.short_help or self.summary
+        from barid.cli_examples import apply_examples  # noqa: PLC0415 - only needed once a stage loads
+
+        apply_examples(group, f"barid {self.name}")
+        return group
+
+    def make_context(
+        self,
+        info_name: str | None,
+        args: list[str],
+        parent: Any = None,
+        **extra: Any,
+    ) -> Any:
+        return self.load().make_context(info_name, args, parent=parent, **extra)
+
+
+class LazyGroup(TyperGroup):
+    """The root group: lists every stage from the table, imports one only when it is invoked."""
+
+    def __init__(self, **attrs: Any) -> None:
+        super().__init__(**attrs)
+        for name, (module, attr, summary) in _STAGES.items():
+            self.commands.setdefault(name, _LazyStage(name, module, attr, summary))
+
+    def main(self, *args: Any, **kwargs: Any) -> Any:
+        """Run the command; a failure becomes three lines and an exit code, never a traceback."""
         try:
-            module = importlib.import_module(f"barid.{name}.cli")
-        except ModuleNotFoundError as err:
-            if err.name in {f"barid.{name}", f"barid.{name}.cli"}:
-                continue
+            return super().main(*args, **kwargs)
+        except (KeyboardInterrupt, SystemExit, typer.Exit, typer.Abort):
             raise
-        app.add_typer(module.app, name=name, help=summary)
+        except BaridError as err:
+            if debug_enabled():
+                raise
+            _exit_with(err)
+        except ModuleNotFoundError as err:
+            if debug_enabled():
+                raise
+            _exit_with(_missing_module(err))
+        except Exception as err:
+            # Click's own errors (usage, bad parameter) already know how to print themselves.
+            if debug_enabled() or type(err).__module__.split(".")[0] in {"click", "typer"}:
+                raise
+            first = str(err).splitlines()[0] if str(err) else "no message"
+            _exit_with(
+                BaridError(
+                    f"{type(err).__name__}: {first}",
+                    "the command hit a case it does not handle",
+                    "run it again with BARID_DEBUG=1 for the traceback, and report it",
+                )
+            )
 
 
-_mount_stages()
+def _exit_with(err: BaridError) -> NoReturn:
+    err.show()
+    raise SystemExit(err.exit_code)
 
 
-def _mount_everyday_groups() -> None:
-    """``barid inbox`` and ``barid audit``: the agent's two everyday groups, at the top level too."""
+def _missing_module(err: ModuleNotFoundError) -> BaridError:
+    top = (err.name or "").split(".")[0]
+    extra = _EXTRA_OF_MODULE.get(top)
+    if extra is None:
+        return BaridError(
+            f"the module {err.name!r} is not installed",
+            "the environment is missing a dependency of this command",
+            "run `uv sync` in the repository, then try again",
+        )
+    return MissingError(
+        f"this command needs the {extra!r} extra ({err.name} is not installed)",
+        "the command's libraries are optional and install separately",
+        f"run `uv sync --extra {extra}` (or `uv run --extra {extra} barid ...`), then try again",
+    )
+
+
+def _relate_versions() -> dict[str, str | None]:
+    """The Relate Python engine and the ``relate`` CLI; ``None`` when absent."""
     try:
-        agent_cli = importlib.import_module("barid.agent.cli")
-    except ModuleNotFoundError as err:
-        if err.name in {"barid.agent", "barid.agent.cli"}:
-            return
-        raise
-    app.add_typer(
-        agent_cli.inbox_app, name="inbox", help="The inbox: list the cards, preview and apply commands."
+        engine: str | None = dist_version("relate-db")
+    except PackageNotFoundError:
+        engine = None
+    cli: str | None = None
+    found = os.environ.get("RELATE_BIN") or shutil.which("relate")
+    if found:
+        try:
+            done = subprocess.run(  # noqa: S603 - fixed argv, no shell
+                [found, "--no-agent-mode", "--version"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=10,
+                env={**os.environ, "DO_NOT_TRACK": "1"},
+            )
+            cli = (done.stdout.splitlines() or [""])[0].removeprefix("Relate ").strip() or None
+        except (OSError, subprocess.TimeoutExpired):
+            cli = None
+    return {"relate_engine": engine, "relate_cli": cli}
+
+
+def _version_payload() -> dict[str, Any]:
+    return {"barid": __version__, "schema": SCHEMA_VERSION, **_relate_versions()}
+
+
+def _show_version(value: bool) -> None:
+    if not value:
+        return
+    info = _version_payload()
+    typer.echo(f"barid {info['barid']} (schema {info['schema']})")
+    typer.echo(
+        f"relate engine {info['relate_engine'] or 'not installed'}, "
+        f"relate CLI {info['relate_cli'] or 'not found (run scripts/install-relate.sh)'}"
     )
-    app.add_typer(
-        agent_cli.audit_app, name="audit", help="Verify the hash-chained ledger; refresh the decisions clone."
-    )
+    raise typer.Exit
 
 
-_mount_everyday_groups()
+app = typer.Typer(
+    cls=LazyGroup,
+    name="barid",
+    help="A graph twin of building cooling for hot climates, built on Relate.",
+    epilog=_FOOTER,
+    no_args_is_help=True,
+    add_completion=False,
+    context_settings={"help_option_names": ["-h", "--help"]},
+)
 
-app.command("notebook")(notebook.notebook_command)
-app.command("notebook-import")(notebook.import_command)
-app.add_typer(onboard.app, name="onboard", help="Load a building in one command, through Relate extensions.")
+
+@app.callback()
+def main(
+    version_flag: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            help="Print the Barid, schema, Relate engine and Relate CLI versions, then exit.",
+            callback=_show_version,
+            is_eager=True,
+        ),
+    ] = False,
+) -> None:
+    """A graph twin of building cooling for hot climates, built on Relate."""
 
 
-@app.command()
+@app.command(epilog="Example: barid demo")
 def demo() -> None:
     """Replay the flagship agent session against the committed campus store (offline, no API key)."""
     try:
@@ -94,13 +261,16 @@ def demo() -> None:
     agent_cli.demo_command(store=None)
 
 
-@app.command()
-def version() -> None:
+@app.command(epilog="Example: barid version --json")
+def version(as_json: JsonOption = False) -> None:
     """Print the Barid and schema versions."""
+    if as_json:
+        emit_json(_version_payload())
+        return
     console.print(f"barid {__version__} (schema {SCHEMA_VERSION})")
 
 
-@app.command()
+@app.command(epilog="Example: barid init stores/work/my-store")
 def init(store: Annotated[Path, typer.Argument(help="Folder store to create or update.")]) -> None:
     """Create a store (if needed) and apply the Barid schema to it."""
     db = open_store(store)
@@ -108,22 +278,26 @@ def init(store: Annotated[Path, typer.Argument(help="Folder store to create or u
     console.print(f"[green]schema {SCHEMA_VERSION} applied[/] to {store}")
 
 
-@app.command()
+@app.command(epilog="Example: barid catalog --kind checks --json")
 def catalog(
     kind: Annotated[str | None, typer.Option(help="Only show one kind: catalog, rules or checks.")] = None,
+    as_json: JsonOption = False,
 ) -> None:
     """List the query catalogue."""
     entries = Catalog.load(QUERIES)
-    for query in sorted(entries, key=lambda q: (q.kind, q.id)):
-        if kind and query.kind != kind:
-            continue
+    shown = [q for q in sorted(entries, key=lambda q: (q.kind, q.id)) if not kind or q.kind == kind]
+    if as_json:
+        emit_json([{"kind": q.kind, "id": q.id, "title": q.title} for q in shown])
+        return
+    for query in shown:
         console.print(f"[bold]{query.kind}/{query.id}[/]  {query.title}")
 
 
-@app.command("check-stores")
+@app.command("check-stores", epilog="Example: barid check-stores --json")
 def check_stores(
     stores: Annotated[Path, typer.Option(help="Directory holding committed .rl bundles.")] = REPO_ROOT
     / "stores",
+    as_json: JsonOption = False,
 ) -> None:
     """Run every queries/checks invariant against every committed store.
 
@@ -133,17 +307,25 @@ def check_stores(
     checks = Catalog.load(QUERIES).of_kind("checks")
     bundles = sorted(stores.glob("*.rl"))
     if not bundles:
-        console.print(f"[yellow]no .rl bundles in {stores}; nothing to check[/]")
+        if as_json:
+            emit_json([])
+        else:
+            console.print(f"[yellow]no .rl bundles in {stores}; nothing to check[/]")
         return
     failures = 0
+    results: list[dict[str, Any]] = []
     for bundle in bundles:
         db = open_store(bundle, read_only=True)
         for check in checks:
             violations = db.execute(check.statement).fetchall()
-            status = "[green]pass[/]" if not violations else f"[red]{len(violations)} violation(s)[/]"
-            console.print(f"{bundle.name:<32} {check.id:<36} {status}")
+            results.append({"store": bundle.name, "check": check.id, "violations": len(violations)})
+            if not as_json:
+                status = "[green]pass[/]" if not violations else f"[red]{len(violations)} violation(s)[/]"
+                console.print(f"{bundle.name:<32} {check.id:<36} {status}")
             failures += bool(violations)
         db.close()
+    if as_json:
+        emit_json(results)
     if failures:
         raise typer.Exit(code=1)
 
