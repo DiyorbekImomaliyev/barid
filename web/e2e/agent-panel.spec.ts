@@ -78,12 +78,15 @@ test.describe("Ask Barid on the campus", () => {
     const line = dock.locator("[data-search-ms]");
     await expect(line).toContainText("Full-text + vector, fused in Relate");
     expect(Number(await line.getAttribute("data-search-ms"))).toBeLessThan(100);
-    await dock.getByRole("button", { name: /^Query behind search/ }).click();
+    const trigger = dock.getByRole("button", { name: /^Query behind search/ });
+    await trigger.click();
     const chip = page.getByRole("dialog", { name: "Query: Search" });
     await chip.getByRole("tab", { name: "Cypher" }).click();
     await expect(chip.locator("pre")).toContainText("SEARCH e IN (FULLTEXT INDEX search_entry_text");
     await expect(chip.locator("pre")).toContainText("SEARCH e IN (VECTOR INDEX search_entry_embedding");
-    await page.keyboard.press("Escape");
+    // Escape would close the panel too; the chip toggles.
+    await trigger.click();
+    await expect(chip).toBeHidden();
     expect(await axe(page)).toEqual([]);
 
     await hit.click();
