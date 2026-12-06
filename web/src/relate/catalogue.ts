@@ -57,6 +57,7 @@ export const PARAMS = {
   agent_inbox: { building: "string?", limit: "int" },
   agent_judgment_trace: { judgment: "string" },
   agent_ledger_accuracy: { model: "string?" },
+  agent_memory_trail: { card: "string", limit: "int" },
   agent_meter_subtree: { limit: "int", meter: "string" },
   agent_observability: { ids: "strings" },
   agent_outcome_lookup: { ids: "strings" },

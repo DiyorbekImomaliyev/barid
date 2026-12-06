@@ -360,6 +360,7 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
         "RETURN {subject: c.id, at: '2026-12-03T09:00:00+03:00', known_at: null, limit: 100} AS p",
     ),
     "agent_inbox": ((CAMPUS,), "MATCH (b:Building) RETURN {building: b.id, limit: 500} AS p"),
+    "agent_memory_trail": ((CAMPUS,), "MATCH (c:InboxItem) RETURN {card: c.id, limit: 50} AS p"),
     "agent_judgment_trace": ((CAMPUS,), "MATCH (j:Judgment) RETURN {judgment: j.id} AS p"),
     "agent_saving_days": (
         (CAMPUS,),

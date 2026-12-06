@@ -105,6 +105,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_inbox: { building: null, limit: 500 },
     agent_judgment_trace: { judgment: first("Judgment") },
     agent_ledger_accuracy: { model: null },
+    agent_memory_trail: { card, limit: 50 },
     agent_meter_subtree: { limit: 500, meter: first("Meter") },
     agent_observability: { ids: [building, first("Zone"), first("AHU")] },
     agent_outcome_lookup: { ids: ids("Intervention") },

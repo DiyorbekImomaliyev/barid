@@ -477,6 +477,46 @@ def test_every_note_comes_from_exactly_one_event_and_the_check_sees_a_missing_li
     assert sorted(p["feedback"] for p in problems) == ["F-cmd-expect-3", "F-cmd-note-4"]
 
 
+def test_the_trail_says_why_a_card_is_quiet_down_the_supersession_chain(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    card = _zone_card(campus, catalog, "zone_overcooled_unscheduled")
+    events = [
+        apply(campus, catalog, _note("expect", card, n, at=f"2026-12-0{n + 2}T09:00:00+03:00")).event
+        for n in (1, 2, 3)
+    ]
+    build_cards(campus, catalog, at=_t("2026-12-06T09:00:00+03:00"))
+    assert _card(campus, catalog, card["id"])["state"] == "suppressed"
+
+    trail = catalog.get("agent_memory_trail")
+    [row] = [dict(r) for r in run(campus, trail, {"card": card["id"], "limit": 10})]
+    assert (row["state"], row["effect"], row["note"]["id"], row["note"]["by_role"]) == (
+        "suppressed",
+        "suppresses",
+        "F-cmd-expect-3",
+        FM,
+    )
+    assert row["source"]["id"] == events[2].id and row["source"]["hash"] == events[2].hash
+    assert row["about"]["id"] == card["where"]["zone"] and row["silences"] == [card["finding"]["rule"]]
+    assert [(o["id"], o["superseded_by"], o["source"]) for o in row["superseded"]] == [
+        ("F-cmd-expect-2", "F-cmd-expect-3", events[1].id),
+        ("F-cmd-expect-1", "F-cmd-expect-2", events[0].id),
+    ], "the chain is walked newest first, each note with the event it came from"
+    assert [(h["kind"], h["id"], h["rel"], h["from"]) for h in row["path"]] == [
+        ("InboxItem", card["id"], None, None),
+        ("Feedback", "F-cmd-expect-3", "suppresses", card["id"]),
+        ("Zone", card["where"]["zone"], "ABOUT", "F-cmd-expect-3"),
+        ("Rule", card["finding"]["rule"], "SILENCES", "F-cmd-expect-3"),
+        ("LedgerEvent", events[2].id, "FROM", "F-cmd-expect-3"),
+        ("Feedback", "F-cmd-expect-2", "SUPERSEDES", "F-cmd-expect-3"),
+        ("LedgerEvent", events[1].id, "FROM", "F-cmd-expect-2"),
+        ("Feedback", "F-cmd-expect-1", "SUPERSEDES", "F-cmd-expect-2"),
+        ("LedgerEvent", events[0].id, "FROM", "F-cmd-expect-1"),
+    ]
+    other = next(c for c in read_cards(campus, catalog) if not c["notes"])
+    assert not run(campus, trail, {"card": other["id"], "limit": 10}), "a card no note touched has no trail"
+
+
 # --- 10. The store checks ----------------------------------------------------------------------------
 
 
