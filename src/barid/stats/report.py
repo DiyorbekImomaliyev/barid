@@ -704,45 +704,147 @@ def ramadan_shape(
     return out
 
 
-def build_ramadan(root: Path | None = None) -> Json:
-    """The Ramadan-shape report: which data it would run on, and whether it ran."""
-    base = root or repo_root()
-    manifests = sorted((base / "src" / "barid" / "data" / "manifests").glob("D*.json"))
-    holds = [p.stem for p in manifests if "tetouan" in p.read_text(encoding="utf-8").lower()]
+TETOUAN_FILE = Path("data") / "raw" / "D009_tetouan" / "tetouan_power_2017.csv"
+TETOUAN_RAMADAN = (dt.date(2017, 5, 27), dt.date(2017, 6, 25))
+"""Ramadan 1438 in Morocco: the Ministry of Habous and Islamic Affairs announced 27 May 2017 as the first
+day (https://fr.le360.ma/societe/officiel-samedi-sera-le-1er-jour-du-ramadan-120669/) and 26 June as
+Eid al-Fitr (https://www.bladi.net/date-aid-al-fitr-2017-maroc,48679.html), so the last day is 25 June.
+Both are press reports of the ministry's announcements; the ministry's own page was not read."""
+_ZONES = (1, 2, 3)
+_COMPARISON_DAYS = 28
+
+
+def _twin_assumptions(base: Path) -> Json:
+    """What the two twins assume about Ramadan, read from their scenario files."""
+    import yaml  # noqa: PLC0415
+
+    scenarios = base / "src" / "barid" / "twin" / "scenarios"
+    campus = yaml.safe_load((scenarios / "doha_campus.yaml").read_text(encoding="utf-8"))
+    hotel = yaml.safe_load((scenarios / "doha_hotel.yaml").read_text(encoding="utf-8"))
+    window = campus["schedules"]["teaching"]["ramadan"][0]
+    occupancy = hotel["occupancy"]
     return {
+        "campus_teaching_hours_in_ramadan": f"{window[0]} to {window[1]}",
+        "campus_evening_or_night_load": "no evening or night load is encoded (equipment is off then)",
+        "hotel_ramadan_occupancy_share": occupancy["ramadan"],
+        "hotel_guest_out_in_morning_normal": occupancy["day_out"]["morning"],
+        "hotel_guest_out_in_morning_ramadan": occupancy["day_out"]["ramadan_morning"],
+        "source_files": [
+            "src/barid/twin/scenarios/doha_campus.yaml",
+            "src/barid/twin/scenarios/doha_hotel.yaml",
+        ],
+    }
+
+
+def _read_tetouan(path: Path) -> pd.DataFrame:
+    table = pd.read_csv(path)
+    table.columns = pd.Index([" ".join(str(c).split()) for c in table.columns])
+    table.index = pd.DatetimeIndex(pd.to_datetime(table["DateTime"], format="%m/%d/%Y %H:%M"))
+    return table
+
+
+def _tetouan_context(table: pd.DataFrame) -> Json:
+    """Mean temperature and the last clock hour with daylight, in each of the three periods."""
+    first, last = pd.Timestamp(TETOUAN_RAMADAN[0]), pd.Timestamp(TETOUAN_RAMADAN[1])
+    spans = {
+        "before": (first - pd.Timedelta(days=_COMPARISON_DAYS), first - pd.Timedelta(days=1)),
+        "ramadan": (first, last),
+        "after": (last + pd.Timedelta(days=2), last + pd.Timedelta(days=1 + _COMPARISON_DAYS)),
+    }
+    out: Json = {}
+    for name, (lo, hi) in spans.items():
+        block = table.loc[lo : hi + pd.Timedelta(hours=23, minutes=59)]
+        light = block["general diffuse flows"].groupby(block.index.hour).mean()
+        out[name] = {
+            "mean_temperature_c": _round(float(block["Temperature"].mean()), 1),
+            "last_hour_with_daylight": int(light.index[light > 5].max()),
+        }
+    return out
+
+
+def _ramadan_reading(zones: Json, twin: Json) -> list[str]:
+    """Plain sentences that set the meters next to the twins' assumptions; every figure is computed."""
+
+    def span(key: str, other: str) -> str:
+        values = [z["comparisons"][other][key][0] for z in zones.values()]
+        return f"{min(values):.2f} to {max(values):.2f}"
+
+    peaks = {z["peak_hour"][p]["hour"] for z in zones.values() for p in ("before", "ramadan", "after")}
+    peak_text = f"hour {min(peaks)}" if len(peaks) == 1 else f"hours {min(peaks)} to {max(peaks)}"
+    return [
+        f"Morning (hours 8 to 10) load in Ramadan is {span('morning_ratio', 'before')} of the weeks "
+        f"before and {span('morning_ratio', 'after')} of the weeks after, in the three zones: lower, "
+        "but a dip, not a collapse. The campus twin's compressed day (first class "
+        f"{twin['campus_teaching_hours_in_ramadan'].split(' to ')[0]}) points the same way for the morning; "
+        "a city feeder cannot show whether a campus's 09:00 start and 14:00 end are right, so the "
+        "meters neither support nor contradict those two times.",
+        f"Night (hours 0 to 3) load is {span('night_ratio', 'before')} of the weeks before and "
+        f"{span('night_ratio', 'after')} of the weeks after, and the daily peak stays at {peak_text} "
+        "in every period (it moves by at most one hour). The shape moves toward the night and the "
+        "evening plateau. The campus twin encodes no night or evening load in Ramadan; a city's night "
+        "load is not a campus's, so that is neither supported nor contradicted here.",
+        "The hotel twin's iftar function bookings and its evening and night guests point the same way "
+        "as the night rise. Its Ramadan occupancy share "
+        f"({twin['hotel_ramadan_occupancy_share']}) and morning absence "
+        f"({twin['hotel_guest_out_in_morning_ramadan']} against {twin['hotel_guest_out_in_morning_normal']}) "
+        "are not testable here: a feeder has no keys rented and no guests out.",
+        "Nothing in these meters is a reason to change either simulator, and nothing here confirms them. "
+        "What they carry is the direction and size of a city's Ramadan shape in one year in Morocco.",
+    ]
+
+
+def build_ramadan(root: Path | None = None) -> Json:
+    """The Ramadan-shape report on the Tetouan meters (D009), or a statement that they are absent."""
+    base = root or repo_root()
+    head: Json = {
         "title": "Ramadan load shape on real meters",
         "reproduce": COMMAND,
-        "ran": False,
-        "reason": "no dataset in the data manifests covers Ramadan on real meters"
-        if not holds
-        else "the data are in the manifests but have not been fetched into this checkout",
-        "manifests_checked": [p.stem for p in manifests],
-        "candidate": {
-            "dataset": "Power consumption of Tetouan city (UCI Machine Learning Repository, id 849)",
-            "doi": "10.24432/C5B034",
-            "licence": "CC BY 4.0",
-            "what": "ten-minute readings of three distribution zones in Morocco, 2017, with weather "
-            "(as its publisher describes it; unchecked until fetched)",
-            "ramadan_inside": "2017-05-27 to 2017-06-24",
-            "scale": "a city feeder in Morocco: it can show the shape of the effect, not its Gulf size",
-        },
-        "proposed_manifest_entry": {
+        "dataset": {
             "id": "D009",
-            "slug": "tetouan_power",
-            "title": "Power consumption of Tetouan city (UCI, 2017, ten-minute, three zones)",
-            "homepage": "https://archive.ics.uci.edu/dataset/849/power+consumption+of+tetouan+city",
+            "name": "Power consumption of Tetouan city (UCI Machine Learning Repository, id 849)",
             "licence": "CC BY 4.0",
-            "redistribution": "derived aggregates and charts may be committed with attribution",
-            "pins": "bytes and sha256 are recorded on the first fetch; the download URL is read from "
-            "the dataset page then, not guessed here",
+            "citation": "Salam A., El Hibaoui A. (2018), IRSEC 2018; doi 10.24432/C5B034",
+            "what": "ten-minute readings of three distribution zones of one Moroccan city, one year (2017)",
         },
-        "what_the_twin_assumes": [
-            "campus: a compressed working and teaching day, 09:00 to 14:00, in Ramadan "
-            "(src/barid/twin/scenarios/doha_campus.yaml); no evening peak is encoded",
-            "hotel: a Ramadan share of occupancy (src/barid/twin/hotel/stays.py) and iftar function bookings",
+        "ramadan_dates": {
+            "first": TETOUAN_RAMADAN[0].isoformat(),
+            "last": TETOUAN_RAMADAN[1].isoformat(),
+            "source": "Morocco's Ministry of Habous and Islamic Affairs, as reported by the press",
+            "urls": [
+                "https://fr.le360.ma/societe/officiel-samedi-sera-le-1er-jour-du-ramadan-120669/",
+                "https://www.bladi.net/date-aid-al-fitr-2017-maroc,48679.html",
+            ],
+        },
+        "what_the_twins_assume": _twin_assumptions(base),
+    }
+    path = base / TETOUAN_FILE
+    if not path.exists():
+        return {**head, "ran": False, "reason": "D009 is not fetched here: run `barid data fetch D009`"}
+    table = _read_tetouan(path)
+    zones: Json = {}
+    for zone in _ZONES:
+        zones[f"zone {zone}"] = ramadan_shape(
+            cast("pd.Series", table[f"Zone {zone} Power Consumption"]),
+            ramadan=TETOUAN_RAMADAN,
+            comparison_days=_COMPARISON_DAYS,
+        )
+    return {
+        **head,
+        "ran": True,
+        "rows": len(table),
+        "zones": zones,
+        "context": _tetouan_context(table),
+        "reading": _ramadan_reading(zones, head["what_the_twins_assume"]),
+        "limits": [
+            "one city network in Morocco, not a building in Doha: a campus's closed evenings and a "
+            "hotel's guest rooms are not what a city feeder measures",
+            "one year, one Ramadan: nothing here separates Ramadan from a cause specific to 2017",
+            "season: Ramadan fell in late May and June, so the weeks before are spring and the weeks "
+            "after are July; the temperature and daylight of each period are in `context`, and none of "
+            "it is removed from the ratios",
+            "twenty working days per period; intervals are over days, and days of one period are not "
+            "independent draws of a year",
         ],
-        "how_it_is_run": "barid.stats.report.ramadan_shape on the hourly load, with the Ramadan dates "
-        "from the calendar; night and morning load ratios and the modal peak hour, with bootstrap intervals",
     }
 
 
@@ -814,26 +916,64 @@ def _leakage_markdown(report: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _fmt(v: Sequence[float]) -> str:
+    return f"{v[0]:.2f} ({v[1]:.2f} to {v[2]:.2f})"
+
+
 def _ramadan_markdown(report: Mapping[str, Any]) -> str:
-    cand = report["candidate"]
+    ds, dates, twin = report["dataset"], report["ramadan_dates"], report["what_the_twins_assume"]
     lines = [
         "# Ramadan load shape on real meters",
         "",
-        f"**Not run.** {report['reason'][0].upper()}{report['reason'][1:]}. "
-        f"Manifests checked: {', '.join(report['manifests_checked'])}. "
-        "Nothing was downloaded.",
+        f"Dataset {ds['id']}: {ds['name']}, licence {ds['licence']}. Citation: {ds['citation']}. "
+        f"Ramadan {dates['first']} to {dates['last']} ({dates['source']}; {', '.join(dates['urls'])}).",
         "",
-        "## What the twin assumes",
+    ]
+    if not report["ran"]:
+        return "\n".join([*lines, f"**Not run.** {report['reason']}.", ""])
+    lines += [
+        "Ratios are mean load in Ramadan over mean load in the comparison weeks, working days only "
+        "(Monday to Friday), with 95 % bootstrap intervals over days. Night is hours 0 to 3, morning "
+        "is hours 8 to 10, in the dataset's clock.",
         "",
-        *[f"- {a}" for a in report["what_the_twin_assumes"]],
+        "| zone | days (before, Ramadan, after) | night vs before | night vs after | morning vs before "
+        "| morning vs after | peak hour before, Ramadan, after |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name, z in report["zones"].items():
+        c, p, d = z["comparisons"], z["peak_hour"], z["days"]
+        lines.append(
+            f"| {name} | {d['before']}, {d['ramadan']}, {d['after']} | {_fmt(c['before']['night_ratio'])} "
+            f"| {_fmt(c['after']['night_ratio'])} | {_fmt(c['before']['morning_ratio'])} "
+            f"| {_fmt(c['after']['morning_ratio'])} | {p['before']['hour']}, {p['ramadan']['hour']}, "
+            f"{p['after']['hour']} |"
+        )
+    lines += [
         "",
-        "## The open dataset that would answer it",
+        "## Context of the three periods",
         "",
-        f"- {cand['dataset']}, doi {cand['doi']}, licence {cand['licence']}.",
-        f"- {cand['what']}; Ramadan inside: {cand['ramadan_inside']}.",
-        f"- Limit: {cand['scale']}.",
+        "| period | mean temperature (C) | last hour with daylight |",
+        "|---|---:|---:|",
+    ]
+    lines += [
+        f"| {k} | {v['mean_temperature_c']} | {v['last_hour_with_daylight']} |"
+        for k, v in report["context"].items()
+    ]
+    lines += [
         "",
-        f"Method, once the file is in the manifests: `{report['how_it_is_run']}`.",
+        "## Next to the twins",
+        "",
+        f"- Campus twin: teaching hours in Ramadan are {twin['campus_teaching_hours_in_ramadan']}, and "
+        f"{twin['campus_evening_or_night_load']}.",
+        f"- Hotel twin: Ramadan occupancy share {twin['hotel_ramadan_occupancy_share']}; the share of "
+        f"staying guests out in the morning drops from {twin['hotel_guest_out_in_morning_normal']} to "
+        f"{twin['hotel_guest_out_in_morning_ramadan']}; iftar function bookings are added.",
+        "",
+        *[f"- {x}" for x in report["reading"]],
+        "",
+        "## Limits",
+        "",
+        *[f"- {x}" for x in report["limits"]],
         "",
     ]
     return "\n".join(lines)

@@ -1,38 +1,448 @@
 {
   "title": "Ramadan load shape on real meters",
   "reproduce": "uv run python -m barid.stats.report",
-  "ran": false,
-  "reason": "no dataset in the data manifests covers Ramadan on real meters",
-  "manifests_checked": [
-    "D001",
-    "D002",
-    "D003",
-    "D004",
-    "D005",
-    "D006",
-    "D007",
-    "D008"
-  ],
-  "candidate": {
-    "dataset": "Power consumption of Tetouan city (UCI Machine Learning Repository, id 849)",
-    "doi": "10.24432/C5B034",
-    "licence": "CC BY 4.0",
-    "what": "ten-minute readings of three distribution zones in Morocco, 2017, with weather (as its publisher describes it; unchecked until fetched)",
-    "ramadan_inside": "2017-05-27 to 2017-06-24",
-    "scale": "a city feeder in Morocco: it can show the shape of the effect, not its Gulf size"
-  },
-  "proposed_manifest_entry": {
+  "dataset": {
     "id": "D009",
-    "slug": "tetouan_power",
-    "title": "Power consumption of Tetouan city (UCI, 2017, ten-minute, three zones)",
-    "homepage": "https://archive.ics.uci.edu/dataset/849/power+consumption+of+tetouan+city",
+    "name": "Power consumption of Tetouan city (UCI Machine Learning Repository, id 849)",
     "licence": "CC BY 4.0",
-    "redistribution": "derived aggregates and charts may be committed with attribution",
-    "pins": "bytes and sha256 are recorded on the first fetch; the download URL is read from the dataset page then, not guessed here"
+    "citation": "Salam A., El Hibaoui A. (2018), IRSEC 2018; doi 10.24432/C5B034",
+    "what": "ten-minute readings of three distribution zones of one Moroccan city, one year (2017)"
   },
-  "what_the_twin_assumes": [
-    "campus: a compressed working and teaching day, 09:00 to 14:00, in Ramadan (src/barid/twin/scenarios/doha_campus.yaml); no evening peak is encoded",
-    "hotel: a Ramadan share of occupancy (src/barid/twin/hotel/stays.py) and iftar function bookings"
+  "ramadan_dates": {
+    "first": "2017-05-27",
+    "last": "2017-06-25",
+    "source": "Morocco's Ministry of Habous and Islamic Affairs, as reported by the press",
+    "urls": [
+      "https://fr.le360.ma/societe/officiel-samedi-sera-le-1er-jour-du-ramadan-120669/",
+      "https://www.bladi.net/date-aid-al-fitr-2017-maroc,48679.html"
+    ]
+  },
+  "what_the_twins_assume": {
+    "campus_teaching_hours_in_ramadan": "09:00 to 14:00",
+    "campus_evening_or_night_load": "no evening or night load is encoded (equipment is off then)",
+    "hotel_ramadan_occupancy_share": 0.52,
+    "hotel_guest_out_in_morning_normal": 0.72,
+    "hotel_guest_out_in_morning_ramadan": 0.45,
+    "source_files": [
+      "src/barid/twin/scenarios/doha_campus.yaml",
+      "src/barid/twin/scenarios/doha_hotel.yaml"
+    ]
+  },
+  "ran": true,
+  "rows": 52416,
+  "zones": {
+    "zone 1": {
+      "ran": true,
+      "days": {
+        "before": 20,
+        "ramadan": 20,
+        "after": 20
+      },
+      "comparisons": {
+        "before": {
+          "night_ratio": [
+            1.424,
+            1.39,
+            1.458
+          ],
+          "morning_ratio": [
+            0.921,
+            0.896,
+            0.95
+          ]
+        },
+        "after": {
+          "night_ratio": [
+            1.214,
+            1.185,
+            1.243
+          ],
+          "morning_ratio": [
+            0.883,
+            0.84,
+            0.935
+          ]
+        }
+      },
+      "peak_hour": {
+        "before": {
+          "hour": 20,
+          "days_at_that_hour": 20
+        },
+        "ramadan": {
+          "hour": 20,
+          "days_at_that_hour": 19
+        },
+        "after": {
+          "hour": 20,
+          "days_at_that_hour": 17
+        }
+      },
+      "profile": {
+        "before": [
+          29198.16,
+          26417.1,
+          25141.51,
+          25350.3,
+          24523.33,
+          21348.09,
+          23157.4,
+          25357.74,
+          28148.77,
+          31085.43,
+          33817.13,
+          35644.85,
+          35751.61,
+          35444.14,
+          34804.67,
+          34036.35,
+          33546.39,
+          33491.72,
+          34763.65,
+          42159.42,
+          45948.85,
+          44584.39,
+          40399.95,
+          34297.81
+        ],
+        "ramadan": [
+          39168.37,
+          38304.71,
+          39712.27,
+          33894.18,
+          27525.03,
+          23063.31,
+          22738.98,
+          23733.62,
+          25876.88,
+          28604.14,
+          31213.97,
+          33584.7,
+          34739.75,
+          35670.75,
+          36380.69,
+          36294.69,
+          35966.37,
+          36869.02,
+          39556.92,
+          45111.28,
+          45878.42,
+          45038.41,
+          44690.88,
+          42728.18
+        ],
+        "after": [
+          34859.66,
+          31251.18,
+          29407.26,
+          28911.81,
+          27086.78,
+          23306.67,
+          23850.33,
+          26193.95,
+          29090.93,
+          32426.7,
+          35556.38,
+          37438.02,
+          38534.59,
+          38794.21,
+          38683.39,
+          38203.51,
+          37183.14,
+          36171.29,
+          36041.61,
+          40445.1,
+          46951.62,
+          46274.34,
+          44160.21,
+          39787.17
+        ]
+      },
+      "ratios_are": "mean load in the period of Ramadan over mean load in the comparison period"
+    },
+    "zone 2": {
+      "ran": true,
+      "days": {
+        "before": 20,
+        "ramadan": 20,
+        "after": 20
+      },
+      "comparisons": {
+        "before": {
+          "night_ratio": [
+            1.412,
+            1.374,
+            1.449
+          ],
+          "morning_ratio": [
+            0.883,
+            0.857,
+            0.912
+          ]
+        },
+        "after": {
+          "night_ratio": [
+            1.118,
+            1.086,
+            1.15
+          ],
+          "morning_ratio": [
+            0.8,
+            0.754,
+            0.857
+          ]
+        }
+      },
+      "peak_hour": {
+        "before": {
+          "hour": 20,
+          "days_at_that_hour": 20
+        },
+        "ramadan": {
+          "hour": 19,
+          "days_at_that_hour": 16
+        },
+        "after": {
+          "hour": 20,
+          "days_at_that_hour": 16
+        }
+      },
+      "profile": {
+        "before": [
+          18125.23,
+          16313.59,
+          15403.03,
+          15438.24,
+          14949.54,
+          13332.29,
+          14663.81,
+          16645.48,
+          18759.23,
+          20696.38,
+          21985.98,
+          22772.6,
+          22729.1,
+          22579.35,
+          22595.14,
+          22242.76,
+          21462.17,
+          20729.81,
+          21411.05,
+          25519.13,
+          27433.47,
+          26620.03,
+          24561.11,
+          21296.35
+        ],
+        "ramadan": [
+          24096.53,
+          23543.0,
+          23887.1,
+          20651.08,
+          17141.84,
+          14269.33,
+          13969.4,
+          14780.45,
+          16405.18,
+          18092.11,
+          19744.12,
+          20894.44,
+          21558.13,
+          21825.03,
+          22151.45,
+          22081.16,
+          21860.53,
+          22111.3,
+          23934.29,
+          27454.96,
+          27325.09,
+          26877.78,
+          26576.68,
+          25514.71
+        ],
+        "after": [
+          23245.81,
+          20846.15,
+          19482.67,
+          18882.01,
+          17640.91,
+          15097.85,
+          15538.28,
+          17733.59,
+          20278.96,
+          22737.08,
+          24783.16,
+          26155.46,
+          26066.49,
+          26417.57,
+          26362.14,
+          25448.48,
+          24541.1,
+          23970.78,
+          24120.47,
+          26799.42,
+          30255.71,
+          29689.24,
+          28627.55,
+          26404.93
+        ]
+      },
+      "ratios_are": "mean load in the period of Ramadan over mean load in the comparison period"
+    },
+    "zone 3": {
+      "ran": true,
+      "days": {
+        "before": 20,
+        "ramadan": 20,
+        "after": 20
+      },
+      "comparisons": {
+        "before": {
+          "night_ratio": [
+            1.449,
+            1.408,
+            1.487
+          ],
+          "morning_ratio": [
+            0.924,
+            0.898,
+            0.949
+          ]
+        },
+        "after": {
+          "night_ratio": [
+            0.915,
+            0.875,
+            0.954
+          ],
+          "morning_ratio": [
+            0.608,
+            0.571,
+            0.648
+          ]
+        }
+      },
+      "peak_hour": {
+        "before": {
+          "hour": 20,
+          "days_at_that_hour": 17
+        },
+        "ramadan": {
+          "hour": 20,
+          "days_at_that_hour": 20
+        },
+        "after": {
+          "hour": 20,
+          "days_at_that_hour": 20
+        }
+      },
+      "profile": {
+        "before": [
+          17685.43,
+          15969.28,
+          15208.57,
+          15174.61,
+          14572.23,
+          11537.1,
+          11115.84,
+          11763.4,
+          13150.64,
+          14853.52,
+          16298.04,
+          17311.87,
+          17933.59,
+          18064.96,
+          17566.74,
+          17148.92,
+          17004.78,
+          16987.58,
+          18002.87,
+          24097.99,
+          26172.63,
+          25808.16,
+          23980.42,
+          20627.56
+        ],
+        "ramadan": [
+          24329.74,
+          24087.79,
+          24182.01,
+          20161.17,
+          16461.05,
+          11978.3,
+          11219.38,
+          11426.51,
+          12161.4,
+          13651.18,
+          15109.84,
+          16429.21,
+          17459.6,
+          18334.2,
+          18692.6,
+          18823.69,
+          19165.23,
+          19908.8,
+          21831.92,
+          26792.07,
+          28039.65,
+          27306.94,
+          26562.89,
+          25530.64
+        ],
+        "after": [
+          29091.59,
+          25669.63,
+          23716.73,
+          22890.03,
+          21165.83,
+          16520.3,
+          16291.42,
+          17709.45,
+          20114.4,
+          22571.83,
+          24577.46,
+          26362.35,
+          27412.11,
+          27570.12,
+          27437.45,
+          27002.64,
+          26929.03,
+          27159.94,
+          27829.76,
+          33491.06,
+          38863.17,
+          37797.87,
+          36018.19,
+          33049.4
+        ]
+      },
+      "ratios_are": "mean load in the period of Ramadan over mean load in the comparison period"
+    }
+  },
+  "context": {
+    "before": {
+      "mean_temperature_c": 20.0,
+      "last_hour_with_daylight": 19
+    },
+    "ramadan": {
+      "mean_temperature_c": 21.8,
+      "last_hour_with_daylight": 20
+    },
+    "after": {
+      "mean_temperature_c": 26.7,
+      "last_hour_with_daylight": 20
+    }
+  },
+  "reading": [
+    "Morning (hours 8 to 10) load in Ramadan is 0.88 to 0.92 of the weeks before and 0.61 to 0.88 of the weeks after, in the three zones: lower, but a dip, not a collapse. The campus twin's compressed day (first class 09:00) points the same way for the morning; a city feeder cannot show whether a campus's 09:00 start and 14:00 end are right, so the meters neither support nor contradict those two times.",
+    "Night (hours 0 to 3) load is 1.41 to 1.45 of the weeks before and 0.92 to 1.21 of the weeks after, and the daily peak stays at hours 19 to 20 in every period (it moves by at most one hour). The shape moves toward the night and the evening plateau. The campus twin encodes no night or evening load in Ramadan; a city's night load is not a campus's, so that is neither supported nor contradicted here.",
+    "The hotel twin's iftar function bookings and its evening and night guests point the same way as the night rise. Its Ramadan occupancy share (0.52) and morning absence (0.45 against 0.72) are not testable here: a feeder has no keys rented and no guests out.",
+    "Nothing in these meters is a reason to change either simulator, and nothing here confirms them. What they carry is the direction and size of a city's Ramadan shape in one year in Morocco."
   ],
-  "how_it_is_run": "barid.stats.report.ramadan_shape on the hourly load, with the Ramadan dates from the calendar; night and morning load ratios and the modal peak hour, with bootstrap intervals"
+  "limits": [
+    "one city network in Morocco, not a building in Doha: a campus's closed evenings and a hotel's guest rooms are not what a city feeder measures",
+    "one year, one Ramadan: nothing here separates Ramadan from a cause specific to 2017",
+    "season: Ramadan fell in late May and June, so the weeks before are spring and the weeks after are July; the temperature and daylight of each period are in `context`, and none of it is removed from the ratios",
+    "twenty working days per period; intervals are over days, and days of one period are not independent draws of a year"
+  ]
 }
