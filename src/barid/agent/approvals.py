@@ -17,9 +17,11 @@ proposed, and the campus through 2026-10-31 carries it approved under its work o
 graded by that work order's M&V Outcome.
 
 Once the inbox is built, each applied approval also becomes an ``approve`` command on every
-card its judgment explains (:func:`approval_commands`), applied in file order through
+card its judgment explains (:func:`approval_commands`), applied through
 :mod:`barid.agent.commands`, so the approval is a ``Decision`` in the hash-chained ledger like
-any other person's.
+any other person's. The file's ``commands`` are the other things people did after the recorded
+answers (an expectation, a confirmation, a note and its retraction, a plain approval); each is
+applied in a store that holds its card and whose data reaches its time, all in time order.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ import datetime as dt
 import hashlib
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Literal
 
 import relate
 import yaml
@@ -35,14 +38,18 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 
 from barid.agent.commands import Command, parse
 from barid.agent.digest import digest
+from barid.agent.horizon import store_horizon
 from barid.agent.ledger import approve, grade, judgment_id
 from barid.agent.session import SessionRecord
+from barid.agent.settings import QUERIES
+from barid.catalog import Catalog
 from barid.schema import Label, Rel
 
 __all__ = [
     "Approval",
     "ApprovalError",
     "Approvals",
+    "FollowUp",
     "apply_approvals",
     "approval_commands",
     "claim_digest",
@@ -78,13 +85,28 @@ class Approval(BaseModel):
     approved_at: AwareDatetime
 
 
+class FollowUp(BaseModel):
+    """A person's command after a recorded answer, on the card the answer explains."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    session: str
+    """The session whose answer it follows; it applies only where that session is recorded."""
+    finding: int | None = Field(default=None, ge=1)
+    """The session's finding about the card, when one cites it: a rebuild may give that finding a
+    card of its own, and the command then goes to the card the finding's judgment explains."""
+    claim: str | None = Field(default=None, pattern=r"^[0-9a-f]{12}$")
+    command: Command
+
+
 class Approvals(BaseModel):
-    """The whole file: the approvals and when the ledger was graded."""
+    """The whole file: the approvals, the commands that followed, and when the ledger was graded."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     graded_at: AwareDatetime
     approvals: list[Approval]
+    commands: list[FollowUp] = Field(default_factory=list[FollowUp])
 
     @model_validator(mode="after")
     def _ordered(self) -> Approvals:
@@ -191,14 +213,21 @@ LIMIT 50
 
 
 def approval_commands(
-    db: relate.Connection, approvals: Approvals, records: Mapping[str, SessionRecord]
+    db: relate.Connection,
+    approvals: Approvals,
+    records: Mapping[str, SessionRecord],
+    *,
+    last_day: dt.date | Literal["store"] | None = "store",
 ) -> list[Command]:
-    """The ``approve`` command of each card an applied approval's judgment explains, in file order.
+    """The commands a build applies to this store, in time order.
 
-    An approval that did not apply in this store (its judgment is not approved) gives none. The
-    command id is derived from the claim and the card, so a rebuild issues the same commands.
+    First the ``approve`` command of each card an applied approval's judgment explains (an
+    approval that did not apply in this store gives none; its id is derived from the claim and
+    the card, so a rebuild issues the same commands). Then each follow-up command of a recorded
+    session whose card is in the store (a retract: whose note is) and whose time falls on or
+    before the store's last day of data (``last_day``; by default read from the store).
     """
-    commands: list[Command] = []
+    commands: list[tuple[dt.datetime, int, Command]] = []
     for approval in approvals.approvals:
         record = records.get(approval.session)
         if record is None:
@@ -214,5 +243,56 @@ def approval_commands(
                 "at": approval.approved_at.isoformat(timespec="seconds"),
                 "work_order": approval.work_order,
             }
-            commands.append(parse(command))
-    return commands
+            commands.append((approval.approved_at, len(commands), parse(command)))
+    if approvals.commands:
+        end = _last_day(db) if last_day == "store" else last_day
+        kept: set[str] = set()
+        for follow in sorted(approvals.commands, key=lambda f: dt.datetime.fromisoformat(f.command.at)):
+            command = follow.command
+            at = dt.datetime.fromisoformat(command.at)
+            if follow.session not in records or end is None or at.date() > end:
+                continue
+            if command.kind == "retract":
+                note = command.target.removeprefix("F-")
+                present = note in kept or _exists(db, Label.FEEDBACK, command.target)
+            else:
+                command = _on_its_card(db, follow, records[follow.session])
+                present = command is not None
+            if present and command is not None:
+                kept.add(command.id)
+                commands.append((at, len(commands), command))
+    return [c for _, _, c in sorted(commands, key=lambda c: (c[0], c[1]))]
+
+
+_EXPLAINED = f"""
+MATCH (c:{Label.INBOX_ITEM})-[:{Rel.EXPLAINED_BY}]->(:{Label.JUDGMENT} {{id: $judgment}})
+RETURN c.id AS card
+ORDER BY card
+LIMIT 1
+"""
+
+
+def _on_its_card(db: relate.Connection, follow: FollowUp, record: SessionRecord) -> Command | None:
+    """The command on its card; when the store names that card otherwise, on the card the
+    session's finding explains; None when neither is in the store."""
+    command = follow.command
+    if _exists(db, Label.INBOX_ITEM, command.target):
+        return command
+    if follow.finding is None or follow.finding > len(record.diagnosis.findings):
+        return None
+    finding = record.diagnosis.findings[follow.finding - 1]
+    if claim_digest(finding.claim) != follow.claim:
+        return None
+    judgment = judgment_id(record.id, follow.finding - 1, finding.claim)
+    rows = db.execute(_EXPLAINED, {"judgment": judgment}).fetchall()
+    return command.model_copy(update={"target": str(rows[0]["card"])}) if rows else None
+
+
+def _exists(db: relate.Connection, label: str, node: str) -> bool:
+    rows = db.execute(f"MATCH (n:{label} {{id: $id}}) RETURN count(n) AS n LIMIT 1", {"id": node}).fetchall()
+    return bool(int(rows[0]["n"]))
+
+
+def _last_day(db: relate.Connection) -> dt.date | None:
+    horizon = store_horizon(db, Catalog.load(QUERIES))
+    return None if horizon is None else horizon.last_day

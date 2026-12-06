@@ -1,0 +1,247 @@
+"""Acceptance checks for recorded sessions: what a paid recording must hold before it ships.
+
+Run automatically after ``barid agent record`` and on demand by ``barid agent accept``. Each check
+fails loudly with the session and the reason; a session that fails is listed for recording again,
+alone. Before the stores are rebuilt the checks read the recording and the store it was asked of;
+once a store carries the session's judgments they also read the judgments and their cards.
+
+Per session:
+
+capability
+    every capability the plan names shows in the trace (:data:`barid.agent.recording.CAPABILITIES`).
+card
+    a finding cites the planned card's findings (required where people acted on that card).
+first sentence
+    the summary's first sentence answers: no preamble, at most 45 words, and a yes/no question
+    gets a yes, a no or a negation up front.
+dates
+    no date in the answer falls after the store's last day of data.
+shareable
+    no absolute path, e-mail address or API key anywhere in the record (the rule the web export
+    applies; :func:`barid.export.sessions.shareable_problems` is the same list).
+cost and time
+    every tool call carries ``ms`` and ``cost_usd``, and the session its total cost.
+judgments (after the rebuild)
+    each finding's judgment is in the store and explains at least one card, which is open.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import relate
+
+from barid.agent.horizon import store_horizon
+from barid.agent.ledger import judgment_id
+from barid.agent.recording import CAPABILITIES, Plan, PlannedSession, card_findings, finding_for_card, shows
+from barid.agent.session import SessionRecord, load_session
+from barid.catalog import Catalog
+
+__all__ = ["Verdict", "accept", "check_judgments", "check_record", "first_sentence"]
+
+OPEN_STATES = frozenset({"new", "approved", "verified", "suppressed"})
+"""Card states the inbox shows; a withdrawn or dismissed card is closed."""
+_PREAMBLE = re.compile(
+    r"^(i\b|i'|let me|based on|to answer|here is|here's|after|looking at|sure|okay|ok\b|great|"
+    r"in summary|first,|this (answer|report)|the (data|graph) (shows|suggests) that i)",
+    re.IGNORECASE,
+)
+_YES_NO = re.compile(r"^(is|are|was|were|did|does|do|has|have|can|could|should|will)\b", re.IGNORECASE)
+_ANSWERS = re.compile(r"\b(yes|no|not|n't|never|partly|partially|mostly|only)\b", re.IGNORECASE)
+_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
+
+
+_MONTH_NUMBER = {name: n for n, name in enumerate(_MONTHS.split("|"), start=1)}
+
+
+def _iso(m: re.Match[str]) -> dt.date:
+    return dt.date(int(m[1]), int(m[2]), int(m[3]))
+
+
+def _written(m: re.Match[str]) -> dt.date:
+    return dt.date(int(m[3]), _MONTH_NUMBER[str(m[2])], int(m[1]))
+
+
+_DATES = (
+    (re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b"), _iso),
+    (re.compile(rf"\b(\d{{1,2}}) ({_MONTHS}) (\d{{4}})\b"), _written),
+)
+_PROBLEMS = (
+    (
+        "an absolute path",
+        re.compile(
+            r"(?:^|[\s\"'(=,:\[])(?:/(?:Users|home|root|private|tmp|var|opt|mnt|Volumes)/|[A-Za-z]:\\|~/|file://)"
+        ),
+    ),
+    ("an e-mail address", re.compile(r"[\w.%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
+    ("an API key", re.compile(r"sk-ant-|ANTHROPIC_API_KEY")),
+)
+
+
+@dataclass(slots=True)
+class Verdict:
+    session: str
+    problems: list[str] = field(default_factory=list[str])
+    notes: list[str] = field(default_factory=list[str])
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+
+def first_sentence(text: str) -> str:
+    """The summary's first sentence (to the first full stop, question or exclamation mark)."""
+    match = re.match(r"\s*(.+?[.!?])(\s|$)", text, re.DOTALL)
+    return (match[1] if match else text).strip()
+
+
+def _texts(record: SessionRecord) -> Iterator[str]:
+    yield record.diagnosis.summary
+    yield from record.diagnosis.open_questions
+    for finding in record.diagnosis.findings:
+        yield finding.claim
+        yield finding.recommended_action
+
+
+def _strings(value: Any) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield str(key)
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+def check_record(
+    record: SessionRecord, planned: PlannedSession, *, db: relate.Connection, catalog: Catalog
+) -> Verdict:
+    """Every check that reads the recording and the store it was asked of."""
+    verdict = Verdict(record.id)
+    problems = verdict.problems
+    for capability in planned.shows:
+        if not shows(record, capability):
+            problems.append(f"does not show {capability}: it never {CAPABILITIES[capability][2]}")
+    if record.report is None:
+        problems.append(f"has no structured answer ({record.report_error or record.stop_reason})")
+    _check_sentence(record, verdict)
+    horizon = store_horizon(db, catalog)
+    if horizon is not None and (late := _late_dates(record, horizon.last_day)):
+        problems.append(f"names dates after the store's last day {horizon.last_day}: {', '.join(late)}")
+    data = record.model_dump(mode="json")
+    found = sorted({what for text in _strings(data) for what, pattern in _PROBLEMS if pattern.search(text)})
+    if found:
+        problems.append(f"holds {', '.join(found)}")
+    untimed = [c.n for c in record.tool_calls if c.ms is None or c.cost_usd is None]
+    if untimed:
+        problems.append(f"calls {untimed[:8]} carry no ms or cost_usd")
+    if record.usage.cost_usd is None:
+        problems.append("carries no session cost")
+    if planned.card is not None:
+        held = card_findings(db, planned.card)
+        number = None if held is None else finding_for_card(record, held[1])
+        acted_on = any(step.card == planned.card and step.graded for step in planned.after)
+        if number is None:
+            what = f"no finding cites the findings of {planned.card}"
+            (problems if acted_on else verdict.notes).append(what)
+        else:
+            verdict.notes.append(f"finding {number} explains {planned.card}")
+    return verdict
+
+
+def _check_sentence(record: SessionRecord, verdict: Verdict) -> None:
+    sentence = first_sentence(record.diagnosis.summary)
+    if not sentence or _PREAMBLE.match(sentence) or len(sentence.split()) > 45:
+        verdict.problems.append(f"the first sentence does not answer: {sentence[:120]!r}")
+    elif _YES_NO.match(record.question) and not _ANSWERS.search(sentence):
+        verdict.notes.append(f"a yes/no question; check the first sentence answers it: {sentence[:120]!r}")
+
+
+def _late_dates(record: SessionRecord, last_day: dt.date) -> list[str]:
+    """The dates the answer names that fall after ``last_day``."""
+    return sorted(
+        {
+            day.isoformat()
+            for text in _texts(record)
+            for pattern, read in _DATES
+            for m in pattern.finditer(text)
+            if (day := _day(read, m)) is not None and day > last_day
+        }
+    )
+
+
+def _day(read: Callable[[re.Match[str]], dt.date], match: re.Match[str]) -> dt.date | None:
+    try:
+        return read(match)
+    except ValueError:
+        return None
+
+
+_JUDGMENT = """
+MATCH (j:Judgment {id: $id})
+OPTIONAL MATCH (c:InboxItem)-[:EXPLAINED_BY]->(j)
+RETURN j.id AS id, collect(c.id) AS cards, collect(c.state) AS states
+LIMIT 1
+"""
+
+
+def check_judgments(record: SessionRecord, db: relate.Connection) -> list[str]:
+    """In a store that carries the session: each finding's judgment exists and explains an open card."""
+    problems: list[str] = []
+    for index, finding in enumerate(record.diagnosis.findings):
+        jid = judgment_id(record.id, index, finding.claim)
+        rows = db.execute(_JUDGMENT, {"id": jid}).fetchall()
+        if not rows:
+            problems.append(f"finding {index + 1}: judgment {jid} is not in the store")
+            continue
+        states = [str(s) for s in rows[0]["states"]]
+        if not any(s in OPEN_STATES for s in states):
+            problems.append(f"finding {index + 1}: judgment {jid} explains no open card ({states or 'none'})")
+    return problems
+
+
+_CARRIES = "MATCH (j:Judgment {session: $session}) RETURN count(j) AS n LIMIT 1"
+
+
+def accept(
+    plan: Plan,
+    *,
+    sessions: Path,
+    root: Path,
+    catalog: Catalog,
+    only: Sequence[str] | None = None,
+    built: Mapping[str, Path] | None = None,
+) -> list[Verdict]:
+    """Check each planned session's recording; with ``built`` (store label to a rebuilt store), also
+    the judgments in every rebuilt store of its site that carries it."""
+    verdicts: list[Verdict] = []
+    for planned in plan.sessions:
+        if only and planned.id not in only:
+            continue
+        path = sessions / f"{planned.id}.json"
+        if not path.exists():
+            verdicts.append(Verdict(planned.id, [f"is not recorded ({path.name} is missing)"]))
+            continue
+        record = load_session(path)
+        db = relate.connect(str(root / planned.store), read_only=True)
+        try:
+            verdict = check_record(record, planned, db=db, catalog=catalog)
+        finally:
+            db.close()
+        for label, store in (built or {}).items():
+            db = relate.connect(str(store), read_only=True)
+            try:
+                if int(db.execute(_CARRIES, {"session": record.id}).fetchall()[0]["n"]):
+                    verdict.problems += [f"{label}: {p}" for p in check_judgments(record, db)]
+                    verdict.notes.append(f"judgments checked in {label}")
+            finally:
+                db.close()
+        verdicts.append(verdict)
+    return verdicts

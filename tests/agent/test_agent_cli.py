@@ -208,7 +208,7 @@ def _count(store: Path, label: str, where: str = "true") -> int:
 
 @pytest.mark.cli
 @needs_relate
-def test_record_ships_the_ledger_inside_a_bundle_that_still_replays(
+def test_a_recorded_session_ships_its_ledger_inside_a_bundle_that_still_replays(
     tmp_path: Path,
     *,
     monkeypatch: pytest.MonkeyPatch,
@@ -225,15 +225,28 @@ def test_record_ships_the_ledger_inside_a_bundle_that_still_replays(
         kwargs.pop("settings")
         return await _over_mcp(question, model=_model(scripted, fault), **kwargs)
 
-    monkeypatch.setattr(runner, "auth_status", lambda: True)
-    monkeypatch.setattr(runner, "run_session", fake)
     monkeypatch.setattr(cli, "SESSIONS", sessions)
-    assert invoke(cli.app, ["record", "--only", "nope"]).exit_code != 0
-    result = invoke(
-        cli.app, ["record", "--store", str(shipped), "--only", "s1", "--out", str(tmp_path / "report")]
-    )
+    db = relate.connect(str(shipped), read_only=True)
+    try:
+        record = asyncio.run(
+            fake(
+                cli.load_questions()[0].question,
+                store=shipped,
+                db=db,
+                catalog=Catalog.load(cli.QUERIES),
+                settings=AgentSettings(),
+                question_id="s1",
+            )
+        )
+    finally:
+        db.close()
+    save_session(record, sessions)
+    result = invoke(cli.app, ["ship-ledger", "--store", str(shipped)])
     assert result.exit_code == 0, result.output
     assert "'Judgment': 1" in result.output and "'agent_sessions_stale': 0" in result.output
+    assert (
+        invoke(cli.app, ["eval", "--store", str(shipped), "--out", str(tmp_path / "report")]).exit_code == 0
+    )
     assert (sessions / "s1.json").exists() and load_session(sessions / "s1.json").store == str(shipped)
     assert _count(shipped, "Judgment") == 1 and _count(shipped, "QueryRun") == 1
     # the bundle's own interventions stay; the agent proposals already in it are replaced

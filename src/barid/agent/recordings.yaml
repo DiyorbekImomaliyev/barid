@@ -1,0 +1,229 @@
+# The recording plan: every agent session the committed stores carry, and what people did after
+# each answer. `barid agent record` reads it (`--dry-run` prints the plan and its cost without a
+# call); barid.agent.recording holds the format and checks it against the stores.
+#
+# Fifteen sessions: the six campus evaluation questions (questions.yaml), the six hotel golden
+# questions (golden_hotel.yaml), and three that show what neither set asks for: Explore on each
+# site, and "days like this" on the hotel. Between them every capability appears on both sites:
+#
+#   capability     campus                     hotel
+#   search         s1, s2                     h2, h5
+#   affected       s2, s4                     h2, h5
+#   similar_days   s5                         hotel-days
+#   explore_repair campus-explore             hotel-explore
+#   estimate       flagship                   h1, h4
+#   outcome        flagship, s1               -
+#   shared_cause   -                          h3
+#
+# Fewer would drop a golden question (the evaluation scores all twelve) or a capability on one
+# site; more would add cost and nothing a judge sees.
+#
+# Each session:
+#   id         the session's file name and the judgments' prefix; the evaluation questions keep their ids
+#   site       the Site id its store holds (checked)
+#   store      the store it is asked against; its last day of data is "today" for the model
+#   question   the text asked; omitted for an evaluation or golden question, which is asked verbatim
+#   role       who asks: the role its answer is written for, never a person
+#   explore    Explore on (free read-only Cypher behind Relate's EXPLAIN)
+#   shows      what the session's trace must contain (barid.agent.acceptance checks it)
+#   card       the inbox card the answer's main finding should explain
+#   after      what people did with the answer, as commands applied by the store build, in time order:
+#              approve (with work_order and applied_on: approved as a work order and graded by its
+#              M&V Outcome), expect, confirm, note, retract (of an earlier note, by its id)
+#
+# Times are local (Asia/Qatar). Every command falls inside the data of the store it applies in:
+# the snapshot ends 2025-12-31, the 2026 campus and the hotel end 2026-10-31.
+
+model: claude-opus-5-5
+session_cap_usd: 1.50
+total_cap_usd: 12.00
+
+sessions:
+  # --- The campus --------------------------------------------------------------------------------
+  # The flagship is the one session asked of the end-2025 snapshot: the approval it leads to
+  # (work order I2 from 4 January 2026) can be graded only by data after its answer, which the
+  # 2026 campus holds. An answer recorded on the 2026 campus could not honestly be approved for
+  # work that started in January.
+  - id: flagship
+    site: QA-DOH
+    store: stores/qa-doh-campus-2025.rl
+    role: facility-manager
+    shows: [estimate, outcome]
+    card: C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600
+    after:
+      - id: approve-flagship-i2
+        kind: approve
+        role: facility-manager
+        at: 2026-01-04T08:30:00+03:00
+        card: C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600
+        work_order: I2
+        applied_on: 2026-01-04
+
+  - id: s1
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: facility-manager
+    shows: [search, outcome]
+    card: C-zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200
+
+  - id: s2
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: facility-manager
+    shows: [search, affected]
+    card: C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900
+
+  - id: s3
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: energy-manager
+    shows: []
+    card: C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700
+
+  - id: s4
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: energy-manager
+    shows: [affected]
+    card: C-ets_low_delta_t:ETS-ADM:20250803T0600
+
+  # Questions.yaml asks about Ramadan "this year"; on the 2026 campus this year also holds the
+  # open weekend card, so the question names both and asks for the days that looked like working days.
+  - id: s5
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: facility-manager
+    question: >
+      Did the Administration building's cooling follow its working hours this year, in Ramadan and
+      on its Saturdays? Which Saturdays looked like working days?
+    shows: [similar_days]
+    card: C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700
+    after:
+      - id: expect-adm-saturday-registration
+        kind: expect
+        role: facility-manager
+        at: 2026-10-05T09:00:00+03:00
+        card: C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700
+        scope: unit
+        rule_ids: [ahu_cooling_on_weekend]
+        reason: >
+          October Saturdays are student registration days; the Administration air unit runs on
+          request until they end.
+        review_at: 2026-10-25
+      - id: confirm-adm-saturday-fault
+        kind: confirm
+        role: energy-manager
+        at: 2026-10-13T10:00:00+03:00
+        card: C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700
+        scope: unit
+        rule_ids: [ahu_cooling_on_weekend]
+        reason: >
+          The unit also ran on Saturdays with no registration booked; the fault stands until the
+          schedule is changed.
+        review_at: 2026-11-30
+
+  - id: campus-explore
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: facility-manager
+    explore: true
+    question: >
+      Zone ENG-L1-Z2 in Engineering has been too cold since early September. Which sensors and
+      setpoints does the graph hold for it, and which VAV box and air unit feed it?
+    shows: [explore_repair]
+    card: C-zone_too_cold:ENG-L1-Z2:20260906T1600
+    after:
+      - id: note-eng-z2-exam-setpoint
+        kind: note
+        role: facility-manager
+        at: 2026-09-10T08:00:00+03:00
+        card: C-zone_too_cold:ENG-L1-Z2:20260906T1600
+        scope: zone
+        rule_ids: [zone_too_cold]
+        reason: The department asked for 21 °C in this zone for the September exams.
+        valid_to: 2026-09-30T23:59:59+03:00
+      - id: note-eng-z2-exams-extended
+        kind: note
+        role: facility-manager
+        at: 2026-09-20T08:00:00+03:00
+        card: C-zone_too_cold:ENG-L1-Z2:20260906T1600
+        scope: zone
+        rule_ids: [zone_too_cold]
+        reason: The exams run to 15 October; the zone stays at 21 °C until then.
+        valid_to: 2026-10-15T23:59:59+03:00
+      - id: retract-eng-z2-exams-ended
+        kind: retract
+        role: facility-manager
+        at: 2026-10-05T08:00:00+03:00
+        note: note-eng-z2-exams-extended
+        reason: The department says the exams ended on 1 October; the zone is too cold again.
+
+  # --- The hotel ---------------------------------------------------------------------------------
+  - id: h1
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: chief-engineer
+    shows: [estimate]
+    card: C-guest_room_unrented_setback:HTL-Z1001:20260906T0000
+
+  - id: h2
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: chief-engineer
+    shows: [search, affected]
+    card: C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
+
+  - id: h3
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: chief-engineer
+    shows: [shared_cause]
+    card: C-guest_room_humidity_high:HTL-Z906:20260925T0200
+    after:
+      - id: approve-htl-l08-l09-dehumidification
+        kind: approve
+        role: chief-engineer
+        at: 2026-10-31T10:00:00+03:00
+        card: C-guest_room_humidity_high:HTL-Z906:20260925T0200
+        reason: Turn unoccupied dehumidification back on for levels 8 and 9.
+
+  - id: h4
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: energy-manager
+    shows: [estimate]
+    card: C-guest_room_unrented_setback:HTL-Z1001:20260906T0000
+
+  - id: h5
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: chief-engineer
+    shows: [search, affected]
+    card: C-ets_low_delta_t:HTL-ETS:20260614T0000
+
+  - id: h6
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: energy-manager
+    shows: []
+
+  - id: hotel-explore
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: chief-engineer
+    explore: true
+    question: >
+      How much fan-coil cooling capacity hangs on each guest riser, and which riser serves the
+      rooms on levels 8 and 9?
+    shows: [explore_repair]
+    card: C-guest_room_humidity_high:HTL-Z906:20260925T0200
+
+  - id: hotel-days
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: chief-engineer
+    question: >
+      The restaurants' air unit used a lot of chilled water on 18 January 2026. Which other days
+      looked like that day, and was the unit heating and cooling at once?
+    shows: [similar_days]
+    card: C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700

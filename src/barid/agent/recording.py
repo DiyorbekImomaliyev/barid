@@ -1,0 +1,738 @@
+"""The recording plan, what it will cost, and the run that records it within its caps.
+
+``recordings.yaml`` lists every session the committed stores carry and what people did after
+each answer. :func:`check_plan` holds it to the stores before anything is spent: each store holds
+the site the plan names, each card exists, each command falls inside the data of a store that
+holds its card, and each capability a session must show is one the catalogue offers.
+
+**The estimate.** A session's cost follows what its tools return: the prompt cache is written
+with every result and read on every later turn, and the answer grows with what it read. Fitted
+on the six sessions recorded on 2026-11-25 (:data:`REFERENCE`), the cost is :func:`usd_per_char`
+times the characters the tools return, the ``list_queries`` listing included. A planned session
+is expected to read what its reference read (the same question asked before), the golden calls
+of its hotel question plus :data:`LOOK_AROUND`, or the references' mean; Explore adds the
+schema it reads first.
+
+**The caps.** Each session runs under the SDK's budget cap (``--session-cap``), which ends it
+after the turn that crosses the cap. A session starts only while what was spent plus one session
+cap fits under ``--total-cap``, so the run's hard maximum is the total cap plus one turn
+(:func:`one_turn_past_cap`).
+
+**Resuming.** A session is done when its saved record was asked of the same store, with the same
+question, model and Explore setting, under today's prompt (its prompt hash). A run stops on the
+first error and starts again where it stopped; nothing done is paid for twice. A recording made
+under another prompt is not the plan's session, and the dry run lists it as to record.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import json
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal, cast
+
+import relate
+import yaml
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+
+from barid.agent.approvals import Approval, Approvals, FollowUp, claim_digest, load_approvals
+from barid.agent.commands import Scope, parse
+from barid.agent.cost import SIDE_CALL_USD, price_of, tokens_cost, turn_ceiling
+from barid.agent.guard import Guard
+from barid.agent.horizon import Horizon, store_horizon
+from barid.agent.prompt import prompt_hash, system_prompt
+from barid.agent.session import MODEL_ROWS_CHARS, SessionRecord, load_session, save_session
+from barid.agent.settings import AgentSettings
+from barid.agent.tools import Toolbox
+from barid.catalog import Catalog
+
+__all__ = [
+    "CAPABILITIES",
+    "PLAN",
+    "Plan",
+    "PlanError",
+    "PlannedSession",
+    "Run",
+    "Step",
+    "card_findings",
+    "check_plan",
+    "estimate",
+    "finding_for_card",
+    "follow_ups",
+    "load_plan",
+    "one_turn_past_cap",
+    "question_of",
+    "record_plan",
+    "shows",
+    "usd_per_char",
+]
+
+PLAN = Path(__file__).with_name("recordings.yaml")
+QUESTION_FILES = (Path(__file__).with_name("questions.yaml"), Path(__file__).with_name("golden_hotel.yaml"))
+
+Capability = Literal[
+    "search",
+    "affected",
+    "similar_days",
+    "estimate",
+    "outcome",
+    "shared_cause",
+    "explore_repair",
+    "connection",
+]
+
+
+def _query(query_id: str) -> Callable[[SessionRecord], bool]:
+    return lambda r: any(
+        c.query_id == query_id and c.decision == "allow" and not c.error for c in r.tool_calls
+    )
+
+
+def _tool(name: str) -> Callable[[SessionRecord], bool]:
+    return lambda r: any(c.tool.rsplit("__", 1)[-1] == name and c.decision == "allow" for c in r.tool_calls)
+
+
+def _repaired(record: SessionRecord) -> bool:
+    """A free statement Explore refused, then a later one that ran."""
+    refused = [c.n for c in record.tool_calls if c.explore and c.decision == "deny"]
+    return bool(refused) and any(
+        c.explore and c.decision == "allow" and not c.error and c.n > refused[0] for c in record.tool_calls
+    )
+
+
+CAPABILITIES: dict[str, tuple[str | None, Callable[[SessionRecord], bool], str]] = {
+    "search": (
+        None,
+        lambda r: _tool("search")(r) or _query("agent_search")(r),
+        "found an id by its everyday name (search)",
+    ),
+    "affected": ("agent_affected", _query("agent_affected"), "walked the supply chain (agent_affected)"),
+    "similar_days": (
+        "agent_similar_days",
+        _query("agent_similar_days"),
+        "found days like this in the vector index (agent_similar_days)",
+    ),
+    "estimate": (None, _tool("estimate_saving"), "took a saving from estimate_saving"),
+    "outcome": ("mv_outcomes", _query("mv_outcomes"), "quoted a measured M&V Outcome (mv_outcomes)"),
+    "shared_cause": (
+        "fdd_shared_cause",
+        _query("fdd_shared_cause"),
+        "named a shared cause (fdd_shared_cause)",
+    ),
+    "explore_repair": (None, _repaired, "repaired a free statement Explore refused, and ran it"),
+    "connection": ("agent_connection", _query("agent_connection"), "connected two things (agent_connection)"),
+}
+"""Each capability: the catalogue entry it needs (None: a tool), its test on a trace, and what it shows."""
+
+
+def shows(record: SessionRecord, capability: str) -> bool:
+    """Whether ``record``'s trace shows ``capability``."""
+    return CAPABILITIES[capability][1](record)
+
+
+class PlanError(ValueError):
+    """The plan does not match the stores, or a run cannot go on."""
+
+
+class Step(BaseModel):
+    """What a person did after an answer: one command, applied by the store build."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str
+    kind: Literal["approve", "expect", "confirm", "note", "retract"]
+    role: str
+    at: AwareDatetime
+    card: str | None = None
+    note: str | None = None
+    """For retract: the id of the note step it retracts."""
+    reason: str | None = None
+    scope: Scope | None = None
+    review_at: dt.date | None = None
+    valid_to: AwareDatetime | None = None
+    rule_ids: list[str] | None = None
+    work_order: str | None = None
+    applied_on: dt.date | None = None
+    """For approve: the day the work began under ``work_order``; its M&V Outcome grades the approval."""
+
+    @model_validator(mode="after")
+    def _fits(self) -> Step:
+        if (self.kind == "retract") != (self.note is not None) or (self.kind == "retract") == (
+            self.card is not None
+        ):
+            msg = f"{self.id}: a retract names the note it retracts, every other step names a card"
+            raise ValueError(msg)
+        if self.applied_on is not None and (self.kind != "approve" or self.work_order is None):
+            msg = f"{self.id}: applied_on belongs to an approve with a work_order"
+            raise ValueError(msg)
+        if self.applied_on is None:
+            parse(self.payload())
+        return self
+
+    @property
+    def graded(self) -> bool:
+        """An approval under a work order from a given day: graded by that work order's M&V Outcome."""
+        return self.applied_on is not None
+
+    def payload(self) -> dict[str, Any]:
+        """The command, as :mod:`barid.agent.commands` takes it."""
+        data: dict[str, Any] = {
+            "id": self.id,
+            "kind": self.kind,
+            "target": f"F-{self.note}" if self.note else self.card,
+            "role": self.role,
+            "at": self.at.isoformat(timespec="seconds"),
+            "reason": " ".join(self.reason.split()) if self.reason else None,
+            "scope": self.scope,
+            "review_at": self.review_at.isoformat() if self.review_at else None,
+            "valid_to": self.valid_to.isoformat(timespec="seconds") if self.valid_to else None,
+            "rule_ids": self.rule_ids,
+            "work_order": self.work_order,
+        }
+        return {k: v for k, v in data.items() if v is not None}
+
+
+class PlannedSession(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,40}$")
+    site: str
+    store: str
+    role: str = Field(pattern=r"^[a-z]+(-[a-z]+)*$")
+    question: str | None = None
+    explore: bool = False
+    shows: list[Capability]
+    card: str | None = None
+    after: list[Step] = Field(default_factory=list[Step])
+
+
+class Plan(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    model: str
+    session_cap_usd: float = Field(gt=0)
+    total_cap_usd: float = Field(gt=0)
+    sessions: list[PlannedSession]
+
+    @model_validator(mode="after")
+    def _whole(self) -> Plan:
+        ids = [s.id for s in self.sessions]
+        steps = [step for s in self.sessions for step in s.after]
+        if len(set(ids)) != len(ids) or len({s.id for s in steps}) != len(steps):
+            msg = "session ids and step ids must be unique"
+            raise ValueError(msg)
+        if self.total_cap_usd < self.session_cap_usd:
+            msg = "the total cap must allow at least one session"
+            raise ValueError(msg)
+        earlier: dict[str, Step] = {}
+        for step in sorted(steps, key=lambda s: s.at):
+            if step.note is not None and (step.note not in earlier or earlier[step.note].kind == "retract"):
+                msg = f"{step.id} retracts {step.note}, which is not an earlier note"
+                raise ValueError(msg)
+            earlier[step.id] = step
+        for site in sorted({s.site for s in self.sessions}):
+            shown = {c for s in self.sessions if s.site == site for c in s.shows}
+            if missing := sorted({"search", "affected", "similar_days", "explore_repair"} - shown):
+                msg = f"no session on {site} shows {', '.join(missing)}"
+                raise ValueError(msg)
+        return self
+
+
+def load_plan(path: Path = PLAN) -> Plan:
+    try:
+        return Plan.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    except ValueError as exc:
+        msg = f"{path}: {exc}"
+        raise PlanError(msg) from exc
+
+
+def question_of(session: PlannedSession, files: Iterable[Path] = QUESTION_FILES) -> str:
+    """The text the session asks: its own, or its evaluation or golden question's, verbatim."""
+    if session.question is not None:
+        return " ".join(session.question.split())
+    for path in files:
+        for item in cast("list[dict[str, Any]]", yaml.safe_load(path.read_text(encoding="utf-8"))):
+            if item.get("id") == session.id:
+                return " ".join(str(item["question"]).split())
+    msg = f"{session.id}: no question in the plan, questions.yaml or golden_hotel.yaml"
+    raise PlanError(msg)
+
+
+# --- The stores -----------------------------------------------------------------------------------
+
+_SITES = "MATCH (s:Site) RETURN s.id AS id ORDER BY id LIMIT 10"
+_CARD = (
+    "MATCH (c:InboxItem {id: $card}) OPTIONAL MATCH (c)-[:RAISED_FOR]->(r:Finding) "
+    "OPTIONAL MATCH (c)-[:COVERS]->(f:Finding) "
+    "RETURN c.state AS state, collect(DISTINCT r.id) AS raised, collect(DISTINCT f.id) AS covered LIMIT 1"
+)
+_RULES = "MATCH (r:Rule) WHERE r.id IN $ids RETURN collect(r.id) AS ids"
+
+
+@dataclass(frozen=True, slots=True)
+class StoreFacts:
+    path: Path
+    sites: frozenset[str]
+    horizon: Horizon | None
+    listing_chars: int
+
+
+def _facts(path: Path, catalog: Catalog) -> StoreFacts:
+    db = relate.connect(str(path), read_only=True)
+    try:
+        sites = frozenset(str(r["id"]) for r in db.execute(_SITES).fetchall())
+        listing = Toolbox(db=db, guard=Guard(catalog)).list_queries()
+        return StoreFacts(
+            path, sites, store_horizon(db, catalog), len(json.dumps(listing, ensure_ascii=False))
+        )
+    finally:
+        db.close()
+
+
+def card_findings(db: relate.Connection, card: str) -> tuple[str, list[str]] | None:
+    """A card's state and its findings, the one it is raised for first; None when it is absent."""
+    rows = db.execute(_CARD, {"card": card}).fetchall()
+    if not rows:
+        return None
+    raised = [str(f) for f in rows[0]["raised"]]
+    return str(rows[0]["state"]), raised + sorted(str(f) for f in rows[0]["covered"] if str(f) not in raised)
+
+
+def finding_for_card(record: SessionRecord, findings: Sequence[str]) -> int | None:
+    """The number (from 1) of the session's first finding that cites the finding the card is raised
+    for (``findings[0]``, as :func:`card_findings` gives them) and recommends an action.
+
+    The build explains a card by the newest judgment about the finding it is raised for, preferring
+    one that recommends an action: a judgment about a finding the card only covers does not explain it.
+    """
+    wanted = set(findings[:1])
+    for n, finding in enumerate(record.diagnosis.findings, start=1):
+        if wanted & {*finding.fault_ids, *finding.entity_ids} and finding.recommended_action.strip():
+            return n
+    return None
+
+
+def check_plan(plan: Plan, catalog: Catalog, *, root: Path) -> tuple[list[str], dict[str, StoreFacts]]:
+    """What in the plan the stores and the catalogue contradict, and what each store holds."""
+    problems: list[str] = []
+    stores: dict[str, StoreFacts] = {}
+    for store in sorted({s.store for s in plan.sessions}):
+        path = root / store
+        if not path.exists():
+            problems.append(f"store {store} does not exist")
+            continue
+        stores[store] = _facts(path, catalog)
+    known = {q.id for q in catalog}
+    for session in plan.sessions:
+        facts = stores.get(session.store)
+        try:
+            question_of(session)
+        except PlanError as exc:
+            problems.append(str(exc))
+        if facts is None:
+            continue
+        if session.site not in facts.sites:
+            problems.append(f"{session.id}: {session.store} holds {sorted(facts.sites)}, not {session.site}")
+        for capability in session.shows:
+            needed = CAPABILITIES[capability][0]
+            if needed is not None and needed not in known:
+                problems.append(f"{session.id}: {capability} needs catalogue entry {needed}, which is absent")
+        targets = [session.card] if session.card else []
+        targets += [s.card for s in session.after if s.card]
+        for card in dict.fromkeys(targets):
+            problems += _card_problems(session, card, stores, root)
+    return problems, stores
+
+
+def _card_problems(
+    session: PlannedSession, card: str, stores: Mapping[str, StoreFacts], root: Path
+) -> list[str]:
+    """A card must be in a store of the session's site; a step on it must fall inside that store's data."""
+    holders: list[tuple[StoreFacts, str]] = []
+    for facts in stores.values():
+        if session.site not in facts.sites:
+            continue
+        db = relate.connect(str(facts.path), read_only=True)
+        try:
+            found = card_findings(db, card)
+            rules = {r for s in session.after if s.card == card for r in s.rule_ids or []}
+            known = set(db.execute(_RULES, {"ids": sorted(rules)}).fetchall()[0]["ids"] or [])
+        finally:
+            db.close()
+        if found is not None:
+            holders.append((facts, found[0]))
+            if missing := sorted(rules - known):
+                return [f"{session.id}: rules {missing} are not in {facts.path.relative_to(root)}"]
+    if not holders:
+        return [f"{session.id}: card {card} is in no store of {session.site}"]
+    problems: list[str] = []
+    for step in (s for s in session.after if s.card == card):
+        last = [f.horizon.last_day for f, _ in holders if f.horizon is not None]
+        if not any(step.at.date() <= day for day in last):
+            problems.append(
+                f"{session.id}: {step.id} at {step.at.date()} is after the data of every store with {card}"
+            )
+    return problems
+
+
+# --- The estimate --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Reference:
+    """One recorded session the estimate is fitted on: what its tools returned and what it cost."""
+
+    session: str
+    tool_chars: int
+    """Characters of the results its calls returned, the listing aside, at today's stores."""
+    input_tokens: int
+    output_tokens: int
+    cache_write: int
+    cache_read: int
+
+
+REFERENCE_LISTING_CHARS = 25_326
+"""The ``list_queries`` listing the reference sessions were shown (14 entries)."""
+REFERENCE_MODEL = "claude-opus-5-5"
+REFERENCE = (
+    Reference("flagship", 46_257, 12, 6_515, 40_009, 117_694),
+    Reference("s1", 37_791, 16, 6_596, 38_033, 140_298),
+    Reference("s2", 31_990, 14, 7_317, 32_295, 114_120),
+    Reference("s3", 18_020, 14, 4_213, 23_652, 108_254),
+    Reference("s4", 21_792, 12, 5_003, 26_039, 90_950),
+    Reference("s5", 13_114, 12, 3_706, 20_605, 81_799),
+)
+"""The six sessions recorded on 2026-11-25 with claude-opus-5-5 (their usage blocks, and the length
+of their calls' results re-run on the end-2025 snapshot)."""
+
+GOLDEN_CHARS = {"h1": 80_432, "h2": 5_280, "h3": 20_876, "h4": 40_670, "h5": 81_572, "h6": 43_017}
+"""What the golden calls of each hotel question return on the hotel store, each result cut to
+:data:`~barid.agent.session.MODEL_ROWS_CHARS` as the model sees it (measured 2026-12-06)."""
+LOOK_AROUND = 15_000
+"""The results a session reads beyond a golden question's minimal calls (a fault's detail, a
+search, the schema): about half the references' mean."""
+EXPLORE_CHARS = 8_000
+"""What Explore reads first: the enhanced schema (3,857 characters for the hotel's riser question)
+and a refused statement with its repair."""
+CHARS_PER_TOKEN = 2.0
+"""Result JSON (ids, numbers, timestamps) runs at about two characters a token; fewer characters
+per token means more tokens, so the bound below takes the low end."""
+PARALLEL_RESULTS = 4
+"""The most results one turn is assumed to take in at once (the references made one call a turn)."""
+
+
+def reference_cost(r: Reference) -> float:
+    return (
+        tokens_cost(
+            REFERENCE_MODEL,
+            input_tokens=r.input_tokens,
+            output_tokens=r.output_tokens,
+            cache_write=r.cache_write,
+            cache_read=r.cache_read,
+        )
+        + SIDE_CALL_USD
+    )
+
+
+def usd_per_char() -> float:
+    """Least squares through the origin: session cost against the characters its tools returned."""
+    xs = [r.tool_chars + REFERENCE_LISTING_CHARS for r in REFERENCE]
+    ys = [reference_cost(r) for r in REFERENCE]
+    return sum(x * y for x, y in zip(xs, ys, strict=True)) / sum(x * x for x in xs)
+
+
+def _reads(session: PlannedSession) -> int:
+    """The characters a planned session's tools are expected to return, the listing aside."""
+    mean = round(sum(r.tool_chars for r in REFERENCE) / len(REFERENCE))
+    by_id = {r.session: r for r in REFERENCE}
+    if session.id in GOLDEN_CHARS:
+        reads = GOLDEN_CHARS[session.id] + LOOK_AROUND
+    elif session.id in by_id and session.question is None:
+        reads = by_id[session.id].tool_chars
+    else:
+        reads = mean
+    return reads + (EXPLORE_CHARS if session.explore else 0)
+
+
+def estimate(session: PlannedSession, *, listing_chars: int, model: str) -> float:
+    """The expected cost of one session at ``model``'s prices (the references are Opus 5.5)."""
+    scale = price_of(model).cache_write / price_of(REFERENCE_MODEL).cache_write
+    return usd_per_char() * (listing_chars + _reads(session)) * scale
+
+
+def one_turn_past_cap(model: str) -> float:
+    """The most the turn that crosses a cap can cost: :data:`PARALLEL_RESULTS` full results written
+    to the cache, the largest context read from it, and the output limit written out."""
+    new = round(PARALLEL_RESULTS * MODEL_ROWS_CHARS / CHARS_PER_TOKEN)
+    return turn_ceiling(model, context_tokens=150_000, new_tokens=new)
+
+
+# --- The run -------------------------------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class Row:
+    session: PlannedSession
+    question: str
+    expected: float
+    done: bool
+    cost: float | None = None
+
+
+@dataclass(slots=True)
+class Run:
+    """What a run planned, recorded and spent."""
+
+    rows: list[Row]
+    session_cap: float
+    total_cap: float
+    hard_maximum: float
+    recorded: list[str] = field(default_factory=list[str])
+    not_started: list[str] = field(default_factory=list[str])
+    spent: float = 0.0
+
+    @property
+    def expected(self) -> float:
+        return sum(r.expected for r in self.rows if not r.done)
+
+
+Runner = Callable[..., Any]
+"""``run_session``'s signature: (question, *, store, db, catalog, settings, question_id) -> record."""
+
+
+def _done(session: PlannedSession, question: str, plan: Plan, facts: StoreFacts, sessions: Path) -> bool:
+    path = sessions / f"{session.id}.json"
+    if not path.exists():
+        return False
+    try:
+        record = load_session(path)
+    except ValueError:
+        return False
+    site = next(iter(facts.sites)) if len(facts.sites) == 1 else session.site
+    system = system_prompt(facts.horizon, explore=session.explore, site=site)
+    return (
+        record.store == session.store
+        and record.explore == session.explore
+        and record.prompt_hash == prompt_hash(question, plan.model, system)
+    )
+
+
+def plan_rows(
+    plan: Plan, stores: Mapping[str, StoreFacts], *, sessions: Path, only: Sequence[str] | None = None
+) -> list[Row]:
+    rows: list[Row] = []
+    for session in plan.sessions:
+        if only and session.id not in only:
+            continue
+        question = question_of(session)
+        facts = stores[session.store]
+        rows.append(
+            Row(
+                session,
+                question,
+                estimate(session, listing_chars=facts.listing_chars, model=plan.model),
+                _done(session, question, plan, facts, sessions),
+            )
+        )
+    return rows
+
+
+def record_plan(
+    plan: Plan,
+    *,
+    root: Path,
+    sessions: Path,
+    session_cap: float,
+    total_cap: float,
+    only: Sequence[str] | None = None,
+    dry_run: bool,
+    consent: Callable[[Run], bool],
+    say: Callable[[str], None],
+    runner: Runner | None = None,
+    catalog: Catalog,
+) -> Run:
+    """Plan the run, print it, and (unless ``dry_run`` or refused) record each session not yet done.
+
+    ``consent`` is asked once, after the plan and its costs are printed and before the first call.
+    """
+    if unknown := sorted(set(only or ()) - {s.id for s in plan.sessions}):
+        msg = f"no session {', '.join(unknown)} in the plan"
+        raise PlanError(msg)
+    if not 0 < session_cap <= total_cap:
+        msg = f"the session cap {session_cap} must be positive and within the total cap {total_cap}"
+        raise PlanError(msg)
+    problems, stores = check_plan(plan, catalog, root=root)
+    if problems:
+        raise PlanError("the plan does not match the stores:\n  " + "\n  ".join(problems))
+    run = Run(
+        plan_rows(plan, stores, sessions=sessions, only=only),
+        session_cap,
+        total_cap,
+        total_cap + one_turn_past_cap(plan.model),
+    )
+    for line in render(run, plan.model):
+        say(line)
+    todo = [r for r in run.rows if not r.done]
+    if dry_run or not todo:
+        say("Dry run: nothing was recorded." if dry_run else "Every planned session is recorded.")
+        return run
+    if not consent(run):
+        say("Not recorded: no consent.")
+        return run
+    if runner is None:
+        from barid.agent.runner import run_session  # noqa: PLC0415 - the SDK is slow to import
+
+        runner = run_session
+    for row in todo:
+        if run.spent + session_cap > total_cap:
+            run.not_started = [r.session.id for r in todo if r.session.id not in run.recorded]
+            say(
+                f"Stopped before {row.session.id}: ${run.spent:.2f} spent; "
+                "one more session could pass the total cap."
+            )
+            break
+        record = _record_one(row, plan, root=root, catalog=catalog, cap=session_cap, runner=runner)
+        save_session(record, sessions)
+        row.cost = record.usage.cost_usd or 0.0
+        run.spent += row.cost
+        run.recorded.append(row.session.id)
+        say(
+            f"{row.session.id}: {len(record.diagnosis.findings)} findings, {len(record.tool_calls)} calls, "
+            f"{record.stop_reason}, ${row.cost:.3f} (run ${run.spent:.2f})"
+        )
+    return run
+
+
+def _record_one(
+    row: Row, plan: Plan, *, root: Path, catalog: Catalog, cap: float, runner: Runner
+) -> SessionRecord:
+    path = root / row.session.store
+    db = relate.connect(str(path), read_only=True)
+    try:
+        settings = AgentSettings(model=plan.model, max_budget_usd=cap, explore=row.session.explore)
+        record = asyncio.run(
+            runner(
+                row.question,
+                store=path,
+                db=db,
+                catalog=catalog,
+                settings=settings,
+                question_id=row.session.id,
+            )
+        )
+    finally:
+        db.close()
+    return cast("SessionRecord", record).model_copy(update={"store": row.session.store})
+
+
+def render(run: Run, model: str) -> list[str]:
+    """The plan as the owner reads it before anything is spent."""
+    head = f"{'session':<15} {'site':<13} {'role':<17} {'explore':<7} {'shows':<28} {'expected':>8}  status"
+    lines = [head]
+    for row in run.rows:
+        s = row.session
+        cost = f"${row.expected:.2f}"
+        lines.append(
+            f"{s.id:<15} {s.site:<13} {s.role:<17} {'yes' if s.explore else 'no':<7} "
+            f"{', '.join(s.shows) or '-':<28} {cost:>8}  {'done' if row.done else 'to record'}"
+        )
+    todo = sum(1 for r in run.rows if not r.done)
+    lines += [
+        "",
+        f"Model: {model} for every session. To record: {todo} of {len(run.rows)}.",
+        f"Expected: ${run.expected:.2f}. Per-session cap: ${run.session_cap:.2f}. "
+        f"Total cap: ${run.total_cap:.2f}.",
+        f"Hard maximum: ${run.hard_maximum:.2f} (the total cap plus one turn past it, at most "
+        f"${run.hard_maximum - run.total_cap:.2f}).",
+    ]
+    return lines
+
+
+# --- After the run --------------------------------------------------------------------------------
+
+
+def follow_ups(
+    plan: Plan, records: Mapping[str, SessionRecord], *, root: Path, graded_at: dt.datetime
+) -> Approvals:
+    """The approvals file the build applies: each graded approval keyed to the finding that explains
+    its card, and every other step as a command."""
+    approvals: list[Approval] = []
+    commands: list[FollowUp] = []
+    for session in plan.sessions:
+        for step in session.after:
+            if not step.graded:
+                commands.append(_follow_up(session, step, records.get(session.id), root=root))
+                continue
+            record = records.get(session.id)
+            if record is None:
+                msg = f"{step.id}: session {session.id} is not recorded"
+                raise PlanError(msg)
+            db = relate.connect(str(root / session.store), read_only=True)
+            try:
+                found = card_findings(db, str(step.card))
+            finally:
+                db.close()
+            number = None if found is None else finding_for_card(record, found[1])
+            if number is None:
+                msg = f"{step.id}: no finding of {session.id} explains {step.card}; record the session again"
+                raise PlanError(msg)
+            approvals.append(
+                Approval(
+                    session=session.id,
+                    finding=number,
+                    claim=claim_digest(record.diagnosis.findings[number - 1].claim),
+                    work_order=str(step.work_order),
+                    by=step.role,
+                    applied_on=cast("dt.date", step.applied_on),
+                    approved_at=step.at,
+                )
+            )
+    return Approvals(graded_at=graded_at, approvals=approvals, commands=commands)
+
+
+def _follow_up(session: PlannedSession, step: Step, record: SessionRecord | None, *, root: Path) -> FollowUp:
+    """A step as a command, with the session's finding about its card when one cites it."""
+    command = parse(step.payload())
+    if record is None or step.card is None:
+        return FollowUp(session=session.id, command=command)
+    db = relate.connect(str(root / session.store), read_only=True)
+    try:
+        found = card_findings(db, step.card)
+    finally:
+        db.close()
+    number = None if found is None else finding_for_card(record, found[1])
+    if number is None:
+        return FollowUp(session=session.id, command=command)
+    claim = claim_digest(record.diagnosis.findings[number - 1].claim)
+    return FollowUp(session=session.id, finding=number, claim=claim, command=command)
+
+
+def write_follow_ups(plan: Plan, sessions: Path, approvals_path: Path, *, root: Path) -> Approvals:
+    """Rewrite ``approvals_path`` from the plan and the recorded sessions, keeping its grading time."""
+    records = {p.stem: load_session(p) for p in sorted(sessions.glob("*.json"))}
+    current = load_approvals(approvals_path)
+    approvals = follow_ups(plan, records, root=root, graded_at=current.graded_at)
+    approvals_path.write_text(_approvals_yaml(approvals), encoding="utf-8")
+    return approvals
+
+
+_HEADER = """\
+# The committed approvals and the people's commands that followed the recorded answers, written
+# by `barid agent record` from src/barid/agent/recordings.yaml. A store build applies them in time
+# order with the times stated here, never the clock (barid.agent.approvals).
+#
+#   graded_at:  when the ledger is graded against the M&V Outcomes.
+#   approvals:  a recommendation approved as a work order from a given day; the finding is named by
+#               its number in the session's diagnosis and the digest of its claim.
+#   commands:   approve, expect, confirm, note and retract on the cards the answers explain.
+"""
+
+
+def _approvals_yaml(approvals: Approvals) -> str:
+    data = approvals.model_dump(mode="json", exclude_none=True)
+    for item in data.get("commands", []):
+        item["command"] = {k: v for k, v in item["command"].items() if v is not None}
+    return _HEADER + yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=100)

@@ -1,8 +1,8 @@
-"""``barid agent``: ask, replay, demo, approve, grade, ledger and eval.
+"""``barid agent``: ask, record, accept, replay, demo, approve, grade, ledger and eval.
 
-``ask`` is the only command that calls a model. Everything else works offline: replay and
-eval re-run recorded sessions against the store, and the ledger commands read and write
-the store's judgment ledger.
+``ask`` and ``record`` are the only commands that call a model (``record --dry-run`` does not).
+Everything else works offline: replay and eval re-run recorded sessions against the store, and the
+ledger commands read and write the store's judgment ledger.
 
 ``barid`` imports every stage's CLI on start, and the Claude Agent SDK and MCP client take
 over half a second to import, so the runner and the MCP client are imported only by the
@@ -26,6 +26,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from barid.agent.acceptance import Verdict, accept
 from barid.agent.approvals import ApprovalError, claim_digest, judgment_for, load_approvals
 from barid.agent.audit import DECISIONS, clone_decisions, verify
 from barid.agent.commands import REASON_CODES, CommandError, Preview, apply, card_for, parse, preview
@@ -35,6 +36,7 @@ from barid.agent.eval import evaluate, load_questions, summarise, write_report
 from barid.agent.inbox import read_cards
 from barid.agent.ledger import approve, grade, write_judgments
 from barid.agent.pack import PackError, build_pack, pack_name, verify_pack
+from barid.agent.recording import PLAN, PlanError, Run, load_plan, record_plan, write_follow_ups
 from barid.agent.render import (
     render_diagnosis,
     render_inbox,
@@ -345,44 +347,6 @@ def _ship_all(stores: list[Path]) -> None:
             )
 
 
-def _record(store: Path, only: list[str] | None, *, budget: float) -> None:
-    """Record each evaluation question with the configured model into the packaged sessions."""
-    from barid.agent.runner import auth_status, run_session  # noqa: PLC0415 - the SDK is slow to import
-
-    questions = [q for q in load_questions() if not only or q.id in only]
-    unknown = sorted(set(only or ()) - {q.id for q in questions})
-    if unknown:
-        msg = f"unknown question ids {unknown}"
-        raise typer.BadParameter(msg)
-    if not auth_status():
-        console.print("[red]Claude Code is not logged in; not recording.[/red]")
-        raise typer.Exit(2)
-    model = model_from_env()
-    catalog = Catalog.load(QUERIES)
-    db = _harness(store, write=False)
-    try:
-        for question in questions:
-            settings = AgentSettings(model=model, max_budget_usd=budget)
-            session = asyncio.run(
-                run_session(
-                    question.question.strip(),
-                    store=store,
-                    db=db,
-                    catalog=catalog,
-                    settings=settings,
-                    question_id=question.id,
-                )
-            )
-            path = save_session(session, SESSIONS)
-            findings, calls = len(session.diagnosis.findings), len(session.tool_calls)
-            console.print(
-                f"{question.id}: {findings} findings, {calls} calls, {session.stop_reason}, "
-                f"${session.usage.cost_usd or 0:.3f} -> {path}"
-            )
-    finally:
-        db.close()
-
-
 def _evaluate(store: Path, out: Path) -> None:
     from barid.agent.mcp import McpExecutor  # noqa: PLC0415 - the MCP client is slow to import
 
@@ -422,30 +386,128 @@ def _evaluate(store: Path, out: Path) -> None:
         raise typer.Exit(1)
 
 
+REBUILD = (
+    "uv run barid stores build --all        # stores: judgments, cards, the people's commands, grading",
+    "uv run barid agent audit decisions     # the decisions clone under stores/decisions",
+    "make web-data                          # the browser bundles under web/public/data",
+    "uv run barid agent accept              # the acceptance checks again, judgments included",
+)
+
+
+def _consent(run: Run, *, yes: bool) -> bool:
+    from barid.agent.runner import auth_status  # noqa: PLC0415 - the SDK is slow to import
+
+    if not auth_status():
+        console.print("[red]Claude Code is not logged in; nothing was recorded.[/red]")
+        raise typer.Exit(2)
+    todo = sum(1 for r in run.rows if not r.done)
+    question = (
+        f"Record {todo} sessions: expected ${run.expected:.2f}, at most ${run.hard_maximum:.2f}. Spend it?"
+    )
+    if yes:
+        console.print(f"{question} yes (--yes)", highlight=False)
+        return True
+    return typer.confirm(question, default=False)
+
+
+def _show_verdicts(verdicts: list[Verdict]) -> list[str]:
+    failed = [v.session for v in verdicts if not v.ok]
+    for verdict in verdicts:
+        mark = "[green]ok[/green]" if verdict.ok else "[red]FAIL[/red]"
+        console.print(f"{mark} {verdict.session}", highlight=False)
+        for problem in verdict.problems:
+            console.print(f"    [red]{problem}[/red]", highlight=False)
+        for note in verdict.notes:
+            console.print(f"    {note}", highlight=False)
+    if failed:
+        console.print(
+            f"[red]{len(failed)} sessions fail acceptance.[/red] Record them again, alone, once agreed: "
+            + " ".join(f"--only {s}" for s in failed),
+            highlight=False,
+        )
+    return failed
+
+
 @app.command("record")
 def record_command(
     *,
-    store: StoreOption = SNAPSHOT,
-    only: Annotated[
-        list[str] | None, typer.Option(help="Record only these question ids (repeatable).")
+    plan: Annotated[Path, typer.Option(help="The recording plan.")] = PLAN,
+    only: Annotated[list[str] | None, typer.Option(help="Record only these sessions (repeatable).")] = None,
+    session_cap: Annotated[
+        float | None, typer.Option(help="Spend cap per session, USD (default: the plan's).")
     ] = None,
-    ledger: Annotated[bool, typer.Option(help="Ship the sessions' judgments inside the store.")] = True,
-    budget: Annotated[float, typer.Option(help="Spend cap per session, USD.")] = 3.0,
-    out: Annotated[Path, typer.Option(help="Report folder.")] = REPORTS,
+    total_cap: Annotated[
+        float | None, typer.Option(help="Spend cap for the whole run, USD (default: the plan's).")
+    ] = None,
+    dry_run: Annotated[bool, typer.Option(help="Plan and estimate every session; call no model.")] = False,
+    yes: Annotated[
+        bool, typer.Option(help="Answer the spend question with yes (it is still printed).")
+    ] = False,
 ) -> None:
-    """Record the evaluation sessions with the model (costs money), ship their ledger, replay and score.
+    """Record the plan's sessions with the model (costs money), within a per-session and a total cap.
 
-    One command for the whole step: each question of questions.yaml is asked against ``store``
-    (by default the end-2025 snapshot) and saved under src/barid/agent/sessions; the judgments
-    of every session that replays cleanly are written into the store, and into the 2026 campus
-    when ``store`` is the snapshot (a .rl bundle is rebuilt from a working copy), with the
-    committed approvals; then every session is replayed against ``store`` and scored into
-    reports/agent/eval.{json,md}.
+    Prints every session with its expected cost, then the expected total, the caps and the hard
+    maximum, and asks once before the first call. Sessions already recorded under today's prompt
+    are skipped, so a stopped run resumes where it stopped. After recording it writes the people's
+    approvals and commands into approvals.yaml (the store build applies and grades them), runs the
+    acceptance checks, and prints the rebuild steps.
     """
-    _record(store, only, budget=budget)
-    if ledger:
-        _ship_all(list(CAMPUS_STORES) if store.resolve() in CAMPUS_STORES else [store])
-    _evaluate(store, out)
+    try:
+        loaded = load_plan(plan)
+        run = record_plan(
+            loaded,
+            root=REPO_ROOT,
+            sessions=SESSIONS,
+            session_cap=session_cap or loaded.session_cap_usd,
+            total_cap=total_cap or loaded.total_cap_usd,
+            only=only,
+            dry_run=dry_run,
+            consent=lambda r: _consent(r, yes=yes),
+            say=lambda line: console.print(line, highlight=False, markup=False, soft_wrap=True),
+            catalog=Catalog.load(QUERIES),
+        )
+    except PlanError as exc:
+        _fail("record", str(exc), "fix recordings.yaml or the stores, then run again with --dry-run")
+    if dry_run or not run.recorded:
+        return
+    console.print(f"Recorded {len(run.recorded)} sessions for ${run.spent:.2f}.", highlight=False)
+    if run.not_started:
+        console.print(f"Not started (total cap): {', '.join(run.not_started)}", highlight=False)
+    recorded = {p.stem for p in SESSIONS.glob("*.json")}
+    if all(s.id in recorded for s in loaded.sessions if any(step.graded for step in s.after)):
+        try:
+            approvals = write_follow_ups(loaded, SESSIONS, APPROVALS, root=REPO_ROOT)
+        except PlanError as exc:
+            _fail("approvals", str(exc), "record that session again, alone, once agreed")
+        console.print(
+            f"approvals.yaml: {len(approvals.approvals)} approvals, {len(approvals.commands)} commands",
+            highlight=False,
+        )
+    failed = _show_verdicts(
+        accept(loaded, sessions=SESSIONS, root=REPO_ROOT, catalog=Catalog.load(QUERIES), only=run.recorded)
+    )
+    console.print("Then rebuild:\n  " + "\n  ".join(REBUILD), highlight=False, markup=False)
+    if failed:
+        raise typer.Exit(1)
+
+
+@app.command("accept")
+def accept_command(
+    *,
+    plan: Annotated[Path, typer.Option(help="The recording plan.")] = PLAN,
+    only: Annotated[list[str] | None, typer.Option(help="Check only these sessions (repeatable).")] = None,
+    built: Annotated[
+        bool, typer.Option(help="Also check the judgments in the plan's stores that carry them.")
+    ] = True,
+) -> None:
+    """Run the acceptance checks on the recorded sessions (no model); exit 1 if any fails."""
+    loaded = load_plan(plan)
+    stores = {s.store: REPO_ROOT / s.store for s in loaded.sessions} if built else None
+    verdicts = accept(
+        loaded, sessions=SESSIONS, root=REPO_ROOT, catalog=Catalog.load(QUERIES), only=only, built=stores
+    )
+    if _show_verdicts(verdicts):
+        raise typer.Exit(1)
 
 
 @app.command("ship-ledger")
@@ -463,15 +525,12 @@ def ship_ledger_command(
 def eval_command(
     *,
     store: StoreOption = SNAPSHOT,
-    live: Annotated[
-        bool, typer.Option(help="Record every question first: the same as `barid agent record`.")
-    ] = False,
     out: Annotated[Path, typer.Option(help="Report folder.")] = REPORTS,
 ) -> None:
-    """Score the recorded sessions against the planted scenarios by replay; writes eval.{json,md}."""
-    if live:
-        record_command(store=store, out=out)
-        return
+    """Score the recorded sessions against the planted scenarios by replay; writes eval.{json,md}.
+
+    No model is called: `barid agent record` records the sessions first.
+    """
     _evaluate(store, out)
 
 

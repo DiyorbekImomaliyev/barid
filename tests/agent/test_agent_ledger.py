@@ -525,6 +525,14 @@ def test_the_committed_approval_keys_a_recorded_finding_with_an_action() -> None
     reason="I2's approval is re-keyed to the re-recorded flagship with the corrected 2026 campus store",
 )
 def test_the_committed_approval_is_the_flagship_break_day_finding_as_i2() -> None:
-    [i2] = load_approvals(APPROVALS).approvals
+    assert_flagship_is_i2(load_approvals(APPROVALS))
+
+
+def assert_flagship_is_i2(approvals: Approvals) -> None:
+    """The committed approval: the flagship's break-day finding, as work order I2 from 4 January 2026.
+
+    tests/agent/test_recording_chain.py holds the stub recording's approvals to it too.
+    """
+    [i2] = approvals.approvals
     assert (i2.session, i2.finding, i2.work_order, i2.by) == ("flagship", 2, "I2", "facility-manager")
     assert i2.applied_on == dt.date(2026, 1, 4)

@@ -1,0 +1,98 @@
+"""The recording plan, its estimate and its caps, without a model and (mostly) without a store."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from barid.agent.acceptance import _PROBLEMS, first_sentence  # pyright: ignore[reportPrivateUsage]
+from barid.agent.cost import PRICES
+from barid.agent.recording import (
+    PLAN,
+    REFERENCE,
+    REFERENCE_LISTING_CHARS,
+    Plan,
+    PlanError,
+    load_plan,
+    one_turn_past_cap,
+    question_of,
+    reference_cost,
+    usd_per_char,
+)
+from barid.agent.settings import SESSIONS
+from barid.export import sessions as export_sessions
+
+
+def _plan(**changes: Any) -> dict[str, Any]:
+    data: dict[str, Any] = yaml.safe_load(PLAN.read_text(encoding="utf-8"))
+    return data | changes
+
+
+def test_the_committed_plan_loads_and_every_question_resolves() -> None:
+    plan = load_plan()
+    assert 12 <= len(plan.sessions) <= 16
+    assert all(question_of(s) for s in plan.sessions)
+    assert {s.site for s in plan.sessions} == {"QA-DOH", "QA-DOH-HOTEL"}
+    assert plan.model in PRICES
+
+
+def test_each_site_must_show_every_capability() -> None:
+    data = _plan()
+    data["sessions"] = [s for s in data["sessions"] if s["id"] != "hotel-days"]
+    with pytest.raises(ValueError, match="QA-DOH-HOTEL shows similar_days"):
+        Plan.model_validate(data)
+
+
+def test_a_retract_must_follow_its_note() -> None:
+    data = _plan()
+    explore = next(s for s in data["sessions"] if s["id"] == "campus-explore")
+    explore["after"][2]["at"] = "2026-09-01T08:00:00+03:00"
+    with pytest.raises(ValueError, match="not an earlier note"):
+        Plan.model_validate(data)
+
+
+def test_a_step_is_held_to_the_command_contract() -> None:
+    data = _plan()
+    s5 = next(s for s in data["sessions"] if s["id"] == "s5")
+    del s5["after"][0]["review_at"]
+    with pytest.raises(ValueError, match="needs an end"):
+        Plan.model_validate(data)
+
+
+def test_load_plan_names_the_file_on_error(tmp_path: Path) -> None:
+    bad = tmp_path / "plan.yaml"
+    bad.write_text("model: m\n", encoding="utf-8")
+    with pytest.raises(PlanError, match=r"plan\.yaml"):
+        load_plan(bad)
+
+
+def test_the_references_are_the_recorded_sessions_and_the_fit_is_close() -> None:
+    from barid.agent.session import load_session  # noqa: PLC0415
+
+    for ref in REFERENCE:
+        path = SESSIONS / f"{ref.session}.json"
+        if path.exists() and load_session(path).usage.output_tokens == ref.output_tokens:
+            assert load_session(path).usage.cost_usd == pytest.approx(reference_cost(ref), abs=0.0005)
+    rate = usd_per_char()
+    for ref in REFERENCE:
+        predicted = rate * (ref.tool_chars + REFERENCE_LISTING_CHARS)
+        assert predicted == pytest.approx(reference_cost(ref), rel=0.12)
+
+
+def test_the_hard_maximum_allows_one_full_turn_past_the_cap() -> None:
+    past = one_turn_past_cap("claude-opus-5-5")
+    assert 0.5 < past < 1.2
+    assert one_turn_past_cap("claude-sonnet-5-5") == pytest.approx(past / 2)
+
+
+def test_the_first_sentence_is_read_up_to_its_full_stop() -> None:
+    assert first_sentence("Yes. The AHU ran on Saturdays.") == "Yes."
+    assert first_sentence("No stop at all") == "No stop at all"
+
+
+def test_acceptance_and_the_export_refuse_the_same_text() -> None:
+    ours, theirs = _PROBLEMS, export_sessions._PROBLEMS  # pyright: ignore[reportPrivateUsage]
+    assert [(w, p.pattern) for w, p in ours] == [(w, p.pattern) for w, p in theirs]
