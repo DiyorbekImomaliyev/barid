@@ -5,22 +5,24 @@
 //   One row per step of the path Review draws for a card: the chain that supplies what the
 //   finding is on (cooling plant, transfer station, air unit, air box, zone), then the card's
 //   zones and their rooms where the chain does not end in them, then the rule that found it and
-//   the finding itself. The chain is the longest supply path from the unit up to a cooling plant;
-//   a unit no plant supplies is a chain of one.
+//   the finding itself. The chain is the shortest supply path from the unit up to a cooling plant,
+//   at most six hops; where two are equally short (a guest room's fan-coil unit and its corridor's
+//   fresh-air unit), the first by the kinds of the units on it, then by their ids. A unit no plant
+//   supplies is a chain of one.
 // params:
 //   card: Card id.
 // returns:
 //   step: Position on the path, 1 first.
-//   kind: CoolingPlant, ETS, AHU, VAV, Zone, Rooms, Rule or Finding.
+//   kind: CoolingPlant, ETS, AHU, MAU, FCU, VAV, Zone, Rooms, Rule or Finding.
 //   ids: The ids at this step, in id order.
 //   name: The step's name, or null.
 //   detail: The step's facts that Review shows (null when it has none).
 // ---
 MATCH (c:InboxItem {id: $card})-[:RAISED_FOR]->(f:Finding)
 OPTIONAL MATCH (f)-[:ON]->(unit)
-OPTIONAL MATCH up = (unit)<-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES*1..4]-(:CoolingPlant)
+OPTIONAL MATCH up = ALL SHORTEST (unit) (()<-[:SUPPLIES_ETS|CHW_SUPPLIES|FEEDS|SERVES]-()){1,6} (:CoolingPlant)
 WITH c, f, unit, up
-ORDER BY length(up) DESC
+ORDER BY [n IN nodes(up) | n.primary_label], [n IN nodes(up) | n.id]
 WITH c, f, unit, head(collect(up)) AS up
 OPTIONAL MATCH (f)-[:DETECTED_BY]->(r:Rule)
 OPTIONAL MATCH (z:Zone)
