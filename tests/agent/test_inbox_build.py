@@ -18,7 +18,7 @@ import pytest
 import relate
 from jsonschema import Draft202012Validator
 
-from barid.agent.build import write_inbox_cards
+from barid.agent.build import write_inbox_cards, write_search_entries
 from barid.agent.inbox import read_cards
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
@@ -72,7 +72,8 @@ def _state(db: relate.Connection) -> tuple[list[dict[str, Any]], int, int]:
 
 
 def _rerun(store_id: str, tmp_path: Path, *, strip: bool) -> tuple[list[dict[str, Any]], int, int]:
-    """Copy the bundle, optionally drop its cards, run the hook, and return what it leaves."""
+    """Copy the bundle, optionally drop its cards, run the hook and the one the build runs after it (the search
+    entries, which describe the cards), and return what they leave."""
     work = tmp_path / f"{store_id}.rl"
     shutil.copyfile(_bundle(store_id), work)
     if strip:
@@ -81,6 +82,7 @@ def _rerun(store_id: str, tmp_path: Path, *, strip: bool) -> tuple[list[dict[str
         db.close()
     ctx = BuildContext(store_id=store_id, root=REPO, work_dir=work, data_dir=tmp_path)
     write_inbox_cards(ctx)
+    write_search_entries(ctx)
     db = relate.connect(str(work), read_only=True)
     try:
         return _state(db)
