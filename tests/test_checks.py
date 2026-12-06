@@ -64,23 +64,35 @@ CREATE (b)-[:LOCATED_AT]->(site), (b)-[:HAS_FLOOR]->(fl), (fl)-[:HAS_ZONE]->(z),
        (o)-[:MEASURED_ON]->(m), (old)-[:ABOUT]->(z), (new)-[:ABOUT]->(z), (new)-[:SUPERSEDES]->(old),
        (e1)-[:PREV]->(e0), (e0)-[:RECORDS]->(card), (e1)-[:RECORDS]->(approve)
 """
-"""One of every kind of node and relationship schema 2.0.0 knows, campus and hotel, all valid."""
+"""One of every kind of node and relationship schema 2.1.0 knows, campus and hotel, all valid."""
+
+_VECTOR = "vector([1.0] + [i IN range(2, 384) | 0.0], 384, FLOAT32)"
+DESCRIBED = f"""
+MATCH (ahu:AHU {{id: 'AHU-1'}})
+CREATE (:SearchEntry {{id: 'SE-AHU-1', kind: 'equipment', title: 'AHU-1', text: 'AHU-1 air handling unit',
+                      embedding: {_VECTOR}, primary_label: 'SearchEntry'}})-[:DESCRIBES]->(ahu)
+"""
+"""A search entry, written once the node it describes is Addressable."""
+
+
+def _well_formed(conn: relate.Connection) -> relate.Connection:
+    conn.execute(WELL_FORMED).consume()
+    stamp_labels(conn)
+    conn.execute(DESCRIBED).consume()
+    return conn
 
 
 @pytest.fixture
 def db() -> relate.Connection:
-    conn = open_store(":memory:")
-    conn.execute(WELL_FORMED).consume()
-    stamp_labels(conn)
-    return conn
+    return _well_formed(open_store(":memory:"))
 
 
 def _violations(db: relate.Connection) -> dict[str, int]:
     return {check.id: len(db.execute(check.statement).fetchall()) for check in CHECKS}
 
 
-def test_the_ci_gate_runs_30_checks() -> None:
-    assert len(CHECKS) == 30
+def test_the_ci_gate_runs_31_checks() -> None:
+    assert len(CHECKS) == 31
 
 
 def test_well_formed_store_passes_every_check(db: relate.Connection) -> None:
@@ -187,6 +199,12 @@ DEFECTS: dict[str, tuple[str, int]] = {
         1,
     ),
     "check_safety_floor_never_suppressed": ("MATCH (c:InboxItem) SET c.state = 'suppressed'", 1),
+    "check_search_entry_target": (
+        f"MATCH (e:SearchEntry), (z:Zone {{id: 'Z1'}}) CREATE (e)-[:DESCRIBES]->(z) "
+        f"CREATE (:SearchEntry {{id: 'SE-gone', kind: 'room', title: 'Gone', text: 'gone', "
+        f"embedding: {_VECTOR}, primary_label: 'SearchEntry'}})",
+        2,
+    ),
     "check_dismiss_has_reason": (
         f"MATCH (c:InboxItem) "
         f"CREATE (:Decision {{id: 'D-cmd-9', kind: 'dismiss', role: 'operator', at: {_AT}, "
@@ -195,7 +213,7 @@ DEFECTS: dict[str, tuple[str, int]] = {
         2,
     ),
 }
-"""Per schema 2.0.0 check: a write the graph type allows that breaks it, and the rows it reports."""
+"""Per schema 2.x check: a write the graph type allows that breaks it, and the rows it reports."""
 
 
 TOPOLOGY_CHECKS = {
@@ -239,10 +257,7 @@ def test_a_guest_room_without_its_number_is_refused_on_write(db: relate.Connecti
 @pytest.mark.skipif(shutil.which("relate") is None, reason="relate CLI not installed")
 def test_check_stores_command(tmp_path: Path) -> None:
     work = tmp_path / "work"
-    db = open_store(work)
-    db.execute(WELL_FORMED).consume()
-    stamp_labels(db)
-    db.close()
+    _well_formed(open_store(work)).close()
     clone(work, tmp_path / "bundles" / "good.rl")
     result = CliRunner().invoke(app, ["check-stores", "--stores", str(tmp_path / "bundles")])
     assert result.exit_code == 0, result.output

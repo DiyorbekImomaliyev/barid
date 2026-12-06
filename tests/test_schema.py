@@ -39,7 +39,7 @@ def test_apply_is_idempotent(db: relate.Connection) -> None:
 
 
 def test_schema_version() -> None:
-    assert SCHEMA_VERSION == "2.0.0"
+    assert SCHEMA_VERSION == "2.1.0"
 
 
 def test_every_index_in_the_script_exists(db: relate.Connection) -> None:
@@ -53,6 +53,8 @@ def test_every_index_in_the_script_exists(db: relate.Connection) -> None:
         "feedback_valid_to",
         "feedback_text",
         "feedback_review_at",
+        "search_entry_embedding",
+        "search_entry_text",
         "inbox_state",
         "ledger_seq",
         "room_stay_arrive",
@@ -352,7 +354,9 @@ def test_stamp_labels_gives_every_node_its_labelling_once(db: relate.Connection)
         "CREATE (:Zone {id: 'Z'}), (:GuestRoom:Room {id: 'R101', number: '101'}), "
         "(:Fault:Finding {id: 'F1', status: 'open'}), (:Vendor {id: 'V1'}), (:Vendor:Other), "
         "(:AHU {id: 'A1', primary_label: 'AHU'}), "
-        "(:Bundle {id: 'store', title: 't', licence: 'l', sources: [], schema_version: '2.0.0'})"
+        "(:Bundle {id: 'store', title: 't', licence: 'l', sources: [], schema_version: '2.0.0'}), "
+        "(:SearchEntry {id: 'SE-Z', kind: 'zone', title: 'Z', text: 'z', "
+        "embedding: vector([1.0] + [i IN range(2, 384) | 0.0], 384, FLOAT32)})"
     ).consume()
     assert stamp_labels(db) > 0
     assert stamp_labels(db) == 0
@@ -363,6 +367,7 @@ def test_stamp_labels_gives_every_node_its_labelling_once(db: relate.Connection)
         ("A1", "AHU", True),
         ("F1", "Fault", True),
         ("R101", "GuestRoom", True),
+        ("SE-Z", "SearchEntry", False),
         ("V1", "Vendor", True),
         ("Z", "Zone", True),
         ("store", "Bundle", False),

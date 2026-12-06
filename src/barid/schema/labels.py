@@ -3,9 +3,9 @@
 Label order is not stable once a node carries two labels (``:GuestRoom:Room``,
 ``:Fault:Finding``, and every named node is also ``:Addressable``), so ``labels(n)[0]`` cannot
 say what a node is. Each node therefore states it in ``primary_label``: its most specific Barid
-label, never an umbrella one. Every node with an id, the bundle's provenance node aside, also
-carries ``Addressable``, whose key in the graph type makes an id unique across labels and turns
-an id lookup into one index seek.
+label, never an umbrella one. Every node with an id also carries ``Addressable``, whose key in
+the graph type makes an id unique across labels and turns an id lookup into one index seek,
+except the nodes that describe the twin rather than belong to it (:data:`NOT_ADDRESSABLE`).
 
 Both facts follow from a node's labels alone, so :func:`stamp_labels` writes them in one pass
 for a whole store: a builder calls it once its graph is written, and a writer that adds nodes to
@@ -22,10 +22,14 @@ from barid.schema.vocabulary import Label
 if TYPE_CHECKING:
     from relate import Connection
 
-__all__ = ["PRIMARY_LABELS", "UMBRELLA_LABELS", "primary_label", "stamp_labels"]
+__all__ = ["NOT_ADDRESSABLE", "PRIMARY_LABELS", "UMBRELLA_LABELS", "primary_label", "stamp_labels"]
 
 UMBRELLA_LABELS = frozenset({Label.FINDING, Label.ADDRESSABLE})
 """Labels that group nodes of several kinds; never a node's primary label."""
+
+NOT_ADDRESSABLE = frozenset({Label.BUNDLE, Label.SEARCH_ENTRY})
+"""Labels of nodes that have an id but are not part of the twin, so are never ``Addressable``: the
+store's provenance, and the search entries written from the twin's nodes."""
 
 PRIMARY_LABELS: tuple[Label, ...] = (
     Label.GUEST_ROOM,  # before Room: a guest room is a room of a more specific kind
@@ -58,7 +62,8 @@ RETURN count(n) AS n
 """
 
 _STAMP_ADDRESSABLE = f"""
-MATCH (n) WHERE n.id IS NOT NULL AND NOT n:`{Label.ADDRESSABLE}` AND NOT n:`{Label.BUNDLE}`
+MATCH (n) WHERE n.id IS NOT NULL AND NOT n:`{Label.ADDRESSABLE}`
+  {" ".join(f"AND NOT n:`{label}`" for label in sorted(NOT_ADDRESSABLE))}
 SET n:`{Label.ADDRESSABLE}`
 RETURN count(n) AS n
 """

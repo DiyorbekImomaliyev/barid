@@ -1,4 +1,4 @@
-// Barid graph type 2.0.0: campus and hotel in one Brick-aligned contract, enforced on every write.
+// Barid graph type 2.1.0: campus and hotel in one Brick-aligned contract, enforced on every write.
 //
 // * Every label's `id` is declared `IS KEY` (unique and present). This file is the single
 //   source of truth for keys: Relate's `ALTER CURRENT GRAPH TYPE SET` replaces standalone
@@ -14,9 +14,10 @@
 //   a guest room and RAISED_FOR accepts every kind of finding. Implied labels stay out of
 //   this file (a preview feature); checks/guest_room_is_room and checks/finding_has_label
 //   prove the second label on every store.
-// * `Addressable` is the shared lookup label: every node with an id but the bundle carries
-//   it, and its key makes an id unique across labels and backs the id lookup. Every node also
-//   states its most specific label in `primary_label` (barid.schema.labels).
+// * `Addressable` is the shared lookup label: every node with an id carries it but the bundle
+//   and the search entries, which describe the twin rather than belong to it. Its key makes an
+//   id unique across labels and backs the id lookup. Every node also states its most specific
+//   label in `primary_label` (barid.schema.labels).
 // * Event times are ZONED DATETIME (named zone Asia/Qatar); calendar days are DATE.
 // * DETECTED_BY is declared on Finding: every kind of finding (a fault, a data gap) is written
 //   with its kind's label and `Finding` (checks/finding_has_label holds writers to it).
@@ -165,6 +166,11 @@ ALTER CURRENT GRAPH TYPE SET {
   (model:ModelVersion => {id :: STRING IS KEY, sigma :: FLOAT, clip :: FLOAT, epsilon :: FLOAT, delta :: FLOAT,
     secagg :: BOOLEAN}),
 
+  // Search (barid.agent.search): one entry DESCRIBES each searchable node, with the words
+  // full-text search reads and their hashed embedding. Written from the graph with it.
+  (search:SearchEntry => {id :: STRING IS KEY, kind :: STRING NOT NULL, title :: STRING NOT NULL,
+    text :: STRING NOT NULL, embedding :: VECTOR<FLOAT32>(384) NOT NULL}),
+
   // Provenance of a packaged store, written by the store registry just before packaging.
   (bundle:Bundle => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,
     sources :: LIST<STRING NOT NULL> NOT NULL, schema_version :: STRING NOT NULL,
@@ -209,5 +215,6 @@ ALTER CURRENT GRAPH TYPE SET {
   (model)-[:TRAINED_IN]->(fround),
   (model)-[:DERIVED_FROM]->(model),
   (client)-[:USES_MODEL]->(model),
-  (client)-[:SIMILAR_TO => {score :: FLOAT NOT NULL}]->(client)
+  (client)-[:SIMILAR_TO => {score :: FLOAT NOT NULL}]->(client),
+  (search)-[:DESCRIBES]->(addressable)
 }

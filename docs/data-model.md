@@ -3,7 +3,7 @@
 Every node label and relationship type Barid uses is defined once, in
 [`src/barid/schema/vocabulary.py`](../src/barid/schema/vocabulary.py). The graph type that
 Relate enforces is in [`graph_type.cypher`](../src/barid/schema/graph_type.cypher), and the
-indexes in [`schema.cypher`](../src/barid/schema/schema.cypher). Schema version: 1.1.0
+indexes in [`schema.cypher`](../src/barid/schema/schema.cypher). Schema version: 2.1.0
 (`barid version`).
 
 The model is Brick-aligned ([ADR 0004](adr/0004-brick-aligned-graph-type.md)). Raw time
@@ -107,6 +107,12 @@ compact name of their Brick class (for example `HVAC_Zone`).
 | `FedRound` | One aggregation round |
 | `ModelVersion` | The model a round produced, with metrics; weights stay outside the graph, identified by `weights_sha256` |
 
+### Search
+
+| Label | Meaning |
+|---|---|
+| `SearchEntry` | One per searchable node (a room, a unit, a finding, a rule, a card), written from the graph with the store by `barid.agent.search`: its `kind`, `title`, the `text` full-text search reads and the hashed 384-dimension `embedding` of its name. It `DESCRIBES` that node and is not `Addressable`: it describes the twin rather than belongs to it |
+
 ### Imported Brick models and provenance
 
 | Label | Meaning |
@@ -157,6 +163,7 @@ are checked by `queries/checks/`.
 | `HAS_PART` | imported entity | imported entity | `hasPart`, other than the place hierarchy | no |
 | `LOCATED_IN` | equipment or point | location | `hasLocation` | no |
 | `SUPPLIES` | imported entity | imported entity | `feeds`, other than the hops above | no |
+| `DESCRIBES` | SearchEntry | the Addressable node it makes searchable | | yes |
 
 ### Schedule versions
 
@@ -179,6 +186,9 @@ hours or setpoints closes its old edge on the eve of the change and opens one to
 | `fault_status`, `judgment_status` | `Fault.status`, `Judgment.status` | open faults, ungraded judgments |
 | `day_profile_shape` (vector, 24 dimensions, cosine) | `DayProfile.shape`, with filter properties `building`, `season`, `dow` | days with a similar load shape ([`agent_similar_days`](../queries/catalog/agent_similar_days.cypher)) |
 | `fault_text` (full-text) | `Fault.code`, `Fault.note` | searching fault diagnoses ([`fdd_fault_search`](../queries/catalog/fdd_fault_search.cypher)) |
+| `search_entry_text` (full-text, `standard-folding`) | `SearchEntry.text` | the words list of search ([`agent_search`](../queries/catalog/agent_search.cypher)) |
+| `search_entry_embedding` (vector, 384 dimensions, cosine) | `SearchEntry.embedding`, with filter property `kind` | the vector list of search ([`agent_search`](../queries/catalog/agent_search.cypher)) |
+| `feedback_text` (full-text, `standard-folding`) | `Feedback.text` | the notes list of search ([`agent_search`](../queries/catalog/agent_search.cypher)) |
 | `client_signature` (vector, federation store) | `Client.signature` | nearest clients by building signature ([`fl_similar_clients`](../queries/catalog/fl_similar_clients.cypher)) |
 
 ## The Brick mapping
@@ -245,3 +255,4 @@ violation; CI runs it on every push.
 | `check_day_profile_dimension` | Every day profile has a 24-value shape |
 | `check_fault_resolution` | A fault's status and `resolved_at` agree |
 | `check_schedule_versions` | A unit's `FOLLOWS_SCHEDULE` edges never overlap and none has `from` after `until` |
+| `check_search_entry_target` | Every search entry describes exactly one node |

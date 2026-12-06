@@ -36,4 +36,14 @@ CREATE VECTOR INDEX day_profile_shape IF NOT EXISTS
 
 // Full-text input is sanitised first: Relate 1.4 rejects quotes and parentheses in it.
 CREATE FULLTEXT INDEX fault_text IF NOT EXISTS FOR (f:Fault) ON EACH [f.code, f.note];
-CREATE FULLTEXT INDEX feedback_text IF NOT EXISTS FOR (f:Feedback) ON EACH [f.text];
+
+// Search (agent_search): the words and the embedding of every searchable node, and the words of
+// every note. The query's words arrive split into terms already, so the analyzer only lowercases
+// and folds accents; the vector search filters by kind inside SEARCH.
+CREATE FULLTEXT INDEX search_entry_text IF NOT EXISTS FOR (e:SearchEntry) ON EACH [e.text]
+  OPTIONS {indexConfig: {`fulltext.analyzer`: 'standard-folding'}};
+CREATE VECTOR INDEX search_entry_embedding IF NOT EXISTS
+  FOR (e:SearchEntry) ON e.embedding WITH [e.kind]
+  OPTIONS {indexConfig: {`vector.dimensions`: 384, `vector.similarity_function`: 'cosine'}};
+CREATE FULLTEXT INDEX feedback_text IF NOT EXISTS FOR (f:Feedback) ON EACH [f.text]
+  OPTIONS {indexConfig: {`fulltext.analyzer`: 'standard-folding'}};

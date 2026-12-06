@@ -82,10 +82,13 @@ class Label(StrEnum):
     # Operating hours a building's equipment is meant to keep, by day type (term, Ramadan, ...)
     OPERATING_SCHEDULE = "OperatingSchedule"
 
+    # Search: one entry per searchable node, its words and their vector (barid.agent.search)
+    SEARCH_ENTRY = "SearchEntry"
+
     # Provenance: one per packaged store, so a .rl file states its own licence and sources
     BUNDLE = "Bundle"
 
-    # The shared lookup label of every node with an id (the bundle aside)
+    # The shared lookup label of every node with an id (the bundle and the search entries aside)
     ADDRESSABLE = "Addressable"
 
 
@@ -166,6 +169,9 @@ class Rel(StrEnum):
     HAS_OPERATING_SCHEDULE = "HAS_OPERATING_SCHEDULE"  # Building -> OperatingSchedule
     FOLLOWS_SCHEDULE = "FOLLOWS_SCHEDULE"  # AHU | FCU -> OperatingSchedule
 
+    # Search
+    DESCRIBES = "DESCRIBES"  # SearchEntry -> the Addressable node it makes searchable
+
 
 BRICK = "https://brickschema.org/schema/Brick#"
 BARID = "https://barid.dev/schema#"
@@ -191,3 +197,6 @@ BRICK_CLASS: dict[Label, str] = {
 
 DAY_PROFILE_DIM = 24
 """Hourly resolution of a DayProfile load shape."""
+
+SEARCH_DIM = 384
+"""Dimensions of a SearchEntry's hashed embedding (``barid.agent.search.embed``)."""
