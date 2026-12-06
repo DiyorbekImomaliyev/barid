@@ -27,9 +27,9 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
-# The agent replay needs the `agent` extra (the MCP client) and the live twin the `live` extra.
+# The demo needs the domain (twin), agent (MCP client) and live extras of the package.
 # `uv run` installs them on a clean clone; with UV_NO_SYNC set it leaves the environment alone.
-run=(uv run --no-dev --extra agent --extra live)
+run=(uv run --no-dev --extra domain --extra agent --extra live)
 
 started=$SECONDS
 step_start=$SECONDS

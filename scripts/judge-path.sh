@@ -35,6 +35,9 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
+# The demo needs the domain (twin), agent (MCP client) and live extras of the package.
+extras=(--extra domain --extra agent --extra live)
+uvrun=(uv run --no-dev "${extras[@]}")
 names=()
 seconds=()
 started=$SECONDS
@@ -113,7 +116,7 @@ python_env() {
   if [[ -n "${UV_NO_SYNC:-}" ]]; then
     echo "UV_NO_SYNC is set: the Python environment is used as it is"
   else
-    uv sync --locked --no-dev --extra agent --extra live
+    uv sync --locked --no-dev "${extras[@]}"
   fi
 }
 
@@ -145,9 +148,9 @@ step "2 python environment (uv sync)" python_env
 step "3 relate cli (pinned, signature-verified)" scripts/ensure-relate.sh
 step "4 make demo" make demo
 show "4 make demo"
-step "5 three catalogue queries (relate cli)" uv run --no-dev --extra agent --extra live python scripts/judge_queries.py
+step "5 three catalogue queries (relate cli)" "${uvrun[@]}" python scripts/judge_queries.py
 show "5 three catalogue queries (relate cli)"
-step "6 barid audit verify" uv run --no-dev --extra agent --extra live barid audit verify
+step "6 barid audit verify" "${uvrun[@]}" barid audit verify
 step "7 web: npm ci and build" web_page
 step "8 web: serve and fetch a page" serve_and_fetch
 

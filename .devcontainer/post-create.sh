@@ -13,7 +13,7 @@ python3 -m pip install --quiet --user "uv==${UV_VERSION}"
 export PATH="$HOME/.local/bin:$PATH"
 
 scripts/ensure-relate.sh
-uv sync --locked --extra agent --extra live
+uv sync --locked --extra domain --extra agent --extra live
 (cd web && npm ci --no-audit --no-fund)
 
 echo
