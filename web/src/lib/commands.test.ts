@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { ContractError, eventHash, parseCommand, type Command, type LedgerEvent } from "@/data/contract";
+import { ContractError, eventHash, parseCommand, type Command, type LedgerEvent, type NoteCommand } from "@/data/contract";
 import { bundle, newDb } from "@/test/relate";
 import { COPY_LABEL, copyNote, instant, newCommand, type CopyStatus } from "@/data/commands";
 import { rowsDigest } from "@/relate/digest";
 import { countGraph, Engine, prepareStore, ReadOnlyError } from "@/relate/engine";
 import { run, runWire, type Database } from "@/relate/loader";
 import { memoryShelf, YourCopy, type CopyRecord, type CopySource, type Shelf, type Store } from "@/relate/opfs";
-import type { CatalogQuery, Manifest, Params } from "@/relate/types";
+import type { CatalogQuery, Manifest, Params, Row } from "@/relate/types";
 
 import { applyCommand, COMMAND_KINDS, commandEvent, CommandSet, genesisEvent, LEDGER_APPEND, type CommandStatement } from "./commands";
 
@@ -181,6 +181,12 @@ describe("applyCommand on your copy", LOADS, () => {
 });
 
 const catalogue = (read(`web/public/data/${SITE}/catalog.json`) as { queries: CatalogQuery[] }).queries;
+const find = (id: string): string => {
+  const statement = catalogue.find((q) => q.id === id)?.statement;
+  if (!statement) throw new Error(id);
+  return statement;
+};
+const withMemory = { ...context, inForce: find("agent_feedback_in_force") };
 
 describe("parity with Python", LOADS, () => {
   /** Written by scripts/command_parity.py from Python applying the same commands to a copy of the store. */
@@ -216,17 +222,16 @@ describe("parity with Python", LOADS, () => {
 });
 
 describe("memory's verdict, parity with Python", LOADS, () => {
-  const scenarios = (
-    read("tests/agent/fixtures/command_parity.json") as {
-      memory: { name: string; commands: Command[]; steps: { command: string; outcome: string; cards: { id: string; state: string; rank: number; flags: Record<string, unknown>; notes: string[] }[] }[] }[];
-    }
-  ).memory;
-  const find = (id: string) => {
-    const statement = catalogue.find((q) => q.id === id)?.statement;
-    if (!statement) throw new Error(id);
-    return statement;
+  const fixture = read("tests/agent/fixtures/command_parity.json") as {
+    /** Each note's provenance: the ledger event it comes FROM, the one it is CLOSED_BY, the notes it SUPERSEDES. */
+    links: string;
+    memory: {
+      name: string;
+      commands: Command[];
+      steps: { command: string; outcome: string; cards: { id: string; state: string; rank: number; flags: Record<string, unknown>; notes: string[] }[]; links: Row[] }[];
+    }[];
   };
-  const withMemory = { ...context, inForce: find("agent_feedback_in_force") };
+  const scenarios = fixture.memory;
 
   /** The cards memory touched, as Python's script projects `agent_inbox`. */
   function touched(db: Database) {
@@ -240,6 +245,8 @@ describe("memory's verdict, parity with Python", LOADS, () => {
     expect(scenarios.length).toBeGreaterThanOrEqual(10);
     const flags = scenarios.flatMap((s) => s.steps.flatMap((step) => step.cards.flatMap((c) => Object.entries(c.flags).filter(([, v]) => v).map(([k]) => k))));
     expect(new Set(flags)).toEqual(new Set(["suppressed_by", "rank_lowered_by", "conflict", "review_due"]));
+    const closed = scenarios.flatMap((s) => s.steps.flatMap((step) => step.links.map((l) => l.closed_reason)));
+    expect(new Set(closed)).toEqual(new Set([null, "superseded", "retracted"]));
   });
 
   for (const scenario of scenarios) {
@@ -249,6 +256,7 @@ describe("memory's verdict, parity with Python", LOADS, () => {
         const step = scenario.steps[i];
         expect((await applyCommand(db, commands, command, withMemory)).status).toBe(step?.outcome);
         expect(touched(db), `after ${command.id}`).toEqual(step?.cards);
+        expect(run(db, fixture.links).rows, `links after ${command.id}`).toEqual(step?.links);
       }
     });
   }
@@ -259,6 +267,87 @@ describe("memory's verdict, parity with Python", LOADS, () => {
     if (!first) throw new Error("no scenario");
     await applyCommand(db, commands, first, context);
     expect(touched(db)).toEqual([]);
+  });
+});
+
+describe("memory's provenance and its two clocks on your copy", LOADS, () => {
+  const CARD = "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700";
+  const note = (id: string, at: string, more: Partial<NoteCommand> = {}): NoteCommand => ({
+    id,
+    kind: "expect",
+    target: CARD,
+    role: "facility-manager",
+    at,
+    reason: "Exam week: the hall is booked.",
+    scope: "zone",
+    review_at: "2027-03-01",
+    rule_ids: ["zone_overcooled_unscheduled"],
+    ...more,
+  });
+  const PROVENANCE =
+    "MATCH (f:Feedback {id: $id}) RETURN COLLECT { MATCH (f)-[:FROM]->(e:LedgerEvent) RETURN e.id AS e } AS source, " +
+    "COLLECT { MATCH (f)-[:CLOSED_BY]->(e:LedgerEvent) RETURN e.id AS e } AS closed_by";
+  const provenance = (db: Database, id: string) => run(db, PROVENANCE, { id }).rows[0];
+
+  async function applied(db: Database, command: Command): Promise<string> {
+    const result = await applyCommand(db, commands, command, withMemory);
+    if (result.status !== "applied" || !result.event) throw new Error(`${command.id} was ${result.status}`);
+    return result.event.id;
+  }
+
+  it("links each note to its event, and the trail walks the chain a quiet card rests on", async () => {
+    const db = copy();
+    const events = [];
+    for (const [i, at] of ["2026-12-03T09:00:00+03:00", "2026-12-03T09:05:00+03:00", "2026-12-03T09:10:00+03:00"].entries()) {
+      events.push(await applied(db, note(`web-mem-${String(i + 1)}`, at)));
+    }
+    expect(provenance(db, "F-web-mem-1")).toEqual({ source: [events[0]], closed_by: [events[1]] });
+    expect(provenance(db, "F-web-mem-3")).toEqual({ source: [events[2]], closed_by: [] });
+
+    const [row] = run(db, find("agent_memory_trail"), { card: CARD, limit: 10 }).rows as unknown as {
+      state: string;
+      effect: string;
+      path: { kind: string; id: string; rel: string | null; from: string | null }[];
+    }[];
+    expect(row).toMatchObject({ state: "suppressed", effect: "suppresses" });
+    expect(row?.path.map((h) => `${h.from ?? ""} ${h.rel ?? ""} ${h.kind} ${h.id}`)).toEqual([
+      `  InboxItem ${CARD}`,
+      `${CARD} suppresses Feedback F-web-mem-3`,
+      "F-web-mem-3 ABOUT Zone ENG-L1-Z1",
+      "F-web-mem-3 SILENCES Rule zone_overcooled_unscheduled",
+      `F-web-mem-3 FROM LedgerEvent ${String(events[2])}`,
+      "F-web-mem-3 SUPERSEDES Feedback F-web-mem-2",
+      `F-web-mem-2 FROM LedgerEvent ${String(events[1])}`,
+      "F-web-mem-2 SUPERSEDES Feedback F-web-mem-1",
+      `F-web-mem-1 FROM LedgerEvent ${String(events[0])}`,
+    ]);
+
+    const retraction = await applied(db, { id: "web-mem-4", kind: "retract", target: "F-web-mem-3", role: "facility-manager", at: "2026-12-03T09:15:00+03:00", reason: "The booking was cancelled." });
+    expect(provenance(db, "F-web-mem-3")).toEqual({ source: [events[2]], closed_by: [retraction] });
+    expect(run(db, find("agent_memory_trail"), { card: CARD, limit: 10 }).rows).toEqual([]);
+  });
+
+  it("reads the notes in force on both clocks, the times passed as text", async () => {
+    const db = copy();
+    await applied(db, note("web-mem-1", "2026-12-03T09:00:00+03:00"));
+    await applied(db, note("web-mem-2", "2026-12-03T09:05:00+03:00", { valid_to: "2026-12-10T00:00:00+03:00" }));
+    const inForce = (at: string, known: string | null) =>
+      run(db, find("agent_feedback_in_force"), { subject: CARD, at, known_at: known, limit: 100 }).rows.map((r) => r.feedback);
+    expect(inForce("2026-12-04T09:00:00+03:00", null)).toEqual(["F-web-mem-2"]);
+    expect(inForce("2026-12-04T09:00:00+03:00", "2026-12-03T09:02:00+03:00")).toEqual(["F-web-mem-1"]);
+    expect(inForce("2026-12-04T09:00:00+03:00", "2026-12-03T08:59:00+03:00")).toEqual([]);
+    expect(inForce("2026-12-03T08:59:00+03:00", null)).toEqual([]);
+    expect(inForce("2026-12-10T00:00:00+03:00", null)).toEqual([]);
+  });
+
+  it("refuses a note naming a rule the graph does not hold, which would otherwise silence every rule", async () => {
+    const db = copy();
+    const graph = counts(db);
+    expect(await applyCommand(db, commands, note("web-typo", "2026-12-03T09:00:00+03:00", { rule_ids: ["zone_overcooled_unscheduledd"] }), withMemory)).toMatchObject({
+      status: "refused",
+      reason: "The graph has no rule zone_overcooled_unscheduledd for the note to silence.",
+    });
+    expect(counts(db)).toBe(graph);
   });
 });
 

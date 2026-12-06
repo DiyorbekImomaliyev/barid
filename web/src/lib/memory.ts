@@ -4,6 +4,11 @@
  * no inbox build, so `applyCommand` runs `refresh` after each command that writes or closes a note, at the instant the
  * command is recorded at. It reads with the catalogue's `agent_feedback_in_force` and writes with `card_memory`, the
  * statements Python uses, and writes only where the verdict differs from the one the card carries.
+ *
+ * Times go to the statements as text (`2026-12-03T09:00:00+03:00`): Relate's WASM build takes JSON parameters only,
+ * where Python passes date-times. That is the one conversion at the edge: `agent_feedback_in_force` turns the text into
+ * a date-time once, at its top (`datetime($at)`), so its comparisons against the notes' `valid_*` and `recorded_at`
+ * read typed values either way and the rows are the same as Python's; `card_memory` stores `datetime($at)`.
  */
 import { run, type Database } from "@/relate/loader";
 import type { Params, Row } from "@/relate/types";

@@ -9,6 +9,9 @@
  *   `feedback_retracted`, its payload the command's canonical JSON and its hash WebCrypto's SHA-256 of the event's
  *   canonical JSON (`eventHash`), so Python's `barid.agent.digest` gives the same hash. A site with no chain yet gets
  *   its genesis first, timed at that first command.
+ * - The same statement links a note to its provenance: a note comes FROM the `feedback_added` event of its command,
+ *   and a note closed by a retraction or by a newer note is CLOSED_BY that command's event. The copy runs the event
+ *   as the next statement after the command's (WASM has no transaction), so the links land with the event.
  * - A command applied again changes nothing and appends nothing ("replayed"). One the card's state does not allow
  *   returns no row and is "refused", with the reason in plain words.
  *
@@ -153,6 +156,7 @@ const EVENT =
   "MATCH (e:LedgerEvent {subject: $subject, kind: $kind, payload_json: $payload}) " +
   "RETURN e {.id, .seq, .kind, .subject, .payload_json, .prev_hash, .hash, at: toString(e.at)} AS event ORDER BY e.seq LIMIT 1";
 const CARD = "MATCH (c:InboxItem {id: $id}) RETURN c.state AS state";
+const UNKNOWN_RULES = "UNWIND $ids AS id WITH DISTINCT id WHERE NOT EXISTS { MATCH (:Rule {id: id}) } RETURN id ORDER BY id LIMIT 100";
 const DONE = {
   decided: "OPTIONAL MATCH (d:Decision {id: $subject}) RETURN d IS NOT NULL AS done",
   feedback_added: "OPTIONAL MATCH (f:Feedback {id: $subject}) RETURN f IS NOT NULL AS done",
@@ -193,7 +197,7 @@ function cardState(db: Database, id: string): string | null {
   return typeof state === "string" ? state : null;
 }
 
-function refusal(command: Command, before: string | null, reused: boolean): string {
+function refusal(db: Database, command: Command, before: string | null, reused: boolean): string {
   if (reused) return `The command id ${command.id} was already used by a different command.`;
   if (command.kind === "retract") return `There is no note ${command.target} in force to retract.`;
   if (before === null) return `There is no card ${command.target} in your copy.`;
@@ -204,9 +208,13 @@ function refusal(command: Command, before: string | null, reused: boolean): stri
       return `Only a new or suppressed card can be dismissed; this one is ${before}.`;
     case "withdraw":
       return `Only an approved card can be undone; this one is ${before}.`;
-    default:
+    default: {
       if (command.review_at === undefined && command.valid_to === undefined) return "A note needs a review date or an end date.";
+      // A note that silenced no rule would silence every rule of its place, so a rule id the graph lacks is refused.
+      const unknown = run(db, UNKNOWN_RULES, { ids: command.rule_ids ?? [] }).rows.map((r) => text(r.id));
+      if (unknown.length) return `The graph has no rule ${unknown.join(", ")} for the note to silence.`;
       return `The card names no ${command.scope} for the note to be about.`;
+    }
   }
 }
 
@@ -245,7 +253,7 @@ export async function applyCommand(db: Database, commands: CommandSet, input: un
   const { rows, stats } = run(db, statement.statement, bind(statement, { ...command }));
   const row = rows[0];
   if (!row) {
-    return { status: "refused", command, reason: refusal(command, before, done), card: target === null ? null : { id: target, before, after: before } };
+    return { status: "refused", command, reason: refusal(db, command, before, done), card: target === null ? null : { id: target, before, after: before } };
   }
 
   const writes = Object.fromEntries(Object.entries(stats).filter(([, n]) => n > 0));

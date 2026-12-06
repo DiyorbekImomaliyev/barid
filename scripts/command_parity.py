@@ -15,7 +15,8 @@ Memory is checked beside it. The browser has no inbox build, so it runs memory's
 command that writes or closes a note (``web/src/lib/memory.ts``); Python's reference is
 ``barid.agent.memory.refresh`` run after the same commands. Each scenario applies a few note
 commands to a fresh copy of the store and records, after every command, the cards memory touched:
-their state, rank, flags and the notes behind them (``agent_inbox``).
+their state, rank, flags and the notes behind them (``agent_inbox``), and every note's provenance
+links (``LINKS``): the ledger event it comes FROM, the one it is CLOSED_BY and the notes it SUPERSEDES.
 
 Usage: uv run python scripts/command_parity.py [--check]
 """
@@ -64,8 +65,20 @@ RETURN f.id AS id, f.kind AS kind, f.text AS text, f.by_role AS by_role, f.scope
        toString(f.valid_from) AS valid_from, toString(f.valid_to) AS valid_to,
        toString(f.review_at) AS review_at, toString(f.closed_at) AS closed_at,
        f.closed_reason AS closed_reason, f.closed_by AS closed_by, x.id AS about,
-       [(f)-[:SILENCES]->(r) | r.id] AS silences
+       [(f)-[:SILENCES]->(r) | r.id] AS silences,
+       [(f)-[:FROM]->(e) | e.id] AS source, [(f)-[:CLOSED_BY]->(e) | e.id] AS closed_event
 ORDER BY id"""
+
+LINKS = """\
+MATCH (f:Feedback)
+RETURN f.id AS note, f.closed_reason AS closed_reason,
+       COLLECT { MATCH (f)-[:FROM]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS event ORDER BY event }
+         AS source,
+       COLLECT { MATCH (f)-[:CLOSED_BY]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS event ORDER BY event }
+         AS closed_by,
+       COLLECT { MATCH (f)-[:SUPERSEDES]->(o:Feedback) RETURN o.id AS older ORDER BY older } AS supersedes
+ORDER BY note"""
+"""Each note's provenance: the event it comes FROM, the one it is CLOSED_BY, the notes it SUPERSEDES."""
 
 LEDGER = """\
 MATCH (e:LedgerEvent)
@@ -218,7 +231,12 @@ def scenario(store: Path, catalog: Catalog, steps: list[dict[str, Any]]) -> list
                     with transaction(db):
                         memory.refresh(db, catalog, at=dt.datetime.fromisoformat(command["at"]))
                 result.append(
-                    {"command": command["id"], "outcome": outcome, "cards": _inbox_projection(db, catalog)}
+                    {
+                        "command": command["id"],
+                        "outcome": outcome,
+                        "cards": _inbox_projection(db, catalog),
+                        "links": _rows(db, LINKS),
+                    }
                 )
             return result
         finally:
@@ -304,6 +322,7 @@ def expectation(store: Path = STORE) -> dict[str, Any]:
         "events": events,
         "added": {"nodes": after[0] - nodes, "relationships": after[1] - rels},
         "reads": reads,
+        "links": LINKS,
         "memory": [
             {"name": name, "commands": steps, "steps": scenario(store, catalog, steps)}
             for name, steps in SCENARIOS.items()
