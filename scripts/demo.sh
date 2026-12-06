@@ -33,6 +33,7 @@ run=(uv run --no-dev --all-extras)
 
 started=$SECONDS
 step_start=$SECONDS
+working=""
 
 fail() {
   echo "${red}x${off} $1" >&2
@@ -47,6 +48,8 @@ step() {
   local log="$logs/$1.log"
   shift
   step_start=$SECONDS
+  # On a terminal, name the running step; its tick line replaces this one.
+  if [[ -t 1 && $verbose -eq 0 ]]; then printf '  %s…%s %s\r' "$dim" "$off" "$working"; fi
   if ((verbose)); then
     "$@" 2>&1 | tee "$log" || fail "$*" "$log"
   else
@@ -54,7 +57,7 @@ step() {
   fi
 }
 
-tick() { printf '  %s✓%s %-62s %s%3d s%s\n' "$green" "$off" "$1" "$dim" "$((SECONDS - step_start))" "$off"; }
+tick() { if [[ -t 1 ]]; then printf '\033[2K'; fi; printf '  %s✓%s %-62s %s%3d s%s\n' "$green" "$off" "$1" "$dim" "$((SECONDS - step_start))" "$off"; }
 note() { printf '      %s%s%s\n' "$dim" "$1" "$off"; }
 # Thousands separators, without depending on the locale.
 commas() { sed -E -e ':a' -e 's/([0-9])([0-9]{3})($|,)/\1,\2\3/;ta' <<<"$1"; }
@@ -63,6 +66,7 @@ echo "${bold}Barid demo${off}  ${dim}simulated Doha campus, offline, no API key$
 echo
 
 # 1. The Relate CLI -----------------------------------------------------------------------------
+working="Installing the Relate CLI"
 step install scripts/ensure-relate.sh
 relate_version="$(relate --version 2>/dev/null | head -1 | sed 's/^relate *//')"
 tick "Relate CLI ${relate_version#Relate }"
@@ -72,7 +76,16 @@ else
   note "already installed; scripts/install-relate.sh installs it when missing"
 fi
 
-# 2. The recorded agent session -----------------------------------------------------------------
+# 2. The Python environment ---------------------------------------------------------------------
+# The first start on a machine installs the locked packages and loads every library once; the
+# system checks each new native library the first time, which can take a minute on macOS.
+working="Installing the Python packages and starting for the first time"
+step python "${run[@]}" barid version
+tick "Python environment ready"
+note "locked versions from uv.lock; a first start on a new machine is slow, later ones are not"
+
+# 3. The recorded agent session -----------------------------------------------------------------
+working="Replaying the recorded agent session"
 step agent "${run[@]}" barid demo
 agent_log="$logs/agent.log"
 steps_total="$(grep -cE '^│ +[0-9]+ +│' "$agent_log" || true)"
@@ -85,7 +98,8 @@ note "${steps_ok} of ${steps_total} tool calls return the recorded rows; the dia
 saving="$(grep -oE 'saving +~[0-9,]+ kWh_th' "$agent_log" | head -1 | sed -E 's/saving +//' || true)"
 note "${findings} findings${saving:+; the largest estimate is ${saving} a year (simulated)}"
 
-# 3. The live twin ------------------------------------------------------------------------------
+# 4. The live twin ------------------------------------------------------------------------------
+working="Replaying the live twin's night (about a minute)"
 step live "${run[@]}" barid live demo
 live_text="$(tr '\n' ' ' <"$logs/live.log" | tr -s ' ')"
 readings="$(grep -oE '[0-9]+ readings, [0-9]+ duplicates, [0-9]+ rejected' <<<"$live_text" | head -1 || true)"
