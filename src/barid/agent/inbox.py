@@ -592,6 +592,7 @@ def draft_cards(db: relate.Connection, catalog: Catalog, *, by_cause: bool = Fal
     grouped = {f.id for group in causes for f in group.findings}
     drafts += [_draft(db, catalog, row, places) for finding, row in by_id.items() if finding not in grouped]
     drafts += [_cause_draft(db, catalog, group, by_id, places) for group in causes]
+    drafts = [replace(d, value=shown_range(d.value)) for d in drafts]
     return rank_cards(drafts, safety_first=by_cause)
 
 
@@ -1467,9 +1468,14 @@ def _per_year(db: relate.Connection, value: _Value, meter: object, row: dict[str
     The finding's total is scaled by its meter's use over the 365 days to the finding's last day
     against the meter's use over the finding's own days, so a fault seen only in summer is not
     counted as if every month were summer. Without the meter's days the calendar scales it.
+
+    Carrying a few weeks to a year is the largest assumption in the figure, so when both carries
+    exist the range spans them: its low case is the low estimate carried the smaller way, its high
+    case the high estimate carried the larger way. The figure itself keeps the seasonal carry.
     """
     first, last = _day(row["first_seen"]), _day(row["last_seen"])
-    factor = 365.0 / ((last - first).days + 1)
+    calendar = 365.0 / ((last - first).days + 1)
+    factor = calendar
     basis = "the calendar"
     if meter:
         found = db.execute(
@@ -1485,22 +1491,53 @@ def _per_year(db: relate.Connection, value: _Value, meter: object, row: dict[str
         if year.get("span") and year.get("days"):
             factor = float(year["year"]) / float(year["span"]) * 365.0 / float(year["days"])
             basis = f"the seasonal use of {meter}"
+    smaller, larger = min(factor, calendar), max(factor, calendar)
 
-    def scale(number: float | None, digits: int = 1) -> float | None:
-        return None if number is None else round(number * factor, digits)
+    def scale(number: float | None, by: float) -> float | None:
+        return None if number is None else round(number * by, 1)
 
-    qar, tco2 = _beside(scale(value.kwh))
+    kwh = scale(value.kwh, factor)
+    qar, tco2 = _beside(kwh)
+    note = f"{value.note} Carried to a year by {basis}."
+    if factor != calendar and value.kwh is not None:
+        other = scale(value.kwh, calendar) or 0.0
+        note += (
+            f" Carried by the calendar instead it would be {other:,.0f} kWh; the range spans both carries."
+        )
     return replace(
         value,
-        kwh=scale(value.kwh),
-        low=scale(value.low),
-        high=scale(value.high),
+        kwh=kwh,
+        low=scale(value.low, smaller),
+        high=scale(value.high, larger),
         qar=None if value.qar is None else qar,
         tco2=None if value.tco2 is None else tco2,
         period=f"per year if it continues, at its rate since {first:%d %b %Y}",
-        note=f"{value.note} Carried to a year by {basis}.",
+        note=note,
         per_year=True,
     )
+
+
+MIN_RANGE_SHARE = 0.01
+"""A range narrower than 1 % of its figure, or than 1 kWh, is not shown (:func:`shown_range`)."""
+
+
+def shown_range(value: _Value) -> _Value:
+    """The value as a card shows it: no range that would claim more precision than the estimate has.
+
+    A low and a high case that differ by less than :data:`MIN_RANGE_SHARE` of the figure (a closed
+    day's flat baseline, or a unit that was off at the same hours on every baseline day) say only
+    that the baseline cases agree, not that the figure is known that closely, so the card drops the
+    range and says why.
+    """
+    if value.kwh is None or value.low is None or value.high is None:
+        return value
+    if value.high - value.low >= max(MIN_RANGE_SHARE * abs(value.kwh), 1.0):
+        return value
+    why = (
+        "No range is shown: its low and high cases differ by less than 1 % of it, which would make the "
+        "figure look more certain than an estimate is."
+    )
+    return replace(value, low=None, high=None, note=f"{value.note} {why}" if value.note else why)
 
 
 def _sentence(text: str) -> str:
