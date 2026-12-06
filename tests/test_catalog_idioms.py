@@ -636,15 +636,17 @@ def test_the_rewrite_returns_the_rows_of_the_earlier_form(
 
 
 def test_the_earlier_forms_break_the_rules(catalogue: Catalog) -> None:
-    """Each earlier form is one the static rules above would refuse, or a slower plan of the same rows."""
-    kept = {
+    """Each earlier form is one the static rules above refuse, apart from those only the planner
+    flags (an all-nodes scan, a deprecated form: tests/perf/test_query_plans.py) or that only cost more."""
+    planner_or_cost = {
         "agent_campus_overview",
-        "web_today_context",
         "ahu_cooling_on_weekend",
         "ahu_cooling_ramadan_offhours",
+        "check_supersedes_same_label",
+        "web_today_context",
     }
     for query_id, (swaps, _) in REWRITES.items():
-        if query_id in kept:
+        if query_id in planner_or_cost:
             continue
         before = earlier(catalogue.get(query_id).statement, swaps)
         text = code(before)
@@ -653,7 +655,6 @@ def test_the_earlier_forms_break_the_rules(catalogue: Catalog) -> None:
             or _OLD_RANGE.search(text)
             or _UNLABELLED_ID.search(text)
             or _RULE_ID_FILTER.search(text)
-            or "MATCH (a) WHERE" in text
         ), query_id
 
 
