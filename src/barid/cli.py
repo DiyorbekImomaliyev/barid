@@ -15,6 +15,7 @@ from rich.console import Console
 
 from barid import __version__
 from barid.catalog import Catalog
+from barid.export import notebook
 from barid.schema import SCHEMA_VERSION
 from barid.store import open_store
 
@@ -75,6 +76,9 @@ def _mount_everyday_groups() -> None:
 
 
 _mount_everyday_groups()
+
+app.command("notebook")(notebook.notebook_command)
+app.command("notebook-import")(notebook.import_command)
 
 
 @app.command()
