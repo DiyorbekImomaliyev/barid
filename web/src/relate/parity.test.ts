@@ -88,6 +88,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     agent_affected: { id: first("AHU"), limit: 500, ...window },
     agent_calendar: window,
     agent_campus_overview: { limit: 100 },
+    agent_connection: { from: first("Zone"), groups: 2, limit: 100, to: first("CoolingPlant") },
     agent_daily_energy: { building, limit: 100, ...window },
     agent_energy_by_day_type: { building, ...window },
     agent_entity_lookup: { ids: [building, fault, first("AHU"), "no-such-id"] },

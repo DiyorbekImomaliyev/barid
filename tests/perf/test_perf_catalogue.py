@@ -45,6 +45,11 @@ PARAMS: dict[str, tuple[str, str]] = {
     ),
     "agent_calendar": (CAMPUS, f"RETURN {{{_WINDOW}}} AS p"),
     "agent_campus_overview": (CAMPUS, "RETURN {limit: 50} AS p"),
+    "agent_connection": (
+        HOTEL,
+        "MATCH (f:Fault)-[:SYMPTOM_IN]->(z:Zone) WITH z ORDER BY z.id LIMIT 1 "
+        "MATCH (plant:CoolingPlant) RETURN {from: z.id, to: plant.id, groups: 2, limit: 20} AS p",
+    ),
     "agent_daily_energy": (CAMPUS, f"{_BUILDING} RETURN {{building: b.id, {_WINDOW}, limit: 400}} AS p"),
     "agent_energy_by_day_type": (CAMPUS, f"{_BUILDING} RETURN {{building: b.id, {_WINDOW}}} AS p"),
     "agent_entity_lookup": (CAMPUS, "MATCH (e:AHU) WITH e LIMIT 10 RETURN {ids: collect(e.id)} AS p"),

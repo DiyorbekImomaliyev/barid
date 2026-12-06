@@ -56,6 +56,9 @@ STATIC: dict[str, Any] = {
     "scope": None,
     "site": "QA-DOH",
     "min_sites": 1,
+    "from": "LH-L1-Z1",
+    "to": "DCP-1",
+    "groups": 2,
 }
 LOOKUP = {
     "fault": "MATCH (f:Fault) RETURN f.id AS v ORDER BY f.active_minutes DESC, v LIMIT 1",

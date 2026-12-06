@@ -339,6 +339,11 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
         "MATCH (e) WHERE e:CoolingPlant OR e:ETS OR e:AHU OR e:MAU "
         "RETURN {id: e.id, since: '2024-01-01', until: '2026-12-31', limit: 500} AS p",
     ),
+    "agent_connection": (
+        (CAMPUS, HOTEL),
+        "MATCH (z:Zone) WITH z ORDER BY z.id LIMIT 5 MATCH (plant:CoolingPlant) "
+        "RETURN {from: z.id, to: plant.id, groups: 2, limit: 100} AS p",
+    ),
     "agent_equipment": ((CAMPUS, LBNL), f"MATCH (e) WHERE {_UNITS} RETURN {{id: e.id}} AS p"),
     "agent_ets_capacity": (
         (CAMPUS,),

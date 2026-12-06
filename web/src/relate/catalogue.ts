@@ -42,6 +42,7 @@ export const PARAMS = {
   agent_affected: { id: "string", limit: "int", since: "date", until: "date" },
   agent_calendar: { since: "date", until: "date" },
   agent_campus_overview: { limit: "int" },
+  agent_connection: { from: "string", groups: "int", limit: "int", to: "string" },
   agent_daily_energy: { building: "string", limit: "int", since: "date", until: "date" },
   agent_energy_by_day_type: { building: "string", since: "date", until: "date" },
   agent_entity_lookup: { ids: "strings" },
