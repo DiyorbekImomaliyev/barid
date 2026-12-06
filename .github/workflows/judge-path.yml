@@ -22,8 +22,8 @@ concurrency:
 env:
   DO_NOT_TRACK: "1"
   RELATE_AGENT_MODE: "0"
-  # A cold hosted runner has 2 to 4 cores and no GPU, slower than a laptop: the gate is the
-  # bar of five minutes plus a minute of runner slack. The table in the job summary shows the
+  # A cold hosted runner has 2 to 4 cores and no GPU, slower than a laptop: the gate is
+  # the bar of five minutes plus two minutes of runner slack. The table in the job summary shows the
   # real time of every step.
   JUDGE_BUDGET: "420"
 
