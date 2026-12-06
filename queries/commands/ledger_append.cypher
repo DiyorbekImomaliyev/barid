@@ -8,6 +8,11 @@
 //   seq - 1 with hash = prev_hash. Replaying an event already in the chain with the same hash
 //   returns the same row; anything else returns no row (refused), so a fork cannot be written.
 //   The hash itself is checked in code, which recomputes the chain.
+//   The event is where memory's provenance points, as an agent-memory fact points at the episode
+//   it was learned in: the note a feedback_added event records comes FROM it, and the notes that
+//   note supersedes are CLOSED_BY it; the note a feedback_retracted event records is CLOSED_BY
+//   it. The links go here because the event is written after its command's statement, in the
+//   same transaction in Python and as the next statement in the browser.
 // params:
 //   id: STRING. E-<site>-<seq>.
 //   seq: INTEGER. Position in the chain, from 0.
@@ -38,4 +43,11 @@ FOREACH (_ IN CASE WHEN prev IS NULL THEN [] ELSE [1] END | MERGE (e)-[:PREV]->(
 WITH e
 OPTIONAL MATCH (subject:Addressable {id: $subject})
 FOREACH (_ IN CASE WHEN subject IS NULL THEN [] ELSE [1] END | MERGE (e)-[:RECORDS]->(subject))
+WITH e, subject, CASE WHEN subject:Feedback THEN $kind END AS note_event
+FOREACH (_ IN CASE WHEN note_event = 'feedback_added' THEN [1] ELSE [] END | MERGE (subject)-[:FROM]->(e))
+FOREACH (_ IN CASE WHEN note_event = 'feedback_retracted' THEN [1] ELSE [] END | MERGE (subject)-[:CLOSED_BY]->(e))
+FOREACH (old IN CASE WHEN note_event = 'feedback_added'
+                  THEN COLLECT { MATCH (subject)-[:SUPERSEDES]->(old:Feedback) RETURN old LIMIT 1000 }
+                  ELSE [] END |
+  MERGE (old)-[:CLOSED_BY]->(e))
 RETURN e.id AS event, e.hash AS hash

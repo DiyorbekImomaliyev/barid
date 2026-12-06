@@ -148,6 +148,8 @@ class Rel(StrEnum):
     AUTHORISES = "AUTHORISES"  # Decision -> Intervention
     SUPERSEDES = "SUPERSEDES"  # Decision -> Decision | Feedback -> Feedback (a correction, nothing deleted)
     SILENCES = "SILENCES"  # Feedback -> Rule
+    FROM = "FROM"  # Feedback -> LedgerEvent (the event that wrote the note: its provenance)
+    CLOSED_BY = "CLOSED_BY"  # Feedback -> LedgerEvent (the retraction or newer note that closed it)
     PREV = "PREV"  # LedgerEvent -> LedgerEvent (seq - 1)
     RECORDS = "RECORDS"  # LedgerEvent -> any entity
     OF_SITE = "OF_SITE"  # LiveState -> Site

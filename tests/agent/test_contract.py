@@ -25,6 +25,7 @@ import relate
 from jsonschema import Draft202012Validator
 from rich.console import Console
 
+from barid.agent.commands import apply, parse
 from barid.agent.digest import canonical, digest
 from barid.agent.inbox import (
     CARD_STATES,
@@ -364,7 +365,8 @@ def test_the_scripted_commands_leave_the_designed_graph(fresh: relate.Connection
     fixture = json.loads((FIXTURES / "inbox_campus.json").read_text(encoding="utf-8"))
     for command in fixture["commands"]:
         _valid("command", command)
-        assert len(_apply(fresh, catalog, command)) == 1, command["id"]
+        # The statement, then the command's ledger event, which links a note to the event that wrote it.
+        assert apply(fresh, catalog, parse(command)).row, command["id"]
     touched = {c["target"] for c in fixture["commands"] if c["target"].startswith("C-")}
     after = [c for c in _json(read_cards(fresh, catalog)) if c["id"] in touched]
     decisions = _json(_decisions(fresh))

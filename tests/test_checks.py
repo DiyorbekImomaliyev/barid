@@ -44,15 +44,20 @@ CREATE (site:Site {{id: 'S'}}), (b:Building {{id: 'B', use_type: 'hotel'}}), (fl
        (withdraw:Decision {{id: 'D-cmd-2', kind: 'withdraw', role: 'engineer', at: {_LATER},
                            command_id: 'cmd-2'}}),
        (old:Feedback {{id: 'FB-1', kind: 'expected', text: 'Wedding setup', valid_from: {_AT},
-                      recorded_at: {_AT}, by_role: 'operator', scope: 'zone', source_command: 'cmd-3',
-                      review_at: date('2026-12-08'), closed_at: {_LATER}, closed_reason: 'superseded'}}),
+                      recorded_at: {_AT}, by_role: 'operator', scope: 'zone',
+                      review_at: date('2026-12-08'), closed_at: {_LATER}, closed_reason: 'superseded',
+                      closed_by: 'cmd-4'}}),
        (new:Feedback {{id: 'FB-2', kind: 'expected', text: 'Wedding until Friday', valid_from: {_AT},
-                      recorded_at: {_LATER}, by_role: 'operator', scope: 'zone', source_command: 'cmd-4',
+                      recorded_at: {_LATER}, by_role: 'operator', scope: 'zone',
                       valid_to: datetime('2026-12-04T23:00:00[Asia/Qatar]')}}),
        (e0:LedgerEvent {{id: 'E-S-0', seq: 0, kind: 'card_created', subject: 'C-F1', at: {_AT},
                         payload_json: '{{}}', prev_hash: '', hash: 'h0'}}),
        (e1:LedgerEvent {{id: 'E-S-1', seq: 1, kind: 'decided', subject: 'D-cmd-1', at: {_LATER},
-                        payload_json: '{{}}', prev_hash: 'h0', hash: 'h1'}})
+                        payload_json: '{{}}', prev_hash: 'h0', hash: 'h1'}}),
+       (e2:LedgerEvent {{id: 'E-S-2', seq: 2, kind: 'feedback_added', subject: 'FB-1', at: {_AT},
+                        payload_json: '{{"id":"cmd-3"}}', prev_hash: 'h1', hash: 'h2'}}),
+       (e3:LedgerEvent {{id: 'E-S-3', seq: 3, kind: 'feedback_added', subject: 'FB-2', at: {_LATER},
+                        payload_json: '{{"id":"cmd-4"}}', prev_hash: 'h2', hash: 'h3'}})
 CREATE (b)-[:LOCATED_AT]->(site), (b)-[:HAS_FLOOR]->(fl), (fl)-[:HAS_ZONE]->(z), (fl)-[:HAS_ZONE]->(z2),
        (z)-[:HAS_ROOM]->(gr), (ets)-[:SERVES_BUILDING]->(b), (ch)-[:CHW_SUPPLIES]->(ahu),
        (ahu)-[:FEEDS]->(vav), (vav)-[:SERVES]->(z), (ets)-[:CHW_SUPPLIES]->(fcu), (fcu)-[:SERVES]->(z2),
@@ -62,7 +67,9 @@ CREATE (b)-[:LOCATED_AT]->(site), (b)-[:HAS_FLOOR]->(fl), (fl)-[:HAS_ZONE]->(z),
        (approve)-[:DECIDES]->(card), (approve)-[:AUTHORISES]->(i), (withdraw)-[:DECIDES]->(card),
        (withdraw)-[:SUPERSEDES]->(approve), (i)-[:APPLIED_TO]->(ahu), (i)-[:VERIFIED_BY]->(o),
        (o)-[:MEASURED_ON]->(m), (old)-[:ABOUT]->(z), (new)-[:ABOUT]->(z), (new)-[:SUPERSEDES]->(old),
-       (e1)-[:PREV]->(e0), (e0)-[:RECORDS]->(card), (e1)-[:RECORDS]->(approve)
+       (e1)-[:PREV]->(e0), (e0)-[:RECORDS]->(card), (e1)-[:RECORDS]->(approve),
+       (e2)-[:PREV]->(e1), (e3)-[:PREV]->(e2), (e2)-[:RECORDS]->(old), (e3)-[:RECORDS]->(new),
+       (old)-[:FROM]->(e2), (new)-[:FROM]->(e3), (old)-[:CLOSED_BY]->(e3)
 """
 """One of every kind of node and relationship schema 2.1.0 knows, campus and hotel, all valid."""
 
@@ -91,8 +98,8 @@ def _violations(db: relate.Connection) -> dict[str, int]:
     return {check.id: len(db.execute(check.statement).fetchall()) for check in CHECKS}
 
 
-def test_the_ci_gate_runs_31_checks() -> None:
-    assert len(CHECKS) == 31
+def test_the_ci_gate_runs_32_checks() -> None:
+    assert len(CHECKS) == 32
 
 
 def test_well_formed_store_passes_every_check(db: relate.Connection) -> None:
@@ -151,7 +158,7 @@ DEFECTS: dict[str, tuple[str, int]] = {
         f"MATCH (old:Feedback {{id: 'FB-1'}}), (new:Feedback {{id: 'FB-2'}}) "
         f"SET new.valid_to = {_AT}, old.closed_reason = 'outdated' "
         f"CREATE (:Feedback {{id: 'FB-3', kind: 'note', text: 't', valid_from: {_AT}, recorded_at: {_AT}, "
-        f"by_role: 'operator', scope: 'zone', source_command: 'cmd-5', review_at: date('2026-12-09'), "
+        f"by_role: 'operator', scope: 'zone', review_at: date('2026-12-09'), "
         f"closed_at: {_LATER}}})",
         4,
     ),
@@ -164,9 +171,16 @@ DEFECTS: dict[str, tuple[str, int]] = {
     ),
     "check_ledger_chain_shape": (
         f"MATCH (e0:LedgerEvent {{seq: 0}}), (e1:LedgerEvent {{seq: 1}}) "
-        f"CREATE (e2:LedgerEvent {{id: 'E-S-2', seq: 2, kind: 'graded', subject: 'J1', at: {_LATER}, "
-        f"payload_json: '{{}}', prev_hash: 'h1', hash: 'h2'}})-[:PREV]->(e0), (e0)-[:PREV]->(e1)",
+        f"CREATE (e4:LedgerEvent {{id: 'E-S-4', seq: 4, kind: 'graded', subject: 'J1', at: {_LATER}, "
+        f"payload_json: '{{}}', prev_hash: 'h3', hash: 'h4'}})-[:PREV]->(e0), (e0)-[:PREV]->(e1)",
         2,
+    ),
+    "check_feedback_provenance": (
+        # FB-1 loses its FROM; the open FB-2 gains a second FROM and a CLOSED_BY.
+        "MATCH (:Feedback {id: 'FB-1'})-[from:FROM]->(), (new:Feedback {id: 'FB-2'}), "
+        "(e1:LedgerEvent {id: 'E-S-1'}) "
+        "DELETE from CREATE (new)-[:FROM]->(e1), (new)-[:CLOSED_BY]->(e1)",
+        3,
     ),
     "check_outcome_measured_on": (
         "MATCH (i:Intervention) CREATE (i)-[:VERIFIED_BY]->(:Outcome {id: 'I1-outcome-2', saved_kwh: 2.0}) "
@@ -183,19 +197,19 @@ DEFECTS: dict[str, tuple[str, int]] = {
     "check_feedback_scope": (
         f"MATCH (a:AHU), (b:Building) CREATE (n:Feedback {{id: 'FB-unit', kind: 'false_alarm', text: 't', "
         f"valid_from: {_AT}, recorded_at: {_AT}, by_role: 'engineer', scope: 'zone', "
-        f"source_command: 'cmd-6', review_at: date('2026-12-09')}})-[:ABOUT]->(a), (n)-[:ABOUT]->(b)",
+        f"review_at: date('2026-12-09')}})-[:ABOUT]->(a), (n)-[:ABOUT]->(b)",
         1,
     ),
     "check_feedback_review_at": (
         f"CREATE (:Feedback {{id: 'FB-forever', kind: 'expected', text: 't', valid_from: {_AT}, "
-        f"recorded_at: {_AT}, by_role: 'operator', scope: 'site', source_command: 'cmd-7'}})",
+        f"recorded_at: {_AT}, by_role: 'operator', scope: 'site'}})",
         1,
     ),
     "check_supersedes_same_role": (
         f"MATCH (old:Feedback {{id: 'FB-2'}}), (z:Zone {{id: 'Z1'}}) "
         f"CREATE (n:Feedback {{id: 'FB-other-role', kind: 'confirm', text: 'It is a real fault', "
         f"valid_from: {_LATER}, recorded_at: {_LATER}, by_role: 'engineer', scope: 'zone', "
-        f"source_command: 'cmd-8', review_at: date('2026-12-09')}})-[:SUPERSEDES]->(old), (n)-[:ABOUT]->(z)",
+        f"review_at: date('2026-12-09')}})-[:SUPERSEDES]->(old), (n)-[:ABOUT]->(z)",
         1,
     ),
     "check_safety_floor_never_suppressed": ("MATCH (c:InboxItem) SET c.state = 'suppressed'", 1),

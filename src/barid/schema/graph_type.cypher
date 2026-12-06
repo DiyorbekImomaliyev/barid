@@ -146,11 +146,15 @@ ALTER CURRENT GRAPH TYPE SET {
   (decision:Decision => {id :: STRING IS KEY, kind :: STRING NOT NULL, role :: STRING NOT NULL,
     at :: ZONED DATETIME NOT NULL, command_id :: STRING NOT NULL, reason :: STRING, reason_code :: STRING,
     work_order :: STRING, param_name :: STRING, param_value :: FLOAT}),
+  // A note's provenance is in its links, as an agent-memory fact's: it comes FROM the ledger event
+  // that wrote it, is ABOUT a place, SILENCES rules (none: every rule there) and, once closed, is
+  // CLOSED_BY the event that closed it. closed_by keeps that command's id so a command statement
+  // tells its own replay from another command before the event exists (checks/feedback_provenance).
   (feedback:Feedback => {id :: STRING IS KEY, kind :: STRING NOT NULL, text :: STRING NOT NULL,
     valid_from :: ZONED DATETIME NOT NULL, recorded_at :: ZONED DATETIME NOT NULL,
-    by_role :: STRING NOT NULL, scope :: STRING NOT NULL, source_command :: STRING NOT NULL,
+    by_role :: STRING NOT NULL, scope :: STRING NOT NULL,
     valid_to :: ZONED DATETIME, review_at :: DATE, closed_at :: ZONED DATETIME, closed_reason :: STRING,
-    closed_by :: STRING, rule_ids :: LIST<STRING NOT NULL>}),
+    closed_by :: STRING}),
   // The hash chain: hash = SHA-256 of the event's canonical JSON without hash, checked in Python.
   (ledger:LedgerEvent => {id :: STRING IS KEY, seq :: INTEGER NOT NULL, kind :: STRING NOT NULL,
     subject :: STRING NOT NULL, at :: ZONED DATETIME NOT NULL, payload_json :: STRING NOT NULL,
@@ -209,6 +213,8 @@ ALTER CURRENT GRAPH TYPE SET {
   (decision)-[:DECIDES]->(inbox),
   (decision)-[:AUTHORISES]->(intervention),
   (feedback)-[:SILENCES]->(rule),
+  (feedback)-[:FROM]->(ledger),
+  (feedback)-[:CLOSED_BY]->(ledger),
   (ledger)-[:PREV]->(ledger),
   (live)-[:OF_SITE]->(site),
   (fround)-[:INCLUDED]->(client),

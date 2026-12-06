@@ -240,6 +240,12 @@ RETURN f.id AS id, f.kind AS kind, f.scope AS scope, x.id AS about, f.closed_by 
 LIMIT 1
 """
 _EXISTS = f"MATCH (n:{Label.ADDRESSABLE} {{id: $id}}) RETURN n.primary_label AS label LIMIT 1"
+_UNKNOWN_RULES = f"""
+UNWIND $ids AS id
+WITH DISTINCT id
+WHERE NOT EXISTS {{ MATCH (:{Label.RULE} {{id: id}}) }}
+RETURN id ORDER BY id LIMIT 100
+"""
 _WORK_ORDER = (
     f"MATCH (w:{Label.INTERVENTION} {{id: $id}}) RETURN w.status AS status, w.action AS action LIMIT 1"
 )
@@ -316,9 +322,17 @@ def _why_refused(db: relate.Connection, command: Command) -> str:
     }
     if command.kind in reasons:
         return f"{refused} {reasons[command.kind]}"
+    return f"{refused} {_why_note_refused(db, command, card)}"
+
+
+def _why_note_refused(db: relate.Connection, command: Command, card: dict[str, Any]) -> str:
     if card.get(command.scope or "") is None:
-        return f"{refused} {command.target} names no {command.scope} for the note to be about"
-    return f"{refused} note id F-{command.id} is already about another entity"
+        return f"{command.target} names no {command.scope} for the note to be about"
+    # A note that silenced no rule would silence every rule of its place, so an unknown id is refused.
+    unknown = [str(r["id"]) for r in db.execute(_UNKNOWN_RULES, {"ids": command.rule_ids or []}).fetchall()]
+    if unknown:
+        return f"the graph has no rule {', '.join(unknown)} for the note to silence"
+    return f"note id F-{command.id} is already about another entity"
 
 
 # --- Expected use ------------------------------------------------------------------------------------
@@ -478,6 +492,10 @@ def preview(db: relate.Connection, catalog: Catalog, command: Command) -> Previe
     changes = _changes(before, after)
     words = _words(db, command, card, note, row, superseded=superseded)
     words.append(f"The ledger appends {event.kind} {event.subject} as {event.id}.")
+    if command.kind in FEEDBACK_KINDS:
+        words.append(f"F-{command.id} comes FROM {event.id}; a note it closes is CLOSED_BY it.")
+    elif command.kind == "retract":
+        words.append(f"{command.target} is CLOSED_BY {event.id}.")
     return Preview(command, words, changes)
 
 

@@ -96,7 +96,7 @@ def test_two_label_nodes_meet_declared_endpoints(db: relate.Connection) -> None:
 
 _FEEDBACK = (
     f"id: 'FB', kind: 'note', text: 't', valid_from: {_AT}, recorded_at: {_AT}, by_role: 'operator', "
-    "scope: 'zone', source_command: 'cmd'"
+    "scope: 'zone'"
 )
 _FEEDBACK_WITHOUT_SCOPE = _FEEDBACK.replace(", scope: 'zone'", "")
 _BASE: dict[str, str] = {
@@ -113,7 +113,6 @@ _BASE: dict[str, str] = {
     [
         ("Feedback", "scope", "'unit'", "1"),
         ("Feedback", "by_role", "'engineer'", "true"),
-        ("Feedback", "source_command", "'cmd-2'", "2"),
         ("Feedback", "review_at", "date('2026-12-08')", "'2026-12-08'"),
         ("Feedback", "closed_reason", "'retracted'", "0"),
         ("Feedback", "closed_by", "'cmd-3'", "3"),

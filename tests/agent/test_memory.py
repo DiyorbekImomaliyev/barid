@@ -2,7 +2,9 @@
 
 Each test is one acceptance line of the memory package, run on a copy of the campus store whose
 cards are built at :data:`T0`. Notes go in through commands, as a person writes them, and the
-inbox shows their effect after the next build, which records memory's verdict.
+inbox shows their effect after the next build, which records memory's verdict. A note's
+provenance is a relationship: it comes FROM the ledger event of its command, and a closed note
+is CLOSED_BY the event that closed it.
 """
 
 from __future__ import annotations
@@ -19,7 +21,15 @@ import relate
 from jsonschema import Draft202012Validator
 
 from barid.agent.audit import verify
-from barid.agent.commands import Command, CommandError, apply, expect_from, parse, preview
+from barid.agent.commands import (
+    Command,
+    CommandError,
+    CommandRefusedError,
+    apply,
+    expect_from,
+    parse,
+    preview,
+)
 from barid.agent.inbox import InboxCard, build_cards, read_cards
 from barid.agent.memory import in_force, recall
 from barid.catalog import Catalog
@@ -33,9 +43,17 @@ CARD_SCHEMA = Draft202012Validator(
 MEMORY_CHECKS = (
     "check_feedback_scope",
     "check_feedback_review_at",
+    "check_feedback_validity",
+    "check_feedback_provenance",
     "check_supersedes_same_role",
     "check_safety_floor_never_suppressed",
 )
+PROVENANCE = """
+MATCH (f:Feedback {id: $id})
+RETURN COLLECT { MATCH (f)-[:FROM]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS e ORDER BY e } AS source,
+       COLLECT { MATCH (f)-[:CLOSED_BY]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS e ORDER BY e }
+         AS closed_by
+"""
 T0 = "2026-12-03T09:00:00+03:00"
 FM, ENGINEER = "facility-manager", "engineer"
 
@@ -86,6 +104,12 @@ def _violations(db: relate.Connection, catalog: Catalog) -> dict[str, int]:
     return {check: n for check, n in found.items() if n}
 
 
+def _provenance(db: relate.Connection, note: str) -> tuple[list[str], list[str]]:
+    """The events a note comes FROM and is CLOSED_BY, as ``<id> <kind>``."""
+    row = db.execute(PROVENANCE, {"id": note}).fetchall()[0]
+    return list(row["source"]), list(row["closed_by"])
+
+
 # --- 1. A note is bi-temporal, scoped, signed by a role, and comes back for review -----------------
 
 
@@ -99,18 +123,21 @@ def test_a_note_is_bitemporal_narrowly_scoped_signed_and_needs_an_end_or_a_revie
     )
     note = expect_from(campus, dismissal)
     assert (note.scope, note.rule_ids, note.review_at) == ("zone", [card["finding"]["rule"]], "2027-01-02")
-    apply(campus, catalog, note)
+    event = apply(campus, catalog, note).event
 
     [row] = in_force(campus, catalog, card["id"], at=_t("2026-12-10T09:00:00+03:00"))
-    assert (row.id, row.kind, row.by_role, row.scope, row.about) == (
+    assert (row.id, row.kind, row.by_role, row.scope, row.about, row.silences) == (
         f"F-{note.id}",
         "expected",
         FM,
         "zone",
         card["where"]["zone"],
+        (card["finding"]["rule"],),
     )
     assert (row.valid_from, row.recorded_at, row.valid_to, row.review_at) == (T0, T0, None, "2027-01-02")
-    assert row.source_command == note.id
+    assert row.source == event.id, "the note comes FROM the ledger event that records its command"
+    assert _provenance(campus, row.id) == ([f"{event.id} feedback_added"], [])
+    assert json.loads(event.payload_json)["id"] == note.id
 
     with pytest.raises(CommandError, match="needs an end"):
         parse(note.payload() | {"id": "cmd-open-ended", "review_at": None})
@@ -138,8 +165,12 @@ def test_a_newer_note_from_the_same_role_supersedes_the_older_and_both_stay(
     [closed] = [c for c in shown.changes if c.entity == f"F-{first.id}"]
     assert not closed.added and closed.properties["closed_reason"] == (None, "superseded")
     assert f"SUPERSEDES F-{first.id}" in next(c for c in shown.changes if c.entity == f"F-{newer.id}").links
-    apply(campus, catalog, newer)
-    apply(campus, catalog, newer)  # a replay changes nothing
+    event = apply(campus, catalog, newer).event
+    assert apply(campus, catalog, newer).event == event  # a replay changes nothing
+    assert _provenance(campus, f"F-{first.id}")[1] == [f"{event.id} feedback_added"], (
+        "the older note is CLOSED_BY the event of the note that superseded it"
+    )
+    assert _provenance(campus, f"F-{newer.id}") == ([f"{event.id} feedback_added"], [])
 
     kept = campus.execute(
         "MATCH (f:Feedback) WHERE f.id IN $ids "
@@ -271,8 +302,10 @@ def test_retract_reopens_the_card_while_the_earlier_view_still_shows_the_suppres
         {"id": "cmd-retract-1", "kind": "retract", "target": f"F-{note.id}", "role": FM}
         | {"at": "2026-12-05T09:00:00+03:00", "reason": "The booking was cancelled."}
     )
-    assert card["id"] in apply(campus, catalog, retract).row["reopened"]
+    retracted = apply(campus, catalog, retract)
+    assert card["id"] in retracted.row["reopened"]
     assert _card(campus, catalog, card["id"])["state"] == "new"
+    assert _provenance(campus, f"F-{note.id}")[1] == [f"{retracted.event.id} feedback_retracted"]
 
     earlier, now = _t("2026-12-04T09:00:00+03:00"), _t("2026-12-06T09:00:00+03:00")
     assert recall(campus, catalog, card["id"], at=earlier).suppressed_by == f"F-{note.id}"
@@ -297,7 +330,7 @@ def test_feedback_in_force_reads_a_subjects_notes_as_of_a_time(
 ) -> None:
     card = _zone_card(campus, catalog, "zone_overcooled_unscheduled")
     apply(campus, catalog, _note("expect", card, 1, valid_to="2026-12-10T00:00:00+03:00"))
-    apply(campus, catalog, _note("note", card, 2, rule_ids=["no_such_rule"]))
+    apply(campus, catalog, _note("note", card, 2, rule_ids=["zone_too_cold"]))
     query = catalog.get("agent_feedback_in_force")
 
     def rows(subject: str | None, at: str, known_at: str | None = None) -> list[str]:
@@ -310,6 +343,58 @@ def test_feedback_in_force_reads_a_subjects_notes_as_of_a_time(
     assert rows(card["id"], "2026-12-03T08:59:00+03:00") == [], "not yet in force"
     assert rows(card["id"], "2026-12-10T00:00:00+03:00") == [], "valid_to has passed"
     assert rows(card["id"], "2026-12-05T09:00:00+03:00", "2026-12-02T09:00:00+03:00") == [], "not yet known"
+
+
+def test_a_note_naming_a_rule_the_graph_does_not_have_is_refused(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    """Without the refusal it would silence no rule, which means every rule of its place."""
+    card = _zone_card(campus, catalog, "zone_overcooled_unscheduled")
+    typo = _note("expect", card, 1, rule_ids=["zone_overcooled_unscheduledd"])
+    with pytest.raises(CommandRefusedError, match="no rule zone_overcooled_unscheduledd"):
+        apply(campus, catalog, typo)
+    assert not campus.execute("MATCH (f:Feedback) RETURN f.id LIMIT 1").fetchall()
+
+
+def test_python_passes_date_times_and_the_browser_text_with_the_same_rows(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    """The read binds each time once, at its top: a date-time (Python) and text (WASM) both work."""
+    card = _zone_card(campus, catalog, "zone_overcooled_unscheduled")
+    apply(campus, catalog, _note("expect", card, 1))
+    apply(campus, catalog, _note("expect", card, 2, at="2026-12-04T09:00:00+03:00"))
+    query = catalog.get("agent_feedback_in_force")
+    # Now, and the audit view in another offset: as known before the second note superseded the first.
+    times = (("2026-12-05T09:00:00+03:00", None), ("2026-12-05T09:00:00+03:00", "2026-12-04T05:00:00+00:00"))
+    for at, known in times:
+        text = {"subject": None, "at": at, "known_at": known, "limit": 100}
+        typed = text | {"at": _t(at), "known_at": None if known is None else _t(known)}
+        as_text = [dict(r) for r in run(campus, query, text)]
+        assert as_text, f"no rows at {at}"
+        assert as_text == [dict(r) for r in run(campus, query, typed)]
+
+
+def test_the_in_force_read_seeks_each_place_and_touches_only_its_notes(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    """The read starts from the cards and seeks each place by its key: no scan of every note."""
+    card = _zone_card(campus, catalog, "zone_overcooled_unscheduled")
+    for n in range(1, 6):
+        apply(campus, catalog, _note("expect", card, n, at=f"2026-12-0{n + 2}T09:00:00+03:00"))
+    statement = catalog.get("agent_feedback_in_force").statement
+    params = {"subject": None, "at": _t("2026-12-08T09:00:00+03:00"), "known_at": None, "limit": 100}
+    cursor = campus.execute("PROFILE " + statement, params)
+    assert cursor.fetchall()
+    operators: list[str] = []
+
+    def walk(node: dict[str, Any]) -> None:
+        operators.append(f"{node['operator']} {node.get('details') or ''}")
+        for child in node.get("children", []):
+            walk(child)
+
+    walk(cursor.consume().plan["root"])
+    assert any(op.startswith("NodeByLabelSeek") and "Addressable(id)" in op for op in operators), operators
+    assert not any("Scan" in op and ":Feedback" in op for op in operators), operators
 
 
 # --- 8. What a suppressed card says ------------------------------------------------------------------
@@ -345,7 +430,54 @@ def test_a_suppressed_card_says_who_when_why_and_until_when(
     ]
 
 
-# --- 9. The store checks -----------------------------------------------------------------------------
+# --- 9. Provenance and the trail ---------------------------------------------------------------------
+
+
+def test_every_note_comes_from_exactly_one_event_and_the_check_sees_a_missing_link(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    card = _zone_card(campus, catalog, "zone_overcooled_unscheduled")
+    written = [
+        apply(campus, catalog, command)
+        for command in (
+            _note("expect", card, 1),
+            _note("confirm", card, 2, role=ENGINEER, at="2026-12-03T10:00:00+03:00"),
+            _note("expect", card, 3, at="2026-12-03T11:00:00+03:00"),
+            _note("note", card, 4, at="2026-12-03T12:00:00+03:00", scope="building"),
+        )
+    ]
+    apply(
+        campus,
+        catalog,
+        parse(
+            {"id": "cmd-retract-2", "kind": "retract", "target": "F-cmd-confirm-2", "role": ENGINEER}
+            | {"at": "2026-12-03T13:00:00+03:00", "reason": "Checked on site: it was the booking."}
+        ),
+    )
+    links = campus.execute(
+        "MATCH (f:Feedback) RETURN f.id AS note, f.closed_reason AS reason, "
+        "COLLECT { MATCH (f)-[:FROM]->(e:LedgerEvent) RETURN e.id } AS source, "
+        "COUNT { (f)-[:CLOSED_BY]->(:LedgerEvent) } AS closed ORDER BY note"
+    ).fetchall()
+    assert [(r["note"], r["source"], r["reason"], r["closed"]) for r in links] == [
+        ("F-cmd-confirm-2", [written[1].event.id], "retracted", 1),
+        ("F-cmd-expect-1", [written[0].event.id], "superseded", 1),
+        ("F-cmd-expect-3", [written[2].event.id], None, 0),
+        ("F-cmd-note-4", [written[3].event.id], None, 0),
+    ]
+    assert not _violations(campus, catalog)
+    assert verify(campus).ok, "the links add nothing the hash chain covers"
+
+    campus.execute("MATCH (:Feedback {id: 'F-cmd-note-4'})-[r:FROM]->() DELETE r").consume()
+    campus.execute(
+        "MATCH (f:Feedback {id: 'F-cmd-expect-3'}), (e:LedgerEvent {id: $e}) CREATE (f)-[:CLOSED_BY]->(e)",
+        {"e": written[0].event.id},
+    ).consume()
+    problems = [dict(r) for r in campus.execute(catalog.get("check_feedback_provenance").statement)]
+    assert sorted(p["feedback"] for p in problems) == ["F-cmd-expect-3", "F-cmd-note-4"]
+
+
+# --- 10. The store checks ----------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("store", sorted((REPO / "stores").glob("*.rl")), ids=lambda p: p.stem)

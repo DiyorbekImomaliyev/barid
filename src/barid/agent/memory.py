@@ -10,8 +10,17 @@ use was expected), ``confirm`` (this is a real fault) or ``note``. Every note is
   ``SUPERSEDES``) or by a ``retract`` (``retracted``).
 
 It names the role that said it (``by_role``) and its scope, the level of what it is about (unit,
-zone, building or site; a prefilled note takes the narrowest the card names), narrowed to some
-rules by ``rule_ids``.
+zone, building or site; a prefilled note takes the narrowest the card names). Everything else a
+note knows is a relationship, as in an agent-memory graph whose facts point at their evidence:
+
+* ``(note)-[:ABOUT]->(place)`` and ``(note)-[:SILENCES]->(rule)`` (no rule: every rule there);
+* ``(note)-[:FROM]->(event)``: the hash-chained ledger event of the command that wrote it, the
+  episode its ``recorded_at`` comes from;
+* ``(newer)-[:SUPERSEDES]->(note)`` and ``(note)-[:CLOSED_BY]->(event)``: what replaced or
+  retracted it, and the event that recorded that.
+
+``queries/checks/feedback_provenance`` holds every note to one ``FROM`` and every closed note to
+one ``CLOSED_BY`` that agrees with its closing fields.
 
 ``queries/catalog/agent_feedback_in_force`` reads the notes in force on a card at a valid time
 as known at a record time, and :func:`assess` decides the card from them:
@@ -25,7 +34,13 @@ as known at a record time, and :func:`assess` decides the card from them:
 
 :func:`refresh` records that verdict on every open card through ``queries/commands/card_memory``;
 the inbox build runs it, so a note changes what Barid shows the next time it builds the inbox.
-:func:`recall` gives one card's verdict at any time, as known then or now, without writing.
+:func:`recall` gives one card's verdict at any time, as known then or now, without writing, and
+``queries/catalog/agent_memory_trail`` draws why a card is quiet: each note behind its verdict,
+the event it comes from and the notes it superseded.
+
+The read takes its times as date-times; ``agent_feedback_in_force`` binds each one once, at its
+top, which takes a date-time from Python and text from the browser (whose WASM build takes JSON
+parameters only) alike. Commands, ``card_memory`` among them, take theirs as text in both.
 """
 
 from __future__ import annotations
@@ -92,14 +107,16 @@ class Note:
     by_role: str
     scope: str
     about: str
-    rule_ids: tuple[str, ...]
+    silences: tuple[str, ...]
+    """The rules it silences; empty means every rule of what it is about."""
     valid_from: str
     valid_to: str | None
     recorded_at: str
     review_at: str | None
     review_due: bool
     supersedes: str | None
-    source_command: str
+    source: str | None
+    """The ledger event it comes from: the command that wrote it."""
 
     @classmethod
     def from_row(cls, row: Mapping[str, Any]) -> Note:
@@ -112,14 +129,14 @@ class Note:
             by_role=str(row["by_role"]),
             scope=str(row["scope"]),
             about=str(row["about"]),
-            rule_ids=tuple(str(r) for r in row["rule_ids"]),
+            silences=tuple(str(r) for r in row["silences"]),
             valid_from=str(row["valid_from"]),
             valid_to=_text(row["valid_to"]),
             recorded_at=str(row["recorded_at"]),
             review_at=_text(row["review_at"]),
             review_due=bool(row["review_due"]),
             supersedes=_text(row["supersedes"]),
-            source_command=str(row["source_command"]),
+            source=_text(row["source"]),
         )
 
     @property
@@ -128,7 +145,7 @@ class Note:
 
     def order(self) -> tuple[dt.datetime, str]:
         """Oldest first: when it was recorded, then its id."""
-        return _instant(self.recorded_at), self.id
+        return _parsed(self.recorded_at), self.id
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,10 +163,10 @@ class Memory:
         return self.suppressed_by is not None
 
     def params(self, card: str, at: dt.datetime) -> dict[str, Any]:
-        """The parameters of ``card_memory``."""
+        """The parameters of ``card_memory``: a command, so its time goes as text, as in the browser."""
         return {
             "card": card,
-            "at": _stamp(at),
+            "at": _instant(at).isoformat(),
             "suppressed_by": self.suppressed_by,
             "rank_lowered_by": self.rank_lowered_by,
             "conflict": self.conflict,
@@ -191,8 +208,8 @@ def in_force(
     """
     params = {
         "subject": subject,
-        "at": _stamp(at),
-        "known_at": None if known_at is None else _stamp(known_at),
+        "at": _instant(at),
+        "known_at": None if known_at is None else _instant(known_at),
         "limit": MAX_ROWS + 1,
     }
     rows = run(db, catalog.get("agent_feedback_in_force"), params)
@@ -257,14 +274,14 @@ def _text(value: object) -> str | None:
     return None if value is None else str(value)
 
 
-def _stamp(at: dt.datetime) -> str:
-    """An aware instant as the statements take it: seconds and an offset."""
-    if at.tzinfo is None:
+def _instant(at: dt.datetime) -> dt.datetime:
+    """An aware instant as the statements take it: a date-time to the second, with its offset."""
+    if at.tzinfo is None or at.utcoffset() is None:
         msg = f"memory needs an instant with an offset, not {at.isoformat()}"
         raise ValueError(msg)
-    return at.isoformat(timespec="seconds")
+    return at.replace(microsecond=0)
 
 
-def _instant(text: str) -> dt.datetime:
+def _parsed(text: str) -> dt.datetime:
     """A Relate zoned date-time as text (``...+03:00[Asia/Qatar]``) as an aware datetime."""
     return dt.datetime.fromisoformat(text.split("[", 1)[0])
