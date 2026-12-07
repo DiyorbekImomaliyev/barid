@@ -247,7 +247,7 @@
    "operating calendar: terms, breaks, Ramadan, holidays",
    "outdoor humidity ratio"
   ],
-  "calibration": "campus building placebo units, break 07:00-15:00, days 01-04..10-31"
+  "calibration": "campus building placebo units, break 07:00-15:00, days 01-04..10-31, its own weather years left out"
  },
  "headline": {
   "meter": "LH-M-CHW",
@@ -301,7 +301,6 @@
   "grid_kgco2_per_kwh": 0.4606,
   "saved_tco2": 2.54,
   "tariff_qar_per_kwh": 0.13,
-  "saved_qar": 718.0,
   "impact_assumptions": "Thermal saving (kWh_th) to plant electricity at 0.90 kW/TR, COP 3.9 (KAHRAMAA district cooling planning figure (DC workshop, 2014)); electricity to CO2 at 0.4606 kg/kWh (IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors; generation, CO2 only); electricity to money at an illustrative 0.130 QAR/kWh (GlobalPetrolPrices.com, Qatar business electricity price, March 2026; KAHRAMAA's tariff depends on premises category and slab). The money values the plant electricity avoided, not a district-cooling bill, which is charged per TR-hour and contracted capacity.",
   "plant_kw_per_tr": 0.9,
   "option": "C",
@@ -309,7 +308,7 @@
   "interval_method": "placebo_conformal",
   "plan_version": 1,
   "plan_digest": "6551ac6f8fa29c80",
-  "calibration_set": "campus building placebo units, break 07:00-15:00, days 01-04..10-31",
+  "calibration_set": "campus building placebo units, break 07:00-15:00, days 01-04..10-31, its own weather years left out",
   "ci_low_cal": 17669.3,
   "ci_high_cal": 25813.0,
   "ci_low_cal_elec": 4521.8,

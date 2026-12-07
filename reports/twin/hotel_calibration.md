@@ -12,7 +12,7 @@ Simulated hotel, not measured. Chilled water bought from the district plant is c
 | keys | 300 |
 | m2 per key | 125.0 |
 | guest room area m2 | 15750.0 |
-| chw kwh th per m2 yr | 276.4 |
+| chw kwh th per m2 yr | 276.3 |
 | elec kwh per m2 yr | 162.5 |
 | peak chw w per m2 | 90.3 |
 | design load tr | 846.7 |
@@ -28,7 +28,7 @@ Electricity per kWh of chilled water: 0.9 / 3.517 at the district plant and 1.7 
 |---|---|---|---|---|---|
 | district cooling | 0.2559 | 233.2 | 114.5 | 30.3 % | 19.6 % |
 | own air cooled plant | 0.4834 | 296.1 | 145.4 | 45.1 % | 22.7 % |
-| delivered | 1.0 | 438.9 | 215.5 | 63.0 % | 26.4 % |
+| delivered | 1.0 | 438.8 | 215.5 | 63.0 % | 26.4 % |
 
 ## Against the benchmarks
 

@@ -30,7 +30,7 @@ Derived from the graph by `barid-mv-plan/1` and frozen on the work order at appr
 - **Periods**: baseline 2025-01-12 to 2026-01-03, fitted on every hour; reporting 2026-01-04 to 2026-10-31.
 - **Window**: break 07:00-15:00, the day types and hours the fix acts in, from the operating schedules in the graph: 27 days, 216 hours.
 - **Model**: lowest baseline CV(RMSE) (n - p) of: Time-of-week TOWT; Calendar-aware TOWT; Calendar-aware TOWT + humidity. Features: outdoor dry-bulb temperature, operating calendar: terms, breaks, Ramadan, holidays, outdoor humidity ratio.
-- **Interval**: `placebo_conformal`, calibrated on campus building placebo units, break 07:00-15:00, days 01-04..10-31: 36 units; with one weather pair held out it covered 91.7 % of their zero savings (`reports/mv/calibration/placebo_calibration.json`).
+- **Interval**: `placebo_conformal`, calibrated on campus building placebo units, break 07:00-15:00, days 01-04..10-31, its own weather years left out: 36 units; with one weather pair held out it covered 91.7 % of their zero savings (`reports/mv/calibration/placebo_calibration.json`).
 - **Minimum detectable saving**: 3,281 kWh_th, from the baseline period alone.
 
 ## Self-checks against the twin's truth (simulated)

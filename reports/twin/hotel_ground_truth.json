@@ -2,7 +2,7 @@
   "simulated": true,
   "store": "qa-doh-hotel",
   "scenario_version": 1,
-  "note": "Simulated ground truth: counterfactual runs with one planted fault switched off at a time, over each fault's dates. Plant electricity converts chilled water at the district plant's 0.9 kWh per TR-hour. Values exclude sensor noise.",
+  "note": "Simulated ground truth: counterfactual runs with one planted fault switched off at a time, over each fault's dates, and with each work order withheld, over its M&V reporting period. Plant electricity converts chilled water at the district plant's 0.9 kWh per TR-hour. Values exclude sensor noise.",
   "scenarios": [
     {
       "id": "H1",
@@ -21,10 +21,10 @@
       },
       "impact": {
         "chw_kwh_th": 19802.4,
-        "chw_pct_of_counterfactual": 2.51,
-        "building_elec_kwh": 3727.4,
+        "chw_pct_of_counterfactual": 2.52,
+        "building_elec_kwh": 3724.4,
         "plant_elec_kwh": 5067.4,
-        "total_elec_kwh": 8794.9,
+        "total_elec_kwh": 8791.8,
         "branch_meters_kwh_th": {
           "HTL-MAU-CORR-M-CHW": 52706.9,
           "HTL-RISER-E-M-CHW": -16532.6,
@@ -60,9 +60,9 @@
       "impact": {
         "chw_kwh_th": 3163.1,
         "chw_pct_of_counterfactual": 0.09,
-        "building_elec_kwh": 205.4,
+        "building_elec_kwh": 206.0,
         "plant_elec_kwh": 809.4,
-        "total_elec_kwh": 1014.9,
+        "total_elec_kwh": 1015.5,
         "branch_meters_kwh_th": {
           "HTL-RISER-E-M-CHW": 1572.1,
           "HTL-RISER-W-M-CHW": 1591.0
@@ -95,10 +95,10 @@
       },
       "impact": {
         "chw_kwh_th": 120430.7,
-        "chw_pct_of_counterfactual": 6.07,
-        "building_elec_kwh": 25128.3,
+        "chw_pct_of_counterfactual": 6.1,
+        "building_elec_kwh": 25123.4,
         "plant_elec_kwh": 30818.2,
-        "total_elec_kwh": 55946.5,
+        "total_elec_kwh": 55941.7,
         "branch_meters_kwh_th": {
           "HTL-AHU-BALL-M-CHW": 120430.7
         }
@@ -129,10 +129,10 @@
       },
       "impact": {
         "chw_kwh_th": 32651.4,
-        "chw_pct_of_counterfactual": 2.07,
-        "building_elec_kwh": 11440.4,
+        "chw_pct_of_counterfactual": 2.08,
+        "building_elec_kwh": 11440.0,
         "plant_elec_kwh": 8355.5,
-        "total_elec_kwh": 19795.9,
+        "total_elec_kwh": 19795.5,
         "branch_meters_kwh_th": {
           "HTL-AHU-REST-M-CHW": 32651.4
         }
@@ -166,9 +166,9 @@
       "impact": {
         "chw_kwh_th": 10146.9,
         "chw_pct_of_counterfactual": 0.38,
-        "building_elec_kwh": 2416.3,
+        "building_elec_kwh": 2415.3,
         "plant_elec_kwh": 2596.6,
-        "total_elec_kwh": 5012.8,
+        "total_elec_kwh": 5011.9,
         "branch_meters_kwh_th": {
           "HTL-MAU-CORR-M-CHW": 21336.3
         }
@@ -201,9 +201,9 @@
       "impact": {
         "chw_kwh_th": 0.0,
         "chw_pct_of_counterfactual": 0.0,
-        "building_elec_kwh": 64867.3,
+        "building_elec_kwh": 64504.2,
         "plant_elec_kwh": 0.0,
-        "total_elec_kwh": 64867.3,
+        "total_elec_kwh": 64504.2,
         "branch_meters_kwh_th": {}
       },
       "signature": {
@@ -227,9 +227,9 @@
       "impact": {
         "chw_kwh_th": -900.5,
         "chw_pct_of_counterfactual": -0.04,
-        "building_elec_kwh": 15.2,
+        "building_elec_kwh": 15.6,
         "plant_elec_kwh": -230.4,
-        "total_elec_kwh": -215.3,
+        "total_elec_kwh": -214.8,
         "branch_meters_kwh_th": {}
       },
       "signature": {
@@ -261,7 +261,7 @@
         "chw_pct_of_counterfactual": 0.01,
         "building_elec_kwh": 36.9,
         "plant_elec_kwh": 115.2,
-        "total_elec_kwh": 152.0,
+        "total_elec_kwh": 152.1,
         "branch_meters_kwh_th": {}
       },
       "signature": {
@@ -269,6 +269,46 @@
         "affected_door_open_hours_with_fan_coil_cooling": 188.0,
         "other_balcony_rooms": 84.0,
         "other_balcony_door_open_hours_with_fan_coil_cooling": 0.0
+      }
+    }
+  ],
+  "interventions": [
+    {
+      "id": "I3",
+      "kind": "pool_cover",
+      "fixes": null,
+      "title": "Cover the indoor pool overnight",
+      "building": "QA-DOH-HTL",
+      "date": "2025-11-01",
+      "meter": "HTL-M-CHW",
+      "reporting": [
+        "2025-11-01",
+        "2026-10-31"
+      ],
+      "counterfactual": "I3 withheld: the hotel carries on as before 2025-11-01",
+      "savings": {
+        "chw_kwh_th": 41097.4,
+        "chw_pct_of_counterfactual": 0.38,
+        "building_elec_kwh": 7456.9,
+        "plant_elec_kwh": 10516.8,
+        "total_elec_kwh": 17973.7,
+        "branch_meters_kwh_th": {
+          "HTL-AHU-POOL-M-CHW": 41097.4
+        }
+      },
+      "monthly_chw_savings_kwh_th": {
+        "2025-11": 3453.6,
+        "2025-12": 1809.2,
+        "2026-01": 0.6,
+        "2026-02": 166.2,
+        "2026-03": 2558.8,
+        "2026-04": 3014.8,
+        "2026-05": 4800.8,
+        "2026-06": 4961.3,
+        "2026-07": 5117.7,
+        "2026-08": 5126.6,
+        "2026-09": 4961.3,
+        "2026-10": 5126.6
       }
     }
   ]

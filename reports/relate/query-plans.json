@@ -1,0 +1,1288 @@
+{
+  "relate": "1.4.0",
+  "stores": {
+    "campus": "stores/qa-doh-campus.rl",
+    "hotel": "stores/qa-doh-hotel.rl",
+    "federation": "stores/federation.rl",
+    "client": "stores/bdg2-panther.rl",
+    "portfolio": "stores/qa-doh-portfolio.rl"
+  },
+  "runs": {
+    "warmup": 2,
+    "timed": 9
+  },
+  "queries": [
+    {
+      "id": "agent_affected",
+      "title": "What a unit or finding affects downstream, and what serves it upstream",
+      "sites": {
+        "campus": {
+          "db_hits": 43,
+          "rows": 13,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Projection"
+          ],
+          "ms": 2.1
+        },
+        "hotel": {
+          "db_hits": 5147,
+          "rows": 500,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Projection"
+          ],
+          "ms": 34.3
+        }
+      }
+    },
+    {
+      "id": "agent_calendar",
+      "title": "Calendar events that overlap a window - Ramadan, Eid, holidays, closures and terms",
+      "sites": {
+        "campus": {
+          "db_hits": 40,
+          "rows": 26,
+          "operators": [
+            "Expand > ProduceResults"
+          ],
+          "ms": 0.7
+        },
+        "hotel": {
+          "db_hits": 16,
+          "rows": 10,
+          "operators": [
+            "Expand > ProduceResults"
+          ],
+          "ms": 0.5
+        }
+      }
+    },
+    {
+      "id": "agent_campus_overview",
+      "title": "Buildings on the site, their cooling supply and their fault counts",
+      "sites": {
+        "campus": {
+          "db_hits": 1081,
+          "rows": 4,
+          "operators": [
+            "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 1.7
+        },
+        "hotel": {
+          "db_hits": 7965,
+          "rows": 1,
+          "operators": [
+            "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 7.1
+        }
+      }
+    },
+    {
+      "id": "agent_connection",
+      "title": "How two things in a building are connected - the shortest paths between them",
+      "sites": {
+        "campus": {
+          "db_hits": 2,
+          "rows": 5,
+          "operators": [
+            "NodeIndexSeek > NodeIndexSeek > Expand"
+          ],
+          "ms": 1.2
+        },
+        "hotel": {
+          "db_hits": 2,
+          "rows": 4,
+          "operators": [
+            "NodeIndexSeek > NodeIndexSeek > Expand"
+          ],
+          "ms": 1.2
+        }
+      }
+    },
+    {
+      "id": "agent_daily_energy",
+      "title": "A building's daily chilled-water use over a window, day by day",
+      "sites": {
+        "campus": {
+          "db_hits": 2073,
+          "rows": 400,
+          "operators": [
+            "NodeIndexSeek > ProduceResults"
+          ],
+          "ms": 5.9
+        },
+        "hotel": {
+          "db_hits": 2073,
+          "rows": 400,
+          "operators": [
+            "NodeIndexSeek > ProduceResults"
+          ],
+          "ms": 5.8
+        }
+      }
+    },
+    {
+      "id": "agent_energy_by_day_type",
+      "title": "A building's chilled-water use over a window, grouped by day type and day of week",
+      "sites": {
+        "campus": {
+          "db_hits": 2073,
+          "rows": 23,
+          "operators": [
+            "NodeIndexSeek > EagerAggregation > ProduceResults"
+          ],
+          "ms": 4.0
+        },
+        "hotel": {
+          "db_hits": 2073,
+          "rows": 21,
+          "operators": [
+            "NodeIndexSeek > EagerAggregation > ProduceResults"
+          ],
+          "ms": 4.0
+        }
+      }
+    },
+    {
+      "id": "agent_entity_lookup",
+      "title": "Which of these ids exist in the store, and as what",
+      "sites": {
+        "campus": {
+          "db_hits": 7,
+          "rows": 7,
+          "operators": [
+            "Unwind > Projection > Optional(NodeByLabelSeek)"
+          ],
+          "ms": 0.5
+        },
+        "hotel": {
+          "db_hits": 5,
+          "rows": 5,
+          "operators": [
+            "Unwind > Projection > Optional(NodeByLabelSeek)"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "agent_equipment",
+      "title": "One piece of equipment, zone or room in its place - what supplies it, what it serves, its points and faults",
+      "sites": {
+        "campus": {
+          "db_hits": 42,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 1.1
+        },
+        "hotel": {
+          "db_hits": 30,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 1.1
+        }
+      }
+    },
+    {
+      "id": "agent_ets_capacity",
+      "title": "Energy transfer stations - contracted capacity against the peak load they carried",
+      "sites": {
+        "campus": {
+          "db_hits": 2082,
+          "rows": 1,
+          "operators": [
+            "Expand > Optional(Expand) > Projection"
+          ],
+          "ms": 4.3
+        },
+        "hotel": {
+          "db_hits": 2079,
+          "rows": 1,
+          "operators": [
+            "Expand > Optional(Expand) > Projection"
+          ],
+          "ms": 4.4
+        }
+      }
+    },
+    {
+      "id": "agent_expected_use",
+      "title": "Expected use of a room, zone, floor or building over a window - one contract for campus and hotel",
+      "sites": {
+        "campus": {
+          "db_hits": 1998,
+          "rows": 0,
+          "operators": [
+            "NodeIndexSeek > Expand > Expand"
+          ],
+          "ms": 6.9
+        },
+        "hotel": {
+          "db_hits": 667,
+          "rows": 37,
+          "operators": [
+            "NodeIndexSeek > Expand > Expand"
+          ],
+          "ms": 5.3
+        }
+      }
+    },
+    {
+      "id": "agent_fault_detail",
+      "title": "One fault in full - its rule, its equipment, the supply path to it and the rooms it affects",
+      "sites": {
+        "campus": {
+          "db_hits": 25,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 1.4
+        },
+        "hotel": {
+          "db_hits": 19,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 1.3
+        }
+      }
+    },
+    {
+      "id": "agent_fault_severity",
+      "title": "Rule-derived severity of the faults a diagnosis cites",
+      "sites": {
+        "campus": {
+          "db_hits": 40,
+          "rows": 20,
+          "operators": [
+            "Unwind > NodeByLabelSeek > ProduceResults"
+          ],
+          "ms": 0.7
+        },
+        "hotel": {
+          "db_hits": 40,
+          "rows": 20,
+          "operators": [
+            "Unwind > NodeByLabelSeek > ProduceResults"
+          ],
+          "ms": 0.8
+        }
+      }
+    },
+    {
+      "id": "agent_faults",
+      "title": "Faults the rules recorded, most severe first, with their equipment and zones",
+      "sites": {
+        "campus": {
+          "db_hits": 1964,
+          "rows": 179,
+          "operators": [
+            "Expand > Projection > ProduceResults"
+          ],
+          "ms": 13.1
+        },
+        "hotel": {
+          "db_hits": 13502,
+          "rows": 500,
+          "operators": [
+            "Expand > Projection > ProduceResults"
+          ],
+          "ms": 56.3
+        }
+      }
+    },
+    {
+      "id": "agent_feedback_in_force",
+      "title": "The notes in force on a card, or on every card, as of a time",
+      "sites": {
+        "campus": {
+          "db_hits": 246,
+          "rows": 0,
+          "operators": [
+            "Projection > NodeByLabelScan > Optional(Expand)"
+          ],
+          "ms": 1.9
+        },
+        "hotel": {
+          "db_hits": 2436,
+          "rows": 0,
+          "operators": [
+            "Projection > NodeByLabelScan > Optional(Expand)"
+          ],
+          "ms": 2.9
+        }
+      }
+    },
+    {
+      "id": "agent_hourly_profile",
+      "title": "When in the day a building cools - mean hourly chilled-water use by year",
+      "sites": {
+        "campus": {
+          "db_hits": 2073,
+          "rows": 48,
+          "operators": [
+            "NodeIndexSeek > Unwind > EagerAggregation"
+          ],
+          "ms": 31.7
+        },
+        "hotel": {
+          "db_hits": 2073,
+          "rows": 48,
+          "operators": [
+            "NodeIndexSeek > Unwind > EagerAggregation"
+          ],
+          "ms": 31.3
+        }
+      }
+    },
+    {
+      "id": "agent_inbox",
+      "title": "The inbox in rank order, one card per cause, with its symptoms, value, decision and evidence",
+      "sites": {
+        "campus": {
+          "db_hits": 414,
+          "rows": 17,
+          "operators": [
+            "Expand > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 5.1
+        },
+        "hotel": {
+          "db_hits": 6232,
+          "rows": 18,
+          "operators": [
+            "Expand > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 13.1
+        }
+      }
+    },
+    {
+      "id": "agent_judgment_trace",
+      "title": "One judgment's full trail, from claim to measured outcome",
+      "sites": {
+        "campus": {
+          "db_hits": 6,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 0.5
+        },
+        "hotel": {
+          "db_hits": 0,
+          "rows": 0,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "agent_ledger_accuracy",
+      "title": "How often the agent's judgments held up, per model",
+      "sites": {
+        "campus": {
+          "db_hits": 24,
+          "rows": 1,
+          "operators": [
+            "NodeByLabelScan > EagerAggregation > ProduceResults"
+          ],
+          "ms": 0.5
+        },
+        "hotel": {
+          "db_hits": 0,
+          "rows": 0,
+          "operators": [
+            "NodeByLabelScan > EagerAggregation > ProduceResults"
+          ],
+          "ms": 0.5
+        }
+      }
+    },
+    {
+      "id": "agent_memory_trail",
+      "title": "Why a card is quiet, as a trail from the card to the commands behind it",
+      "sites": {
+        "campus": {
+          "db_hits": 1,
+          "rows": 0,
+          "operators": [
+            "NodeIndexSeek > Unwind > NodeByLabelSeek"
+          ],
+          "ms": 1.0
+        },
+        "hotel": {
+          "db_hits": 1,
+          "rows": 0,
+          "operators": [
+            "NodeIndexSeek > Unwind > NodeByLabelSeek"
+          ],
+          "ms": 1.0
+        }
+      }
+    },
+    {
+      "id": "agent_meter_subtree",
+      "title": "What a meter measures, from the meter down to the units and rooms behind it",
+      "sites": {
+        "campus": {
+          "db_hits": 51,
+          "rows": 10,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 1.0
+        },
+        "hotel": {
+          "db_hits": 19,
+          "rows": 5,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 0.9
+        }
+      }
+    },
+    {
+      "id": "agent_observability",
+      "title": "Whether the store can observe each of these entities",
+      "sites": {
+        "campus": {
+          "db_hits": 84,
+          "rows": 7,
+          "operators": [
+            "Unwind > Projection > Optional(NodeByLabelSeek)"
+          ],
+          "ms": 0.6
+        },
+        "hotel": {
+          "db_hits": 64,
+          "rows": 5,
+          "operators": [
+            "Unwind > Projection > Optional(NodeByLabelSeek)"
+          ],
+          "ms": 0.6
+        }
+      }
+    },
+    {
+      "id": "agent_outcome_lookup",
+      "title": "M&V Outcomes of the given interventions, exactly as recorded",
+      "sites": {
+        "campus": {
+          "db_hits": 40,
+          "rows": 2,
+          "operators": [
+            "Unwind > Expand > ProduceResults"
+          ],
+          "ms": 0.5
+        },
+        "hotel": {
+          "db_hits": 2,
+          "rows": 1,
+          "operators": [
+            "Unwind > NodeByLabelSeek > ProduceResults"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "agent_room_stays",
+      "title": "Guest-room stays over a window - rented or out of order, with their dates and head count",
+      "sites": {
+        "campus": {
+          "db_hits": 62,
+          "rows": 0,
+          "operators": [
+            "NodeIndexSeek > Expand > Expand"
+          ],
+          "ms": 0.7
+        },
+        "hotel": {
+          "db_hits": 8503,
+          "rows": 567,
+          "operators": [
+            "NodeIndexSeek > Expand > Expand"
+          ],
+          "ms": 19.6
+        }
+      }
+    },
+    {
+      "id": "agent_saving_days",
+      "title": "Daily chilled-water use inside and outside a schedule fault's window",
+      "sites": {
+        "campus": {
+          "db_hits": 1051,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Expand > Projection"
+          ],
+          "ms": 11.4
+        },
+        "hotel": {
+          "db_hits": 1049,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Expand > Projection"
+          ],
+          "ms": 1.7
+        }
+      }
+    },
+    {
+      "id": "agent_saving_zone_inputs",
+      "title": "Inputs to the zone standby saving estimate for one zone fault",
+      "sites": {
+        "campus": {
+          "db_hits": 1049,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Expand > Projection"
+          ],
+          "ms": 3.3
+        },
+        "hotel": {
+          "db_hits": 1049,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Expand > Projection"
+          ],
+          "ms": 3.5
+        }
+      }
+    },
+    {
+      "id": "agent_schema_examples",
+      "title": "Example values of the twin's enum-like properties",
+      "sites": {
+        "campus": {
+          "db_hits": 2801,
+          "rows": 12,
+          "operators": [
+            "Optional(NodeByLabelScan) > Projection > Projection"
+          ],
+          "ms": 5.3
+        },
+        "hotel": {
+          "db_hits": 5096,
+          "rows": 12,
+          "operators": [
+            "Optional(NodeByLabelScan) > Projection > Projection"
+          ],
+          "ms": 8.9
+        }
+      }
+    },
+    {
+      "id": "agent_search",
+      "title": "Search the graph by the words a person types - full-text and vector search, fused",
+      "sites": {
+        "campus": {
+          "db_hits": 618,
+          "rows": 10,
+          "operators": [
+            "Projection > Unwind > EagerAggregation"
+          ],
+          "ms": 12.2
+        },
+        "hotel": {
+          "db_hits": 453,
+          "rows": 10,
+          "operators": [
+            "Projection > Unwind > EagerAggregation"
+          ],
+          "ms": 24.7
+        }
+      }
+    },
+    {
+      "id": "agent_similar_days",
+      "title": "Days like this one - nearest day profiles by load shape, in the same building",
+      "sites": {
+        "campus": {
+          "db_hits": 6,
+          "rows": 5,
+          "operators": [
+            "NodeIndexSeek > NodeByLabelScan > ProduceResults"
+          ],
+          "ms": 1.2
+        },
+        "hotel": {
+          "db_hits": 6,
+          "rows": 5,
+          "operators": [
+            "NodeIndexSeek > NodeByLabelScan > ProduceResults"
+          ],
+          "ms": 1.1
+        }
+      }
+    },
+    {
+      "id": "agent_store_horizon",
+      "title": "The days the store's data covers",
+      "sites": {
+        "campus": {
+          "db_hits": 12420,
+          "rows": 1,
+          "operators": [
+            "NodeByLabelScan > EagerAggregation"
+          ],
+          "ms": 8.1
+        },
+        "hotel": {
+          "db_hits": 10350,
+          "rows": 1,
+          "operators": [
+            "NodeByLabelScan > EagerAggregation"
+          ],
+          "ms": 6.7
+        }
+      }
+    },
+    {
+      "id": "agent_stream_health",
+      "title": "Health of each telemetry stream - one point or meter, or every stream of a piece of equipment or a space",
+      "sites": {
+        "campus": {
+          "db_hits": 18,
+          "rows": 5,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > EagerAggregation"
+          ],
+          "ms": 0.7
+        },
+        "hotel": {
+          "db_hits": 18,
+          "rows": 5,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > EagerAggregation"
+          ],
+          "ms": 0.7
+        }
+      }
+    },
+    {
+      "id": "agent_zone_occupancy",
+      "title": "Zones of a building against the timetable - who could be in them, and how long they were overcooled",
+      "sites": {
+        "campus": {
+          "db_hits": 225,
+          "rows": 6,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > EagerAggregation"
+          ],
+          "ms": 1.7
+        },
+        "hotel": {
+          "db_hits": 10001,
+          "rows": 334,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > EagerAggregation"
+          ],
+          "ms": 39.4
+        }
+      }
+    },
+    {
+      "id": "fdd_blast_radius",
+      "title": "Upstream equipment ranked by how many symptomatic zones it explains",
+      "sites": {
+        "campus": {
+          "db_hits": 261,
+          "rows": 4,
+          "operators": [
+            "NodeIndexSeek > EagerAggregation > Unwind"
+          ],
+          "ms": 1.3
+        },
+        "hotel": {
+          "db_hits": 7863,
+          "rows": 97,
+          "operators": [
+            "NodeIndexSeek > EagerAggregation > Unwind"
+          ],
+          "ms": 15.9
+        }
+      }
+    },
+    {
+      "id": "fdd_fault_context",
+      "title": "Everything the graph knows around one fault",
+      "sites": {
+        "campus": {
+          "db_hits": 174,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Projection"
+          ],
+          "ms": 1.9
+        },
+        "hotel": {
+          "db_hits": 401,
+          "rows": 1,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Projection"
+          ],
+          "ms": 2.2
+        }
+      }
+    },
+    {
+      "id": "fdd_fault_search",
+      "title": "Search fault notes in words, then place each hit in the topology",
+      "sites": {
+        "campus": {
+          "db_hits": 403,
+          "rows": 4,
+          "operators": [
+            "NodeByLabelScan > Expand > Projection"
+          ],
+          "ms": 11.1
+        },
+        "hotel": {
+          "db_hits": 1305,
+          "rows": 20,
+          "operators": [
+            "NodeByLabelScan > Expand > Projection"
+          ],
+          "ms": 52.8
+        }
+      }
+    },
+    {
+      "id": "fdd_open_faults",
+      "title": "Open faults, most severe first, with what each one touches",
+      "sites": {
+        "campus": {
+          "db_hits": 1526,
+          "rows": 5,
+          "operators": [
+            "NodeIndexSeek > Projection > Projection"
+          ],
+          "ms": 2.4
+        },
+        "hotel": {
+          "db_hits": 1400,
+          "rows": 100,
+          "operators": [
+            "NodeIndexSeek > Projection > Projection"
+          ],
+          "ms": 10.0
+        }
+      }
+    },
+    {
+      "id": "fdd_room_findings",
+      "title": "Findings on guest rooms, with the room, its floor and the card that holds each",
+      "sites": {
+        "campus": {
+          "db_hits": 0,
+          "rows": 0,
+          "operators": [
+            "Expand > Expand > Expand"
+          ],
+          "ms": 0.5
+        },
+        "hotel": {
+          "db_hits": 6948,
+          "rows": 756,
+          "operators": [
+            "Expand > Expand > Expand"
+          ],
+          "ms": 37.7
+        }
+      }
+    },
+    {
+      "id": "fdd_shared_cause",
+      "title": "What the zones of some findings share, and how much of it shows the fault",
+      "sites": {
+        "campus": {
+          "db_hits": 702,
+          "rows": 20,
+          "operators": [
+            "Expand > Projection > Projection"
+          ],
+          "ms": 3.4
+        },
+        "hotel": {
+          "db_hits": 9409,
+          "rows": 29,
+          "operators": [
+            "Expand > Projection > Projection"
+          ],
+          "ms": 37.3
+        }
+      }
+    },
+    {
+      "id": "fl_client_signature",
+      "title": "A client's graph signature (store metadata only, never load)",
+      "sites": {
+        "client": {
+          "db_hits": 126,
+          "rows": 1,
+          "operators": [
+            "Expand > EagerAggregation > ProduceResults"
+          ],
+          "ms": 0.6
+        }
+      }
+    },
+    {
+      "id": "fl_contamination",
+      "title": "Blast radius of a bad client update",
+      "sites": {
+        "federation": {
+          "db_hits": 1222,
+          "rows": 303,
+          "operators": [
+            "NodeIndexSeek > Expand > Optional(Expand)"
+          ],
+          "ms": 7.7
+        }
+      }
+    },
+    {
+      "id": "fl_model_lineage",
+      "title": "How a model version came to be",
+      "sites": {
+        "federation": {
+          "db_hits": 802,
+          "rows": 101,
+          "operators": [
+            "Expand > Optional(Expand) > ProduceResults"
+          ],
+          "ms": 13.4
+        }
+      }
+    },
+    {
+      "id": "fl_similar_clients",
+      "title": "Nearest federation clients to a signature, and the cluster model to start from",
+      "sites": {
+        "federation": {
+          "db_hits": 15,
+          "rows": 3,
+          "operators": [
+            "NodeByLabelScan > Optional(Expand) > ProduceResults"
+          ],
+          "ms": 0.6
+        }
+      }
+    },
+    {
+      "id": "mv_anomalies",
+      "title": "Unexplained energy, meter by meter and day by day",
+      "sites": {
+        "campus": {
+          "db_hits": 562,
+          "rows": 500,
+          "operators": [
+            "Expand > ProduceResults"
+          ],
+          "ms": 6.9
+        },
+        "hotel": {
+          "db_hits": 0,
+          "rows": 0,
+          "operators": [
+            "Expand > ProduceResults"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "mv_outcomes",
+      "title": "Verified savings and how far to trust them",
+      "sites": {
+        "campus": {
+          "db_hits": 23,
+          "rows": 2,
+          "operators": [
+            "Expand > Optional(Expand) > ProduceResults"
+          ],
+          "ms": 0.6
+        },
+        "hotel": {
+          "db_hits": 7,
+          "rows": 1,
+          "operators": [
+            "Expand > Optional(Expand) > ProduceResults"
+          ],
+          "ms": 0.5
+        }
+      }
+    },
+    {
+      "id": "mv_unverified_interventions",
+      "title": "Interventions still waiting for verification",
+      "sites": {
+        "campus": {
+          "db_hits": 86,
+          "rows": 9,
+          "operators": [
+            "NodeByLabelScan > ProduceResults"
+          ],
+          "ms": 0.7
+        },
+        "hotel": {
+          "db_hits": 1,
+          "rows": 0,
+          "operators": [
+            "NodeByLabelScan > ProduceResults"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "portfolio_energy_by_month",
+      "title": "Electricity by building and month across the sites, with the calendar of each month",
+      "sites": {
+        "portfolio": {
+          "db_hits": 1264,
+          "rows": 170,
+          "operators": [
+            "Expand > Expand > ProduceResults"
+          ],
+          "ms": 9.7
+        }
+      }
+    },
+    {
+      "id": "portfolio_outcomes",
+      "title": "Which site's fix measured best",
+      "sites": {
+        "portfolio": {
+          "db_hits": 23,
+          "rows": 3,
+          "operators": [
+            "Expand > Expand > ProduceResults"
+          ],
+          "ms": 0.3
+        }
+      }
+    },
+    {
+      "id": "portfolio_repeat_causes",
+      "title": "Where the same cause repeats across sites, and where a fix for it was measured",
+      "sites": {
+        "portfolio": {
+          "db_hits": 346,
+          "rows": 8,
+          "operators": [
+            "Expand > EagerAggregation > ProduceResults"
+          ],
+          "ms": 1.5
+        }
+      }
+    },
+    {
+      "id": "portfolio_rule_waste",
+      "title": "Which rule wastes the most across the sites",
+      "sites": {
+        "portfolio": {
+          "db_hits": 157,
+          "rows": 13,
+          "operators": [
+            "Expand > EagerAggregation > ProduceResults"
+          ],
+          "ms": 1.0
+        }
+      }
+    },
+    {
+      "id": "portfolio_sites",
+      "title": "The sites of a portfolio side by side",
+      "sites": {
+        "portfolio": {
+          "db_hits": 602,
+          "rows": 2,
+          "operators": [
+            "Expand > Expand > Projection"
+          ],
+          "ms": 1.4
+        }
+      }
+    },
+    {
+      "id": "web_audit_events",
+      "title": "The ledger newest first, each event with the card it is about",
+      "sites": {
+        "campus": {
+          "db_hits": 144,
+          "rows": 42,
+          "operators": [
+            "Optional(NodeByLabelScan) > Projection > NodeByLabelScan"
+          ],
+          "ms": 1.9
+        },
+        "hotel": {
+          "db_hits": 76,
+          "rows": 19,
+          "operators": [
+            "Optional(NodeByLabelScan) > Projection > NodeByLabelScan"
+          ],
+          "ms": 1.2
+        }
+      }
+    },
+    {
+      "id": "web_day_shapes",
+      "title": "The hourly load shape of a few day profiles",
+      "sites": {
+        "campus": {
+          "db_hits": 50,
+          "rows": 50,
+          "operators": [
+            "Unwind > Projection > NodeByLabelSeek"
+          ],
+          "ms": 2.1
+        },
+        "hotel": {
+          "db_hits": 50,
+          "rows": 50,
+          "operators": [
+            "Unwind > Projection > NodeByLabelSeek"
+          ],
+          "ms": 2.1
+        }
+      }
+    },
+    {
+      "id": "web_explore_campus",
+      "title": "The campus the explorer draws - every building, floor, zone, room, unit, schedule, event and class",
+      "sites": {
+        "campus": {
+          "db_hits": 1796,
+          "rows": 1326,
+          "operators": [
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll",
+            "Expand > Optional(Expand) > Optional(Expand)",
+            "Expand > ProduceResults > UnionAll",
+            "NodeByLabelScan > Optional(Expand) > ProduceResults",
+            "Expand > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll"
+          ],
+          "ms": 15.2
+        },
+        "hotel": {
+          "db_hits": 3430,
+          "rows": 1060,
+          "operators": [
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll",
+            "Expand > Optional(Expand) > Optional(Expand)",
+            "Expand > ProduceResults > UnionAll",
+            "NodeByLabelScan > Optional(Expand) > ProduceResults",
+            "Expand > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "NodeByLabelScan > ProduceResults > UnionAll",
+            "Expand > ProduceResults > UnionAll"
+          ],
+          "ms": 19.9
+        }
+      }
+    },
+    {
+      "id": "web_explore_faults",
+      "title": "Every fault the detectors recorded, open or ended, with the unit it is on and the zones it shows in",
+      "sites": {
+        "campus": {
+          "db_hits": 924,
+          "rows": 179,
+          "operators": [
+            "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 6.4
+        },
+        "hotel": {
+          "db_hits": 4787,
+          "rows": 761,
+          "operators": [
+            "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 33.3
+        }
+      }
+    },
+    {
+      "id": "web_explore_rules",
+      "title": "The fault detection rules, with their symptom, causes and source in words",
+      "sites": {
+        "campus": {
+          "db_hits": 7,
+          "rows": 7,
+          "operators": [
+            "NodeByLabelScan > ProduceResults"
+          ],
+          "ms": 0.4
+        },
+        "hotel": {
+          "db_hits": 11,
+          "rows": 11,
+          "operators": [
+            "NodeByLabelScan > ProduceResults"
+          ],
+          "ms": 0.5
+        }
+      }
+    },
+    {
+      "id": "web_live_state",
+      "title": "How far the live twin has got on a site - ingested, derived and committed",
+      "sites": {
+        "campus": {
+          "db_hits": 0,
+          "rows": 0,
+          "operators": [
+            "Expand > ProduceResults"
+          ],
+          "ms": 0.4
+        },
+        "hotel": {
+          "db_hits": 0,
+          "rows": 0,
+          "operators": [
+            "Expand > ProduceResults"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "web_savings_outcomes",
+      "title": "What each measured fix saved, with the plan it was measured on",
+      "sites": {
+        "campus": {
+          "db_hits": 14,
+          "rows": 2,
+          "operators": [
+            "Expand > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 0.5
+        },
+        "hotel": {
+          "db_hits": 8,
+          "rows": 1,
+          "operators": [
+            "Expand > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 0.5
+        }
+      }
+    },
+    {
+      "id": "web_savings_waiting",
+      "title": "Approved fixes that have not been measured yet",
+      "sites": {
+        "campus": {
+          "db_hits": 2,
+          "rows": 0,
+          "operators": [
+            "NodeByLabelScan > Optional(NodeByLabelScan) > Optional(Expand)"
+          ],
+          "ms": 0.4
+        },
+        "hotel": {
+          "db_hits": 1,
+          "rows": 0,
+          "operators": [
+            "NodeByLabelScan > Optional(NodeByLabelScan) > Optional(Expand)"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "web_today_context",
+      "title": "What Today shows beside each inbox card, its place in words and its work order",
+      "sites": {
+        "campus": {
+          "db_hits": 245,
+          "rows": 17,
+          "operators": [
+            "Expand > Optional(NodeByLabelSeek) > Optional(Expand)"
+          ],
+          "ms": 1.6
+        },
+        "hotel": {
+          "db_hits": 1245,
+          "rows": 18,
+          "operators": [
+            "Expand > Optional(NodeByLabelSeek) > Optional(Expand)"
+          ],
+          "ms": 5.6
+        }
+      }
+    },
+    {
+      "id": "web_today_outcome",
+      "title": "What has been measured for one inbox card, its own work order and earlier fixes on the same place",
+      "sites": {
+        "campus": {
+          "db_hits": 78,
+          "rows": 2,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(NodeByLabelSeek)"
+          ],
+          "ms": 0.7
+        },
+        "hotel": {
+          "db_hits": 7,
+          "rows": 0,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(NodeByLabelSeek)"
+          ],
+          "ms": 0.4
+        }
+      }
+    },
+    {
+      "id": "web_today_path",
+      "title": "The evidence path behind one inbox card, from the cooling plant to the rooms",
+      "sites": {
+        "campus": {
+          "db_hits": 15,
+          "rows": 7,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 1.4
+        },
+        "hotel": {
+          "db_hits": 75,
+          "rows": 8,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+          ],
+          "ms": 2.0
+        }
+      }
+    }
+  ]
+}

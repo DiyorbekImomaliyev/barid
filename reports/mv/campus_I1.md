@@ -8,10 +8,10 @@
 
 | | `LH-AHU-2-M-CHW` (Option B) | `LH-M-CHW` (Option C) |
 |---|---:|---:|
-| Electricity saved, plant | **42,049 kWh** (41,471 to 44,813) | **40,909 kWh** (39,306 to 47,264) |
+| Electricity saved, plant | **42,049 kWh** (41,343 to 44,813) | **40,909 kWh** (39,306 to 46,332) |
 | Cooling saved, kWh_th | 164,310 | 159,855 |
 | Share of that meter's cooling in the window | 29.1 % | 13.4 % |
-| Calibrated 90 % interval, kWh_th | 162,052 to 175,113 | 153,593 to 184,688 |
+| Calibrated 90 % interval, kWh_th | 161,554 to 175,113 | 153,593 to 181,049 |
 | Verdict | `verified` | `verified` |
 | True saving (simulated), kWh_th | 167,386: inside the interval | 167,386: inside the interval |
 | Baseline CV(RMSE), NMBE (G14: <= 30 %, within 10 %) | 25.1 %, 0.59 % | 24.1 %, 1.61 % |
@@ -25,14 +25,14 @@ The verdict rests on the calibrated interval: the twin's no-fix placebo units of
 
 ## The plan, fixed before the reporting period
 
-Derived from the graph by `barid-mv-plan/1` and frozen on the work order at approval (version 1; digest `165841458f6e754b`). A different plan is refused unless it is recorded as a new version.
+Derived from the graph by `barid-mv-plan/1` and frozen on the work order at approval (version 1; digest `b3c41aa5151343f3`). A different plan is refused unless it is recorded as a new version.
 
 - **Meter**: `LH-AHU-2-M-CHW`, the smallest meter that holds everything the fix touches (IPMVP Option B), with `LH-M-CHW` measured beside it on the same window.
 - **Periods**: baseline 2024-01-12 to 2025-01-11, fitted on every hour; reporting 2025-01-12 to 2025-12-31.
 - **Window**: break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, the day types and hours the fix acts in, from the operating schedules in the graph: 243 days, 3207 hours.
 - **Model**: lowest baseline CV(RMSE) (n - p) of: Time-of-week TOWT; Calendar-aware TOWT; Calendar-aware TOWT + humidity. Features: outdoor dry-bulb temperature, operating calendar: terms, breaks, Ramadan, holidays, outdoor humidity ratio.
-- **Interval**: `placebo_conformal`, calibrated on campus air_unit placebo units, break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31: 63 units; with one weather pair held out it covered 92.1 % of their zero savings (`reports/mv/calibration/placebo_calibration.json`).
-- **Minimum detectable saving**: 2,420 kWh_th, from the baseline period alone.
+- **Interval**: `placebo_conformal`, calibrated on campus air_unit placebo units, break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31, its own weather years left out: 56 units; with one weather pair held out it covered 92.1 % of their zero savings (`reports/mv/calibration/placebo_calibration.json`).
+- **Minimum detectable saving**: 2,953 kWh_th, from the baseline period alone.
 
 ## Self-checks against the twin's truth (simulated)
 
@@ -74,9 +74,9 @@ Each candidate baseline is fitted to the baseline year and the one with the lowe
 
 | Step | Factor | Saving | 90 % interval |
 |---|---|---:|---:|
-| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | **42,049 kWh** | 41,471 to 44,813 kWh |
-| Metered saving on `LH-AHU-2-M-CHW` | | 164,310 kWh_th | 162,052 to 175,113 kWh_th |
-| CO2 avoided | 0.4606 kgCO2/kWh | 19.4 t | 19.1 to 20.6 t |
+| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | **42,049 kWh** | 41,343 to 44,813 kWh |
+| Metered saving on `LH-AHU-2-M-CHW` | | 164,310 kWh_th | 161,554 to 175,113 kWh_th |
+| CO2 avoided | 0.4606 kgCO2/kWh | 19.4 t | 19.0 to 20.6 t |
 
 Plant electricity: KAHRAMAA district cooling planning figure (DC workshop, 2014). Grid CO2: IEA (2025), Qatar, via ABB 2025 Electricity Emission Factors. The factors are in `barid.mv.impact`; they are written onto the Outcome, so the agent and the explorer display these figures and never compute them. The interval column scales the headline interval by the same factors; the factors' own uncertainty is not included.
 

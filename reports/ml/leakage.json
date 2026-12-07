@@ -35,7 +35,7 @@
       "id": "calibration-own-pair",
       "model": "calibrated interval",
       "claim": "no unit of the fix's own weather pair calibrates its interval",
-      "passed": false,
+      "passed": true,
       "evidence": "see own_pair_sensitivity: the stored interval equals the one computed without the pair"
     }
   ],
@@ -45,12 +45,12 @@
       "weather_pair_of_the_fix": "2024-2025",
       "units_in_calibration": 63,
       "units_in_the_fix_pair": 7,
-      "units_the_stored_interval_used": 63,
+      "units_the_stored_interval_used": 56,
       "stored_interval_kwh": [
-        162051.9,
+        161554.3,
         175113.5
       ],
-      "stored_interval_is_without_own_pair": false,
+      "stored_interval_is_without_own_pair": true,
       "interval_kwh": [
         162052.1,
         175113.1

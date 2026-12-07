@@ -11,7 +11,7 @@
     "keys": 300,
     "m2_per_key": 125.0,
     "guest_room_area_m2": 15750.0,
-    "chw_kwh_th_per_m2_yr": 276.4,
+    "chw_kwh_th_per_m2_yr": 276.3,
     "elec_kwh_per_m2_yr": 162.5,
     "peak_chw_w_per_m2": 90.3,
     "design_load_tr": 846.7,
@@ -36,7 +36,7 @@
     },
     "delivered": {
       "kwh_per_chw_kwh_th": 1.0,
-      "eui_kwh_per_m2_yr": 438.9,
+      "eui_kwh_per_m2_yr": 438.8,
       "kwh_per_occupied_room_night": 215.5,
       "cooling_share_pct": 63.0,
       "guest_rooms_share_pct": 26.4

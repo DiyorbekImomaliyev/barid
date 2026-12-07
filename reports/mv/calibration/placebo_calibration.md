@@ -8,7 +8,7 @@ Method: split conformal on the signed cumulative error of no-fix units of the su
 
 | Window | Plans | Building | Air unit | Pooled |
 |---|---|---|---|---|
-| every hour, every day | - | 34 / 36 = **94.4 %** (81.3 to 99.3 %) | 118 / 126 = **93.7 %** (87.9 to 97.2 %) | 152 / 162 = **93.8 %** (88.9 to 97.0 %) |
+| every hour, every day | I3 | 34 / 36 = **94.4 %** (81.3 to 99.3 %) | 118 / 126 = **93.7 %** (87.9 to 97.2 %) | 152 / 162 = **93.8 %** (88.9 to 97.0 %) |
 | break 07:00-15:00, days 01-04..10-31 | I2 | 33 / 36 = **91.7 %** (77.5 to 98.2 %) | 57 / 63 = **90.5 %** (80.4 to 96.4 %) | 90 / 99 = **90.9 %** (83.4 to 95.8 %) |
 | break 07:00-15:00, ramadan 09:00-14:00, term 06:00-20:30, days 01-12..12-31 | I1 | 34 / 36 = **94.4 %** (81.3 to 99.3 %) | 58 / 63 = **92.1 %** (82.4 to 97.4 %) | 92 / 99 = **92.9 %** (86.0 to 97.1 %) |
 
@@ -49,12 +49,7 @@ Real meters, for comparison (BDG2, leave one site out, every hour of a year): 17
 
 ## The hotel
 
-The hotel twin has no dated fix to measure. Its scenarios are planted faults, each with a start and an end (H1 (2026-09-06 to 2026-09-24); H2 (2026-08-09 to 2026-10-31); H3 (2026-05-03 to 2026-06-30); H4 (2026-01-18 to 2026-04-16); H5 (2025-10-12 to 2026-02-26); H6 (2026-06-14 to 2026-09-15); H7 (2026-09-01 to 2026-10-31); H8 (2026-08-15 to 2026-10-31)), and none is a work order. No fix is invented here.
+The hotel twin has a dated fix to measure: I3, a work order with its periods and the same run with it withheld. A fix on an air unit is calibrated on the hotel's air-unit units; a guest-room fix (on a riser) or the whole building still has too few units, so it gets no calibrated interval. What those would still need:
 
-To measure one, the twin would need:
-
-- a work order: an Intervention with its start date, the entities it is APPLIED_TO and its baseline and reporting periods, so a plan can be derived and frozen at approval;
-- a baseline before that date long enough to cover the year's occupancy range (twelve months), and a reporting period after it with the same, unfaulted operation;
 - room-nights per day as a model feature: the graph holds them as RoomStay arrive and depart dates, but the placebo runs keep one year's bookings under every weather year, so an interval calibrated on them would not cover a change in occupancy; placebo runs with resampled bookings would;
-- the same run with the fix withheld, kept per meter, as the simulated truth;
 - at least 19 placebo units per meter role that can be validated alone (it has 63 air unit, 9 building, 18 riser units over the weather pairs; the riser and building roles fall short), or more weather pairs.
