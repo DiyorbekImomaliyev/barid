@@ -144,7 +144,6 @@ export function Help() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
             <h1 className="type-heading-24 text-text">Help</h1>
-            <p className="type-copy-14 text-text-2">What is simulated and what is measured, how the figures are counted, what the words mean, and the keys.</p>
           </div>
           <Button
             variant="primary"

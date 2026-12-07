@@ -158,6 +158,7 @@ export function StoreCard({
   place,
   memory,
   children,
+  brief = false,
 }: {
   item: TodayItem;
   selected?: boolean;
@@ -170,6 +171,8 @@ export function StoreCard({
   memory?: ReactNode;
   /** Under the title and place, above the figure: what the screen adds to the card. */
   children?: ReactNode;
+  /** The card as a list shows it: title, place, figure and actions; what approving does stays on Review. */
+  brief?: boolean;
 }) {
   const { card } = item;
   const { running } = standingOf(card);
@@ -215,18 +218,22 @@ export function StoreCard({
           </>
         ) : null}
       </div>
-      {/* `data-agent-text`: the store's own sentence, quoted as written, not product copy. */}
-      <ul data-agent-text="" className="flex flex-col gap-0.5 pl-6.5" aria-label="What approving does">
-        {effectLines(card).map((line) => (
-          <li key={line} className="type-copy-13 text-pretty text-text-2">
-            {line}
-          </li>
-        ))}
-      </ul>
-      <Disclosure className="pl-6.5" summary="Show the graph change" buttonClassName="type-copy-12">
-        {card.finding.rule_title ? <p className="mt-1.5 type-copy-12 text-text-2">Rule: {card.finding.rule_title}</p> : null}
-        <GraphChangeBlock item={item} />
-      </Disclosure>
+      {brief ? null : (
+        <>
+          {/* `data-agent-text`: the store's own sentence, quoted as written, not product copy. */}
+          <ul data-agent-text="" className="flex flex-col gap-0.5 pl-6.5" aria-label="What approving does">
+            {effectLines(card).map((line) => (
+              <li key={line} className="type-copy-13 text-pretty text-text-2">
+                {line}
+              </li>
+            ))}
+          </ul>
+          <Disclosure className="pl-6.5" summary="Show the graph change" buttonClassName="type-copy-12">
+            {card.finding.rule_title ? <p className="mt-1.5 type-copy-12 text-text-2">Rule: {card.finding.rule_title}</p> : null}
+            <GraphChangeBlock item={item} />
+          </Disclosure>
+        </>
+      )}
     </article>
   );
 }

@@ -16,7 +16,7 @@ import { MoreMenu } from "@/components/more-menu";
 import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { APPROVING_LINE, endedUndecided, isRunning, runningNew, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
+import { endedUndecided, isRunning, runningNew, reasonWord, storeTime, twinOf, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
 import type { CopyState } from "@/data/commands";
 import { ScreenContext, useData } from "@/data/use-data";
 import { cn } from "@/lib/cn";
@@ -78,8 +78,11 @@ function ListSection({ title, count, rows, limit = 3 }: { title: string; count: 
   );
 }
 
-/** A decided card as one row: what was decided, by whom and when; an approval can be undone until it applies. */
-function DecidedRow({ item }: { item: TodayItem }) {
+/**
+ * A decided card as one row: what was decided, by whom and when; an approval can be undone until it applies. Two cards
+ * with one title (the same fault on the same place at two times) are told apart by the day each began.
+ */
+function DecidedRow({ item, twin }: { item: TodayItem; twin?: boolean }) {
   const { card } = item;
   const d = card.decision;
   const at = storeTime(d?.at);
@@ -106,6 +109,7 @@ function DecidedRow({ item }: { item: TodayItem }) {
         <span className="flex min-w-0 flex-1 flex-col">
           <Link to={`/findings/${encodeURIComponent(card.id)}/review?from=all`} className="truncate type-label-14 text-text hover:underline">
             {card.title}
+            {twin && storeTime(card.finding.first_seen) ? <span className="type-copy-12 tabular text-text-2"> · {dayYear(storeTime(card.finding.first_seen) ?? new Date())}</span> : null}
           </Link>
           <span className="truncate type-copy-12 text-text-2">
             {what}
@@ -242,11 +246,15 @@ function TodayScreen() {
   const decided = items.filter((i) => i.card.state !== "new");
   const toApply = decided.filter((i) => i.card.state === "approved");
   const others = decided.filter((i) => i.card.state !== "approved");
+  const titles = new Map<string, number>();
+  for (const i of decided) titles.set(i.card.title, (titles.get(i.card.title) ?? 0) + 1);
+  const row = (i: TodayItem) => <DecidedRow key={i.card.id} item={i} twin={(titles.get(i.card.title) ?? 0) > 1} />;
   const hovered = needs.find((i) => i.card.id === hover) ?? null;
   const card = (item: TodayItem, tour?: string) => (
     <StoreCard
       key={item.card.id}
       item={item}
+      brief
       tour={tour}
       selected={hover === item.card.id}
       onHover={(h) => {
@@ -277,7 +285,6 @@ function TodayScreen() {
             <h1 className="type-heading-24 text-text">Today</h1>
             <CopyStrip copy={copy} />
           </header>
-          <p className="-mt-3 type-copy-13 text-text-2">{APPROVING_LINE}</p>
 
           <div className="grid grid-cols-12 gap-4 max-tablet:grid-cols-1">
             <div className="col-span-7 flex flex-col gap-3 max-tablet:col-span-full">
@@ -313,8 +320,11 @@ function TodayScreen() {
                 />
                 <span className="flex items-center gap-1 type-copy-12 text-text-2">
                   <ArrowDownWideNarrow aria-hidden className="size-(--icon-sm)" />
-                  Most urgent first
-                  <InfoMark label="How the list is ordered">By severity, then electricity, then the newest finding, as Barid ranks them.</InfoMark>
+                  By severity
+                  <InfoMark label="How the list is ordered">
+                    Barid&rsquo;s rank: severity, then electricity, then the newest. The colour is the kind, not the rank: red, a fault with no saving to
+                    estimate; amber, cooling wasted.
+                  </InfoMark>
                 </span>
               </div>
 
@@ -366,8 +376,8 @@ function TodayScreen() {
                 </div>
               )}
 
-              {toApply.length ? <ListSection title="To apply" count={toApply.length} rows={toApply.map((i) => <DecidedRow key={i.card.id} item={i} />)} /> : null}
-              {all && others.length ? <ListSection title="Decided" count={others.length} rows={others.map((i) => <DecidedRow key={i.card.id} item={i} />)} /> : null}
+              {toApply.length ? <ListSection title="To apply" count={toApply.length} rows={toApply.map(row)} /> : null}
+              {all && others.length ? <ListSection title="Decided" count={others.length} rows={others.map(row)} /> : null}
             </div>
 
             <div className="sticky top-0 col-span-5 flex flex-col gap-4 self-start max-tablet:static max-tablet:col-span-full">

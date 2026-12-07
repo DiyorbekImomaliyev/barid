@@ -19,10 +19,8 @@ test.describe("Today and Review on the store", () => {
     expect(total).toBeGreaterThan(0);
     expect(await cards.count()).toBe(total);
     const first = cards.first();
-    await expect(first.getByRole("list", { name: "What approving does" }).getByRole("listitem")).toHaveCount(1);
-    await expect(first.getByText(/^If you approve, work order /)).toBeVisible();
-    await first.getByRole("button", { name: "Show the graph change" }).click();
-    await expect(first.getByLabel("The graph change approving makes")).toContainText("+ Decision");
+    // A card in the list is its title, place, figure and actions; what approving does and the graph change are on Review.
+    await expect(first.getByRole("list", { name: "What approving does" })).toHaveCount(0);
     await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
   });
 
@@ -37,6 +35,9 @@ test.describe("Today and Review on the store", () => {
     await expect(why).toContainText("MATCH (c:InboxItem {id: $card})");
     await expect(why.locator("[data-ms]")).toHaveText(/\d(\.\d)? ms/);
     await expect(why.getByRole("row")).not.toHaveCount(0);
+    await expect(page.getByRole("list", { name: "What approving does" }).getByText(/^If you approve, work order /)).toBeVisible();
+    await page.getByRole("button", { name: "Show the graph change" }).click();
+    await expect(page.getByLabel("The graph change approving makes")).toContainText("+ Decision");
 
     await page.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
@@ -66,7 +67,9 @@ test.describe("Today and Review on the store", () => {
     await dialog.getByRole("button", { name: "Dismiss finding" }).click();
     await expect(dialog.getByRole("heading", { name: "Expect this use?" })).toBeVisible();
     await expect(dialog).toContainText("LH-AHU-2");
-    await expect(dialog).toContainText("zone_overcooled_unscheduled");
+    // The note names its rule in words, never by id.
+    await expect(dialog).toContainText("Zone cooled below its setpoint while none of its rooms is scheduled");
+    await expect(dialog).not.toContainText("zone_overcooled_unscheduled");
     await dialog.getByRole("button", { name: "Add the note" }).click();
     await expect(dialog).toBeHidden();
     await expect(card).toHaveCount(0);

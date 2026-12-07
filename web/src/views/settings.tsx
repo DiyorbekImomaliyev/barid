@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 
 import { RateWords } from "@/components/rate-words";
 import { Button } from "@/components/ui/button";
+import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/states";
 import { toast } from "@/components/ui/toast-store";
@@ -23,11 +24,12 @@ function Block({ id, title, lead, children }: { id: string; title: string; lead:
       aria-labelledby={`${id}-h`}
       className="grid scroll-mt-6 grid-cols-[minmax(0,16rem)_1fr] gap-8 border-t border-border-subtle py-6 first:border-t-0 max-tablet:grid-cols-1 max-tablet:gap-4"
     >
-      <div className="flex flex-col gap-1">
+      {/* The section's one sentence sits behind its mark: the first view is the title and the controls. */}
+      <div className="flex items-center gap-1.5 self-start">
         <h2 id={`${id}-h`} className="type-heading-16 text-text">
           {title}
         </h2>
-        <p className="type-copy-13 text-text-2">{lead}</p>
+        <InfoMark label={`About ${title}`}>{lead}</InfoMark>
       </div>
       <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </section>
@@ -222,8 +224,10 @@ export function Settings() {
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex max-w-(--content-max) flex-col px-6 pt-5 pb-12 max-tablet:px-4">
         <header className="flex flex-col gap-1 pb-2">
-          <h1 className="type-heading-24 text-text">Settings</h1>
-          <p className="type-copy-14 text-text-2">{SETTINGS_INTRO}</p>
+          <div className="flex items-center gap-1.5">
+            <h1 className="type-heading-24 text-text">Settings</h1>
+            <InfoMark label="About Settings">{SETTINGS_INTRO}</InfoMark>
+          </div>
         </header>
 
         <Block id="prices" title={PRICES.title} lead={PRICES.lead}>

@@ -42,11 +42,13 @@ test.describe("Today: running first, ended behind it", () => {
     await expect(page.getByRole("heading", { name: /^Ended/ })).toBeVisible();
   });
 
-  test("the page says once that approving changes nothing in the building; cards do not repeat it", async ({ page }) => {
+  test("approving changes nothing in the building: Review says so once, and Today's list does not repeat it", async ({ page }) => {
+    // Today's first view is the cards; the sentence lives once on Review, beside Approve.
     await open(page, "/today?list=all");
     await expect(page.locator("article[data-card]").first()).toBeVisible();
+    await expect(page.getByText("Barid never touches equipment")).toHaveCount(0);
+    await page.locator("article[data-card]").first().getByRole("link", { name: "Review" }).click();
     await expect(page.getByText("Barid never touches equipment")).toHaveCount(1);
-    await expect(page.locator("article[data-card]").getByText("Barid never touches equipment")).toHaveCount(0);
   });
 
   test("a figure reads right in each case: a year, while it ran, or no estimate; never 0 kWh", async ({ page }) => {

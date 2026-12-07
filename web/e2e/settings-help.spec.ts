@@ -125,7 +125,10 @@ for (const site of SITES) {
       await page.getByRole("button", { name: "Copy" }).click();
       await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
-      await expect(page.locator("#live")).toContainText("never asks for a key");
+      // The section's sentence sits behind its mark.
+      await page.locator("#live").getByRole("button", { name: /^About / }).click();
+      await expect(page.getByRole("dialog")).toContainText("never asks for a key");
+      await page.keyboard.press("Escape");
       await expect(page.locator("#live")).toContainText("paid by you");
       // The one text field on the page is the rate.
       const fields = await page.locator("#main input, #main textarea").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));

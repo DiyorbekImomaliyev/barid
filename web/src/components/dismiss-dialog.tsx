@@ -102,7 +102,12 @@ export function DismissDialog({
                   The {SCOPE_WORD[step.fields.scope]} <span className="type-mono-12">{card.where[step.fields.scope]}</span>
                 </dd>
                 <dt className="text-text-2">Only for</dt>
-                <dd className="text-text">{step.fields.rule_ids?.length ? <span className="type-mono-12">{step.fields.rule_ids.join(", ")}</span> : "every rule"}</dd>
+                {/* The rule in words, as the card names it; its id stays in the note the command writes. */}
+                <dd className="text-text" data-only-for="">
+                  {step.fields.rule_ids?.length
+                    ? step.fields.rule_ids.map((r) => (r === card.finding.rule ? (card.finding.rule_title ?? "this rule") : "another rule")).join(", ")
+                    : "every rule"}
+                </dd>
                 <dt className="text-text-2">Still true?</dt>
                 <dd className="text-text tabular">{dayYear(isoDay(step.fields.review_at ?? ""))}</dd>
               </dl>
