@@ -46,7 +46,7 @@ function askedLike(query: string, answers: readonly RecordedAnswer[]): RecordedA
  * statement. Recorded answers whose question shares a word come first.
  */
 export function SearchResults({ site, query, answers }: { site: string; query: string; answers: readonly RecordedAnswer[] }) {
-  const { read, latest } = useSearch(site, query, RESULTS);
+  const { read, latest, preparing } = useSearch(site, query, RESULTS);
   const found = read.phase === "ready" ? read.value : latest;
   const questions = askedLike(query, answers);
   return (
@@ -78,6 +78,10 @@ export function SearchResults({ site, query, answers }: { site: string; query: s
         <p role="alert" className="flex items-start gap-2 type-copy-13 text-text">
           <CircleAlert aria-hidden className="mt-0.5 size-(--icon) shrink-0 text-text-2" />
           {read.error.message}
+        </p>
+      ) : !found && preparing ? (
+        <p role="status" data-search-state="preparing" className="type-copy-13 text-text-2">
+          Preparing search…
         </p>
       ) : !found ? (
         <div className="flex flex-col gap-2" role="status" aria-label="Reading the graph to search">
