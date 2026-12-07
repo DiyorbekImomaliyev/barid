@@ -126,35 +126,53 @@ CV(RMSE) over clients, 5 seeds, test year 2017 ([`results.md`](../reports/fl/res
 
 | Method | CV(RMSE) % | What leaves each client |
 |---|---:|---|
+| Naive: same hour the day before | 34.8 | nothing (reads the building's own past load) |
 | Local LightGBM | 38.3 ± 0.2 | nothing |
-| FedAvg + fine-tune | 43.7 ± 0.6 | weights, sample count, local loss |
+| FedAvg + fine-tune | 43.7 ± 0.6 | a masked update, sample count |
 | Local MLP | 43.6 ± 0.4 | nothing |
 | Pooled LightGBM | 46.7 ± 0.2 | every raw reading |
-| Clustered FedAvg | 47.8 ± 0.2 | weights, sample count, local loss, signature |
-| FedAvg | 53.8 ± 0.7 | weights, sample count, local loss |
+| Clustered FedAvg | 47.9 ± 0.2 | a masked update, sample count, signature |
+| Naive: same hour a week earlier | 48.1 | nothing (reads the building's own past load) |
+| FedAvg | 53.8 ± 0.7 | a masked update, sample count |
 
-Local LightGBM wins. Federation's case is the new client with no history: on the cold-start split
-FedAvg reaches 58.1 % against 58.6 % for a pooled MLP, without pooling anyone's data.
+Local LightGBM is the best trained method, and repeating each meter's reading from the day before
+beats every trained method; the models never read past load, so that they can serve a building
+with no meter. Federation's case is that newcomer: leaving one site out at a time, FedAvg reaches
+60.0 % against 61.9 % for a pooled MLP and 61.1 % for pooled LightGBM, and the nearest cluster's
+model 56.8 %, without pooling anyone's data.
 
-**Privacy as built:** data locality only. There is no secure aggregation and no differential
-privacy: weights, counts and losses travel in the clear, and the aggregator sees each client's
-update (the report's threat model; [ADR 0007](adr/0007-hand-written-federated-averaging.md)).
-[ADR 0021](adr/0021-federated-privacy-secagg-default-dp-measured.md) proposes both.
+**Privacy as built** ([ADR 0021](adr/0021-federated-privacy-secagg-default-dp-measured.md)): every
+round reaches the server through secure aggregation, so it sees only the sum of the clients'
+updates, never one client's update, loss or update norm. It is simulated in one process: a
+deployment adds key agreement, a cryptographic mask generator, dropout recovery and authenticated
+channels ([`privacy.md`](../reports/fl/privacy.md)). Sample counts and the clustering signature
+are sent in the clear, and the default model has no differential-privacy guarantee.
 
-**Privacy measured: not built.** This table stays empty until the code that fills it is merged.
+**Privacy measured:** client-level DP-FedAvg (clip C = 0.2817, Gaussian noise, an exact accountant)
+over seeds 0 to 2, 100 rounds, ε for one whole client at δ = 1e-5
+([`privacy.md`](../reports/fl/privacy.md)). FedAvg without DP scores 54.1 % on these seeds,
+60.5 % on cold start; a constant forecast scores 77.8 %.
 
 | Noise σ | ε at δ = 1e-5 | CV(RMSE) %, temporal | CV(RMSE) %, cold start | Secure aggregation |
-|---|---|---|---|---|
-| 0 | not run | not run | not run | not built |
-| 0.1 | not run | not run | not run | not built |
-| 0.3 | not run | not run | not run | not built |
-| 1.0 | not run | not run | not run | not built |
+|---|---:|---:|---:|---|
+| 0 (clipping only) | none | 52.3 | 59.2 | on |
+| 0.1 | 5,426 | 52.4 | 59.2 | on |
+| 0.3 | 697 | 53.0 | 59.3 | on |
+| 1.0 | 91.8 | 62.9 | 89.2 | on |
+| 3.44 | 16 | 14,440 | 37,045 | on |
+| 10.8 | 4 | 454,295 | 1,113,547 | on |
+| 37.3 | 1 | 19,052,378 | 45,434,484 | on |
+
+With seven clients, differential privacy that protects anyone leaves a model far worse than a
+constant forecast; the cost stays under two points only at ε = 697 or weaker, which promises almost
+nothing. DP is offered and measured, not on by default.
 
 ## Seeds
 
 | What | Seed | Where |
 |---|---|---|
 | Federated runs | 0 to 4 | [`results.md`](../reports/fl/results.md) |
+| Federated privacy study | 0 to 2; secure-aggregation masks from the operating system | [`privacy.md`](../reports/fl/privacy.md) |
 | Twin noise | The scenario's `seed`, then per stream name | [`doha_campus.yaml`](../src/barid/twin/scenarios/doha_campus.yaml), [`doha_hotel.yaml`](../src/barid/twin/scenarios/doha_hotel.yaml) |
 | Bootstrap intervals in the slice report | `SEED = 20250101` | [`stats/report.py`](../src/barid/stats/report.py) |
 

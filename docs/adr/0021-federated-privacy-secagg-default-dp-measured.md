@@ -28,7 +28,10 @@ in one process, not a deployment.
 ## Decision outcome
 
 Chosen option: 2, because secure aggregation costs no accuracy, and DP's cost is published as a
-table rather than hidden in a default ([`privacy.md`](../../reports/fl/privacy.md)).
+table rather than hidden in a default. The table shows what option 3 would cost: with seven
+clients, every setting calibrated to ε = 16, 4 or 1 leaves a model far worse than a constant
+forecast, and the cost stays under two points only at ε of about 700 or weaker, which promises
+almost nothing ([`privacy.md`](../../reports/fl/privacy.md)).
 
 * **Secure aggregation, on by default** ([`secagg.py`](../../src/barid/federated/secagg.py)). Each
   pair of clients shares a 128-bit seed and expands it into a mask that one adds and the other

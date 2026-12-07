@@ -122,35 +122,42 @@ meters, method score the mean over clients.
 
 | Method | CV(RMSE) % | abs NMBE % | What leaves each client |
 |---|---:|---:|---|
+| Naive: same hour the day before | 34.8 | 0.1 | nothing (reads the building's own past load) |
 | Local LightGBM | 38.3 | 2.4 | nothing |
 | Local MLP | 43.6 | 4.2 | nothing |
-| FedAvg + fine-tune | 43.7 | 2.7 | weights, sample count, local loss |
+| FedAvg + fine-tune | 43.7 | 2.7 | a masked update, sample count |
 | Clustered FedAvg + fine-tune | 43.9 | 2.6 | the same, plus the signature |
 | Pooled LightGBM | 46.7 | 5.3 | every raw reading |
-| Clustered FedAvg | 47.8 | 8.8 | weights, sample count, local loss, signature |
+| Clustered FedAvg | 47.9 | 8.8 | a masked update, sample count, signature |
+| Naive: same hour a week earlier | 48.1 | 0.3 | nothing (reads the building's own past load) |
 | Pooled MLP | 49.8 | 6.2 | every raw reading |
-| FedProx | 53.5 | 17.9 | weights, sample count, local loss |
-| FedAvg | 53.8 | 18.3 | weights, sample count, local loss |
+| FedProx | 53.5 | 17.9 | a masked update, sample count |
+| FedAvg | 53.8 | 18.3 | a masked update, sample count |
 
-**Cold start** (a client with no load history, held out of the federation):
+**Cold start** (each site in turn held out of the federation, both of its clients where it has two):
 
 | Method | CV(RMSE) % |
 |---|---:|
-| FedAvg | 58.1 |
-| Pooled MLP | 58.6 |
-| Pooled LightGBM | 59.3 |
-| Nearest cluster by signature | 60.0 |
+| Nearest cluster by signature | 56.8 |
+| FedAvg | 60.0 |
+| Pooled LightGBM | 61.1 |
+| Pooled MLP | 61.9 |
 
 What this shows:
 
-* Local LightGBM is the best model. A shared model cannot beat each client's own.
+* Local LightGBM is the best trained model. A shared model cannot beat each client's own.
+* Repeating each meter's reading from the day before beats every trained model; the models never
+  read past load, so that they can serve a building with no meter.
 * FedAvg loses to pooling, and FedProx does not close the gap.
 * Clustering clients by their graph signature narrows the gap; fine-tuning brings federated
   models level with local training and removes most of FedAvg's bias.
-* For a newcomer with no history, FedAvg is on a par with pooled training without anyone
-  pooling readings. That, with data locality, is what federation buys here.
-* There is no differential privacy and no secure aggregation. Model updates travel in the
-  clear (the report's threat model section).
+* For a newcomer with no history, FedAvg is on a par with pooled training, and the nearest
+  cluster's model does better on average, without anyone pooling readings. That, with data
+  locality, is what federation buys here.
+* Updates reach the server through simulated secure aggregation, so it sees only their sum.
+  Client-level differential privacy is offered and measured, not on by default: with seven clients,
+  every setting calibrated to ε = 16, 4 or 1 leaves a model far worse than a constant forecast
+  ([`privacy.md`](../reports/fl/privacy.md)).
 
 Comparisons are tested per client with Diebold-Mariano tests (Harvey-Leybourne-Newbold
 correction); the report gives the per-client results.
