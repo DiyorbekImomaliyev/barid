@@ -61,6 +61,17 @@ export interface Plan {
   reporting: [string, string] | null;
   /** Whose no-fix units calibrated the range: "air_unit" or "building". */
   role: string | null;
+  /** The IPMVP option the plan measures by: "B" (the unit's own meter) or "C" (the whole building's). */
+  option: string | null;
+  /** The weather streams the baseline is adjusted with. */
+  temperature: string | null;
+  humidity: string | null;
+  /** The baselines the plan chooses among, in its order. */
+  candidates: string[];
+  /** The smallest saving the baseline year can tell from noise, in the meter's unit. */
+  mdsKwh: number | null;
+  /** The interval's confidence level, 0 to 1. */
+  confidence: number | null;
 }
 
 function span(v: unknown): [string, string] | null {
@@ -92,6 +103,12 @@ function planOf(value: unknown): Plan {
     baseline: span(body.baseline),
     reporting: span(body.reporting),
     role: text(body.role),
+    option: text(body.option),
+    temperature: text(body.temperature),
+    humidity: text(body.humidity),
+    candidates: strings(body.candidates),
+    mdsKwh: num(body.mds_kwh),
+    confidence: num(body.confidence),
   };
 }
 
@@ -141,6 +158,8 @@ export interface Fix extends Measure {
   calibrationCoveragePct: number | null;
   /** The no-fix units of the plan's own twin and meter role that calibrated the range. */
   calibrationUnits: number | null;
+  /** The committed report the range's calibration comes from. */
+  calibrationReport: string | null;
   plan: Plan;
 }
 
@@ -208,6 +227,7 @@ export function fixesOf({ rows }: Pick<RunResult, "rows">): Fix[] {
       calibrationSet: text(o.calibration_set),
       calibrationCoveragePct: num(o.calibration_coverage_pct),
       calibrationUnits: num(o.n_calibration),
+      calibrationReport: text(o.calibration_report),
       plan: planOf(row.plan),
     };
   });
@@ -254,6 +274,8 @@ export interface Shade {
 export interface FixSeries {
   meter: string;
   window: string;
+  /** The committed file the days were copied from. */
+  origin: string | null;
   reporting: [string, string];
   days: Day[];
   shades: Shade[];
@@ -274,6 +296,7 @@ export function seriesOf(json: unknown): Map<string, FixSeries> {
         {
           meter: text(f.meter) ?? "",
           window: text(f.window) ?? "",
+          origin: text(f.source),
           reporting,
           days: f.days.map((d: unknown) => {
             const [day, baseline, actual] = d as [string, number, number];

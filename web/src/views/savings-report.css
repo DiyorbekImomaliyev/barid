@@ -1,0 +1,49 @@
+/* The measurement report: an A4 sheet on screen, and on paper the only thing printed. */
+
+/* A4's width: the sheet reads on screen as it prints. */
+[data-report] {
+  max-width: 210mm;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  /* Every box between the page and the report lets it run onto as many pages as it needs. */
+  :has([data-report]) {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Everything beside that chain (the rail, the top bar, the dock, a toast) is left off the paper. */
+  :has([data-report]) > :not([data-report], :has([data-report])) {
+    display: none !important;
+  }
+
+  [data-report] {
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
+    /* The chart's key draws its marks as small filled boxes: print them as on screen. */
+    print-color-adjust: exact;
+  }
+
+  /* The chart keeps its proportions at the paper's width. */
+  [data-report] svg {
+    max-width: 100%;
+    height: auto;
+  }
+}

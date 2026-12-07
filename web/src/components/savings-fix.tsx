@@ -1,4 +1,6 @@
+import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 
 import { SavingsChart } from "@/components/savings-chart";
 import { StoreMoney } from "@/components/finding-card";
@@ -186,7 +188,17 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
 
       {series ? <SavingsChart fix={fix} series={series} /> : null}
       <PlanDetails fix={fix} coverage={coverage} />
-      <StoreQueryChip query={READS.outcomes} params={{ limit: 50 }} label="The result" run={data.runs.outcomes} className="w-fit" />
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          to={`/savings?report=${encodeURIComponent(fix.id)}`}
+          data-report-link={fix.id}
+          className="inline-flex h-6 items-center gap-1.5 rounded-(--radius-sm) border border-border px-2 type-copy-12 text-text-2 hover:border-border-strong hover:bg-hover hover:text-text"
+        >
+          <FileText aria-hidden className="size-(--icon-sm)" />
+          Measurement report
+        </Link>
+        <StoreQueryChip query={READS.outcomes} params={{ limit: 50 }} label="The result" run={data.runs.outcomes} />
+      </div>
     </li>
   );
 }

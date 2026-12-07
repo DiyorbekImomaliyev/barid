@@ -59,14 +59,18 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
   const below = fix.pct === null ? null : one(fix.pct);
 
   useEffect(() => {
-    if (!host.current || width <= 0 || days.length === 0) return;
+    const el = host.current;
+    if (!el || width <= 0 || days.length === 0) return;
+    // Tokens are read where the chart sits: a report printed on the light theme draws in its colours.
+    const tok = (name: string) => token(name, el);
+    const tokNumber = (name: string) => tokenNumber(name, el);
     const [from, to] = series.reporting;
     const x0 = isoDay(from);
     const x1 = new Date(isoDay(to).getTime() + DAY);
     const yMax = Math.max(...days.map((d) => Math.max(d.baseline, d.actual))) * 1.1;
-    const band = token("text-3");
-    const mix = { break: tokenNumber("calendar-mix-strong") / 100, ramadan: tokenNumber("calendar-mix") / 100 };
-    const halo = token("surface");
+    const band = tok("text-3");
+    const mix = { break: tokNumber("calendar-mix-strong") / 100, ramadan: tokNumber("calendar-mix") / 100 };
+    const halo = tok("surface");
     const shades = series.shades.map((s) => ({ ...s, x1: isoDay(s.from), x2: new Date(isoDay(s.to).getTime() + DAY) }));
     const label = { textAnchor: "start" as const, dx: 8, stroke: halo, strokeWidth: 3, paintOrder: "stroke" };
     const last = days.slice(-1);
@@ -89,22 +93,22 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
           shades.filter((s) => s.kind === "break"),
           { x1: "x1", x2: "x2", y1: 0, y2: yMax, fill: band, fillOpacity: mix.break },
         ),
-        Plot.gridY({ ticks: 4, stroke: token("grid"), strokeOpacity: 1 }),
+        Plot.gridY({ ticks: 4, stroke: tok("grid"), strokeOpacity: 1 }),
         // Each kind of shading is named once, on its first stretch.
         Plot.text(
           (["ramadan", "break"] as const).flatMap((k) => shades.filter((s) => s.kind === k).slice(0, 1)),
-          { x: "x1", y: yMax, text: (s: { kind: Shade["kind"] }) => kinds[s.kind], textAnchor: "start", dx: 3, dy: 9, fill: token("text-3"), stroke: halo, strokeWidth: 3, paintOrder: "stroke" },
+          { x: "x1", y: yMax, text: (s: { kind: Shade["kind"] }) => kinds[s.kind], textAnchor: "start", dx: 3, dy: 9, fill: tok("text-3"), stroke: halo, strokeWidth: 3, paintOrder: "stroke" },
         ),
-        Plot.lineY(days, { x: "t", y: "baseline", z: "run", stroke: token("series-expected"), strokeWidth: tokenNumber("line-expected"), strokeDasharray: token("dash") }),
-        Plot.lineY(days, { x: "t", y: "actual", z: "run", stroke: token("series-actual"), strokeWidth: tokenNumber("line-actual") }),
-        Plot.dot(days, { x: "t", y: "actual", r: 1.5, fill: token("series-actual") }),
+        Plot.lineY(days, { x: "t", y: "baseline", z: "run", stroke: tok("series-expected"), strokeWidth: tokNumber("line-expected"), strokeDasharray: tok("dash") }),
+        Plot.lineY(days, { x: "t", y: "actual", z: "run", stroke: tok("series-actual"), strokeWidth: tokNumber("line-actual") }),
+        Plot.dot(days, { x: "t", y: "actual", r: 1.5, fill: tok("series-actual") }),
         // The days the window covers, marked at the foot.
-        Plot.ruleX(days, { x: "t", y1: 0, y2: yMax * 0.03, stroke: token("accent"), strokeWidth: 1 }),
-        Plot.text(last, { x: "t", y: "baseline", text: () => "Without the fix", ...label, dy: -6, fill: token("text-3") }),
-        Plot.text(last, { x: "t", y: "actual", text: () => "Metered", ...label, dy: 8, fill: token("text") }),
+        Plot.ruleX(days, { x: "t", y1: 0, y2: yMax * 0.03, stroke: tok("accent"), strokeWidth: 1 }),
+        Plot.text(last, { x: "t", y: "baseline", text: () => "Without the fix", ...label, dy: -6, fill: tok("text-3") }),
+        Plot.text(last, { x: "t", y: "actual", text: () => "Metered", ...label, dy: 8, fill: tok("text") }),
       ],
     });
-    host.current.replaceChildren(plot);
+    el.replaceChildren(plot);
     return () => {
       plot.remove();
     };

@@ -1,6 +1,6 @@
 import { CircleAlert, Clock, Coins } from "lucide-react";
-import { Suspense, type ReactNode } from "react";
-import { Link } from "react-router";
+import { lazy, Suspense, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { CopyStrip } from "@/components/copy-strip";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -11,10 +11,15 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { RateWords } from "@/components/rate-words";
 import { useYourCopy } from "@/data/commands";
 import { SITE } from "@/data/fields/bundle";
-import { coverageOf, READS, useSavings, type SavingsData, type Waiting } from "@/data/fields/savings";
+import { coverageOf, READS, useSavings, type Fix, type SavingsData, type Waiting } from "@/data/fields/savings";
 import { useScreenReady } from "@/data/fields/today";
 import { HOTEL_SITE } from "@/data/hotel";
 import { usePrices, useSite } from "@/data/prefs";
+
+/** The measurement report's code loads on the click that opens it. */
+const MeasurementReport = lazy(async () => ({ default: (await import("@/views/savings-report")).MeasurementReport }));
+
+const coverageFor = (data: SavingsData, fix: Fix) => coverageOf(data.proofs, fix.id, fix.plan.role, { units: fix.calibrationUnits, pct: fix.calibrationCoveragePct });
 
 /** Approved, not yet measured: what the work is, what it acts on, and what will be measured once a plan is frozen. */
 function WaitingRow({ w }: { w: Waiting }) {
@@ -75,10 +80,21 @@ function Money({ storeRate }: { storeRate: number }) {
 
 function Body({ data }: { data: SavingsData }) {
   const hotel = useSite() === "hotel";
-  const copy = useYourCopy(hotel ? HOTEL_SITE : SITE);
+  const site = hotel ? HOTEL_SITE : SITE;
+  const copy = useYourCopy(site);
   const home = hotel ? { to: "/tonight", label: "Open Tonight" } : { to: "/today", label: "Open Today" };
   const { fixes, waiting } = data;
   const rate = fixes.find((f) => f.tariff !== null)?.tariff ?? null;
+  const [params] = useSearchParams();
+  const asked = params.get("report");
+  const report = asked === null ? undefined : fixes.find((f) => f.id === asked);
+  if (report) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <MeasurementReport site={site} fix={report} data={data} coverage={coverageFor(data, report)} back="/savings" />
+      </Suspense>
+    );
+  }
   if (fixes.length === 0 && waiting.length === 0) {
     return (
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -109,7 +125,7 @@ function Body({ data }: { data: SavingsData }) {
             <h2 className="flex h-8 items-center type-label-14 text-text">Measured</h2>
             <ul className="flex flex-col gap-4">
               {fixes.map((fix) => (
-                <FixCard key={fix.id} fix={fix} series={data.series.get(fix.id)} coverage={coverageOf(data.proofs, fix.id, fix.plan.role, { units: fix.calibrationUnits, pct: fix.calibrationCoveragePct })} data={data} />
+                <FixCard key={fix.id} fix={fix} series={data.series.get(fix.id)} coverage={coverageFor(data, fix)} data={data} />
               ))}
             </ul>
           </section>
