@@ -4,12 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      external_links:
+        description: "Also check the links that point to other sites"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -18,14 +24,22 @@ env:
 
 jobs:
   python:
-    name: Lint, types, tests
-    runs-on: ubuntu-latest
+    # The same checks on Linux and on macOS (Apple silicon): the Relate engine ships a native
+    # library for each, and the committed stores must read the same on both.
+    name: Lint, types, tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: Install dependencies
         run: uv sync --all-extras --locked
@@ -50,15 +64,23 @@ jobs:
         run: uv run pytest --cov --cov-report=xml
 
   graph-checks:
-    name: Graph invariants on committed stores
-    runs-on: ubuntu-latest
+    name: Graph invariants on committed stores (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     needs: python
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
-      - run: uv sync --all-extras --locked
+          cache-dependency-glob: uv.lock
+      # Each command loads only its own stage: these need the ml and domain extras (scipy, the
+      # prayer-time library) but not the agent SDK or the MQTT client.
+      - run: uv sync --locked --extra ml --extra domain
       - name: Install Relate CLI (signature-verified)
         run: |
           scripts/install-relate.sh "$HOME/.local/bin"
@@ -69,3 +91,46 @@ jobs:
         run: uv run barid audit verify
       - name: Same checks through the Relate CLI, read-only, 30 s per statement
         run: scripts/ci-gate.sh
+
+  export-diff:
+    name: Browser bundles equal the export of the committed stores (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: python
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    # The bundles were made on macOS. Until a Linux run shows the export is byte-identical there
+    # too, a difference on Linux is reported but does not fail the build.
+    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras
+      - name: Regenerate the bundles and compare with the committed ones
+        run: scripts/export-diff.sh
+
+  links:
+    name: Links in the README and docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Files and anchors are always checked, offline, so the result does not depend on other sites.
+      - name: Local files and anchors
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config lychee.toml --offline --no-progress README.md 'docs/**/*.md' 'stores/README.md'
+          fail: true
+      # Links to other sites are checked on request: sites go down, and a pull request should not
+      # fail for that.
+      - name: Links to other sites (manual run)
+        if: github.event_name == 'workflow_dispatch' && inputs.external_links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --config lychee.toml --no-progress README.md 'docs/**/*.md' 'stores/README.md'
+          fail: true
