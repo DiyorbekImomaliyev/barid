@@ -377,6 +377,35 @@ def test_a_graded_judgment_without_a_number_counts_as_not_quantified(
     assert accuracy["estimated_kwh"] is None and accuracy["measured_kwh"] == 174561.0
 
 
+def test_the_grade_is_read_along_the_path_to_the_outcome(
+    ledger_db: relate.Connection, catalog: Catalog
+) -> None:
+    """Accuracy and the trail follow Judgment -RECOMMENDS-> Intervention -VERIFIED_BY-> Outcome: when M&V
+    revises its verdict, both read the revision, whatever the judgment's copy of the first grade says."""
+    first, *_ = write_judgments(ledger_db, _record())
+    approve(ledger_db, first, by="fm", work_order="I1")
+    grade(ledger_db)
+    ledger_db.execute(
+        "MATCH (:Intervention {id: 'I1'})-[:VERIFIED_BY]->(o:Outcome) "
+        "SET o.verdict = 'inconclusive', o.verdict_reason = 'The interval includes zero.', "
+        "o.saved_kwh = 9000.0"
+    ).consume()
+    copy = _one(ledger_db, "MATCH (j:Judgment {id: $id}) RETURN j.outcome_verdict AS v", {"id": first})
+    assert copy["v"] == "verified_not_g14_compliant"
+    accuracy = _one(ledger_db, catalog.get("agent_ledger_accuracy").statement, {"model": None})
+    assert (accuracy["graded"], accuracy["verified"], accuracy["inconclusive"]) == (1, 0, 1)
+    assert (accuracy["accuracy"], accuracy["measured_kwh"]) == (0.0, 9000.0)
+    judgment = _one(ledger_db, catalog.get("agent_judgment_trace").statement, {"judgment": first})["judgment"]
+    assert (judgment["outcome_verdict"], judgment["grade_basis"], judgment["measured_kwh"]) == (
+        "inconclusive",
+        "The interval includes zero.",
+        9000.0,
+    )
+    ledger_db.execute("MATCH (:Judgment {id: $id})-[r:RECOMMENDS]->() DELETE r", {"id": first}).consume()
+    accuracy = _one(ledger_db, catalog.get("agent_ledger_accuracy").statement, {"model": None})
+    assert (accuracy["graded"], accuracy["measured_kwh"]) == (0, None)
+
+
 def test_approval_and_grade_times_can_be_given(ledger_db: relate.Connection) -> None:
     first, *_ = write_judgments(ledger_db, _record())
     approved = dt.datetime(2025, 1, 5, 10, tzinfo=dt.timezone(dt.timedelta(hours=3)))

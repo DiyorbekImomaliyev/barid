@@ -362,6 +362,7 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
     "agent_inbox": ((CAMPUS,), "MATCH (b:Building) RETURN {building: b.id, limit: 500} AS p"),
     "agent_memory_trail": ((CAMPUS,), "MATCH (c:InboxItem) RETURN {card: c.id, limit: 50} AS p"),
     "agent_judgment_trace": ((CAMPUS,), "MATCH (j:Judgment) RETURN {judgment: j.id} AS p"),
+    "agent_ledger_accuracy": ((CAMPUS, HOTEL), "RETURN {model: null} AS p"),
     "agent_saving_days": (
         (CAMPUS,),
         f"MATCH (f:Fault)-[:ON]->(:AHU) RETURN {{fault: f.id, day_types: {_DAY_TYPES}}} AS p",
