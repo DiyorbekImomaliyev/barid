@@ -18,7 +18,7 @@ import {
   type Figure,
   type TodayItem,
 } from "@/data/fields/today";
-import { PEG, roleOf, usePrices, useRole } from "@/data/prefs";
+import { PEG, roleOf, usePrices, useRole, useSite } from "@/data/prefs";
 import { cn } from "@/lib/cn";
 import { dollars, int, rough, roughly } from "@/lib/format";
 
@@ -123,7 +123,9 @@ export function StoreFigure({ figure, size = "md", chip, card }: { figure: Figur
 export function StorePlace({ item, className, short = false }: { item: TodayItem; className?: string; short?: boolean }) {
   const { card, place } = item;
   const floor = place?.floors[0]?.id ?? "none";
-  const to = `/explore?finding=${encodeURIComponent(card.id)}&floor=${floor}${place?.building ? `&building=${place.building.id}` : ""}`;
+  // The address names its site, so a link pasted elsewhere opens on the same site.
+  const site = useSite();
+  const to = `/explore?finding=${encodeURIComponent(card.id)}&floor=${floor}${place?.building ? `&building=${place.building.id}` : ""}&site=${site}`;
   return (
     <nav aria-label={`Where: ${card.title}`} className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 type-copy-13 text-text-2", className)}>
       {placeParts(item)

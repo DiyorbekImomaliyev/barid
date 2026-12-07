@@ -52,6 +52,34 @@ for (const route of ["/explore", "/charts", "/audit", "/tonight"]) {
   });
 }
 
+/** Every visible control of a part of the page lies inside the screen. */
+async function inside(page: Page, selector: string) {
+  const width = page.viewportSize()?.width ?? 0;
+  for (const box of await page.locator(selector).evaluateAll((els) => els.filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().toJSON() as DOMRect))) {
+    expect(box.x, selector).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, selector).toBeLessThanOrEqual(width + 0.5);
+  }
+}
+
+for (const route of ["/explore?view=connections&building=QA-DOH-LH&floor=none", "/explore?site=hotel&view=connections"]) {
+  test(`${route} opens readable, not shrunk to fit`, async ({ page }) => {
+    await open(page, route);
+    const canvas = page.getByRole("group", { name: /Zoom with plus and minus/ }).first();
+    await expect(canvas).toBeVisible();
+    expect(Number(await canvas.getAttribute("data-zoom"))).toBeGreaterThanOrEqual(0.8);
+    await inside(page, 'main [role="toolbar"] button, main h1 ~ * button');
+    await noSidewaysScroll(page, route);
+  });
+}
+
+test("Explore's toolbars fit the phone, in 3D on both sites", async ({ page }) => {
+  for (const route of ["/explore", "/explore?site=hotel"]) {
+    await open(page, route);
+    await inside(page, 'main [role="toolbar"] button:visible, main [role="radiogroup"] :visible');
+    await noSidewaysScroll(page, route);
+  }
+});
+
 test("the tour's start and its three ways in fit the phone", async ({ page }) => {
   await page.goto("/#/today?tour=1&theme=dark");
   await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });

@@ -67,6 +67,7 @@ function ChartsFrame({ model }: { model: ChartsModel }) {
   const back = new URLSearchParams();
   if (finding) back.set("finding", finding.id);
   if (zone) back.set("zone", zone);
+  back.set("site", hotel ? "hotel" : "campus");
   const findings = finding && !model.findings.some((f) => f.id === finding.id) ? [finding, ...model.findings] : model.findings;
   const yearOffered = model.ranges.some((r) => r.value === "year");
   const compared = choices.find((c) => c.value === vs)?.label;

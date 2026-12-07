@@ -878,10 +878,11 @@ function TwinCanvas({
                 <span className="h-0 w-0 border-x-4 border-t-[7px] border-x-transparent border-t-text-3" />
               </span>
             </IconButton>
-            <IconButton label="Zoom out" shortcut="−" size="sm" onClick={() => sceneRef.current?.zoomBy(0.8)}>
+            {/* A phone pinches to zoom; the two buttons would push the bar past a 390 px screen. */}
+            <IconButton label="Zoom out" shortcut="−" size="sm" className="max-tablet:hidden" onClick={() => sceneRef.current?.zoomBy(0.8)}>
               <Minus className="size-(--icon)" />
             </IconButton>
-            <IconButton label="Zoom in" shortcut="+" size="sm" onClick={() => sceneRef.current?.zoomBy(1.25)}>
+            <IconButton label="Zoom in" shortcut="+" size="sm" className="max-tablet:hidden" onClick={() => sceneRef.current?.zoomBy(1.25)}>
               <Plus className="size-(--icon)" />
             </IconButton>
           </div>

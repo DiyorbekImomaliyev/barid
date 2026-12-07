@@ -98,3 +98,55 @@ test.describe("Explore on the store", () => {
     await open(page, "/explore?site=hotel");
   });
 });
+
+test.describe("The hotel's Explore, as the campus's", () => {
+  /** The details panel, opened first where it is a sheet. */
+  async function details(page: Page) {
+    const button = page.getByRole("button", { name: "Details", exact: true });
+    if ((await button.isVisible()) && (await button.getAttribute("aria-expanded")) === "false") await button.click();
+    return page.getByRole("complementary", { name: "Details" });
+  }
+
+  test("opens on the tower in 3D; the floor stepper and the panel follow one selection; Connections walks from it", async ({ page }) => {
+    await open(page, "/explore?site=hotel&webgl=off");
+    await expect(page.getByRole("radio", { name: "3D" })).toBeChecked();
+    await expect(page.locator("[data-render-mode]")).toBeVisible();
+    await expect(page.locator("[data-floor-shown]")).toHaveAttribute("data-floor-shown", "all");
+    await page.getByRole("button", { name: "Floor down" }).click();
+    await expect(page.locator("[data-floor-shown]")).not.toHaveAttribute("data-floor-shown", "all");
+    const top = Number(await page.locator("[data-floor-shown]").getAttribute("data-floor-shown"));
+    await page.getByRole("button", { name: "Floor down" }).click();
+    await expect(page.locator("[data-floor-shown]")).toHaveAttribute("data-floor-shown", String(top - 1));
+    await expect(page).toHaveURL(/floor=HTL-L\d+/);
+    await expect((await details(page)).locator('[data-panel="floor"]')).toContainText(`Floor ${String(top - 1)}`);
+    // A room, by its address: its stay and readings, and a walk from it in Connections.
+    await open(page, "/explore?site=hotel&webgl=off&room=HTL-R1203");
+    const panel = (await details(page)).locator('[data-panel="room"]');
+    await expect(panel.getByRole("heading", { name: "Room 1203" })).toBeVisible();
+    await expect(panel).not.toContainText("Reading the stay");
+    await panel.getByRole("button", { name: "What serves it" }).click();
+    await expect(page).toHaveURL(/view=connections/);
+    await expect(page.locator('[data-walk="HTL-R1203"]')).toBeVisible();
+    await expect(page.locator('[data-node="HTL-ETS"]')).toBeVisible();
+  });
+
+  test("Review's place link opens the hotel's Explore on that card, with the site in the address", async ({ page }) => {
+    await open(page, "/tonight");
+    const review = page.locator('a[href*="/review"]').first();
+    const card = decodeURIComponent((/findings\/([^/]+)\/review/.exec((await review.getAttribute("href")) ?? ""))?.[1] ?? "");
+    await review.click();
+    await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
+    await page.getByRole("navigation", { name: /^Where:/ }).getByRole("link").first().click();
+    await expect(page).toHaveURL(new RegExp(`#/explore\\?.*finding=${encodeURIComponent(card).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*site=hotel`));
+    await expect((await details(page)).locator(`[data-dock-card="${card}"]`)).toBeVisible();
+    await expect(page.locator("[data-floor-shown]")).not.toHaveAttribute("data-floor-shown", "all");
+  });
+
+  test("the hotel's Explore has no axe violations, in both themes", async ({ page }) => {
+    for (const theme of ["dark", "light"] as const) {
+      await open(page, "/explore?site=hotel&webgl=off&floor=HTL-L12", { theme });
+      await expect(page.locator('[data-panel="floor"]')).toBeAttached();
+      expect(await axe(page), `3D, ${theme}`).toEqual([]);
+    }
+  });
+});
