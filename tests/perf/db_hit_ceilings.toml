@@ -121,3 +121,10 @@ fl_similar_clients = 50
 
 [client]
 fl_client_signature = 190
+
+[portfolio]
+portfolio_energy_by_month = 1_900
+portfolio_outcomes = 50
+portfolio_repeat_causes = 520
+portfolio_rule_waste = 240
+portfolio_sites = 900

@@ -41,12 +41,13 @@ STORES = REPO / "stores"
 REPORT = REPO / "reports" / "relate"
 JSON_OUT, MD_OUT = REPORT / "query-plans.json", REPORT / "query-plans.md"
 
-CAMPUS, HOTEL, FEDERATION, CLIENT = "campus", "hotel", "federation", "client"
+CAMPUS, HOTEL, FEDERATION, CLIENT, PORTFOLIO = "campus", "hotel", "federation", "client", "portfolio"
 SITES: dict[str, str] = {
     CAMPUS: "qa-doh-campus",
     HOTEL: "qa-doh-hotel",
     FEDERATION: "federation",
     CLIENT: "bdg2-panther",
+    PORTFOLIO: "qa-doh-portfolio",
 }
 """Each site and the committed store (``stores/<name>.rl``) it is read from."""
 WARMUP, RUNS = 2, 9
@@ -165,6 +166,13 @@ CASES: dict[str, str | dict[str, str]] = {
         "RETURN {signature: c.signature, k: 3} AS p"
     ),
     "mv_anomalies": "RETURN {meter: null, since: null, until: null, limit: 500} AS p",
+    "portfolio_energy_by_month": (
+        "RETURN {building: null, since: '2024-01-01', until: '2026-12-31', limit: 500} AS p"
+    ),
+    "portfolio_outcomes": "RETURN {limit: 500} AS p",
+    "portfolio_repeat_causes": "RETURN {min_sites: 1, limit: 500} AS p",
+    "portfolio_rule_waste": "RETURN {limit: 500} AS p",
+    "portfolio_sites": "RETURN {} AS p",
     "mv_outcomes": "RETURN {limit: 500} AS p",
     "mv_unverified_interventions": "RETURN {limit: 500} AS p",
     "web_audit_events": "RETURN {limit: 500} AS p",
@@ -185,12 +193,19 @@ CASES: dict[str, str | dict[str, str]] = {
 site it runs on, or one per site where the sites differ (a hotel's stays, a campus's timetable)."""
 
 
+def reads_its_own_store(query_id: str) -> bool:
+    """Whether a query reads a store of its own (the federation's, the portfolio's), not a site's."""
+    return query_id.startswith(("fl_", "portfolio_"))
+
+
 def sites_of(query_id: str) -> tuple[str, ...]:
-    """The sites a query is profiled and timed on: both buildings, or the federation's own stores."""
+    """The stores a query is profiled and timed on: both buildings, or the one store it is written for."""
     if query_id == "fl_client_signature":
         return (CLIENT,)
     if query_id.startswith("fl_"):
         return (FEDERATION,)
+    if query_id.startswith("portfolio_"):
+        return (PORTFOLIO,)
     return (CAMPUS, HOTEL)
 
 
@@ -359,12 +374,14 @@ def _markdown(measures: dict[str, dict[str, Measure]]) -> str:
         "|---|---|---|--:|--:|--:|--:|--:|--:|",
     ]
     federated: list[str] = []
+    portfolio: list[str] = []
     for qid, by_site in measures.items():
         title = catalogue.get(qid).title.replace("|", "\\|")
         ops = "<br>".join(f"`{o}`" for o in dict.fromkeys(op for m in by_site.values() for op in m.operators))
-        if qid.startswith("fl_"):
+        if reads_its_own_store(qid):
+            rows = federated if qid.startswith("fl_") else portfolio
             for site, m in by_site.items():
-                federated.append(
+                rows.append(
                     f"| `{qid}` | {title} | {ops} | {site} | {m.db_hits:,} | {m.rows:,} | {m.ms:.1f} |"
                 )
             continue
@@ -379,6 +396,14 @@ def _markdown(measures: dict[str, dict[str, Measure]]) -> str:
         "| Query | What it is for | Leading operators | Store | Db hits | rows | ms |",
         "|---|---|---|---|--:|--:|--:|",
         *federated,
+        "",
+        "## Portfolio",
+        "",
+        "These read the portfolio store: both sites added up per building, nothing below building level.",
+        "",
+        "| Query | What it is for | Leading operators | Store | Db hits | rows | ms |",
+        "|---|---|---|---|--:|--:|--:|",
+        *portfolio,
         "",
     ]
     return "\n".join(lines)

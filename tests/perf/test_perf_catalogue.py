@@ -73,7 +73,7 @@ def test_every_catalogue_entry_has_a_perf_case(catalogue: Catalog) -> None:
 
 def test_every_site_query_runs_on_both_sites() -> None:
     both = {PLANS.CAMPUS, PLANS.HOTEL}
-    assert all(set(PLANS.sites_of(qid)) == both for qid in PLANS.CASES if not qid.startswith("fl_"))
+    assert all(set(PLANS.sites_of(qid)) == both for qid in PLANS.CASES if not PLANS.reads_its_own_store(qid))
 
 
 @pytest.mark.parametrize(("query_id", "site"), CALLS, ids=[f"{q}-{s}" for q, s in CALLS])

@@ -109,7 +109,7 @@ def test_no_statement_scans_the_store_or_joins_by_a_cartesian_product() -> None:
             for probe, code in PROBES.items():
                 assert code in _codes(dbs[site], probe), probe
             for query in statements:
-                if query.id.startswith("fl_") or query.id in EVERY_NODE:
+                if PLANS.reads_its_own_store(query.id) or query.id in EVERY_NODE:
                     continue
                 if codes := _codes(dbs[site], query.statement) & REFUSED:
                     found[f"{query.id} on the {site}"] = sorted(codes)
