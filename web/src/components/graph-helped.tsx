@@ -73,7 +73,7 @@ function Runs({ runs }: { runs: readonly Ran[] }) {
           align="start"
           sideOffset={tokenNumber("space-unit") * 2}
           collisionPadding={16}
-          className="z-(--z-popover) flex w-(--popover-w) flex-col overflow-hidden rounded-(--radius-md) border border-border bg-raised shadow-e2"
+          className="z-(--z-popover) flex w-(--popover-w) max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-(--radius-md) border border-border bg-raised shadow-e2"
         >
           <h3 className="border-b border-border-subtle p-4 pb-3 type-heading-16 text-text">Run on your copy, under PROFILE</h3>
           <table className="w-full border-collapse type-copy-12">
