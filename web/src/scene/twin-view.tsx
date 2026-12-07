@@ -541,8 +541,8 @@ function TwinCanvas({
       data-scene={drawn ? "drawn" : "loading"}
     >
       {drawn ? null : <ScenePlaceholder caption="Loading the 3D view" />}
-      {/* An opaque canvas is black until its first frame: it shows only once it has drawn. */}
-      <div ref={host} className={cn("absolute inset-0", !drawn && "invisible")} tabIndex={0} aria-describedby="twin-help" />
+      {/* An opaque canvas is black until its first frame: it is transparent until it has drawn, and stays focusable. */}
+      <div ref={host} className={cn("absolute inset-0", !drawn && "opacity-0")} tabIndex={0} aria-describedby="twin-help" />
       <p id="twin-help" className="sr-only">
         Arrow keys: floors. Escape: all floors. Plus, minus: zoom.
       </p>
