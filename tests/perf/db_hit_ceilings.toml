@@ -122,7 +122,7 @@ web_today_outcome = 50
 web_today_path = 120
 
 [federation]
-fl_contamination = 1_900
+fl_contamination = 3_700
 fl_model_lineage = 1_300
 fl_similar_clients = 50
 
