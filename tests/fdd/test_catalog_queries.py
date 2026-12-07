@@ -17,6 +17,7 @@ from barid.fdd.rules import rules_for
 from barid.fdd.series import FrameSource
 from barid.fdd.writer import write_run
 from barid.schema import stamp_labels
+from barid.store import open_store
 
 Frame = Callable[..., pd.DataFrame]
 CATALOG = Catalog.load(Path(__file__).resolve().parents[2] / "queries")
@@ -73,10 +74,48 @@ def test_blast_radius_ranks_upstream_units(faulty: relate.Connection) -> None:
     rows = _run(faulty, "fdd_blast_radius", building="B", rules=None, limit=10)
     ranked = [(r["candidate"], r["symptomatic_zones"], r["served_zones"], r["own_faults"]) for r in rows]
     assert ranked == [("V1", 1, 1, []), ("A1", 1, 2, [AHU_FAULT]), ("E1", 1, 2, [])]
-    assert {r["total_symptomatic"] for r in rows} == {1}
+    assert {(r["total_symptomatic"], r["scope_zones"]) for r in rows} == {(1, 2)}
+    assert [(r["lift"], r["evidence"]) for r in rows] == [(2.0, "single"), (1.0, "single"), (1.0, "single")]
     assert (
         _run(faulty, "fdd_blast_radius", building=None, rules=["zone_overcooled_unscheduled"], limit=5) == []
     )
+
+
+TREE = """
+CREATE (p:CoolingPlant {id: 'P'}), (e:ETS {id: 'E'}), (a:AHU {id: 'A'}), (b:AHU {id: 'B'})
+CREATE (p)-[:SUPPLIES_ETS]->(e), (e)-[:CHW_SUPPLIES]->(a), (e)-[:CHW_SUPPLIES]->(b)
+WITH a, b
+UNWIND range(1, 6) AS i
+CREATE (v:VAV {id: 'V' + i})-[:SERVES]->(z:Zone {id: 'Z' + i})
+WITH a, b, i, v, z
+CALL (a, b, i, v) { WITH a, b, i, v WHERE i <= 2 CREATE (a)-[:FEEDS]->(v) }
+CALL (a, b, i, v) { WITH a, b, i, v WHERE i > 2 CREATE (b)-[:FEEDS]->(v) }
+CALL (i, z) {
+  WITH i, z WHERE i IN [1, 2, 4]
+  CREATE (:Fault:Finding {id: 'cold:Z' + i, status: 'open'})-[:ON]->(z)
+}
+"""
+"""A plant and its ETS above two air units: A feeds two zones, B four. Zones 1, 2 and 4 are cold, half
+of the six: A is above two cold zones of its two, the trunk above three of six, B above one of four."""
+
+
+def test_blast_radius_ranks_a_shared_suspect_over_the_trunk() -> None:
+    db = open_store(":memory:")
+    db.execute(TREE).consume()
+    stamp_labels(db)
+    rows = _run(db, "fdd_blast_radius", building=None, rules=None, limit=10)
+    assert [(r["candidate"], r["evidence"], r["lift"]) for r in rows] == [
+        ("A", "shared", 2.0),
+        ("V1", "single", 2.0),
+        ("V2", "single", 2.0),
+        ("V4", "single", 2.0),
+        ("B", "single", 0.5),
+        ("E", "chance", 1.0),
+        ("P", "chance", 1.0),
+    ]
+    trunk = rows[-1]
+    assert (trunk["symptomatic_zones"], trunk["expected_zones"], trunk["total_symptomatic"]) == (3, 3.0, 3)
+    db.close()
 
 
 def test_fault_search_places_hits_in_the_topology(faulty: relate.Connection) -> None:
