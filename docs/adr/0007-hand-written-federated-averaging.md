@@ -43,3 +43,11 @@ Write the federation code by hand, in numpy (`barid.federated`):
   ([reports/fl/results.md](../../reports/fl/results.md)).
 * Moving to a production framework later would change transport and orchestration, not the
   graph provenance model.
+
+## Confirmation
+
+* `tests/federated/test_federated_core.py::test_fedavg_records_every_round_and_is_deterministic`
+* `tests/federated/test_federated_core.py::test_dm_matches_hand_computation_at_horizon_one`
+
+The privacy claim above (data locality only) still holds. [ADR 0021](0021-federated-privacy-secagg-default-dp-measured.md)
+proposes secure aggregation and measured differential privacy; neither is built.

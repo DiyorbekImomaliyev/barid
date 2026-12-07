@@ -45,3 +45,13 @@ The helpers live in `barid.store`: `open_store`, `transaction`, batched `merge_n
   store.
 * Writes go only to working stores. Nothing in the repository writes to a `.rl` file in
   place.
+
+## Confirmation
+
+* `tests/stores/test_registry.py::test_build_packages_a_bundle`: a build writes a work folder and
+  packs a bundle.
+* `tests/stores/test_read_only.py::test_a_committed_store_has_its_fingerprint_and_keeps_every_byte`:
+  nothing writes to a committed `.rl` file.
+* `tests/export/test_export_bundle.py::test_export_is_deterministic` and
+  `tests/export/test_export_bundle.py::test_bundle_round_trips_into_a_schema_enforcing_store`: the
+  browser export is stable and loads under the graph type.

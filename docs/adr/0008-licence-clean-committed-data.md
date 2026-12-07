@@ -33,3 +33,9 @@ the later GitHub copy is CC BY-SA 4.0 and differs in its weather file.
 * Results on Mortar and QUD cannot be shown as stores, only described.
 * A dataset is added by writing its manifest first; a builder that reads an unregistered file
   is a review failure.
+
+## Confirmation
+
+* `tests/data/test_data_registry.py::test_committed_manifest_is_consistent`
+* `tests/data/test_data_registry.py::test_licences_that_forbid_committing_say_so`
+* `tests/data/test_data_registry.py::test_bdg2_defaults_to_the_cc_by_zenodo_release`

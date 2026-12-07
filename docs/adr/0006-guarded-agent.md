@@ -47,3 +47,14 @@ An explicit `--explore` mode lets free read-only statements through, starts the 
   session whose digests no longer match; the campus build ships the ledger only of sessions
   that still verify (`barid.agent.build`).
 * Details: [docs/agent.md](../agent.md).
+
+## Confirmation
+
+Amended by [ADR 0015](0015-tools-are-relate-mcp-behind-the-guard.md) (safe mode, a budget on
+every call, typed parameters) and extended by [ADR 0019](0019-explore-guards-and-repair.md)
+(Explore).
+
+* `tests/agent/test_agent_guard.py::test_free_cypher_is_denied_with_close_catalogue_ids`
+* `tests/agent/test_agent_guard.py::test_judgment_reading_entries_are_reserved`
+* `tests/agent/test_agent_runner_replay.py::test_options_lock_the_session_down`
+* `tests/agent/test_agent_runner_replay.py::test_replay_verifies_every_digest`

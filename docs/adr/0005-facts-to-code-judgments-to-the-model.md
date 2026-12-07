@@ -38,3 +38,8 @@ not dropped.
   M&V's verdict grades a judgment in the ledger.
 * The rule thresholds are part of the code. The LBNL evaluation scores them at the declared
   values, without tuning ([reports/fdd/lbnl_eval.md](../../reports/fdd/lbnl_eval.md)).
+
+## Confirmation
+
+* `tests/agent/test_agent_savings_resolve.py::test_resolve_attaches_facts_from_code`
+* `tests/agent/test_agent_runner_replay.py::test_the_diagnosis_takes_its_facts_from_code`

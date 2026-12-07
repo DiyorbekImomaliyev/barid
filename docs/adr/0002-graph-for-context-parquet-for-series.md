@@ -40,3 +40,11 @@ and the symptomatic zones.
 * Any analysis that needs hourly values reads Parquet. The agent cannot; it sees daily
   aggregates and hourly profiles only through catalogue queries over `DayProfile`.
 * The committed campus streams make the campus store rebuildable from the repository alone.
+
+## Confirmation
+
+* `tests/fdd/test_series.py::test_parquet_source_pivots_long_files`: series are read from long
+  Parquet files, not from the graph.
+* `tests/fdd/test_binding.py::test_bindings_on_the_fixture_campus` and
+  `tests/fdd/test_binding.py::test_stream_units_come_from_the_graph`: rules find their points and
+  units through the graph.

@@ -1,6 +1,6 @@
 # ADR 0001: One Relate store per building
 
-**Status:** Accepted
+**Status:** Superseded by [ADR 0010](0010-one-store-per-site-plus-portfolio.md)
 
 ## Context
 
@@ -42,3 +42,10 @@ What crosses the boundary is limited and explicit:
   model section).
 * Vector and full-text search in Relate scan every entry. One store per building keeps each
   scan at one building's size.
+
+## Confirmation
+
+Superseded by [ADR 0010](0010-one-store-per-site-plus-portfolio.md): the campus has four buildings
+on one plant, so the store boundary became the site, not the building. The record above is kept as
+history. What still holds, that training never moves readings between stores, is confirmed by
+`tests/federated/test_federated_store.py::test_federation_store_answers_provenance_questions`.
