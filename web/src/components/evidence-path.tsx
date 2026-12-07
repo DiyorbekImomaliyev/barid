@@ -6,6 +6,9 @@ import { stepFact, stepTitle } from "@/data/fields/today-path";
 import { cn } from "@/lib/cn";
 import type { RunResult } from "@/relate/types";
 
+/** The steps whose ids are short tags a reader uses: the plant, stations, units, air boxes, room groups and rooms. */
+const TAGGED = new Set(["CoolingPlant", "ETS", "AHU", "FCU", "MAU", "VAV", "Zone", "Rooms", "Collection"]);
+
 /**
  * "Why": the numbered steps from the cooling plant to the rooms, then the rule and what it found, each with its ids
  * and one fact from the store. Hover or focus lights the step in the model.
@@ -57,7 +60,11 @@ export function EvidencePath({
           </span>
           <div className="flex min-w-0 flex-col gap-0.5">
             <p className="type-label-13 text-text">
-              {stepTitle(s)} <span className="type-copy-12 break-all text-text-3">{s.ids.length > 3 ? `${s.ids.slice(0, 3).join(", ")} +${String(s.ids.length - 3)}` : s.ids.join(", ")}</span>
+              {stepTitle(s)}{" "}
+              {/* Rooms, units and the plant keep their short tags; a rule's or a finding's long id stays in the query's rows. */}
+              {TAGGED.has(s.kind) ? (
+                <span className="type-copy-12 break-all text-text-3">{s.ids.length > 3 ? `${s.ids.slice(0, 3).join(", ")} +${String(s.ids.length - 3)}` : s.ids.join(", ")}</span>
+              ) : null}
             </p>
             <p className="type-copy-12 text-text-2">{stepFact(s)}</p>
           </div>
