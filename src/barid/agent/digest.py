@@ -101,9 +101,7 @@ def schema_digest(schema: dict[str, Any]) -> str:
     return digest(kept)
 
 
-GROWING_LABELS = frozenset(
-    {Label.INBOX_ITEM, Label.LEDGER_EVENT, Label.DECISION, Label.FEEDBACK, Label.SEARCH_ENTRY}
-)
+GROWING_LABELS = frozenset({"InboxItem", "LedgerEvent", "Decision", "Feedback", "SearchEntry"})
 """What the agent's and the people's work adds to a store besides the ledger: the cards, the chain,
 the decisions and notes, and the search entries that describe them."""
 

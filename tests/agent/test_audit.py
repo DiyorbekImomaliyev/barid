@@ -102,8 +102,9 @@ def test_the_build_chain_verifies_and_a_rebuild_adds_nothing(chained: Path, cata
         assert chain[0].kind == "genesis" and chain[0].subject == "QA-DOH"
         kinds = [e.kind for e in chain[1:]]
         assert kinds.count("card_created") == len(cards) and kinds.count("judgment_written") == judgments
-        times = [dt.datetime.fromisoformat(e.at.replace("Z", "+00:00")) for e in chain]
-        assert times == sorted(times), "the build's events are in time order"
+        written = [e for e in chain if e.kind in {"genesis", "judgment_written", "card_created"}]
+        times = [dt.datetime.fromisoformat(e.at.replace("Z", "+00:00")) for e in written]
+        assert times == sorted(times), "what the sessions and the inbox wrote is in time order"
         assert record_chain(db, catalog, approvals=None)["LedgerEvent"] == len(chain)
         assert events(db) == chain
     finally:

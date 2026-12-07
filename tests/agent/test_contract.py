@@ -196,8 +196,9 @@ def inbox(tmp_path_factory: pytest.TempPathFactory, catalog: Catalog) -> Iterato
 def fresh(tmp_path: Path, catalog: Catalog) -> Iterator[relate.Connection]:
     """A copy with its cards built, for a test that writes."""
     db = _copy(tmp_path)
-    # the store ships its build-time ledger; these tests write a chain of their own from the genesis
-    db.execute("MATCH (e:LedgerEvent) DETACH DELETE e").consume()
+    # the store ships its build-time ledger; these tests write a chain of their own from the genesis,
+    # so the people's notes and decisions that chain recorded go with it
+    db.execute("MATCH (n) WHERE n:LedgerEvent OR n:Feedback OR n:Decision DETACH DELETE n").consume()
     build_cards(db, catalog)
     yield db
     db.close()

@@ -69,6 +69,8 @@ def campus(tmp_path: Path, catalog: Catalog) -> Iterator[relate.Connection]:
     copy = tmp_path / "campus.rl"
     shutil.copyfile(CAMPUS, copy)
     db = relate.connect(str(copy))
+    # These tests write notes of their own; the people's notes the store ships are set aside.
+    db.execute("MATCH (n) WHERE n:Feedback OR n:Decision DETACH DELETE n").consume()
     build_cards(db, catalog, at=_t(T0))
     yield db
     db.close()

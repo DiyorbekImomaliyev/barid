@@ -60,8 +60,7 @@ standing:
     rule_ids: [ets_low_delta_t]
     reason: >
       The Library heat exchanger is fouled; its cleaning is booked for the November shutdown, so a
-      low delta-T is expected until then.
-    review_at: 2026-11-15
+      low delta-T is expected until it is done. Retract this note once the cleaning is signed off.
 
 sessions:
   # --- The campus --------------------------------------------------------------------------------
@@ -202,7 +201,7 @@ sessions:
     role: facility-manager
     question: >
       The Library's energy transfer station had a low delta-T card in June, and it is not in
-      today's inbox. Why is it quiet, who said so, and when does it come back?
+      today's inbox. Why is it quiet, who said so, and what would bring it back?
     shows: [search, memory]
     card: C-ets_low_delta_t:ETS-LIB:20260614T0700
 
