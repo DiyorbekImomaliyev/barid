@@ -35,3 +35,6 @@ web/dist/
 .DS_Store
 .idea/
 .vscode/
+
+# Written by the dev container CLI when it resolves the features; not part of the project.
+.devcontainer/devcontainer-lock.json
