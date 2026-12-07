@@ -50,10 +50,14 @@ class PaidCall:
     """What one session usually costs, from recorded sessions; ``None`` when no figure exists."""
     basis: str = ""
     """Where the expected figure comes from, e.g. ``median of 6 recorded sessions``."""
+    total_cap_usd: float | None = None
+    """For a run of sessions under a total cap: no session starts that could pass it."""
+    hard_max_usd: float | None = None
+    """For such a run: the most it can spend (the total cap and one turn past it)."""
 
     @property
     def total_max_usd(self) -> float:
-        return self.max_usd * self.sessions
+        return self.max_usd * self.sessions if self.hard_max_usd is None else self.hard_max_usd
 
     @property
     def total_expected_usd(self) -> float | None:
@@ -72,8 +76,16 @@ class PaidCall:
             f"  model     {self.model}",
             f"  sessions  {self.sessions} session{plural}",
             f"  expected  {expected}",
-            f"  maximum   ${self.total_max_usd:.2f} (${self.max_usd:.2f} per session, the --budget cap)",
+            f"  maximum   ${self.total_max_usd:.2f} ({self._caps()})",
         ]
+
+    def _caps(self) -> str:
+        if self.total_cap_usd is None:
+            return f"${self.max_usd:.2f} per session, the --budget cap"
+        return (
+            f"${self.max_usd:.2f} per session; no session starts that could pass the "
+            f"${self.total_cap_usd:.2f} total cap"
+        )
 
 
 def _interactive() -> bool:

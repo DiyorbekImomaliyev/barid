@@ -79,7 +79,7 @@ from barid.agent.settings import (
 )
 from barid.catalog import Catalog
 from barid.consent import PaidCall, YesOption, require_consent, require_credentials
-from barid.errors import EXIT_USAGE, fail
+from barid.errors import EXIT_REFUSED, EXIT_USAGE, fail
 from barid.output import JsonOption, emit_json
 from barid.store import clone, open_store
 from barid.twin.scenario import load_scenario
@@ -99,9 +99,6 @@ def _harness(store: Path, *, write: bool) -> relate.Connection:
             raise typer.BadParameter(msg)
         return open_store(store)
     return relate.connect(str(store), read_only=True)
-
-
-NO_CREDENTIALS = "No Claude credentials: run `claude auth login` or set ANTHROPIC_API_KEY."
 
 
 def _model_or_usage() -> str:
@@ -465,27 +462,45 @@ REBUILD = (
 )
 
 
-def _consent(run: Run, *, model: str, yes: bool) -> bool:
-    from barid.agent.runner import sign_in  # noqa: PLC0415 - the SDK is slow to import
+def _consent(run: Run, *, model: str, yes: bool, api_key: bool = False) -> bool:
+    """Before the first call of a recording run: the sign-in, then the cost block and a yes.
 
-    how = sign_in()
-    if how is None:
-        console.print(f"[red]{NO_CREDENTIALS} Nothing was recorded.[/red]", highlight=False)
-        raise typer.Exit(2)
+    A recording draws on the Claude Code login. With ``ANTHROPIC_API_KEY`` set the CLI would bill
+    the key instead, so the run is refused unless ``api_key`` says that is meant.
+    """
+    from barid.agent.runner import auth_status, sign_in  # noqa: PLC0415 - the SDK is slow to import
+
+    require_credentials(logged_in=auth_status)
+    how = str(sign_in())
+    if "API key" in how and not api_key:
+        fail(
+            "a recording run draws on the Claude Code login, and ANTHROPIC_API_KEY is set",
+            "with a key in the environment the CLI bills the key, not the login",
+            "unset ANTHROPIC_API_KEY (`claude auth status` shows the login), or pass --api-key to "
+            "spend API credit",
+            code=EXIT_REFUSED,
+        )
     console.print(f"Signed in with {how}; model {model}.", highlight=False)
     if "login" in how:
         console.print(
-            "With a login the dollar figures are list-price equivalents of the account's usage, not a bill.",
+            "The run draws on the login's plan; its dollar figures are list-price equivalents of that "
+            "usage, not a bill.",
             highlight=False,
         )
     todo = sum(1 for r in run.rows if not r.done)
-    question = (
-        f"Record {todo} sessions: expected ${run.expected:.2f}, at most ${run.hard_maximum:.2f}. Spend it?"
+    require_consent(
+        PaidCall(
+            model=model,
+            sessions=todo,
+            max_usd=run.session_cap,
+            expected_usd=run.expected / todo if todo else 0.0,
+            basis="the plan's estimate for each session (barid.agent.recording)",
+            total_cap_usd=run.total_cap,
+            hard_max_usd=run.hard_maximum,
+        ),
+        yes=yes,
     )
-    if yes:
-        console.print(f"{question} yes (--yes)", highlight=False)
-        return True
-    return typer.confirm(question, default=False)
+    return True
 
 
 def _show_verdicts(verdicts: list[Verdict]) -> list[str]:
@@ -537,6 +552,14 @@ def record_command(
     yes: Annotated[
         bool, typer.Option(help="Answer the spend question with yes (it is still printed).")
     ] = False,
+    api_key: Annotated[
+        bool,
+        typer.Option(
+            "--api-key",
+            help="Allow the run to bill ANTHROPIC_API_KEY; without it a set key is refused and the run "
+            "draws on the Claude Code login.",
+        ),
+    ] = False,
     rehearsal: Annotated[
         bool,
         typer.Option(
@@ -579,7 +602,15 @@ def record_command(
         _promote(plan, promote, only=only, force=force)
         return
     if rehearsal:
-        _rehearse(plan, model=model or REHEARSAL_MODEL, out=out, only=only, dry_run=dry_run, yes=yes)
+        _rehearse(
+            plan,
+            model=model or REHEARSAL_MODEL,
+            out=out,
+            only=only,
+            dry_run=dry_run,
+            yes=yes,
+            api_key=api_key,
+        )
         return
     if model is not None:
         _fail(
@@ -597,7 +628,7 @@ def record_command(
             total_cap=total_cap or loaded.total_cap_usd,
             only=only,
             dry_run=dry_run,
-            consent=lambda r: _consent(r, model=loaded.model, yes=yes),
+            consent=lambda r: _consent(r, model=loaded.model, yes=yes, api_key=api_key),
             say=lambda line: console.print(line, highlight=False, markup=False, soft_wrap=True),
             catalog=Catalog.load(QUERIES),
         )
@@ -618,7 +649,9 @@ def _say(line: str) -> None:
     console.print(line, highlight=False, markup=False, soft_wrap=True)
 
 
-def _rehearse(plan: Path, *, model: str, out: Path, only: list[str] | None, dry_run: bool, yes: bool) -> None:
+def _rehearse(
+    plan: Path, *, model: str, out: Path, only: list[str] | None, dry_run: bool, yes: bool, api_key: bool
+) -> None:
     try:
         rehearsed = rehearse(
             load_plan(plan),
@@ -627,7 +660,7 @@ def _rehearse(plan: Path, *, model: str, out: Path, only: list[str] | None, dry_
             root=REPO_ROOT,
             catalog=Catalog.load(QUERIES),
             say=_say,
-            consent=lambda r: _consent(r, model=model, yes=yes),
+            consent=lambda r: _consent(r, model=model, yes=yes, api_key=api_key),
             only=only,
             dry_run=dry_run,
             campus=load_scenario(),
