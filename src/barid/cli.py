@@ -9,14 +9,13 @@ wait for them. The stage table below gives each group's one-line summary for the
 from __future__ import annotations
 
 import importlib
-import json
 import os
 import shutil
 import subprocess
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as dist_version
 from pathlib import Path
-from typing import Annotated, Any, NoReturn
+from typing import TYPE_CHECKING, Annotated, Any, NoReturn
 
 import typer
 import typer.main
@@ -29,6 +28,9 @@ from barid.errors import BaridError, MissingError, debug_enabled
 from barid.output import JsonOption, emit_json
 from barid.schema import SCHEMA_VERSION
 from barid.store import open_store
+
+if TYPE_CHECKING:
+    from barid.live.whatif_view import Site
 
 console = Console()
 
@@ -294,13 +296,13 @@ def catalog(
         console.print(f"[bold]{query.kind}/{query.id}[/]  {query.title}")
 
 
-@app.command(epilog="Example: barid whatif I1 --json")
+@app.command(epilog="Example: barid whatif I3 --site hotel")
 def whatif(
     target: Annotated[
         str | None,
         typer.Argument(
-            help="Card, work order (WO-...) or intervention (I1) id; every open card and measured "
-            "intervention when left out."
+            help="Card, work order (WO-...), intervention (I1) or decision id; every preview the "
+            "store holds when left out."
         ),
     ] = None,
     *,
@@ -310,71 +312,122 @@ def whatif(
     store: Annotated[
         Path | None, typer.Option(help="Store to read; the site's committed store by default.")
     ] = None,
-    as_json: Annotated[bool, typer.Option("--json", help="Print the previews as JSON.")] = False,
-    cache: Annotated[bool, typer.Option(help="Reuse previews cached under data/processed/whatif.")] = True,
+    as_json: JsonOption = False,
+    recompute: Annotated[
+        bool,
+        typer.Option(
+            "--recompute",
+            help="Run the twin now and say whether it reproduces the preview stored at build.",
+        ),
+    ] = False,
+    cache: Annotated[
+        bool, typer.Option(help="When the twin runs, reuse previews cached under data/processed/whatif.")
+    ] = True,
     report: Annotated[
         bool, typer.Option(help="Write reports/whatif/ for both committed stores (no target).")
     ] = False,
 ) -> None:
     """Preview a fix on the twin before approving it: kWh with a range, comfort, the guard's verdict.
 
-    A twin preview is a simulation, not a measured saving. The store is only read.
+    Prints the preview the store build wrote, at once; the twin runs only with --recompute, or when
+    the store holds no preview of the target. A twin preview is a simulation, not a measured
+    saving. The store is only read.
     """
-    from barid.live import whatif as preview  # noqa: PLC0415 - the twin is slow to import
+    from barid.live import whatif_view as view  # noqa: PLC0415 - loaded only for this command
 
-    cache_dir = REPO_ROOT / preview.CACHE if cache else None
     if report:
+        from barid.live import whatif as preview  # noqa: PLC0415 - the twin is slow to import
         from barid.live.whatif_report import REPORT, write_whatif_report  # noqa: PLC0415 - as above
 
-        if target or site or store:
+        if target or site or store or recompute:
             console.print("[red]--report covers every open card of both committed stores: give no target.[/]")
             raise typer.Exit(2)
-        write_whatif_report(REPO_ROOT, cache_dir=cache_dir)
+        write_whatif_report(REPO_ROOT, cache_dir=REPO_ROOT / preview.CACHE if cache else None)
         console.print(f"Wrote {REPORT.with_suffix('.md')} and {REPORT.name}")
         return
     try:
-        sites: list[preview.Site] = [preview.as_site(site)] if site else list(preview.STORES)
+        sites: list[view.Site] = [view.as_site(site)] if site else list(view.STORES)
     except ValueError as err:
         console.print(f"[red]{err}[/]")
         raise typer.Exit(2) from err
-    if target is None:
-        everything = {
-            name: preview.StorePreviewer(
-                name,
-                store or REPO_ROOT / "stores" / preview.STORES[name],
-                root=REPO_ROOT,
-                cache_dir=cache_dir,
-            ).runs()
-            for name in sites
-        }
+    stores: dict[view.Site, Path] = {
+        name: store or REPO_ROOT / "stores" / view.STORES[name] for name in sites
+    }
+    stored: dict[view.Site, list[dict[str, Any]]] = {}
+    for name, path in stores.items():
+        stored[name] = view.read_stored(path, REPO_ROOT, target)
+        if stored[name] and target is not None and not recompute:
+            break  # one store holds it: opening the next would only cost time
+    if not recompute and any(stored.values()):
+        held = {name: previews for name, previews in stored.items() if previews}
         if as_json:
-            payload = {
-                name: [r.preview | {"seconds": round(r.seconds, 2), "cached": r.cached} for r in runs]
-                for name, runs in everything.items()
-            }
-            typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+            payload = [p for previews in held.values() for p in previews] if target else held
+            emit_json(payload)
             return
-        for name, runs in everything.items():
-            console.print(preview.summary(name, runs))
+        for name, previews in held.items():
+            if target is None:
+                console.print(view.summary(name, [(p, p["source"]) for p in previews]))
+            else:
+                for p in previews:
+                    console.print(view.describe(p, source=p["source"]))
         return
-    for name in sites:
-        previewer = preview.StorePreviewer(
-            name, store or REPO_ROOT / "stores" / preview.STORES[name], root=REPO_ROOT, cache_dir=cache_dir
-        )
+    _whatif_recompute(target, stores, stored, as_json=as_json, cache=cache, recompute=recompute)
+
+
+def _whatif_recompute(
+    target: str | None,
+    stores: dict[Site, Path],
+    stored: dict[Site, list[dict[str, Any]]],
+    *,
+    as_json: bool,
+    cache: bool,
+    recompute: bool,
+) -> None:
+    """Run the twin for ``target`` on the first store that holds it, and set it beside what is stored."""
+    from barid.live import whatif as preview  # noqa: PLC0415 - the twin is slow to import
+    from barid.live import whatif_view as view  # noqa: PLC0415 - as above
+
+    cache_dir = REPO_ROOT / preview.CACHE if cache and not recompute else None
+    results: dict[str, list[dict[str, Any]]] = {}
+    for name, path in stores.items():
+        previewer = preview.StorePreviewer(name, path, root=REPO_ROOT, cache_dir=cache_dir)
         try:
             runs = previewer.runs(target)
         except LookupError as err:
-            if name == sites[-1]:
+            if target is not None and name == list(stores)[-1] and not results:
                 console.print(f"[red]{err}[/]")
                 raise typer.Exit(1) from err
             continue
-        if as_json:
-            payload = [r.preview | {"seconds": round(r.seconds, 2), "cached": r.cached} for r in runs]
-            typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
-            return
+        held = {p["target"]: p for p in stored.get(name, [])}
+        rows: list[dict[str, Any]] = []
         for r in runs:
-            console.print(preview.describe(r.preview, seconds=r.seconds, cached=r.cached))
+            source = "from the cache" if r.cached else f"computed now in {r.seconds:.1f} s"
+            row = r.preview | {"seconds": round(r.seconds, 2), "cached": r.cached, "stored": False}
+            if (before := held.get(r.preview["target"])) is not None:
+                row["matches_stored"] = preview.compare_stored(r.preview, before)
+                same = row["matches_stored"]
+                source += (
+                    f"; stored at build as of {before['as_of']}: inputs digest "
+                    f"{'matches' if same['digest_matches'] else 'differs'}, figures "
+                    f"{'match' if same['figures_match'] else 'differ in ' + ', '.join(same['differs'])}"
+                )
+            elif not recompute:
+                source += "; the store holds no preview of it"
+            row["source"] = source
+            rows.append(row)
+        results[name] = rows
+        if target is not None:
+            break
+    if as_json:
+        payload = [p for rows in results.values() for p in rows] if target else results
+        emit_json(payload)
         return
+    for name, rows in results.items():
+        if target is None:
+            console.print(view.summary(name, [(p, p["source"]) for p in rows]))
+        else:
+            for p in rows:
+                console.print(view.describe(p, source=p["source"]))
 
 
 @app.command("check-stores", epilog="Example: barid check-stores --json")

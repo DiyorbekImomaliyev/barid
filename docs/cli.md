@@ -85,6 +85,7 @@ document, indented, with the keys below. Keys are only ever added to.
 | `barid agent ledger --json` | list of the accuracy rows per model |
 | `barid audit verify --json` | list of `{store, ok, events, head, published_head, first_bad, problem}`; exit 1 when any `ok` is false |
 | `barid inbox list --json` | list of cards (`queries/contract/inbox_card.schema.json`) |
+| `barid whatif TARGET --json` | list of twin previews (`kind: "twin preview"`, `simulated: true`): by default the stored `TwinPreview` (`stored: true`, `source: "stored at build, as of <as_of>"`); with `--recompute`, or when the store holds none, the full preview with `seconds`, `cached`, `stored: false`, and `matches_stored: {stored_as_of, digest_matches, figures_match, differs}` when one is stored. With no target, the same keyed by site |
 | `barid live status --json` | `{state, streams: [{health, streams}], stream_health: [...], notices: [{channel, state, notices}]}` |
 
 For the commands that write reports (`fdd`, `mv`, `federated`, `twin`), the report files are the

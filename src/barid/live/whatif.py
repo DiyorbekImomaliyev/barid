@@ -38,12 +38,12 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 import relate
-from rich.table import Table
 
 from barid.agent.horizon import store_horizon
 from barid.catalog import Catalog
 from barid.live import whatif_twin
 from barid.live.whatif_twin import CampusTwin, Fix, HotelTwin, NotModelledError, TwinAnswer, ZoneComfort
+from barid.live.whatif_view import LABEL, STORES, Site, as_site, describe, summary
 from barid.mv.impact import DEFAULT_FACTORS, MeterKind, impact
 from barid.paths import repo_root
 from barid.schema import Label, Rel
@@ -61,6 +61,7 @@ if TYPE_CHECKING:
 __all__ = [
     "CACHE",
     "COMFORT_ALLOWANCE",
+    "FIGURES",
     "LABEL",
     "MATERIAL_CHANGE",
     "REMEDIES",
@@ -72,6 +73,7 @@ __all__ = [
     "Site",
     "StorePreviewer",
     "as_site",
+    "compare_stored",
     "describe",
     "load_twin",
     "node_properties",
@@ -82,10 +84,8 @@ __all__ = [
     "write_previews",
 ]
 
-Site = Literal["campus", "hotel"]
 Verdict = Literal["pass", "refused", "no_change", "not_modelled"]
 
-LABEL = "twin preview"
 METHOD = "barid what-if 1"
 """Bumped whenever what a preview computes changes, with the code digest a cache key part."""
 WINDOW_DAYS = 365
@@ -97,18 +97,7 @@ MATERIAL_CHANGE = 0.01
 states its allowance in whole percent, so a smaller change is below what it can judge."""
 CACHE = Path("data") / "processed" / "whatif"
 """Where previews are cached, by the digest of their inputs (git-ignored)."""
-STORES: dict[Site, str] = {"campus": "qa-doh-campus.rl", "hotel": "qa-doh-hotel.rl"}
 _MODULES = (whatif_twin, campus_simulate, hotel_simulate, hotel_grms)
-
-
-def as_site(name: str) -> Site:
-    """``campus`` or ``hotel``, checked."""
-    if name == "campus":
-        return "campus"
-    if name == "hotel":
-        return "hotel"
-    msg = f"a site is campus or hotel, not {name!r}"
-    raise ValueError(msg)
 
 
 @dataclass(frozen=True)
@@ -653,91 +642,6 @@ class StorePreviewer:
             (self.cache_dir / f"{key}.json").write_text(json.dumps(preview, sort_keys=True), encoding="utf-8")
 
 
-def _kwh_text(value: float) -> str:
-    return f"{value:,.0f} kWh" if value >= 0 else f"{-value:,.0f} kWh more used"
-
-
-def describe(preview: Mapping[str, Any], *, seconds: float | None = None, cached: bool = False) -> Table:
-    """A short table of one preview for the terminal, labelled a twin preview."""
-    table = Table(
-        title=f"Twin preview (simulated): {preview['target']}",
-        title_justify="left",
-        show_header=False,
-        box=None,
-        padding=(0, 2, 0, 0),
-    )
-    table.add_column(style="bold")
-    table.add_column(overflow="fold")
-    table.add_row("Card", str(preview["title"]))
-    table.add_row("Fix", str(preview.get("remedy_text") or preview["remedy"]))
-    window = preview.get("window")
-    if window:
-        table.add_row(
-            "Window",
-            f"{window['start']} to {window['end']} ({window['days']} days), as known on {preview['as_of']}; "
-            f"the problem {preview['problem']}",
-        )
-    if preview.get("kwh") is not None:
-        table.add_row(
-            "Electricity",
-            f"{_kwh_text(preview['kwh'])} over the window "
-            f"({preview['kwh_low']:,.0f} to {preview['kwh_high']:,.0f} across the weather runs); "
-            f"chilled water {preview['kwh_th']:,.0f} kWh_th, building {preview['building_kwh']:,.0f} kWh",
-        )
-        comfort = preview["comfort"]
-        line = (
-            f"occupied hours out of band {comfort['hours_out_before']} before, "
-            f"{comfort['hours_out_after']} after, in {comfort['zones']} zones"
-        )
-        if "humid_before" in comfort:
-            line += f"; hours above {comfort['humidity_cap_pct']:.0f} % RH {comfort['humid_before']} before, "
-            line += f"{comfort['humid_after']} after"
-        table.add_row("Comfort", line)
-    if preview.get("measured"):
-        m = preview["measured"]
-        table.add_row(
-            "Measured",
-            f"M&V on {m['meter']}: {m['saved_kwh']:,.0f} {m['unit']} "
-            f"({m['ci_low']:,.0f} to {m['ci_high']:,.0f})",
-        )
-    colour = {"pass": "green", "refused": "red"}.get(str(preview["verdict"]), "yellow")
-    table.add_row("Guard", f"[{colour}]{str(preview['verdict']).replace('_', ' ')}[/]: {preview['reason']}")
-    if seconds is not None:
-        table.add_row(
-            "Computed", "from the cache" if cached else f"{seconds:.1f} s, {preview.get('runs', 0)} runs"
-        )
-    return table
-
-
-def summary(site: str, runs: Sequence[PreviewRun]) -> Table:
-    """One line per preview of a store: electricity, range, comfort hours, verdict, seconds."""
-    table = Table(title=f"Twin previews (simulated): {site}", title_justify="left")
-    for name, justify in (
-        ("Card or intervention", "left"),
-        ("kWh", "right"),
-        ("Range", "right"),
-        ("Comfort h", "right"),
-        ("Humid h", "right"),
-        ("Guard", "left"),
-        ("s", "right"),
-    ):
-        table.add_column(name, justify=justify)  # pyright: ignore[reportArgumentType]
-    for r in runs:
-        p = r.preview
-        comfort: Mapping[str, Any] = p.get("comfort") or {}
-        has = p.get("kwh") is not None
-        table.add_row(
-            str(p["target"]),
-            f"{p['kwh']:,.0f}" if has else "",
-            f"{p['kwh_low']:,.0f} to {p['kwh_high']:,.0f}" if has else "",
-            f"{comfort['hours_out_before']} to {comfort['hours_out_after']}" if has else "",
-            f"{comfort['humid_before']} to {comfort['humid_after']}" if "humid_before" in comfort else "",
-            str(p["verdict"]).replace("_", " "),
-            "cached" if r.cached else f"{r.seconds:.1f}",
-        )
-    return table
-
-
 # --------------------------------------------------------------------------- the store
 
 
@@ -783,6 +687,36 @@ def node_properties(preview: Mapping[str, Any], as_of: dt.date) -> dict[str, Any
         if comfort.get(key) is not None:
             props[name] = int(comfort[key])
     return props
+
+
+FIGURES = (
+    "verdict",
+    "kwh",
+    "kwh_low",
+    "kwh_high",
+    "kwh_th",
+    "building_kwh",
+    "comfort_hours_before",
+    "comfort_hours_after",
+    "humid_hours_before",
+    "humid_hours_after",
+    "refused_zones",
+    "in_force",
+)
+"""What a recomputed preview must reproduce of the stored one."""
+
+
+def compare_stored(fresh: Mapping[str, Any], stored: Mapping[str, Any]) -> dict[str, Any]:
+    """Whether a preview computed now reproduces the one the store holds: the same inputs digest
+    (the twin, its weather, the code and the plan) and the same figures and verdict."""
+    now = node_properties(fresh, dt.date.fromisoformat(str(stored["as_of"])))
+    differs = [f for f in FIGURES if now.get(f) != stored.get(f)]
+    return {
+        "stored_as_of": stored["as_of"],
+        "digest_matches": now["digest"] == stored.get("digest"),
+        "figures_match": not differs,
+        "differs": differs,
+    }
 
 
 def write_previews(db: relate.Connection, previews: Sequence[Mapping[str, Any]], as_of: dt.date) -> int:
