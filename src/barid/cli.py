@@ -100,7 +100,7 @@ class _LazyStage(TyperGroup):
         super().__init__(name=name, help=summary, short_help=summary)
         self.module, self.attr, self.summary = module, attr, summary
 
-    def load(self) -> TyperGroup:
+    def load(self) -> Any:
         """Import the target: a Typer app becomes a group, a plain function becomes one command."""
         sub = getattr(importlib.import_module(self.module), self.attr)
         if isinstance(sub, typer.Typer):
@@ -108,7 +108,7 @@ class _LazyStage(TyperGroup):
         else:
             single = typer.Typer(add_completion=False, context_settings=app.info.context_settings)
             single.command(self.name)(sub)
-            group = typer.main.get_command(single)  # type: ignore[assignment]
+            group = typer.main.get_command(single)
         group.name = self.name
         group.help = group.help or self.summary
         group.short_help = group.short_help or self.summary
