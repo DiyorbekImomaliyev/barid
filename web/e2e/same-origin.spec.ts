@@ -1,4 +1,4 @@
-import { CAMPUS_PLACES, expect, HOTEL_PLACES, open, test } from "./fixtures";
+import { CAMPUS_PLACES, expect, HOTEL_PLACES, open, READY_MS, test } from "./fixtures";
 
 /**
  * Nothing leaves the device. The fixture fails every test on a request to another origin, from the page, its workers
@@ -36,6 +36,8 @@ test("hotel: every page and a chip ask this origin only", async ({ page }) => {
   for (const route of HOTEL_PLACES) await open(page, route);
   const card = page.locator("article[data-card]").first();
   await open(page, "/tonight");
+  // The chip runs its query on the copy, which opens after the first view is drawn.
+  await expect(page.locator("#root")).toHaveAttribute("data-copy", "confirmed", { timeout: READY_MS });
   await card.getByRole("link", { name: "Review" }).click();
   await page.getByRole("button", { name: /^Query behind / }).first().click();
   await expect(page.getByRole("dialog", { name: /^Query: / })).toContainText(/\d+ rows?/);
