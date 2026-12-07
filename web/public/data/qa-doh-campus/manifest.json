@@ -368,7 +368,8 @@
     "savings": "savings.json",
     "previews": "previews.json",
     "live": "live-run.json",
-    "hourly": "hourly.json"
+    "hourly": "hourly.json",
+    "first_view": "first-view.json"
   },
   "digest": "sha256:3b830b47d71c936942492521678fca576dbd16e34e0705039f39db614836a6a5",
   "audit_pack": {

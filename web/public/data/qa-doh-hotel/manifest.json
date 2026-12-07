@@ -343,7 +343,8 @@
     "savings": "savings.json",
     "previews": "previews.json",
     "hourly": "hourly.json",
-    "rooms": "rooms.json"
+    "rooms": "rooms.json",
+    "first_view": "first-view.json"
   },
   "digest": "sha256:193931851beba24ff454bce37aade4bf80ded77388cdeeba236b29d975ba3db2",
   "audit_pack": {
