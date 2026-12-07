@@ -51,6 +51,17 @@ describe("the recorded answers a bundle ships", () => {
     expect(storeName(flagship.store)).toBe("qa-doh-campus-2025.rl");
   });
 
+  it("opens on a line that stands alone: a bare reply takes the sentence after it", () => {
+    expect(leadOf({ summary: "Yes. The station returned water too little warmer than it was sent. More." })).toBe(
+      "Yes. The station returned water too little warmer than it was sent.",
+    );
+    expect(leadOf({ summary: "Only partly. It kept to term hours. More." })).toBe("Only partly. It kept to term hours.");
+    expect(leadOf({ summary: "Yes." })).toBe("Yes.");
+    expect(leadOf({ summary: "The unit ran early on 15 days. It also ran late." })).toBe("The unit ran early on 15 days.");
+    // Every shipped answer's opening line is a sentence of its own, never a bare yes or no.
+    for (const a of campus) expect(leadOf(a).split(/\s+/).length).toBeGreaterThan(3);
+  });
+
   it("finds the cards its judgments explain on the visitor's copy", async () => {
     const { manifest, graph } = bundle("qa-doh-campus");
     const queries = (json("qa-doh-campus/catalog.json") as { queries: CatalogQuery[] }).queries;

@@ -215,20 +215,76 @@ export function answersOf(json: unknown): RecordedAnswer[] {
 
 // --- What the panel says about an answer ------------------------------------------------------------------------
 
-/** The answer's first sentence: the one bold line the panel opens on. */
+/** A first sentence this short ("Yes.", "Only partly.") is a reply, not an answer: the next sentence joins it. */
+const REPLY_WORDS = 3;
+
+/**
+ * The answer's first sentence: the one bold line the panel opens on, which must stand alone. A bare reply ("Yes.")
+ * takes the sentence after it, so the line says what the reply is about.
+ */
 export function leadOf(answer: Pick<RecordedAnswer, "summary">): string {
-  const m = /^(.+?[.!?])(?=\s|$)/s.exec(answer.summary.trim());
-  return m?.[1] ?? answer.summary.trim();
+  const text = answer.summary.trim();
+  const sentence = /^(.+?[.!?])(?=\s|$)/s;
+  const first = sentence.exec(text)?.[1];
+  if (!first) return text;
+  if (first.split(/\s+/).length > REPLY_WORDS) return first;
+  const next = sentence.exec(text.slice(first.length).trimStart())?.[1];
+  return next ? `${first} ${next}` : first;
 }
 
-/** The checks behind the answer: each catalogue query a finding cites, once, in the order they ran. */
+/**
+ * The checks behind the answer: each allowed catalogue query a finding cites, once, in the order they ran. A free
+ * statement a finding cites is shown in the Explore trail instead: the copy runs catalogue queries only.
+ */
 export function checksOf(answer: Pick<RecordedAnswer, "findings" | "steps">): Step[] {
   const cited = new Set(answer.findings.flatMap((f) => f.evidence));
-  return answer.steps.filter((s) => cited.has(s.n) && (s.kind === "query" || s.kind === "explore"));
+  return answer.steps.filter((s) => cited.has(s.n) && s.kind === "query" && s.decision === "allow");
+}
+
+/**
+ * The recorded answer that explains a card: the first whose findings name the card's judgment (the ledger's link) or
+ * the card's own finding among their faults. Null when none does.
+ */
+export function explainedBy(answers: readonly RecordedAnswer[], card: { judgment: string | null; finding: { id: string } }): RecordedAnswer | null {
+  return answers.find((a) => a.findings.some((f) => (card.judgment !== null && f.judgment === card.judgment) || f.faults.includes(card.finding.id))) ?? null;
 }
 
 /** Queries that ran in the store, for the work line: allowed catalogue or free reads. */
 export const ranInStore = (s: Step): boolean => s.decision === "allow" && (s.kind === "query" || s.kind === "explore");
+
+/** Statements Relate ran for the session: its queries, and its searches (one catalogue statement each). */
+export const ranInRelate = (s: Step): boolean => ranInStore(s) || (s.decision === "allow" && s.kind === "search" && s.error === null);
+
+/** What the agent's search tool was asked, as the session recorded it; the tool's own defaults fill the rest. */
+export interface SearchInput {
+  text: string;
+  kinds: string[] | null;
+  limit: number;
+}
+
+export function searchInputOf(step: Pick<Step, "kind" | "input">): SearchInput | null {
+  const { text: typed, kinds, limit } = step.input;
+  if (step.kind !== "search" || typeof typed !== "string") return null;
+  return { text: typed, kinds: Array.isArray(kinds) ? texts(kinds) : null, limit: typeof limit === "number" && Number.isInteger(limit) ? limit : 10 };
+}
+
+/**
+ * What each free statement was in an Explore session: the model's own query, one Relate's plan check refused, or the
+ * repair of a refused one (the guard allows one repair). Keyed by `Step.n`.
+ */
+export type ExploreRole = "written" | "refused" | "repaired";
+
+export function exploreRoles(steps: readonly Step[]): Map<number, ExploreRole> {
+  const roles = new Map<number, ExploreRole>();
+  let last: ExploreRole | null = null;
+  for (const s of steps) {
+    if (s.kind !== "explore") continue;
+    const role: ExploreRole = s.decision === "deny" ? "refused" : last === "refused" ? "repaired" : "written";
+    roles.set(s.n, role);
+    last = role;
+  }
+  return roles;
+}
 
 /** The model as people say it: "claude-opus-5-5" -> "Claude Opus 5.5". */
 export function modelName(model: string): string {

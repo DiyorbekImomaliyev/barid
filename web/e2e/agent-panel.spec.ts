@@ -1,5 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { collect, disagreements } from "./facts";
 import { expect, open, test } from "./fixtures";
@@ -19,6 +22,21 @@ async function axe(page: Page) {
 }
 
 const dockOf = (page: Page) => page.locator('aside[aria-label="Ask Barid"]');
+
+const campusFile = (name: string) => readFileSync(join(process.cwd(), "public", "data", "qa-doh-campus", name), "utf8");
+
+/** The campus graph's nodes, as the bundle carries them. */
+const campusNodes = () =>
+  campusFile("nodes.jsonl")
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { id: string; props: Record<string, unknown> });
+
+/** Plant electricity per kWh of cooling: the manifest's kW per ton over the 3.51685 kWh of cooling in a ton-hour. */
+function plantFactor(): number {
+  const sentence = (JSON.parse(campusFile("manifest.json")) as { impact_assumptions: string }).impact_assumptions;
+  return Number(/plant electricity at ([\d.]+) kW\/TR/.exec(sentence)?.[1]) / 3.51685;
+}
 
 async function openAsk(page: Page, route: string) {
   await open(page, route);
@@ -64,6 +82,13 @@ test.describe("Ask Barid on the campus", () => {
     await step.getByRole("button", { name: "Cypher" }).click();
     await expect(step.locator("pre").first()).toContainText("MATCH");
 
+    // A fault-cost estimate reads as a rough one, and names the model card that says how rough.
+    const estimate = dock.locator('li[data-step][data-kind="estimate"]').first();
+    await expect(estimate.locator("> button")).toContainText("Rough estimate of a fault's cost");
+    await estimate.locator("> button").click();
+    const modelCard = (await estimate.locator("[data-estimate-card] .type-mono-12").textContent()) ?? "";
+    expect(existsSync(join(process.cwd(), "..", modelCard)), modelCard).toBe(true);
+
     // The panel's own copy keeps to the product's words; the recorded words are quotes.
     expect(disagreements([await collect(page, "Ask Barid, flagship")])).toEqual([]);
     expect(await axe(page)).toEqual([]);
@@ -107,6 +132,12 @@ test.describe("Ask Barid on the campus", () => {
     for (const href of await days.evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""))) {
       expect(href).toMatch(/\/charts\?building=QA-DOH-LH&day=\d{4}-\d{2}-\d{2}$/);
     }
+    // A day's figure is its electricity for cooling, as Charts shows it: the meter's cooling at the manifest's factor.
+    await expect(dock.locator('section[data-section="days"]')).toContainText("Electricity");
+    const dayId = (await days.nth(1).getAttribute("data-day")) ?? "";
+    const cooling = campusNodes().find((n) => n.id === dayId)?.props.kwh;
+    if (typeof cooling !== "number") throw new Error(`the bundle has no day profile ${dayId}`);
+    await expect(days.nth(1).locator("[data-day-kwh]")).toHaveText(`${new Intl.NumberFormat("en-GB").format(Math.round(cooling * plantFactor()))} kWh`);
     expect(await axe(page)).toEqual([]);
 
     await dock.getByRole("button", { name: "Back" }).click();
@@ -141,6 +172,118 @@ test.describe("Ask Barid on the campus", () => {
     await open(page, "/explore?tab=agent");
     await expect(page.locator("[data-question]")).toHaveCount(6, { timeout: 15_000 });
     await expect(dockOf(page)).toHaveCount(0);
+  });
+});
+
+test.describe("Each recorded answer at its best", () => {
+  test("the opening line stands alone, the model is named, and a long question wraps inside the panel", async ({ page }) => {
+    const dock = await openAsk(page, "/today");
+    // The recorded summary opens "Yes."; the line carries the sentence that says what the yes is about.
+    await dock.locator('[data-question="s4"]').click();
+    await expect(dock.locator("[data-lead]")).toHaveText(/^Yes\. .{40,}\.$/);
+    await expect(dock.locator("[data-recorded]")).toContainText("Claude Opus 5.5");
+    const asked = dock.locator("[data-asked]");
+    await expect(asked).toBeVisible();
+    const body = dock.locator("[data-ask-body]");
+    expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const [box, panel] = [await asked.boundingBox(), await body.boundingBox()];
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual((panel?.x ?? 0) + (panel?.width ?? 0));
+  });
+
+  test("a session in the newer format: each step's time and cost, the Explore repair, and a recorded search run again with its digest", async ({ page }) => {
+    // A session of the format the recordings write (format 2, times and costs per call, Explore on), served in place
+    // of the hotel's sessions.json. Its search step is the parity fixture's: the rows Python's search returned on the
+    // hotel store, so the digest it records is the one the agent's tool writes for them.
+    const parity = JSON.parse(readFileSync(join(process.cwd(), "..", "tests", "agent", "fixtures", "search_parity.json"), "utf8")) as {
+      sites: Record<string, { queries: { text: string; rows: Record<string, unknown>[] }[] }>;
+    };
+    const searched = parity.sites["qa-doh-hotel"]?.queries.find((q) => q.text === "pool dehumidification unit");
+    if (!searched) throw new Error("the parity fixture has no hotel pool search");
+    const sorted = (v: unknown): unknown =>
+      Array.isArray(v) ? v.map(sorted) : v !== null && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v;
+    // Python prints a whole float as "1.0"; the fixture's scores have none, so sorted JSON is Python's canonical text.
+    expect(searched.rows.flatMap((r) => [r.rrf, r.words_score, r.vector_score]).filter((x) => typeof x === "number" && Number.isInteger(x))).toEqual([]);
+    const digest = `sha256:${createHash("sha256").update(JSON.stringify(sorted({ hits: searched.rows, text: searched.text }))).digest("hex")}`;
+    const refusal = "Explore refused the statement. It names a label the store does not have (Relate 01N50). You may repair it once: send one corrected statement.";
+    const question =
+      "The pool hall has felt clammy in the evenings since the cover went on at night, and the night manager wants to know whether the dehumidification unit is keeping up or whether something else changed?";
+    const record = {
+      format: 2,
+      id: "t-pool",
+      question,
+      model: "claude-sonnet-4-6",
+      store: "stores/qa-doh-hotel.rl",
+      as_of: "2026-10-31",
+      created_at: "2026-12-07T10:00:00+03:00",
+      explore: true,
+      report: { summary: "Yes. The pool hall unit keeps up: it holds its set point every evening. The cover cut its load." },
+      diagnosis: { summary: "Yes.", building: null, findings: [], open_questions: [] },
+      tool_calls: [
+        { n: 1, tool: "mcp__barid__search", input: { text: searched.text }, decision: "allow", reason: "read-only tool", row_count: 1, digest, ms: 12.5, cost_usd: 0.0123 },
+        {
+          n: 2,
+          tool: "mcp__relate__read_cypher",
+          input: { statement: "MATCH (u:PoolUnit) RETURN u.id" },
+          decision: "deny",
+          reason: refusal,
+          statement: "MATCH (u:PoolUnit) RETURN u.id",
+          explore: true,
+          ms: 3.1,
+          cost_usd: 0.002,
+        },
+        {
+          n: 3,
+          tool: "mcp__relate__read_cypher",
+          input: { statement: "MATCH (u:AHU {id: 'HTL-AHU-POOL'}) RETURN u.id LIMIT 1" },
+          decision: "allow",
+          reason: "explore mode: free read-only statement",
+          statement: "MATCH (u:AHU {id: 'HTL-AHU-POOL'}) RETURN u.id LIMIT 1",
+          explore: true,
+          row_count: 1,
+          digest: "sha256:0",
+          ms: 8,
+          cost_usd: 0.002,
+        },
+      ],
+      usage: { cost_usd: 0.05, duration_ms: 42_000, input_tokens: 1000, output_tokens: 200, num_turns: 4 },
+    };
+    await page.route("**/data/qa-doh-hotel/sessions.json", (route) => route.fulfill({ json: { format: "barid-sessions/1", sessions: [{ judgments: [], record }] } }));
+
+    const dock = await openAsk(page, "/tonight");
+    await dock.locator('[data-question="t-pool"]').click();
+    await expect(dock.locator("[data-lead]")).toHaveText("Yes. The pool hall unit keeps up: it holds its set point every evening.");
+    await expect(dock.locator("[data-recorded]")).toContainText("Claude Sonnet 4.6");
+    expect(await dock.locator("[data-ask-body]").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    // Explore: the query the model wrote, the check that refused it in Relate's words, and the repair that ran.
+    await dock.getByRole("button", { name: "Wrote its own Cypher · 2 queries · 1 refused, 1 repaired" }).click();
+    await expect(dock.locator('[data-explore-step="refused"]')).toContainText("MATCH (u:PoolUnit)");
+    await expect(dock.locator('[data-explore-step="refused"] [data-refusal]')).toHaveText(refusal);
+    await expect(dock.locator('[data-explore-step="repaired"]')).toContainText("MATCH (u:AHU {id: 'HTL-AHU-POOL'})");
+    // No catalogue check is cited, so there is no empty Evidence list.
+    await expect(dock.getByRole("button", { name: /^Evidence/ })).toHaveCount(0);
+
+    // Each step shows its time and cost as recorded; the session's total says how many statements Relate ran.
+    await dock.getByRole("button", { name: /^Show your work · 3 steps · 42 s$/ }).click();
+    await expect(dock.locator('li[data-step="1"] [data-step-facts]')).toHaveText("12.5 ms · $0.012");
+    await expect(dock.locator('li[data-step="2"]')).toHaveAttribute("data-role", "refused");
+    await expect(dock.locator("[data-usage]")).toContainText("AI cost $0.050");
+    await expect(dock.locator("[data-usage]")).toContainText("2 queries, 20.5 ms in Relate");
+
+    // A free statement is not run again in the browser, so it offers no button that cannot work.
+    await dock.locator('li[data-step="3"] > button').click();
+    await expect(dock.locator('li[data-step="3"]').getByRole("button", { name: "Run on your copy" })).toHaveCount(0);
+
+    // The recorded search runs again on the copy as the catalogue's agent_search, and its digest matches.
+    const step = dock.locator('li[data-step="1"]');
+    await step.locator("> button").click();
+    await step.getByRole("button", { name: "Run on your copy" }).click();
+    const comparison = step.locator("[data-comparison]");
+    await expect(comparison).toHaveAttribute("data-comparison", "same", { timeout: 20_000 });
+    await expect(comparison).toContainText("Matches the recording");
+    await step.getByRole("button", { name: "Cypher" }).click();
+    await expect(step.locator("pre").first()).toContainText("SEARCH e IN (FULLTEXT INDEX search_entry_text");
+    expect(await axe(page)).toEqual([]);
   });
 });
 

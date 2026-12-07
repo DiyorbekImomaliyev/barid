@@ -7,7 +7,7 @@ import { FaultMark, Standing, StoreFigure } from "@/components/finding-card";
 import { WhatsAffected } from "@/components/trace-affected";
 import { DaysLikeThis } from "@/components/trace-days";
 import { SearchResults } from "@/components/trace-search";
-import { Evidence, ShowYourWork, UsageLine } from "@/components/trace-steps";
+import { Evidence, ExploreTrail, ShowYourWork, UsageLine } from "@/components/trace-steps";
 import { Disclosure } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -85,7 +85,7 @@ function AnswerView({ answer, site }: { answer: RecordedAnswer; site: string }) 
   return (
     <article aria-label="Recorded answer" className="flex flex-col gap-4" data-answer={answer.id}>
       <Back>Questions</Back>
-      <p data-agent-text="" className="ml-auto max-w-(--bubble-max) rounded-(--radius-md) bg-raised px-3 py-2 type-copy-14 text-text">
+      <p data-agent-text="" data-asked="" className="ml-auto max-w-(--bubble-max) rounded-(--radius-md) bg-raised px-3 py-2 type-copy-14 text-pretty wrap-break-word text-text">
         {answer.question}
       </p>
       <div className="flex flex-col gap-3">
@@ -111,6 +111,7 @@ function AnswerView({ answer, site }: { answer: RecordedAnswer; site: string }) 
         </p>
         {inbox.phase === "loading" ? <Skeleton className="h-20 w-full" /> : cards[0] ? <AnswerCard item={cards[0]} /> : null}
         <FullAnswer answer={answer} cards={cards} />
+        <ExploreTrail answer={answer} />
         <Evidence answer={answer} />
         <ShowYourWork answer={answer} site={site} />
         <UsageLine answer={answer} />
@@ -233,7 +234,7 @@ function Home({ site, card, answers }: { site: string; card: string | null; answ
       {card ? <InView site={site} card={card} /> : null}
       <section aria-labelledby="ask-recorded" className="mt-auto flex flex-col gap-3">
         <h3 id="ask-recorded" className="type-copy-13 text-text-2">
-          {recorded.length ? "Questions Barid has answered" : answers.phase === "loading" ? "Reading the recorded answers…" : "Recorded answers"}
+          {answers.phase === "loading" ? "Reading the recorded answers…" : "Recorded answers"}
         </h3>
         {answers.phase === "error" ? (
           <p role="alert" className="flex items-start gap-2 type-copy-13 text-text">
@@ -242,7 +243,7 @@ function Home({ site, card, answers }: { site: string; card: string | null; answ
           </p>
         ) : answers.phase === "ready" && !recorded.length ? (
           <p className="type-copy-13 text-text" data-no-answers="">
-            No answers are recorded for {site === SITE ? "this site" : "the hotel"} yet. Search its graph below.
+            No answers are recorded for {site === SITE ? "this site" : "the hotel"} yet.
           </p>
         ) : (
           <div className="flex flex-col items-start gap-2">
@@ -256,8 +257,10 @@ function Home({ site, card, answers }: { site: string; card: string | null; answ
                 }}
                 className="rounded-(--radius-md) border border-border px-3 py-1.5 text-left type-copy-13 text-text hover:border-border-strong hover:bg-hover"
               >
-                {/* `data-agent-text`: the question as it was asked, quoted. */}
-                <span data-agent-text="">{a.question}</span>
+                {/* `data-agent-text`: the question as it was asked, quoted; two lines here, in full in its answer. */}
+                <span data-agent-text="" className="line-clamp-2 text-pretty wrap-break-word">
+                  {a.question}
+                </span>
               </button>
             ))}
           </div>
@@ -277,7 +280,6 @@ function Home({ site, card, answers }: { site: string; card: string | null; answ
             </button>
           ))}
         </div>
-        <p className="type-copy-12 text-text-2">Answers are replayed as recorded; nothing here calls a model.</p>
       </section>
     </div>
   );
