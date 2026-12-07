@@ -31,7 +31,7 @@ from barid.twin.scenario import load_scenario
 
 REPO = Path(__file__).resolve().parents[2]
 CAMPUS, SNAPSHOT, HOTEL = "stores/qa-doh-campus.rl", "stores/qa-doh-campus-2025.rl", "stores/qa-doh-hotel.rl"
-SUBSET = ("flagship", "s5", "campus-explore", "h3", "hotel-days")
+SUBSET = ("flagship", "s5", "campus-explore", "h2", "hotel-days")
 """Both sites, the snapshot, Explore, and every kind of follow-up (as test_recording_chain)."""
 MODEL = "claude-haiku-5-5"
 Rehearsed = tuple[Rehearsal, list[Run], dict[str, str]]
@@ -122,7 +122,7 @@ def test_the_rehearsal_runs_the_chain_on_copies(rehearsed: Rehearsed) -> None:
                 assert KNOWN_SEARCH in check.detail, (result.id, check)
     checks = {(r.id, c.name): c for r in results.values() for c in r.pipeline}
     assert checks["flagship", "verified"].detail == "qa-doh-campus-2025: verified, qa-doh-campus: verified"
-    for session in ("flagship", "s5", "campus-explore", "h3"):
+    for session in ("flagship", "s5", "campus-explore", "h2"):
         assert checks[session, "follow-ups"].status == "ok", checks[session, "follow-ups"]
         assert checks[session, "exported"].status == "ok", checks[session, "exported"]
     assert checks["hotel-days", "follow-ups"].status == "n/a"
@@ -132,13 +132,13 @@ def test_the_rehearsal_runs_the_chain_on_copies(rehearsed: Rehearsed) -> None:
     for result in results.values():
         assert [c.name for c in result.quality][:3] == ["answer", "capability", "card"]
         assert result.signals is not None and result.signals.model == MODEL and result.signals.calls > 0
-    for session in ("flagship", "h3"):
+    for session in ("flagship", "h2"):
         signals = results[session].signals
         assert signals is not None and signals.precision is not None and signals.recall is not None
     for session in ("flagship", "s5"):
         committed = results[session].committed
         assert committed is not None and committed.model == "claude-opus-5-5"
-    assert results["h3"].committed is None
+    assert results["h2"].committed is None
 
     lines = render(rehearsal)
     text = "\n".join(lines)

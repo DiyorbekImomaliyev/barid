@@ -11,45 +11,56 @@ because search reads the cards too.
 The hotel has its own ledger hook, :func:`write_hotel_agent_ledger`: only the sessions recorded
 against the hotel, and no approvals.
 
-It replays every packaged session and writes the ledger only of the sessions that verify. A
-session is verified against the store it was recorded against: the working store when that is
-the store being built, else the recorded bundle. The 2026 campus therefore carries judgments
-verified on the snapshot, whose days it shares. A session that does not verify is left out and
-counted, and the replay test then fails loudly until it is recorded again. Then the committed
-approvals whose work falls within the store's horizon are applied and graded at the times the
-file states (:mod:`barid.agent.approvals`), so building a store twice gives the same store.
+A store carries the sessions of its own site whose day of data it reaches
+(:func:`barid.agent.session.carried_by`). It replays each and writes the ledger only of those
+that verify. A session recorded against another store, such as the snapshot's sessions in the
+2026 campus, is verified on that store's bundle. A session recorded against the store being built
+is verified on a copy of the working store brought to what the session saw: the carried sessions'
+judgments and approvals, the cards, the people's commands and the search entries
+(:func:`_verify_on_a_copy`). At this hook the working store has none of those yet, so a session
+that searched or read a card's memory would not verify on it, in a fresh build or any other. A
+session that does not verify is left out and counted, and the replay test then fails loudly until
+it is recorded again. Then the committed approvals whose work falls within the store's horizon are
+applied and graded at the times the file states (:mod:`barid.agent.approvals`).
 
-Replay digests exclude the ledger (:mod:`barid.agent.digest`, :mod:`barid.agent.guard`), so a
-bundle that carries these judgments still verifies every session recorded against it before.
+Every time a build stamps is the store's own (:func:`barid.agent.horizon.store_instant`, the
+midnight after its last day) or one the approvals file states, never the clock, so building a
+store twice gives the same store. Replay compares what the ledger does not move: digests exclude
+the agent's judgments (:mod:`barid.agent.guard`), a card's memory is compared with its ledger
+events masked, and a search by the building things it found (:mod:`barid.agent.replay`).
 """
 
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import tempfile
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import relate
 
-from barid.agent.approvals import apply_approvals, approval_commands, load_approvals
+from barid.agent.approvals import Approvals, apply_approvals, approval_commands, load_approvals
 from barid.agent.audit import append, head
 from barid.agent.commands import apply
 from barid.agent.digest import digest
-from barid.agent.horizon import store_horizon
+from barid.agent.horizon import store_horizon, store_instant
 from barid.agent.inbox import build_cards
 from barid.agent.ledger import clear_agent_ledger, write_judgments
 from barid.agent.mcp import McpExecutor
+from barid.agent.memory import refresh
 from barid.agent.replay import replay
 from barid.agent.search import write_entries
-from barid.agent.session import SessionRecord, load_session
+from barid.agent.session import SessionRecord, carried_by, load_session
 from barid.agent.settings import APPROVALS, QUERIES, REPO_ROOT, SESSIONS
 from barid.catalog import Catalog
 from barid.paths import BuildContext, bundle_path
 from barid.schema import Label, Rel
-from barid.store import open_store, transaction
+from barid.store import clone, open_store, transaction
 
 __all__ = [
+    "carried",
     "ledger_from_sessions",
     "record_chain",
     "write_agent_ledger",
@@ -72,29 +83,48 @@ def ledger_from_sessions(
     root: Path = REPO_ROOT,
     approvals: Path | None = APPROVALS,
     own_only: bool = False,
+    by_cause: bool = False,
 ) -> dict[str, int]:
     """Replace the agent's ledger in the folder ``store`` with that of the sessions that verify.
 
-    ``label`` is ``store`` as a session records it (``stores/<id>.rl``). A session recorded
-    against ``label``, or every session when ``label`` is None, is verified against ``store``;
-    any other against the bundle it names, under ``root``, unless ``own_only`` leaves it out.
-    Then ``approvals`` are applied.
+    ``label`` is ``store`` as a session records it (``stores/<id>.rl``). The store carries the
+    sessions of its site that its data reaches (:func:`carried_by`); ``own_only`` keeps only those
+    recorded against ``label``. A session recorded against ``label``, or every session when
+    ``label`` is None, is verified on a copy of ``store`` brought to what the session saw (its
+    cards built ``by_cause`` as the store's inbox hook builds them); any other on the bundle it
+    names, under ``root``. Then ``approvals`` are applied.
 
     The ambient workflow's recorded card calls (``sessions/cards/``, :mod:`barid.agent.workflow`)
     are sessions too: one that verifies writes the judgment that explains its card.
     """
-    paths = [*sorted(sessions.glob("*.json")), *sorted((sessions / CARD_CALLS).glob("*.json"))]
-    records = [load_session(path) for path in paths]
-    if own_only:
-        records = [r for r in records if r.store == label]
     catalog = Catalog.load(QUERIES)
     plan = None if approvals is None else load_approvals(approvals)
+    db = relate.connect(str(store), read_only=True)
+    try:
+        horizon = store_horizon(db, catalog)
+        records = carried(db, catalog, _records(sessions))
+    finally:
+        db.close()
+    if own_only:
+        records = [r for r in records if r.store == label]
+    own = [r for r in records if label is None or r.store == label]
+    elsewhere = [r for r in records if r not in own]
+    ok = {r.id for r in asyncio.run(_verified(elsewhere, lambda r: root / r.store, catalog))}
+    ok |= _verify_on_a_copy(
+        store,
+        own,
+        [r for r in elsewhere if r.id in ok],
+        sessions,
+        plan=plan,
+        approvals=approvals,
+        by_cause=by_cause,
+        catalog=catalog,
+    )
+    verified = [r for r in records if r.id in ok]
     db = open_store(store)
     try:
-        verified = asyncio.run(_verified(records, store, db, catalog, label=label, root=root))
         clear_agent_ledger(db)
         judgments = sum(len(write_judgments(db, record)) for record in verified)
-        horizon = store_horizon(db, catalog)
         approved = (
             {}
             if plan is None
@@ -116,27 +146,76 @@ def ledger_from_sessions(
     } | approved
 
 
-async def _verified(
-    records: list[SessionRecord],
+def _records(sessions: Path) -> list[SessionRecord]:
+    paths = [*sorted(sessions.glob("*.json")), *sorted((sessions / CARD_CALLS).glob("*.json"))]
+    return [load_session(path) for path in paths]
+
+
+_SITES = "MATCH (s:Site) RETURN s.id AS id ORDER BY id LIMIT 100"
+
+
+def carried(db: relate.Connection, catalog: Catalog, records: Sequence[SessionRecord]) -> list[SessionRecord]:
+    """The ``records`` the store on ``db`` carries: of a site it holds, as of a day its data reaches."""
+    sites = {str(r["id"]) for r in db.execute(_SITES).fetchall()}
+    horizon = store_horizon(db, catalog)
+    last_day = None if horizon is None else horizon.last_day
+    return [r for r in records if carried_by(r, sites=sites, last_day=last_day)]
+
+
+def _verify_on_a_copy(
     store: Path,
-    db: relate.Connection,
-    catalog: Catalog,
+    own: Sequence[SessionRecord],
+    others: Sequence[SessionRecord],
+    sessions: Path,
     *,
-    label: str | None,
-    root: Path,
+    plan: Approvals | None,
+    approvals: Path | None,
+    by_cause: bool,
+    catalog: Catalog,
+) -> set[str]:
+    """The ids of the ``own`` sessions that verify on a copy of ``store`` as they saw it.
+
+    The copy gets what the inbox and search hooks add after this one: every carried session's
+    judgments (``own`` and the ``others`` that verified), the approvals, the cards and the chain
+    with the people's commands, and the search entries. What the ledger grows by since a session
+    was recorded is what replay does not compare (see the module docstring).
+    """
+    if not own:
+        return set()
+    with tempfile.TemporaryDirectory(prefix="verify-", dir=store.parent) as scratch:
+        copy = clone(store, Path(scratch) / "store")
+        db = open_store(copy)
+        try:
+            clear_agent_ledger(db)
+            for record in [*own, *others]:
+                write_judgments(db, record)
+            if plan is not None:
+                horizon = store_horizon(db, catalog)
+                every = {r.id: r for r in [*own, *others]}
+                apply_approvals(db, plan, every, horizon=None if horizon is None else horizon.last_day)
+            build_cards(db, catalog, at=store_instant(db, catalog), by_cause=by_cause)
+            record_chain(db, catalog, approvals, sessions=sessions)
+            write_entries(db)
+        finally:
+            db.close()
+        return {r.id for r in asyncio.run(_verified(own, lambda _: copy, catalog))}
+
+
+async def _verified(
+    records: Sequence[SessionRecord], target: Callable[[SessionRecord], Path], catalog: Catalog
 ) -> list[SessionRecord]:
+    """The ``records`` that replay green on the store ``target`` names for each."""
     kept: list[SessionRecord] = []
     for record in records:
-        target = store if label is None or record.store == label else root / record.store
-        if not target.exists():
+        store = target(record)
+        if not store.exists():
             continue
-        harness = db if target == store else relate.connect(str(target), read_only=True)
+        harness = relate.connect(str(store), read_only=True)
         try:
-            async with McpExecutor.open(target) as executor:
-                result = await replay(record, db=harness, catalog=catalog, executor=executor, store=target)
+            async with McpExecutor.open(store) as executor:
+                result = await replay(record, db=harness, catalog=catalog, executor=executor, store=store)
         finally:
-            if harness is not db:
-                harness.close()
+            harness.close()
         if result.ok:
             kept.append(record)
     return kept
@@ -157,7 +236,7 @@ def write_hotel_agent_ledger(ctx: BuildContext) -> dict[str, int]:
     """
     label = bundle_path(ctx.root, ctx.store_id).relative_to(ctx.root).as_posix()
     return ledger_from_sessions(
-        ctx.work_dir, SESSIONS, label=label, root=ctx.root, approvals=None, own_only=True
+        ctx.work_dir, SESSIONS, label=label, root=ctx.root, approvals=None, own_only=True, by_cause=True
     )
 
 
@@ -194,7 +273,7 @@ def _write_cards(ctx: BuildContext, *, by_cause: bool) -> dict[str, int]:
     db = open_store(ctx.work_dir)
     try:
         catalog = Catalog.load(QUERIES)
-        cards = build_cards(db, catalog, by_cause=by_cause)
+        cards = build_cards(db, catalog, at=store_instant(db, catalog), by_cause=by_cause)
         counts = record_chain(db, catalog)
     finally:
         db.close()
@@ -223,13 +302,22 @@ LIMIT 10000
 
 
 def record_chain(
-    db: relate.Connection, catalog: Catalog, approvals: Path | None = APPROVALS
+    db: relate.Connection,
+    catalog: Catalog,
+    approvals: Path | None = APPROVALS,
+    *,
+    sessions: Path | None = None,
+    records: Mapping[str, SessionRecord] | None = None,
 ) -> dict[str, int]:
     """Write the store's ledger chain in the fixed order a build applies events.
 
     First what the sessions and the inbox wrote, in time order (``judgment_written``,
-    ``card_created``); then the committed approvals as commands, in file order (``decided``),
-    each card M&V verified (``outcome_recorded``) and each judgment graded (``graded``).
+    ``card_created``); then the committed approvals as commands, in time order (``decided``),
+    each card M&V verified (``outcome_recorded``) and each judgment graded (``graded``). The
+    commands are those of the sessions in ``sessions`` (default: the packaged ones) the store
+    carries, or of ``records``, and the approvals file's standing notes. After them memory's
+    verdict on every card is recorded again, as of the store's own instant, since a note changes
+    what the inbox shows.
     Every time is one the graph or the approvals file states, never the clock, so the chain and
     its head are the same on every rebuild.
     """
@@ -262,7 +350,8 @@ def record_chain(
     decided = verified = 0
     plan = None if approvals is None else load_approvals(approvals)
     if plan is not None:
-        records = {r.id: r for r in (load_session(p) for p in sorted(SESSIONS.glob("*.json")))}
+        if records is None:
+            records = {r.id: r for r in carried(db, catalog, _records(sessions or SESSIONS))}
         verify_card = catalog.get("card_verify").statement
         for command in approval_commands(db, plan, records):
             apply(db, catalog, command)
@@ -280,6 +369,9 @@ def record_chain(
                         payload=payload,
                     )
                     verified += 1
+    if decided:
+        with transaction(db):
+            refresh(db, catalog, at=store_instant(db, catalog) or plan_time(plan))
     with transaction(db):
         for r in db.execute(_GRADED).fetchall():
             payload = {"judgment": str(r["id"]), "outcome": str(r["outcome"]), "verdict": str(r["verdict"])}
@@ -290,6 +382,11 @@ def record_chain(
         "Decision": decided,
         "card_verified": verified,
     }
+
+
+def plan_time(plan: Approvals | None) -> dt.datetime:
+    """For a store without daily profiles: the approvals file's grading time, else the clock."""
+    return plan.graded_at if plan is not None else dt.datetime.now(dt.UTC)
 
 
 def _instant(text: object) -> dt.datetime:

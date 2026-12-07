@@ -23,11 +23,12 @@ from claude_agent_sdk import AssistantMessage, ResultMessage, ToolUseBlock
 from mcp import Client
 from test_agent_ledger import assert_flagship_is_i2
 
-from barid.agent import build, runner
+from barid.agent import runner
 from barid.agent.acceptance import accept
 from barid.agent.build import ledger_from_sessions, record_chain
 from barid.agent.cost import SIDE_CALL_USD, turn_cost
-from barid.agent.guard import ESTIMATE_SAVING, LIST_QUERIES, READ_CYPHER
+from barid.agent.guard import ESTIMATE_SAVING, LIST_QUERIES, READ_CYPHER, SEARCH
+from barid.agent.horizon import store_instant
 from barid.agent.inbox import build_cards
 from barid.agent.mcp import McpExecutor
 from barid.agent.recording import (
@@ -47,7 +48,7 @@ from barid.store import clone, open_store
 
 REPO = Path(__file__).resolve().parents[2]
 CAMPUS, SNAPSHOT, HOTEL = "stores/qa-doh-campus.rl", "stores/qa-doh-campus-2025.rl", "stores/qa-doh-hotel.rl"
-CHAIN = ("flagship", "s5", "campus-explore", "h3", "hotel-days")
+CHAIN = ("flagship", "s5", "campus-explore", "h2", "hotel-days")
 """Every kind of follow-up on both sites: the graded approval, an expectation and a confirmation,
 a note superseded and a note retracted, and a plain approval on the hotel."""
 
@@ -142,14 +143,20 @@ def _shows(session: str, card_ids: list[str], aside: str | None) -> list[tuple[s
             (ESTIMATE_SAVING, {"fault_ids": [fault]}),
             _q("mv_outcomes", limit=20),
         ],
-        # No search here: search also finds inbox cards, and a build writes the ledger before the
-        # cards, so a session that searched does not verify in the half-built store.
-        "s5": [_q("agent_similar_days", day="ADM-M-CHW:2026-10-03", k=5)],
+        # A search finds inbox cards too, which a build writes after the ledger: the session is
+        # verified on a copy that has them, and by the building things it found.
+        "s5": [
+            (SEARCH, {"text": "Administration air handling unit"}),
+            _q("agent_similar_days", day="ADM-M-CHW:2026-10-03", k=5),
+        ],
         "campus-explore": [
             _q("MATCH (z:Zone {id: 'ENG-L1-Z2'})-[:HAS_SENSOR]->(p:Point) RETURN p.id AS id LIMIT 10"),
             _q("MATCH (p:Point)-[:POINT_OF]->(z:Zone {id: 'ENG-L1-Z2'}) RETURN p.id AS id LIMIT 10"),
         ],
-        "h3": [_q("fdd_shared_cause", findings=card_ids[:20], scope=None, limit=50)],
+        "h2": [
+            (SEARCH, {"text": "ballroom air unit"}),
+            _q("agent_affected", id="HTL-AHU-BALL", since="2026-05-01", until="2026-05-07", limit=20),
+        ],
         "hotel-days": [_q("agent_similar_days", day="HTL-AHU-REST-M-CHW:2026-01-18", k=5)],
     }[session]
 
@@ -210,14 +217,15 @@ def _build(
     """The store build's agent steps on a copy: the ledger, then the cards and the chain."""
     clone(REPO / bundle, work)
     _strip(work)
-    counts = ledger_from_sessions(work, sessions, label=bundle, root=REPO, approvals=approvals)
+    counts = ledger_from_sessions(
+        work, sessions, label=bundle, root=REPO, approvals=approvals, by_cause=by_cause
+    )
     assert counts["agent_sessions_stale"] == 0, counts
-    monkeypatch.setattr(build, "SESSIONS", sessions)
     db = open_store(work)
     try:
         catalog = Catalog.load(QUERIES)
-        build_cards(db, catalog, by_cause=by_cause)
-        record_chain(db, catalog, approvals)
+        build_cards(db, catalog, at=store_instant(db, catalog), by_cause=by_cause)
+        record_chain(db, catalog, approvals, sessions=sessions)
     finally:
         db.close()
 
@@ -286,7 +294,7 @@ def test_the_stub_drives_the_whole_chain(tmp_path: Path, monkeypatch: pytest.Mon
     shutil.copyfile(APPROVALS, approvals)
     written = write_follow_ups(plan, sessions, approvals, root=REPO)
     assert_flagship_is_i2(written)
-    assert [f.command.id for f in written.commands] == [
+    assert [f.command.id for f in written.commands] == [s.id for s in plan.standing] + [
         s.id for p in plan.sessions for s in p.after if not s.graded
     ]
 
@@ -323,7 +331,9 @@ def test_the_stub_drives_the_whole_chain(tmp_path: Path, monkeypatch: pytest.Mon
     assert notes["F-note-eng-z2-exam-setpoint"]["closed"] is not None, "the revised note supersedes it"
     assert notes["F-note-eng-z2-exams-extended"]["closed"] == "retracted"
     hotel_decisions = _rows(hotel, "MATCH (d:Decision)-[:DECIDES]->(c:InboxItem) RETURN c.id AS card")
-    assert len(hotel_decisions) == 1, "the chief engineer's approval of the humidity card"
+    assert hotel_decisions == [{"card": "C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800"}], (
+        "the chief engineer's approval of the ballroom unit's card"
+    )
 
     # The web export ships each site's sessions.
     for store, ids in ((campus, set(CHAIN[:3])), (hotel, set(CHAIN[3:]))):

@@ -18,9 +18,10 @@ quality
     calls, the calls the guard refused, whether Explore repaired a statement, and the cost. Beside
     each session stand the same signals for the committed recording with the same id.
 
-A known pipeline issue is labelled, not hidden: a session that called ``search`` may not verify
-in a fresh build of the store it was recorded on, because the build writes the ledger before the
-inbox cards and search also returns cards. Such a session reads "known: search before cards".
+A session is verified as the store build verifies it (:mod:`barid.agent.build`): one recorded on
+the store being built is replayed on a copy that holds the cards, the people's notes and the search
+entries it saw, so a session that searched or read a card's memory is no longer a known exception.
+The "known" status stays for a pipeline issue that must be labelled rather than hidden.
 
 :func:`promote` copies chosen rehearsal sessions into the sessions folder exactly as recorded,
 each keeping its own model. A normal run counts a session recorded on any allowed model under
@@ -32,8 +33,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shutil
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -41,12 +41,11 @@ from typing import Any, Literal, cast
 import relate
 import yaml
 
-from barid.agent import build
 from barid.agent.acceptance import Verdict, accept, check_record
 from barid.agent.build import ledger_from_sessions, record_chain
 from barid.agent.cost import price_of
 from barid.agent.eval import CampusScenario, Question, load_questions, score, truth
-from barid.agent.horizon import store_horizon
+from barid.agent.horizon import store_horizon, store_instant
 from barid.agent.inbox import build_cards
 from barid.agent.ledger import judgment_id
 from barid.agent.recording import (
@@ -453,21 +452,6 @@ def _explained(record: SessionRecord, card: str, store: Path) -> bool:
     return found is not None and finding_for_card(record, found[1]) is not None
 
 
-@contextmanager
-def _build_sessions(folder: Path) -> Generator[None]:
-    """Point the store build at ``folder`` while it runs.
-
-    :func:`barid.agent.build.record_chain` reads the sessions folder from the module global
-    ``barid.agent.build.SESSIONS`` until it takes a parameter, so it is set here and put back.
-    """
-    saved = build.SESSIONS
-    build.SESSIONS = folder
-    try:
-        yield
-    finally:
-        build.SESSIONS = saved
-
-
 _STRIPPED = ("InboxItem", "LedgerEvent", "Decision", "Feedback")
 """What a copy loses so that its build meets it as a fresh build would: no cards and no ledger yet."""
 
@@ -497,12 +481,13 @@ def _build_copy(
             db.execute(f"MATCH (n:{label}) DETACH DELETE n").consume()
     finally:
         db.close()
-    counts = ledger_from_sessions(copy, folder, label=store.label, root=root, approvals=approvals)
+    counts = ledger_from_sessions(
+        copy, folder, label=store.label, root=root, approvals=approvals, by_cause=store.by_cause
+    )
     db = open_store(copy)
     try:
-        with _build_sessions(folder):
-            build_cards(db, catalog, by_cause=store.by_cause)
-            record_chain(db, catalog, approvals)
+        build_cards(db, catalog, at=store_instant(db, catalog), by_cause=store.by_cause)
+        record_chain(db, catalog, approvals, sessions=folder)
     finally:
         db.close()
     db = relate.connect(str(copy), read_only=True)
@@ -583,8 +568,6 @@ def _stale(record: SessionRecord, done: _Built) -> Status:
             return "ok"
         if done.stale != seen + len(done.empty):
             return "n/a"
-    if shows(record, "search") and record.store == done.store.label:
-        return "known"
     return "fail"
 
 

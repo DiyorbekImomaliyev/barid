@@ -28,6 +28,7 @@ __all__ = [
     "ledger_free",
     "rows_digest",
     "schema_digest",
+    "twin_schema_digest",
 ]
 
 LEDGER_LABELS = frozenset(
@@ -97,4 +98,42 @@ def schema_digest(schema: dict[str, Any]) -> str:
             kept[label] = {**entry, "relationships": {k: v for k, v in rels.items() if k not in LEDGER_RELS}}
         else:
             kept[label] = entry
+    return digest(kept)
+
+
+GROWING_LABELS = frozenset(
+    {Label.INBOX_ITEM, Label.LEDGER_EVENT, Label.DECISION, Label.FEEDBACK, Label.SEARCH_ENTRY}
+)
+"""What the agent's and the people's work adds to a store besides the ledger: the cards, the chain,
+the decisions and notes, and the search entries that describe them."""
+
+
+def twin_schema_digest(schema: dict[str, Any]) -> str:
+    """Digest of ``get_schema`` output reduced to the twin's own schema.
+
+    :func:`schema_digest` leaves out the ledger; this also leaves out :data:`GROWING_LABELS` and the
+    count of ``Addressable``, which every node carries. Those change as sessions, cards and notes
+    are added, so a session recorded on a store whose ledger has since grown, or verified on a copy
+    of a build's working store, compares this one.
+    """
+    kept: dict[str, Any] = {}
+    for label, entry in schema.items():
+        if label in LEDGER_LABELS or label in PROVENANCE_LABELS or label in GROWING_LABELS:
+            continue
+        if not isinstance(entry, dict):
+            kept[label] = entry
+            continue
+        reduced = {
+            k: v
+            for k, v in cast("dict[str, Any]", entry).items()
+            if k != "count" or label != Label.ADDRESSABLE
+        }
+        rels = reduced.get("relationships")
+        if isinstance(rels, dict):
+            reduced["relationships"] = {
+                k: v
+                for k, v in cast("dict[str, Any]", rels).items()
+                if k not in LEDGER_RELS and k != Rel.EXPLAINED_BY
+            }
+        kept[label] = reduced
     return digest(kept)

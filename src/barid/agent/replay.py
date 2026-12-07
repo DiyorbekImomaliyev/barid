@@ -28,7 +28,7 @@ from barid.agent.digest import canonical
 from barid.agent.explore import Explorer, planner
 from barid.agent.guard import GET_SCHEMA, READ_CYPHER, Decision, Guard, short_name
 from barid.agent.resolve import resolve
-from barid.agent.session import SessionRecord, ToolCall, result_facts, shown_listing
+from barid.agent.session import SessionRecord, ToolCall, result_facts, search_view, shown_listing
 from barid.agent.settings import REPO_ROOT, SESSIONS
 from barid.agent.tools import Toolbox
 from barid.catalog import Catalog
@@ -167,10 +167,11 @@ async def _check(
         )
     exact = facts.digest == call.digest
     # A card's memory names the ledger events behind its notes; those move as the ledger grows.
-    moved = (
-        not exact
-        and call.ledger_free_digest is not None
-        and facts.ledger_free_digest == call.ledger_free_digest
+    # A search ranks differently once cards and notes change; what it finds on the building stays.
+    moved = not exact and (
+        _still_found(call, toolbox)
+        if call.hits is not None
+        else call.ledger_free_digest is not None and facts.ledger_free_digest == call.ledger_free_digest
     )
     ok = (exact or moved) and facts.error is None
     label = call.query_id or tool
@@ -185,6 +186,24 @@ async def _check(
         actual=facts.digest,
         text_changed=text_changed and ok,
     )
+
+
+FOUND_LIMIT = 50
+"""How many hits replay reads when it looks for a recorded search's building hits: the most a search gives."""
+
+
+def _still_found(call: ToolCall, toolbox: Toolbox) -> bool:
+    """Whether the recorded search's words still find each building thing it found, described alike."""
+    kinds = call.input.get("kinds")
+    found = toolbox.search(
+        str(call.input.get("text") or ""),
+        [str(k) for k in kinds] if isinstance(kinds, list) else None,
+        FOUND_LIMIT,
+    )
+    wanted = set(call.hits or [])
+    hits = [h for h in found.get("hits") or [] if f"{h.get('kind')}:{h.get('id')}" in wanted]
+    seen, view = search_view(hits)
+    return set(seen) == wanted and view == call.ledger_free_digest
 
 
 async def _execute(

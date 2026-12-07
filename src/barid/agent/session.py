@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -19,13 +19,14 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 
 from barid.agent.diagnosis import AgentReport, Diagnosis
-from barid.agent.digest import digest, ledger_free, rows_digest, schema_digest
-from barid.agent.guard import GET_SCHEMA, LIST_QUERIES, READ_CYPHER
+from barid.agent.digest import digest, ledger_free, rows_digest, schema_digest, twin_schema_digest
+from barid.agent.guard import GET_SCHEMA, LIST_QUERIES, READ_CYPHER, SEARCH
 from barid.agent.savings import SavingEstimate
 
 __all__ = [
     "FORMAT",
     "MODEL_ROWS_CHARS",
+    "TWIN_KINDS",
     "ResultFacts",
     "SessionRecord",
     "ToolCall",
@@ -67,6 +68,11 @@ class ToolCall(BaseModel):
     )
     listing: list[str] | None = Field(
         default=None, description="For list_queries: the ids of the entries the model was shown."
+    )
+    hits: list[str] | None = Field(
+        default=None,
+        description="For search: the building things among the hits, as kind:id (equipment, findings, "
+        "rooms, rules); ledger_free_digest is the digest of what the search said of them.",
     )
     error: str | None = None
     ms: float | None = Field(
@@ -145,7 +151,10 @@ class ResultFacts:
     listing: list[str] | None = None
     """For ``list_queries``: the ids listed, in order."""
     ledger_free_digest: str | None = None
-    """For rows that name ledger events: their digest with those references masked."""
+    """For rows that name ledger events: their digest with those references masked. For a search:
+    the digest of its hits on the building (:func:`search_view`)."""
+    hits: list[str] | None = None
+    """For a search: its hits on the building, as ``kind:id``."""
 
 
 def content_text(content: Any) -> str:
@@ -212,8 +221,25 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
             model_text=_model_rows(columns, rows, error),
             ledger_free_digest=rows_digest(columns, masked) if masked != rows else None,
         )
+    if tool == SEARCH and isinstance(data, dict) and isinstance(data.get("hits"), list):
+        hits, view = search_view(data["hits"])
+        return ResultFacts(
+            row_count=len(data["hits"]),
+            digest=digest(data),
+            error=None,
+            model_text=None,
+            ledger_free_digest=view,
+            hits=hits,
+        )
     if tool == GET_SCHEMA and isinstance(data, dict):
-        return ResultFacts(row_count=len(data), digest=schema_digest(data), error=None, model_text=None)
+        schema = cast("dict[str, Any]", data)
+        return ResultFacts(
+            row_count=len(schema),
+            digest=schema_digest(schema),
+            error=None,
+            model_text=None,
+            ledger_free_digest=twin_schema_digest(schema),
+        )
     error = data.get("error") if isinstance(data, dict) else None
     count = len(data) if isinstance(data, list) else 1
     return ResultFacts(
@@ -223,6 +249,27 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
         model_text=None,
         listing=listing_ids(data) if tool == LIST_QUERIES and not error else None,
     )
+
+
+TWIN_KINDS = ("equipment", "finding", "room", "rule")
+"""Search hits on the building itself. A card or a note is the ledger's, and changes as it grows."""
+_HIT_FACTS = ("kind", "id", "label", "title", "building", "floor", "served_by", "about")
+
+
+def search_view(hits: Sequence[Any]) -> tuple[list[str], str]:
+    """A search's hits on the building (``kind:id``, by kind and id), and the digest of what it
+    said of each, scores and ranks aside.
+
+    Replay compares this view when the whole result differs. A card's text follows the judgment
+    that explains it and a person's note joins the index, so a search ranks and scores differently
+    once the ledger grows, while the equipment, rooms, rules and findings it finds stay what they
+    are. The words of a recorded search must still find each of them, described the same way.
+    """
+    twin = sorted(
+        (cast("dict[str, Any]", h) for h in hits if isinstance(h, dict) and h.get("kind") in TWIN_KINDS),
+        key=lambda h: (str(h.get("kind")), str(h.get("id"))),
+    )
+    return [f"{h['kind']}:{h['id']}" for h in twin], digest([{k: h.get(k) for k in _HIT_FACTS} for h in twin])
 
 
 MODEL_ROWS_CHARS = 40_000
