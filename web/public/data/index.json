@@ -5,18 +5,18 @@
       "title": "QA-DOH Campus",
       "simulated": true,
       "sample": false,
-      "nodes": 2145,
-      "relationships": 3714,
-      "digest": "sha256:c2be39e008fb60fb3efc25625eca7cf4dc91523ff823aedcf6aead4da6d06c91"
+      "nodes": 2164,
+      "relationships": 3733,
+      "digest": "sha256:ab8097de875e64641fa625f5a48e6a5105d78a795ae76102a7d2d1d8ff3fd8a9"
     },
     {
       "id": "qa-doh-hotel",
       "title": "QA-DOH Hotel",
       "simulated": true,
       "sample": false,
-      "nodes": 4773,
-      "relationships": 8986,
-      "digest": "sha256:82b808d6d45f0ef04d60ac4fef1904d879647a7b6149b05981ec7bf528da297f"
+      "nodes": 4792,
+      "relationships": 9005,
+      "digest": "sha256:f2c07532142e559aae1b1b169bb6845867edac9108cb61f15507d73c36a5a72f"
     },
     {
       "id": "sample",

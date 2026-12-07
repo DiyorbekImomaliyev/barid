@@ -12,20 +12,20 @@ back, so the first writes the prefix to the prompt cache and the others read it.
 | session | site | store | role | Explore | must show | card its answer explains | model | expected |
 |---|---|---|---|---|---|---|---|---|
 | flagship | QA-DOH | stores/qa-doh-campus-2025.rl | facility-manager | no | estimate, outcome | C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600 | claude-sonnet-5-5 | $0.27 |
-| s1 | QA-DOH | stores/qa-doh-campus.rl | facility-manager | no | search, outcome | C-zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200 | claude-sonnet-5-5 | $0.24 |
-| s2 | QA-DOH | stores/qa-doh-campus.rl | facility-manager | no | search, affected | C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900 | claude-sonnet-5-5 | $0.19 |
+| s1 | QA-DOH | stores/qa-doh-campus.rl | facility-manager | no | search, outcome | C-zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200 | claude-sonnet-5-5 | $0.25 |
+| s2 | QA-DOH | stores/qa-doh-campus.rl | facility-manager | no | search, affected | C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900 | claude-sonnet-5-5 | $0.20 |
 | s3 | QA-DOH | stores/qa-doh-campus.rl | energy-manager | no | - | C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700 | claude-sonnet-5-5 | $0.15 |
-| s4 | QA-DOH | stores/qa-doh-campus.rl | energy-manager | no | affected | C-ets_low_delta_t:ETS-ADM:20250803T0600 | claude-sonnet-5-5 | $0.16 |
-| s5 | QA-DOH | stores/qa-doh-campus.rl | facility-manager | no | similar_days | C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700 | claude-sonnet-5-5 | $0.18 |
-| campus-explore | QA-DOH | stores/qa-doh-campus.rl | facility-manager | yes | explore_repair | C-zone_too_cold:ENG-L1-Z2:20260906T1600 | claude-sonnet-5-5 | $0.23 |
-| h1 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | estimate | C-guest_room_unrented_setback:HTL-Z1001:20260906T0000 | claude-sonnet-5-5 | $0.43 |
-| h2 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | search, affected | C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800 | claude-sonnet-5-5 | $0.15 |
-| h3 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | shared_cause | C-guest_room_humidity_high:HTL-Z906:20260925T0200 | claude-sonnet-5-5 | $0.21 |
-| h4 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | energy-manager | no | estimate | C-guest_room_unrented_setback:HTL-Z1001:20260906T0000 | claude-sonnet-5-5 | $0.27 |
-| h5 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | search, affected | C-ets_low_delta_t:HTL-ETS:20260614T0000 | claude-sonnet-5-5 | $0.41 |
-| h6 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | energy-manager | no | - | - | claude-sonnet-5-5 | $0.28 |
-| hotel-days | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | similar_days | C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700 | claude-sonnet-5-5 | $0.18 |
-| hotel-explore | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | yes | explore_repair | C-guest_room_humidity_high:HTL-Z906:20260925T0200 | claude-sonnet-5-5 | $0.23 |
+| s4 | QA-DOH | stores/qa-doh-campus.rl | energy-manager | no | affected | C-ets_low_delta_t:ETS-ADM:20250803T0600 | claude-sonnet-5-5 | $0.17 |
+| s5 | QA-DOH | stores/qa-doh-campus.rl | facility-manager | no | similar_days | C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700 | claude-sonnet-5-5 | $0.19 |
+| campus-explore | QA-DOH | stores/qa-doh-campus.rl | facility-manager | yes | explore_repair | C-zone_too_cold:ENG-L1-Z2:20260906T1600 | claude-sonnet-5-5 | $0.24 |
+| h1 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | estimate | C-guest_room_unrented_setback:HTL-Z1001:20260906T0000 | claude-sonnet-5-5 | $0.44 |
+| h2 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | search, affected | C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800 | claude-sonnet-5-5 | $0.16 |
+| h3 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | shared_cause | C-guest_room_humidity_high:HTL-Z906:20260925T0200 | claude-sonnet-5-5 | $0.22 |
+| h4 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | energy-manager | no | estimate | C-guest_room_unrented_setback:HTL-Z1001:20260906T0000 | claude-sonnet-5-5 | $0.28 |
+| h5 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | search, affected | C-ets_low_delta_t:HTL-ETS:20260614T0000 | claude-sonnet-5-5 | $0.42 |
+| h6 | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | energy-manager | no | - | - | claude-sonnet-5-5 | $0.29 |
+| hotel-days | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | no | similar_days | C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700 | claude-sonnet-5-5 | $0.19 |
+| hotel-explore | QA-DOH-HOTEL | stores/qa-doh-hotel.rl | chief-engineer | yes | explore_repair | C-guest_room_humidity_high:HTL-Z906:20260925T0200 | claude-sonnet-5-5 | $0.24 |
 
 ## What people do after the answers
 
@@ -44,7 +44,7 @@ Applied by the store build in time order (`src/barid/agent/approvals.yaml`).
 | | |
 |---|---|
 | Model | claude-sonnet-5-5, one model for the run |
-| Expected | $3.60 |
+| Expected | $3.72 |
 | Per-session cap | $0.75 |
 | Total cap | $6.00 |
 | Hard maximum | $6.50 |
@@ -52,7 +52,7 @@ Applied by the store build in time order (`src/barid/agent/approvals.yaml`).
 Prices are list prices per million tokens, from Anthropic's public pricing page (platform.claude.com/docs/en/about-claude/pricing), read 2026-11-03 (`src/barid/agent/cost.py`).
 The expected cost of a session follows the characters its tools return, fitted on six recorded
 sessions at $6.82 per million characters on claude-opus-5-5 and scaled
-to the model's prices; the query listing is 24,777 characters. A session runs
+to the model's prices; the query listing is 27,198 characters. A session runs
 under the per-session cap and starts only while the spend plus one cap fits under the total
 cap, so the run can pass the total cap by one turn at most ($0.50: the output limit,
 four full results written to the cache and a full context read).
