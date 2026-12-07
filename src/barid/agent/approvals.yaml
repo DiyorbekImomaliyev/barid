@@ -12,3 +12,20 @@ graded_at: 2026-11-01T09:00:00+03:00
 # finding 3, with no saving Barid can estimate. I2's approval is re-keyed to it together with
 # the corrected campus store to 2026-10-31.
 approvals: []
+
+# A standing note: what a person told the inbox before any recorded answer (session-less, from
+# the plan's `standing`). Every build applies it in a store that holds its card; `barid agent
+# record` rewrites this file from the plan after the recordings.
+commands:
+- command:
+    id: expect-ets-lib-cleaning
+    kind: expect
+    target: C-ets_low_delta_t:ETS-LIB:20260614T0700
+    role: energy-manager
+    at: '2026-10-20T09:00:00+03:00'
+    reason: The Library heat exchanger is fouled; its cleaning is booked for the November shutdown, so
+      a low delta-T is expected until then.
+    scope: unit
+    review_at: '2026-11-15'
+    rule_ids:
+    - ets_low_delta_t
