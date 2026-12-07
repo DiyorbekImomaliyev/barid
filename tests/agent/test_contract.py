@@ -27,6 +27,7 @@ from rich.console import Console
 
 from barid.agent.commands import apply, parse
 from barid.agent.digest import canonical, digest
+from barid.agent.horizon import store_instant
 from barid.agent.inbox import (
     CARD_STATES,
     CardDecision,
@@ -185,9 +186,10 @@ def _copy(tmp: Path) -> relate.Connection:
 
 @pytest.fixture(scope="module")
 def inbox(tmp_path_factory: pytest.TempPathFactory, catalog: Catalog) -> Iterator[relate.Connection]:
-    """A copy of the campus store with its cards built; never written to after that."""
+    """A copy of the campus store with its cards built as the build does, at the store's own instant
+    (memory's verdict then is the shipped one whatever the day); never written to after that."""
     db = _copy(tmp_path_factory.mktemp("inbox"))
-    build_cards(db, catalog)
+    build_cards(db, catalog, at=store_instant(db, catalog))
     yield db
     db.close()
 
