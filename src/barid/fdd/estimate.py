@@ -65,6 +65,7 @@ __all__ = [
     "estimate_case",
     "fan_coil_cooling",
     "unscheduled_cooling",
+    "with_beyond_record_estimates",
     "with_estimates",
     "with_fan_coil_cooling",
     "with_unscheduled_cooling",
@@ -153,6 +154,60 @@ def with_estimates(records: Sequence[FaultRecord], source: SeriesSource, tz: str
         series = meters[record.meter]
         found = estimate_case(record, series, tz) if series is not None else None
         out.append(replace(record, estimate=found))
+    return out
+
+
+_OWN_METERS = f"""
+UNWIND $units AS unit
+MATCH (u:`{Label.ADDRESSABLE}` {{id: unit}})<-[:`{Rel.METERS}`]-(m:`{Label.METER}`)
+WHERE m.stream_id IS NOT NULL AND m.unit = 'kWh_th'
+RETURN unit, m.id AS meter, m.stream_id AS stream,
+       COLLECT {{
+         MATCH (m)-[:`{Rel.HAS_DAY}`]->(d:`{Label.DAY_PROFILE}`) RETURN d.day ORDER BY d.day DESC LIMIT 1
+       }} AS last_day
+ORDER BY unit, meter
+LIMIT 1000
+"""
+"""Each unit's own chilled-water meter, with the last day the store holds its daily total for."""
+
+
+def with_beyond_record_estimates(
+    db: relate.Connection, records: Sequence[FaultRecord], source: SeriesSource, tz: str
+) -> list[FaultRecord]:
+    """``records`` with a screening estimate on each case its unit's daily record does not reach.
+
+    A schedule fault on a unit (cooling on a closed day) names no meter in its binding: the saving
+    estimator prices it later by comparing the building's daily totals on closed days inside and
+    outside the case. A case that began after the last daily total the store holds for the unit's
+    own chilled-water meter (a live night, before the day is over and derived) has no day to
+    compare, so it gets the screening estimate a metered rule's case gets, on that meter. Every
+    case inside the daily record, or on a meter with none, is left as it is, so a store build
+    writes what it wrote before.
+    """
+    wanted = sorted({r.equipment_id for r in records if r.meter is None and r.estimate is None})
+    if not wanted:
+        return list(records)
+    own: dict[str, tuple[str, str, str | None]] = {}
+    for row in db.execute(_OWN_METERS, {"units": wanted}).fetchall():
+        last = str(row["last_day"][0]) if row["last_day"] else None
+        own.setdefault(str(row["unit"]), (str(row["meter"]), str(row["stream"]), last))
+    out: list[FaultRecord] = []
+    series: dict[str, pd.Series | None] = {}
+    for record in records:
+        found = own.get(record.equipment_id) if record.meter is None and record.estimate is None else None
+        began = local_index(pd.DatetimeIndex([record.case.first_seen]), tz)[0].date().isoformat()
+        if found is None or found[2] is None or began <= found[2]:
+            out.append(record)
+            continue
+        meter, stream, _ = found
+        if stream not in series:
+            try:
+                series[stream] = source.load([stream]).iloc[:, 0]
+            except MissingStreamError:
+                series[stream] = None
+        hourly = series[stream]
+        estimate = estimate_case(replace(record, meter=meter), hourly, tz) if hourly is not None else None
+        out.append(replace(record, estimate=estimate))
     return out
 
 

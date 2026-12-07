@@ -38,7 +38,7 @@ from barid.catalog import Catalog
 from barid.fdd.binding import bind, rule_queries
 from barid.fdd.config import FddConfig, StreamThresholds, WeatherThresholds
 from barid.fdd.engine import FaultRecord, RunResult, evaluate_bindings, fault_records
-from barid.fdd.estimate import with_estimates, with_unscheduled_cooling
+from barid.fdd.estimate import with_beyond_record_estimates, with_estimates, with_unscheduled_cooling
 from barid.fdd.gaps import Gap, find_gaps, stream_refs
 from barid.fdd.rules import rules_for
 from barid.fdd.series import SeriesSource
@@ -257,7 +257,8 @@ class Deriver:
             return 0
         rewrite = [r for r in records if (r.rule.id, r.equipment_id) in pairs]
         fresh = [r for r in rewrite if self._needs_estimates(r)]
-        enriched = {r.id: r for r in with_estimates(fresh, source, self._tz)}
+        estimated = with_estimates(fresh, source, self._tz)
+        enriched = {r.id: r for r in with_beyond_record_estimates(self._db, estimated, source, self._tz)}
         enriched |= {
             r.id: r
             for r in with_unscheduled_cooling(

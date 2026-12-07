@@ -1502,6 +1502,16 @@ def _per_year(db: relate.Connection, value: _Value, meter: object, row: dict[str
         if year.get("span") and year.get("days"):
             factor = float(year["year"]) / float(year["span"]) * 365.0 / float(year["days"])
             basis = f"the seasonal use of {meter}"
+        elif year.get("days"):
+            # The meter's daily record stops before the finding (a live night): a few hours carried
+            # to a year by the calendar alone would multiply them by every day, closed or not.
+            return replace(
+                value,
+                note=(
+                    f"{value.note} Not carried to a year: {meter} has no daily total for the "
+                    f"finding's days yet, so its season cannot scale them; the figure is its own hours."
+                ),
+            )
     smaller, larger = min(factor, calendar), max(factor, calendar)
 
     def scale(number: float | None, by: float) -> float | None:

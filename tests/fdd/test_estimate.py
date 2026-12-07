@@ -24,6 +24,7 @@ from barid.fdd.estimate import (
     _RuleSpells,  # pyright: ignore[reportPrivateUsage]
     estimate_case,
     fan_coil_cooling,
+    with_beyond_record_estimates,
     with_estimates,
     with_unscheduled_cooling,
 )
@@ -74,6 +75,28 @@ def test_an_estimate_never_goes_below_zero_and_a_missing_meter_gives_none() -> N
     (found, missing) = with_estimates([_record(start, 24), _record(start, 24, meter="M2")], source, TZ)
     assert found.estimate is not None and found.estimate.kwh == 720.0
     assert missing.estimate is None
+
+
+def test_a_case_past_its_units_daily_record_is_screened_on_the_units_own_meter() -> None:
+    """A schedule fault names no meter, and the saving estimator compares daily totals; a case that
+    began after the last one the store holds (a live night) is screened on the unit's own meter
+    instead, while a case inside the record, or on a unit with no meter, is left alone."""
+    db = relate.connect(":memory:")
+    db.execute(
+        "CREATE (u:AHU:Addressable {id: 'A1'})"
+        "<-[:METERS]-(m:Meter {id: 'A1-M', stream_id: 'A1-M', unit: 'kWh_th'}), "
+        "(m)-[:HAS_DAY]->(:DayProfile {day: date('2026-02-05'), kwh: 1.0}), (:AHU:Addressable {id: 'A2'})"
+    ).consume()
+    start = pd.Timestamp("2026-02-10 00:00", tz=TZ)
+    source = FrameSource(pd.DataFrame({"A1-M": _meter(30.0, start)}), tz=TZ)
+    past = _record(start, 24, meter=None)
+    earlier = replace(past.case.episodes[0], start=start - pd.Timedelta(days=6))
+    inside = replace(past, case=FaultCase((earlier,)))
+    other = replace(past, equipment_id="A2")
+    screened, kept, alone = with_beyond_record_estimates(db, [past, inside, other], source, TZ)
+    assert screened.estimate is not None and screened.estimate.kwh == 720.0
+    assert screened.estimate.meter == "A1-M" and screened.meter is None, "no meter edge is added"
+    assert kept.estimate is None and alone.estimate is None
 
 
 def test_findings_carry_their_estimate_in_the_graph(campus: relate.Connection, frame_factory: Frame) -> None:
