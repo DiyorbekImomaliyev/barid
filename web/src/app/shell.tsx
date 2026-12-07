@@ -1,11 +1,11 @@
-import { Check, ChevronDown, CloudOff, FlaskConical, History, Menu, Search, Sparkles } from "lucide-react";
+import { Check, ChevronDown, CloudOff, FlaskConical, History, Menu, Sparkles } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { HOME_CAMPUS, HOME_HOTEL, NAV, NAV_BOTTOM, type NavItem } from "@/app/nav";
-import { askSearch, setAsk, useAsk } from "@/components/ask-store";
+import { setAsk, useAsk } from "@/components/ask-store";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { CountBadge } from "@/components/status";
 import { Tour } from "@/components/tour";
@@ -14,6 +14,7 @@ import { hintDone, initTour, offerTour } from "@/components/tour-store";
 import { Button } from "@/components/ui/button";
 import { Pop } from "@/components/ui/popover";
 import { EmptyState } from "@/components/ui/states";
+import { SearchBox } from "@/components/trace-search";
 import { Toaster } from "@/components/ui/toast";
 import { useBundleLastHour } from "@/data/fields/about";
 import { useHotelLastHour } from "@/data/fields/hotel";
@@ -299,25 +300,7 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
         ) : null}
       </span>
       <div className="flex flex-1 items-center justify-center gap-2 max-tablet:justify-end">
-        <label className="flex h-(--control) w-80 items-center max-desktop:w-56 max-tablet:hidden gap-2 rounded-(--radius-md) border border-border bg-surface px-2.5 text-text-3 focus-within:border-border-strong">
-          <Search aria-hidden className="size-(--icon)" />
-          <input
-            id="global-search"
-            type="search"
-            placeholder="Search rooms, equipment, findings"
-            aria-label="Search rooms, equipment, findings"
-            // Enter opens Ask Barid on the results, where the search goes on.
-            onKeyDown={(e) => {
-              const text = e.currentTarget.value.trim();
-              if (e.key !== "Enter" || !text) return;
-              askSearch(text);
-              e.currentTarget.value = "";
-              e.currentTarget.blur();
-            }}
-            className="min-w-0 flex-1 bg-transparent type-copy-13 text-text outline-none placeholder:text-text-3"
-          />
-          <kbd className="rounded-(--radius-sm) border border-border px-1.5 type-mono-12 text-text-3">/</kbd>
-        </label>
+        <SearchBox />
         <AskButton />
       </div>
       <div className="flex items-center gap-3 max-tablet:order-last max-tablet:w-full max-tablet:flex-wrap">
