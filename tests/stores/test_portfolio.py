@@ -7,6 +7,7 @@ from the committed site stores and their meter streams, so the tests hold whatev
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from pathlib import Path
@@ -289,6 +290,43 @@ def test_it_holds_only_building_level_labels(stores: dict[str, relate.Connection
     }
     assert labels <= PORTFOLIO_LABELS
     assert "Zone" not in labels and "Meter" not in labels and "Fault" not in labels
+
+
+_UNDECLARED = {
+    "primary_label",  # every Barid store stamps it
+    "barid_version",  # the Bundle's provenance
+    "year_built",  # the Building's, as the site store holds it
+    # an outcome's M&V statistics, as the site store holds them
+    "meter_kind",
+    "saved_pct",
+    "saved_tco2",
+    "confidence",
+    "verdict_reason",
+    "baseline_meets_g14",
+    "cv_rmse",
+    "nmbe",
+    "fsu_68",
+}
+"""Properties the portfolio keeps that its graph type does not declare: aggregates and provenance."""
+
+
+def test_no_reading_or_guest_field_is_in_it(stores: dict[str, relate.Connection]) -> None:
+    """Every property is one the portfolio graph type declares or one of the few listed above, so
+    a point value, a meter reading or a guest's field cannot slip in unnoticed."""
+    declared = set(
+        re.findall(r"(\w+) ::", (REPO / "src/barid/schema/portfolio_graph_type.cypher").read_text())
+    )
+    keys = {
+        str(r["k"])
+        for r in _all(
+            stores[PORTFOLIO_ID],
+            "MATCH (n) UNWIND keys(n) AS k RETURN DISTINCT k UNION MATCH ()-[r]->() UNWIND keys(r) AS k "
+            "RETURN DISTINCT k",
+        )
+    }
+    assert keys - declared - _UNDECLARED == set()
+    banned = ("guest", "stay", "room", "name_", "email", "phone", "reading", "value", "timestamp", "stream")
+    assert not [k for k in keys if any(word in k for word in banned)]
 
 
 def test_it_is_the_fingerprinted_add_up_of_the_committed_site_stores(
