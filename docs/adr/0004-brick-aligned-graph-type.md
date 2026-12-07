@@ -56,6 +56,6 @@ The full vocabulary is in [docs/data-model.md](../data-model.md).
 * `tests/test_schema.py::test_graph_type_rejects_invalid_writes`: the graph type refuses a write
   outside it.
 * `tests/test_checks.py::test_each_check_reports_its_defect` and
-  `tests/test_checks.py::test_the_ci_gate_runs_32_checks`: each check finds the defect it is for.
+  `tests/test_checks.py::test_the_ci_gate_runs_33_checks`: each check finds the defect it is for.
 * CI job `graph-checks` in [`ci.yml`](../../.github/workflows/ci.yml) runs `barid check-stores` on
   every committed store.
