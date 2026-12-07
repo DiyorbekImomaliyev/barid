@@ -38,6 +38,7 @@ Factors and sources
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -50,6 +51,7 @@ __all__ = [
     "MeterKind",
     "impact",
     "meter_unit",
+    "whole_kwh",
 ]
 
 KWH_TH_PER_TR_HOUR = 3.51685284
@@ -69,6 +71,18 @@ _UNITS = {MeterKind.CHILLED_WATER: "kWh_th", MeterKind.ELECTRICITY: "kWh"}
 def meter_unit(kind: MeterKind | str) -> str:
     """The energy unit of a meter kind: ``kWh_th`` for chilled water, ``kWh`` for electricity."""
     return _UNITS[MeterKind(kind)]
+
+
+def whole_kwh(kwh: float) -> int:
+    """An energy figure as it is shown in whole kWh: the value the Outcome stores, rounded half up.
+
+    The one rounding rule for a figure a report and a screen both show. It rounds the stored value
+    (kept to 0.1 kWh), never the unrounded figure that was stored, and rounds halves up as the
+    browser's ``Math.round`` does, so the measurement report and the app print the same number:
+    a bound stored as 41,343.5 kWh is 41,344 in both. Python's own ``format`` rounds halves to even
+    and would print 8,924 for 8,924.5.
+    """
+    return math.floor(kwh + 0.5)
 
 
 @dataclass(frozen=True, slots=True)

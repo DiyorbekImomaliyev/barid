@@ -39,7 +39,7 @@ from barid.mv.calibrate import (
     twin_bounds,
     twin_evidence,
 )
-from barid.mv.impact import DEFAULT_FACTORS, KWH_TH_PER_TR_HOUR, MeterKind, impact, meter_unit
+from barid.mv.impact import DEFAULT_FACTORS, KWH_TH_PER_TR_HOUR, MeterKind, impact, meter_unit, whole_kwh
 from barid.mv.outcome import (
     Calibration,
     Measurement,
@@ -764,8 +764,8 @@ def _impact_section(v: Verification, *, simulated: bool) -> list[str]:
     if "plant_kw_per_tr" in o:
         lines.append(
             f"| Plant electricity avoided | {o['plant_kw_per_tr']:.2f} kW/TR, i.e. {per:.4f} kWh per kWh_th "
-            f"(1 TR-hour = {KWH_TH_PER_TR_HOUR:.4f} kWh_th) | **{o['saved_kwh_elec']:,.0f} kWh** | "
-            f"{span(lo, hi)} kWh |"
+            f"(1 TR-hour = {KWH_TH_PER_TR_HOUR:.4f} kWh_th) | **{whole_kwh(o['saved_kwh_elec']):,} kWh** | "
+            f"{_elec_range(o, lo, hi)} kWh |"
         )
     factor = o["grid_kgco2_per_kwh"]
     lines += [
@@ -924,6 +924,15 @@ def _real_interval(v: Verification, real: Bounds | None) -> str:
     return f"{i.low_kwh:,.0f} to {i.high_kwh:,.0f} ({word} zero)"
 
 
+def _elec_range(o: Mapping[str, Any], low: float, high: float) -> str:
+    """The electricity interval in whole kWh, as the Outcome stores it and the app shows it: its
+    ``ci_low_cal_elec`` and ``ci_high_cal_elec`` when it has a calibrated interval, else ``low`` and
+    ``high`` at the precision the Outcome keeps (0.1 kWh), each rounded by :func:`whole_kwh`."""
+    a = o.get("ci_low_cal_elec", round(low, 1))
+    b = o.get("ci_high_cal_elec", round(high, 1))
+    return f"{whole_kwh(a):,} to {whole_kwh(b):,}"
+
+
 def _headline_rows(vs: Sequence[Verification], real: Bounds | None) -> list[str]:
     def row(name: str, cell: Callable[[Verification], str]) -> str:
         return f"| {name} | " + " | ".join(cell(x) for x in vs) + " |"
@@ -932,9 +941,9 @@ def _headline_rows(vs: Sequence[Verification], real: Bounds | None) -> list[str]
         o = x.outcome(simulated=True)
         per = impact(1.0, o["meter_kind"]).kwh_elec_per_kwh
         if not x.has_interval:
-            return f"**{o['saved_kwh_elec']:,.0f} kWh** (no calibrated interval)"
+            return f"**{whole_kwh(o['saved_kwh_elec']):,} kWh** (no calibrated interval)"
         low, high = x.interval
-        return f"**{o['saved_kwh_elec']:,.0f} kWh** ({low * per:,.0f} to {high * per:,.0f})"
+        return f"**{whole_kwh(o['saved_kwh_elec']):,} kWh** ({_elec_range(o, low * per, high * per)})"
 
     def truth(x: Verification) -> str:
         if x.true_saved_kwh is None:
