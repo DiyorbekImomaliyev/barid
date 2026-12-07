@@ -2,7 +2,7 @@
  * "How the graph helped" on Review: every figure on the line is read from the queries behind the card, run again on the
  * visitor's copy under PROFILE, and each opens the query it comes from. The totals are the sums of the runs listed.
  */
-import { expect, open, test } from "./fixtures";
+import { expect, open, READY_MS, test } from "./fixtures";
 
 const CARDS = [
   ["campus", "C-zone_too_cold:ENG-L1-Z2:20260906T1600", ""],
@@ -13,7 +13,9 @@ for (const [site, card, query] of CARDS) {
   test(`the ${site}'s Review says what the graph did, each figure from its run`, async ({ page }) => {
     await open(page, `/findings/${encodeURIComponent(card)}/review${query}`);
     const line = page.getByLabel("How the graph helped");
-    await expect(line).toBeVisible();
+    // The line's runs come after the screen is ready, and on the hotel they wait in the copy's queue behind its search entries, which
+    // load once the first screen is drawn: they get the time a page gets to load.
+    await expect(line).toBeVisible({ timeout: READY_MS });
 
     const walks = Number(await line.locator("[data-graph-walks]").getAttribute("data-graph-walks"));
     expect(walks).toBeGreaterThan(0);
