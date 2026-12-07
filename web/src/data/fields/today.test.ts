@@ -170,7 +170,7 @@ describe("Today's and Review's fields from the campus bundle", () => {
     expect(path.map((s) => s.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(path[2]).toMatchObject({ ids: ["LH-AHU-2"], name: "First-floor classrooms" });
     // The card groups the findings of several room groups: the path walks from each, so each air box is drawn once.
-    expect(path[4]?.ids).toEqual(item(CLASSROOMS).card.where.zones.toSorted());
+    expect(path[4]?.ids).toEqual([...item(CLASSROOMS).card.where.zones].sort());
     expect(path[3]?.ids).toHaveLength(path[4]?.ids.length ?? 0);
     // Each step says one fact from the store, and points the model at its place.
     const facts = path.map(stepFact);
