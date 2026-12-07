@@ -664,5 +664,4 @@ Namespace: `https://barid.dev/schema#`. It names what Brick has no class for:
 
 ## Next
 
-[Architecture](architecture.md): how the stores, the agent, the live twin and the browser use
-this graph.
+[ML design](ml-design.md): the rules and models that write findings and outcomes into this graph.

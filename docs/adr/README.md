@@ -28,7 +28,7 @@ when the code drifts from it. Records from 0009 use MADR 4, as ADR 0025 sets out
 | [0021](0021-federated-privacy-secagg-default-dp-measured.md) | Federated privacy: secure aggregation, measured DP | proposed | Not built; the report's threat model is the claim that holds |
 | [0022](0022-content-fingerprints-and-make-reproduce.md) | Content fingerprints and `make reproduce` | accepted, partly built | A digest of the graph, not the file; the portfolio has no line yet |
 | [0023](0023-observability-json-logs-and-query-trace.md) | JSON logs and one trace per query | accepted, partly built | Named events and a `QueryTrace` per catalogue query, never in a digest |
-| [0024](0024-evals-v2.md) | Evaluation by code graders and replays | accepted, partly built | Every session replays in CI with no key; the eval has no score gates |
+| [0024](0024-evaluation-by-code-graders-and-replays.md) | Evaluation by code graders and replays | accepted, partly built | Every session replays in CI with no key; the eval has no score gates |
 | [0025](0025-madr-4-with-confirmation.md) | MADR 4 with a Confirmation section | accepted | Each record names the test that keeps it true |
 | [0026](0026-hybrid-search-in-one-cypher-statement.md) | Hybrid search in one Cypher statement | accepted | Full-text, vector and notes fused by reciprocal rank inside Relate |
 | [0027](0027-memory-provenance-as-relationships.md) | Memory provenance as relationships | accepted | A note links `FROM` the ledger event that wrote it and `CLOSED_BY` the one that closed it |

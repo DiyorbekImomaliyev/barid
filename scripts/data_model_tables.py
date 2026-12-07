@@ -379,7 +379,7 @@ def render(page: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").strip().split("\n")[0])
     parser.add_argument("--check", action="store_true", help="exit 1 when the page differs from the schema")
     args = parser.parse_args(argv)
     page = PAGE.read_text("utf-8")

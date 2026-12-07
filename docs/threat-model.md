@@ -107,4 +107,4 @@ A recorded session replays with no key and no network call to the model.
 
 ## Next
 
-[AI design](ai-design.md): how the agent works inside these boundaries.
+[Decision records](adr/README.md): each decision behind these pages, its status and the test that keeps it true.
