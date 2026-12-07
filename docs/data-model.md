@@ -354,6 +354,7 @@ portfolio leaves behind.
 | Label | Brick class | Required | Other declared properties | Note |
 |---|---|---|---|---|
 | `LiveState` |  | `id :: STRING` (key) | `watermark`, `committed_at`, `readings`, `rejects`, `late` |  |
+| `Notice` |  | `id :: STRING` (key), `channel :: STRING`, `state :: STRING`, `receiver :: STRING`, `body_json :: STRING`, `posted_at :: ZONED DATETIME`, `attempts :: INTEGER` | `sent_at`, `error` | one channel's delivery of a card that needs a person (barid.live.notices) |
 
 **Federation store**
 
@@ -481,6 +482,7 @@ enforcement yet.
 | `RECORDS` | `LedgerEvent` | any node |  | check `undeclared_endpoints` |
 | `PREVIEWS` | `TwinPreview` | `InboxItem` or `Intervention` |  | check `undeclared_endpoints` |
 | `OF_SITE` | `LiveState` | `Site` |  | graph type |
+| `NOTICE_OF` | `Notice` | `InboxItem` |  | graph type |
 
 **Federation**
 
@@ -607,6 +609,7 @@ push.
 | [`ledger_chain_shape`](../queries/checks/ledger_chain_shape.cypher) | The ledger is one chain, each event linked to the one before it |
 | [`meter_unattached`](../queries/checks/meter_unattached.cypher) | Every meter measures a building, a plant or an air-handling unit |
 | [`no_personal_data`](../queries/checks/no_personal_data.cypher) | No store holds a guest's personal data |
+| [`notice_of_card`](../queries/checks/notice_of_card.cypher) | Every notice is one channel's delivery of one card, and says how it went |
 | [`one_card_per_finding`](../queries/checks/one_card_per_finding.cypher) | Each finding is on at most one inbox card, and each card is raised for one finding |
 | [`outcome_measured_on`](../queries/checks/outcome_measured_on.cypher) | Every outcome is measured on exactly one meter |
 | [`point_without_stream`](../queries/checks/point_without_stream.cypher) | Every point has a stream id and belongs to something |
