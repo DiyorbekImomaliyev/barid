@@ -147,6 +147,39 @@ def test_a_tampered_copy_fails_naming_the_first_bad_event(
     assert verdict.first_bad is not None and verdict.first_bad.startswith(first_bad)
 
 
+REORDER = """
+MATCH (a:LedgerEvent {seq: 3}), (b:LedgerEvent {seq: 4})
+WITH a, b, a.id AS first, b.id AS second
+SET a.seq = 4, a.id = second, b.seq = 3, b.id = first
+"""
+"""Swap the places of events 3 and 4, each keeping its content and every hash as written."""
+
+
+def test_two_events_swapped_in_place_fail_naming_the_first_bad_event(chained: Path) -> None:
+    before = {e.hash: e for e in _events(chained)}
+    _tamper(chained, REORDER)
+    after = _events(chained)
+    assert {e.hash for e in after} == set(before), "every hash is left as written"
+    assert [after[3].hash, after[4].hash] == [before_at(before, 4), before_at(before, 3)]
+    verdict = _verify(chained)
+    assert not verdict.ok and verdict.first_bad == "E-QA-DOH-3"
+    assert verdict.problem is not None and "prev_hash" in verdict.problem
+    bad = CliRunner().invoke(app, ["audit", "verify", str(chained)])
+    assert bad.exit_code == 1 and "first bad event E-QA-DOH-3:" in bad.output
+
+
+def _events(store: Path) -> list[LedgerEvent]:
+    db = relate.connect(str(store), read_only=True)
+    try:
+        return events(db)
+    finally:
+        db.close()
+
+
+def before_at(chain: dict[str, LedgerEvent], seq: int) -> str:
+    return next(h for h, e in chain.items() if e.seq == seq)
+
+
 def test_audit_verify_passes_on_the_chain_and_names_the_first_bad_event_on_a_tampered_copy(
     chained: Path,
 ) -> None:
