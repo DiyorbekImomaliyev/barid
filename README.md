@@ -192,13 +192,14 @@ caps results at 100 rows; add `--no-agent-mode`.
 
 **Prerequisites:** macOS or Linux (x86-64 or arm64), `git`, `curl`, OpenSSH (`ssh-keygen`
 verifies the Relate release signature) and [uv](https://docs.astral.sh/uv/), which installs
-Python 3.12 if needed. The explorer also needs Node.js 22 or newer. Nothing below needs an
+Python 3.12 if needed. On macOS, LightGBM (the `ml` extra) needs OpenMP: `brew install libomp`.
+The explorer also needs Node.js 22 or newer. Nothing below needs an
 API key, an account or a server, except asking the agent a new question.
 
 ```bash
 git clone https://github.com/DiyorbekImomaliyev/barid.git
 cd barid
-make relate                          # Relate 1.2.0 CLI to ~/.local/bin, signature and checksum verified
+make relate                          # Relate 1.4.0 CLI to ~/.local/bin, signature and checksum verified
 export PATH="$HOME/.local/bin:$PATH" DO_NOT_TRACK=1
 uv sync --all-extras                 # Python environment with every extra
 ```

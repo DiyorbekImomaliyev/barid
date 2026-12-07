@@ -8,9 +8,9 @@ This page rebuilds it from the public datasets. The quickstart in the
 
 | Component | Version | Pinned in |
 |---|---|---|
-| Relate CLI | v1.2.0 | [`scripts/install-relate.sh`](../scripts/install-relate.sh): the release's `SHA256SUMS` is checked against its SSH signature with the pinned release key, then the binary against `SHA256SUMS` |
-| Relate Python binding (`relate-db`) | 1.2.0 | [`pyproject.toml`](../pyproject.toml), [`uv.lock`](../uv.lock) |
-| Relate WebAssembly (`@relate/relate-wasm`) | 1.2.0 | [`web/package.json`](../web/package.json), `web/package-lock.json` |
+| Relate CLI | v1.4.0 | [`scripts/install-relate.sh`](../scripts/install-relate.sh): the release's `SHA256SUMS` is checked against its SSH signature with the pinned release key, then the binary against `SHA256SUMS` |
+| Relate Python binding (`relate-db`) | 1.4.0 | [`pyproject.toml`](../pyproject.toml), [`uv.lock`](../uv.lock) |
+| Relate WebAssembly (`@relate/relate-wasm`) | 1.4.0 | [`web/package.json`](../web/package.json), `web/package-lock.json` |
 | Python | 3.12 | `requires-python = ">=3.12,<3.13"`; uv installs it |
 | Every Python dependency | exact versions | [`uv.lock`](../uv.lock) (`uv sync --locked`) |
 | Node.js | 22 or newer | `web/package.json` engines; the Pages workflow uses 22 |
