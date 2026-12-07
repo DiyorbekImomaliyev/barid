@@ -15,9 +15,14 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
                     for the last few days, in the shape of hourly.json
     sessions.json   the recorded answers whose judgments the store carries, replayed without a
                     model (``barid.export.sessions``)
+    live-run.json   a recorded run of the live twin on the scene the store's twin publishes, for the
+                    Live screen when no live store is served (``barid.export.live``)
     <id>.audit.tar  the site's audit pack, a static download (``barid.agent.pack``), when the store
                     holds a ledger and the export asks for it; the manifest's ``audit_pack`` names
                     it with its SHA-256 and the store's content fingerprint
+
+A portfolio store, which adds site stores up per building, exports in the same layout with its
+own graph type and queries and no ``commands.json`` (``barid.export.portfolio``).
 
 The parent folder also gets ``index.json``, which lists every bundle beside it so the
 explorer can offer a store switcher. Output is deterministic (sorted, no timestamps) so a
@@ -43,6 +48,9 @@ from barid.agent.settings import SESSIONS
 from barid.catalog import Catalog, Query
 from barid.export.graph import Budget, select_graph
 from barid.export.hourly import HOURLY_DAYS, ROOM_DAYS, hourly_readings, room_readings
+from barid.export.live import FILENAME as LIVE_RUN
+from barid.export.live import live_recording, scene_for
+from barid.export.portfolio import portfolio_bundle
 from barid.export.proofs import FILENAME as PROOFS
 from barid.export.proofs import proofs_json
 from barid.export.provenance import LicenceFrom, attribution_lines, read_bundle, source_entries
@@ -60,6 +68,7 @@ from barid.export.sessions import sessions_json
 from barid.export.whatif import FILENAME as PREVIEWS
 from barid.export.whatif import previews_json
 from barid.export.wire import ExportError, JsonValue
+from barid.live.workspace import WorkspaceError
 from barid.mv.impact import MeterKind, impact
 from barid.schema import SCHEMA_VERSION, Label, split_statements
 from barid.store import count_rows, open_store
@@ -111,6 +120,9 @@ class ExportOptions:
     update_index: bool = True
     audit_pack: bool = False
     """Write the site's audit pack beside the bundle (``export_store`` only: it reads the store file)."""
+    live_run: bool = True
+    """Write the recorded run of the live twin (``live-run.json``) when the store is a live scene's twin
+    (``export_store`` only: it replays the scene on the stores beside it; :mod:`barid.export.live`)."""
 
 
 def _schema_statements() -> list[str]:
@@ -234,15 +246,21 @@ def export_connection(
     options: ExportOptions,
     mv: Sequence[MvPoint] = (),
     audit_pack: Mapping[str, Any] | None = None,
+    live_run: bytes | None = None,
 ) -> dict[str, Any]:
     """Export from an open connection (only read) and return the manifest that was written.
 
-    ``audit_pack`` is what the manifest says about the audit pack written beside the bundle.
+    ``audit_pack`` is what the manifest says about the audit pack written beside the bundle;
+    ``live_run`` is the recorded run of the live twin to write beside it. A portfolio store exports
+    its own schema and queries and names its sites' stores (:mod:`barid.export.portfolio`).
     """
     selection = select_graph(db, options.budget)
     facts = _store_facts(db)
     provenance = _provenance(db, facts, options, source_name)
     catalog, skipped = _catalog(db, options.queries)
+    portfolio = portfolio_bundle(db)
+    if portfolio is not None:
+        catalog = [query for query in catalog if portfolio.answers(str(query["id"]))]
     calendar = campus_calendar(db, options.series_days)
     series = {
         "meters": daily_meter_totals(db, options.series_days),
@@ -266,6 +284,10 @@ def export_connection(
         files["savings"] = ("savings.json", (_dump(savings) + "\n").encode())
     if (previews := previews_json(db)) is not None:
         files["previews"] = (PREVIEWS, previews)
+    if live_run is not None:
+        files["live"] = (LIVE_RUN, live_run)
+    if portfolio is not None:
+        del files["commands"]
     if options.timeseries is not None and calendar:
         last_day = dt.date.fromisoformat(str(calendar[-1][0]))
         hourly = hourly_readings(db, options.timeseries, last_day, options.hourly_days)
@@ -279,7 +301,7 @@ def export_connection(
     manifest: dict[str, Any] = {
         "format": FORMAT,
         "id": dataset_id,
-        "title": options.title or facts["name"] or dataset_id,
+        "title": options.title or (portfolio and portfolio.title) or facts["name"] or dataset_id,
         "simulated": facts["simulated"] if options.simulated is None else options.simulated,
         "sample": options.sample,
         "provenance": provenance,
@@ -296,13 +318,15 @@ def export_connection(
         "store_counts": {"labels": selection.store_labels, "types": selection.store_types},
         "subset": selection.tiers,
         "types": selection.types.to_manifest(),
-        "schema": _schema_statements(),
+        "schema": list(portfolio.schema) if portfolio is not None else _schema_statements(),
         "catalog_skipped": skipped,
         "files": {key: name for key, (name, _) in files.items()},
         "digest": f"sha256:{digest}",
     }
     if audit_pack is not None:
         manifest["audit_pack"] = dict(audit_pack)
+    if portfolio is not None:
+        manifest["built_from"] = list(portfolio.built_from)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", "utf-8")
 
     if options.update_index:
@@ -316,6 +340,7 @@ def export_connection(
                 "nodes": manifest["counts"]["nodes"],
                 "relationships": manifest["counts"]["relationships"],
                 "digest": manifest["digest"],
+                **({"portfolio": True} if portfolio is not None else {}),
             },
         )
     return manifest
@@ -332,13 +357,33 @@ def export_store(store: Path, out: Path, options: ExportOptions | None = None) -
         opts = replace(opts, timeseries=beside)
     mv = read_mv_series(opts.mv_series) if opts.mv_series else []
     pack = _audit_pack(store, out) if opts.audit_pack else None
+    live_run = _live_run(store, opts) if opts.live_run else None
     db = open_store(store, read_only=True)
     try:
         return export_connection(
-            db, out, dataset_id=out.name, source_name=store.name, options=opts, mv=mv, audit_pack=pack
+            db,
+            out,
+            dataset_id=out.name,
+            source_name=store.name,
+            options=opts,
+            mv=mv,
+            audit_pack=pack,
+            live_run=live_run,
         )
     finally:
         db.close()
+
+
+def _live_run(store: Path, options: ExportOptions) -> bytes | None:
+    """The live twin's recorded run, when the store is a live scene's twin and the catalogue is exported."""
+    scene = scene_for(store.name.removesuffix(".rl"))
+    if scene is None or options.queries is None:
+        return None
+    try:
+        return live_recording(scene, store.parent, options.queries)
+    except WorkspaceError as exc:
+        msg = f"the live twin's recorded run could not be made from {store.parent}: {exc}"
+        raise ExportError(msg) from exc
 
 
 _LEDGER = f"MATCH (e:`{Label.LEDGER_EVENT}`) RETURN count(e) AS n"

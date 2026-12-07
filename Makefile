@@ -5,7 +5,7 @@ export DO_NOT_TRACK := 1
 # Scripts must see full CLI output, even inside agent environments.
 export RELATE_AGENT_MODE := 0
 
-.PHONY: help setup relate check lint imports format types test data stores reproduce demo live serve aura web-data web clean
+.PHONY: help setup relate check lint imports format types test data stores reproduce demo live live-serve serve aura web-data web clean
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[1m%-10s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -52,6 +52,9 @@ demo: ## Replay the recorded agent session and the live twin, offline, and print
 live: ## The live twin over MQTT: Mosquitto, the consumer and the 2:07 a.m. scene (needs Mosquitto or Docker)
 	scripts/live.sh
 
+live-serve: ## The live twin on the 2:07 a.m. scene from a replay (no broker), served on 127.0.0.1:7474 for the Live screen
+	scripts/live-serve.sh
+
 serve: ## Serve a store read-only on 127.0.0.1 over HTTP and Bolt (STORE=id, bundle or folder; default the portfolio)
 	uv run barid stores serve $(or $(STORE),qa-doh-portfolio)
 
@@ -65,6 +68,7 @@ web-data: ## Re-export the committed stores as browser bundles (run after any st
 	uv run barid export stores/qa-doh-campus.rl --out web/public/data/qa-doh-campus \
 		--mv-series reports/mv/campus_I1_daily.csv
 	uv run barid export stores/qa-doh-hotel.rl --out web/public/data/qa-doh-hotel --max-nodes 3319
+	uv run barid export stores/qa-doh-portfolio.rl --out web/public/data/qa-doh-portfolio
 	uv run barid export --sample --out web/public/data/sample
 
 web: web-data ## Build the browser explorer

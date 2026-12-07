@@ -70,6 +70,14 @@ def export(
             help="Write the site's audit pack, <id>.audit.tar, beside the bundle when the store has a ledger",
         ),
     ] = True,
+    live_run: Annotated[
+        bool,
+        typer.Option(
+            "--live-run/--no-live-run",
+            help="Write live-run.json, a recorded run of the live twin, when the store is a live scene's "
+            "twin (replays the scene on a scratch copy of its store: about a minute)",
+        ),
+    ] = True,
 ) -> None:
     """Export a store, read-only, as a bundle the browser explorer loads into Relate WASM."""
     options = ExportOptions(
@@ -83,6 +91,7 @@ def export(
         licence=licence,
         sample=sample,
         audit_pack=audit_pack,
+        live_run=live_run,
     )
     try:
         if sample:
