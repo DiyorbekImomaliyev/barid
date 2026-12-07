@@ -33,7 +33,7 @@ def _plan(**changes: Any) -> dict[str, Any]:
 
 def test_the_committed_plan_loads_and_every_question_resolves() -> None:
     plan = load_plan()
-    assert 12 <= len(plan.sessions) <= 16
+    assert 12 <= len(plan.sessions) <= 18
     assert all(question_of(s) for s in plan.sessions)
     assert {s.site for s in plan.sessions} == {"QA-DOH", "QA-DOH-HOTEL"}
     assert plan.model in PRICES

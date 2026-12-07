@@ -57,6 +57,7 @@ from barid.agent.guard import (
     READ_CYPHER,
     SEARCH,
     STRUCTURED_OUTPUT,
+    WHATIF_PREVIEW,
     Guard,
 )
 from barid.agent.horizon import store_horizon
@@ -74,6 +75,9 @@ from barid.agent.tools import (
     LIST_INPUT,
     SEARCH_DESCRIPTION,
     SEARCH_INPUT,
+    WHATIF_DESCRIPTION,
+    WHATIF_INPUT,
+    Previewer,
     Toolbox,
 )
 from barid.catalog import Catalog
@@ -150,6 +154,7 @@ class Recorder:
         call.row_count, call.digest, call.error = facts.row_count, facts.digest, facts.error
         call.listing = facts.listing
         call.ledger_free_digest = facts.ledger_free_digest
+        call.hits = facts.hits
         self._timed(tool_use_id, call)
         self._trace(tool_use_id, call, rows=facts.row_count or 0, error=facts.error)
         text = facts.model_text
@@ -256,8 +261,12 @@ def _barid_server(toolbox: Toolbox) -> Any:
     async def get_enhanced_schema(args: dict[str, Any]) -> dict[str, Any]:
         return reply(ENHANCED_SCHEMA, args)
 
+    @tool("whatif_preview", WHATIF_DESCRIPTION, WHATIF_INPUT, annotations=read_only)
+    async def whatif_preview(args: dict[str, Any]) -> dict[str, Any]:
+        return reply(WHATIF_PREVIEW, args)
+
     return create_sdk_mcp_server(
-        "barid", "2.0.0", [list_queries, estimate_saving, search, get_enhanced_schema]
+        "barid", "2.0.0", [list_queries, estimate_saving, search, get_enhanced_schema, whatif_preview]
     )
 
 
@@ -298,15 +307,19 @@ async def run_session(
     settings: AgentSettings,
     backend: Backend = live_backend,
     question_id: str | None = None,
+    whatif: Previewer | None = None,
 ) -> SessionRecord:
     """Ask one question and return the full record; ``db`` is the harness's own connection.
 
     Explore's free statements are planned on a read-only connection to ``store`` of their own.
+    ``whatif`` simulates a fix's twin preview on request (the composition layer's previewer);
+    without one, ``whatif_preview`` reads the previews the store build wrote, which replay reads
+    too, so a recorded session uses those.
     """
     guard = Guard(catalog, explore=settings.explore)
     planning = planner(store) if settings.explore else None
     recorder = Recorder(guard, None if planning is None else Explorer(planning))
-    toolbox = Toolbox(db=db, guard=guard)
+    toolbox = Toolbox(db=db, guard=guard, whatif=whatif)
     created = datetime.now(UTC)
     horizon = store_horizon(db, catalog)
     site = store_site(db)

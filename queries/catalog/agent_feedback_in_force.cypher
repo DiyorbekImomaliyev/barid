@@ -17,10 +17,19 @@
 //   the browser as text (Relate's WASM build takes JSON parameters only), and datetime() takes
 //   either.
 // params:
-//   subject: Card id (C-<finding id>), or null for every card.
-//   at: Valid time, an instant with an offset (a date-time, or text YYYY-MM-DDThh:mm:ss+hh:mm).
-//   known_at: Record time, an instant with an offset, as at; null means the same as at.
-//   limit: Maximum number of rows to return.
+//   subject:
+//     type: string?
+//     description: Card id (C-<finding id>), or null for every card.
+//   at:
+//     type: string
+//     description: Valid time, an instant with an offset (a date-time, or text YYYY-MM-DDThh:mm:ss+hh:mm).
+//   known_at:
+//     type: string?
+//     description: Record time, an instant with an offset, as at; null means the same as at.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of rows to return (the agent's cap; Barid's own memory read asks for more).
 // returns:
 //   card: The card the note applies to.
 //   rule: The card's rule, or null.

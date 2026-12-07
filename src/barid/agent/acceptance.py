@@ -8,7 +8,10 @@ once a store carries the session's judgments they also read the judgments and th
 Per session:
 
 capability
-    every capability the plan names shows in the trace (:data:`barid.agent.recording.CAPABILITIES`).
+    every capability the plan names shows in the trace (:data:`barid.agent.recording.CAPABILITIES`):
+    the call ran and its result's digest is on the record, so replay can check it.
+says
+    the answer holds the words the plan asks for (a simulated figure called simulated).
 card
     a finding cites the planned card's findings (required where people acted on that card).
 first sentence
@@ -132,6 +135,9 @@ def check_record(
             problems.append(f"does not show {capability}: it never {CAPABILITIES[capability][2]}")
     if record.report is None:
         problems.append(f"has no structured answer ({record.report_error or record.stop_reason})")
+    answer = " ".join(_texts(record)).lower()
+    if missing := [w for w in planned.says if w.lower() not in answer]:
+        problems.append(f"does not say {', '.join(repr(w) for w in missing)}")
     _check_sentence(record, verdict)
     horizon = store_horizon(db, catalog)
     if horizon is not None and (late := _late_dates(record, horizon.last_day)):

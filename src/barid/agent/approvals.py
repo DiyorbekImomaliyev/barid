@@ -86,12 +86,15 @@ class Approval(BaseModel):
 
 
 class FollowUp(BaseModel):
-    """A person's command after a recorded answer, on the card the answer explains."""
+    """A person's command after a recorded answer, on the card the answer explains; or a standing
+    note, which follows no answer."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    session: str
-    """The session whose answer it follows; it applies only where that session is recorded."""
+    session: str | None = None
+    """The session whose answer it follows; it applies only where that session is recorded. None
+    for a standing note: what a person told the inbox before any recorded answer, applied in every
+    store that holds its card and whose data reaches its time."""
     finding: int | None = Field(default=None, ge=1)
     """The session's finding about the card, when one cites it: a rebuild may give that finding a
     card of its own, and the command then goes to the card the finding's judgment explains."""
@@ -250,11 +253,14 @@ def approval_commands(
         for follow in sorted(approvals.commands, key=lambda f: dt.datetime.fromisoformat(f.command.at)):
             command = follow.command
             at = dt.datetime.fromisoformat(command.at)
-            if follow.session not in records or end is None or at.date() > end:
+            followed = follow.session is None or follow.session in records
+            if not followed or end is None or at.date() > end:
                 continue
             if command.kind == "retract":
                 note = command.target.removeprefix("F-")
                 present = note in kept or _exists(db, Label.FEEDBACK, command.target)
+            elif follow.session is None:
+                present = _exists(db, Label.INBOX_ITEM, command.target)
             else:
                 command = _on_its_card(db, follow, records[follow.session])
                 present = command is not None

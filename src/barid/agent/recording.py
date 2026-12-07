@@ -56,6 +56,8 @@ from barid.agent.tools import (
     LIST_INPUT,
     SEARCH_DESCRIPTION,
     SEARCH_INPUT,
+    WHATIF_DESCRIPTION,
+    WHATIF_INPUT,
     Toolbox,
 )
 from barid.catalog import Catalog
@@ -95,17 +97,25 @@ Capability = Literal[
     "shared_cause",
     "explore_repair",
     "connection",
+    "memory",
+    "whatif",
 ]
 
 
 def _query(query_id: str) -> Callable[[SessionRecord], bool]:
+    """The trace ran ``query_id`` and kept the digest of its rows, which replay checks."""
     return lambda r: any(
-        c.query_id == query_id and c.decision == "allow" and not c.error for c in r.tool_calls
+        c.query_id == query_id and c.decision == "allow" and not c.error and c.digest is not None
+        for c in r.tool_calls
     )
 
 
 def _tool(name: str) -> Callable[[SessionRecord], bool]:
-    return lambda r: any(c.tool.rsplit("__", 1)[-1] == name and c.decision == "allow" for c in r.tool_calls)
+    """The trace called the tool and kept the digest of its result, which replay checks."""
+    return lambda r: any(
+        c.tool.rsplit("__", 1)[-1] == name and c.decision == "allow" and not c.error and c.digest is not None
+        for c in r.tool_calls
+    )
 
 
 def _repaired(record: SessionRecord) -> bool:
@@ -137,6 +147,12 @@ CAPABILITIES: dict[str, tuple[str | None, Callable[[SessionRecord], bool], str]]
     ),
     "explore_repair": (None, _repaired, "repaired a free statement Explore refused, and ran it"),
     "connection": ("agent_connection", _query("agent_connection"), "connected two things (agent_connection)"),
+    "memory": (
+        "agent_memory_trail",
+        lambda r: _query("agent_memory_trail")(r) or _query("agent_feedback_in_force")(r),
+        "read why a card is quiet from the people's notes (agent_memory_trail)",
+    ),
+    "whatif": (None, _tool("whatif_preview"), "quoted the twin's preview of a fix (whatif_preview)"),
 }
 """Each capability: the catalogue entry it needs (None: a tool), its test on a trace, and what it shows."""
 
@@ -219,6 +235,8 @@ class PlannedSession(BaseModel):
     explore: bool = False
     shows: list[Capability]
     card: str | None = None
+    says: list[str] = Field(default_factory=list[str])
+    """Words the answer must hold (any case), such as the label of a simulated figure."""
     after: list[Step] = Field(default_factory=list[Step])
 
 
@@ -228,12 +246,17 @@ class Plan(BaseModel):
     model: str
     session_cap_usd: float = Field(gt=0)
     total_cap_usd: float = Field(gt=0)
+    standing: list[Step] = Field(default_factory=list[Step])
+    """Notes people left on cards before any recorded answer (session-less follow-ups)."""
     sessions: list[PlannedSession]
 
     @model_validator(mode="after")
     def _whole(self) -> Plan:
         ids = [s.id for s in self.sessions]
-        steps = [step for s in self.sessions for step in s.after]
+        steps = [*self.standing, *(step for s in self.sessions for step in s.after)]
+        if any(step.graded or step.card is None for step in self.standing):
+            msg = "a standing note names a card and is no graded approval"
+            raise ValueError(msg)
         if len(set(ids)) != len(ids) or len({s.id for s in steps}) != len(steps):
             msg = "session ids and step ids must be unique"
             raise ValueError(msg)
@@ -357,7 +380,22 @@ def check_plan(plan: Plan, catalog: Catalog, *, root: Path) -> tuple[list[str], 
         targets += [s.card for s in session.after if s.card]
         for card in dict.fromkeys(targets):
             problems += _card_problems(session, card, stores, root)
+    for step in plan.standing:
+        if not any(_reaches(facts, str(step.card), step.at.date()) for facts in stores.values()):
+            problems.append(
+                f"standing note {step.id}: no store holds {step.card} with data to {step.at.date()}"
+            )
     return problems, stores
+
+
+def _reaches(facts: StoreFacts, card: str, day: dt.date) -> bool:
+    if facts.horizon is None or day > facts.horizon.last_day:
+        return False
+    db = relate.connect(str(facts.path), read_only=True)
+    try:
+        return card_findings(db, card) is not None
+    finally:
+        db.close()
 
 
 def _card_problems(
@@ -523,6 +561,7 @@ def prefix_chars(system: str) -> int:
         (ESTIMATE_DESCRIPTION, ESTIMATE_INPUT),
         (SEARCH_DESCRIPTION, SEARCH_INPUT),
         (ENHANCED_SCHEMA_DESCRIPTION, ENHANCED_SCHEMA_INPUT),
+        (WHATIF_DESCRIPTION, WHATIF_INPUT),
     ]
     schema = json.dumps([definitions, output_schema()], ensure_ascii=False)
     return len(system) + len(schema) + RELATE_TOOLS_CHARS
@@ -713,19 +752,19 @@ def cache_measurement(records: Sequence[SessionRecord]) -> list[str]:
     group's prefix reads about the prefix's tokens on its first turn; 0 there means it did not.
     """
     lines = [
-        f"{'session':<15} {'uncached':>9} {'written':>9} {'read':>10} {'read %':>9}  first turn read",
+        f"{'session':<17} {'uncached':>9} {'written':>9} {'read':>10} {'read %':>9}  first turn read",
     ]
     for record in records:
         first = record.usage.first_turn_cache_read
         lines.append(
-            f"{record.id:<15} {_input_tokens(record.usage)}  {'-' if first is None else f'{first:,}'}"
+            f"{record.id:<17} {_input_tokens(record.usage)}  {'-' if first is None else f'{first:,}'}"
         )
     total = Usage(
         input_tokens=sum(r.usage.input_tokens for r in records),
         cache_creation_tokens=sum(r.usage.cache_creation_tokens for r in records),
         cache_read_tokens=sum(r.usage.cache_read_tokens for r in records),
     )
-    lines.append(f"{'total':<15} {_input_tokens(total)}  over {len(records)} sessions")
+    lines.append(f"{'total':<17} {_input_tokens(total)}  over {len(records)} sessions")
     return lines
 
 
@@ -759,7 +798,7 @@ def usd(amount: float) -> str:
 def render(run: Run, model: str) -> list[str]:
     """The plan as the person running it reads it before anything is spent, in the order it runs."""
     head = (
-        f"{'session':<15} {'site':<13} {'role':<17} {'explore':<7} {'shows':<28} {'model':<18} "
+        f"{'session':<17} {'site':<13} {'role':<17} {'explore':<7} {'shows':<28} {'model':<18} "
         f"{'expected':>8}  status"
     )
     lines = [head]
@@ -772,7 +811,7 @@ def render(run: Run, model: str) -> list[str]:
             else "to record" + (" (writes the shared prefix)" if row.first_of_group else "")
         )
         lines.append(
-            f"{s.id:<15} {s.site:<13} {s.role:<17} {'yes' if s.explore else 'no':<7} "
+            f"{s.id:<17} {s.site:<13} {s.role:<17} {'yes' if s.explore else 'no':<7} "
             f"{', '.join(s.shows) or '-':<28} {row.model:<18} {cost:>8}  {status}"
         )
     todo = sum(1 for r in run.rows if not r.done)
@@ -807,6 +846,11 @@ def report_markdown(run: Run, plan: Plan, *, listing_chars: int) -> str:
         for s in plan.sessions
         for step in s.after
     ]
+    standing = [
+        f"- {step.kind} by {step.role} at {step.at.isoformat(timespec='minutes')} on {step.card}, before any "
+        f"recorded answer: {step.reason}"
+        for step in plan.standing
+    ]
     past = run.hard_maximum - run.total_cap
     return "\n".join(
         [
@@ -832,6 +876,11 @@ def report_markdown(run: Run, plan: Plan, *, listing_chars: int) -> str:
             "",
             *steps,
             "",
+            *(
+                ["Standing notes, in the stores before the recordings:", "", *standing, ""]
+                if standing
+                else []
+            ),
             "## The cost",
             "",
             "| | |",
@@ -866,7 +915,7 @@ def follow_ups(
     """The approvals file the build applies: each graded approval keyed to the finding that explains
     its card, and every other step as a command."""
     approvals: list[Approval] = []
-    commands: list[FollowUp] = []
+    commands = [FollowUp(session=None, command=parse(step.payload())) for step in plan.standing]
     for session in plan.sessions:
         for step in session.after:
             if not step.graded:
@@ -933,7 +982,8 @@ _HEADER = """\
 #   graded_at:  when the ledger is graded against the M&V Outcomes.
 #   approvals:  a recommendation approved as a work order from a given day; the finding is named by
 #               its number in the session's diagnosis and the digest of its claim.
-#   commands:   approve, expect, confirm, note and retract on the cards the answers explain.
+#   commands:   approve, expect, confirm, note and retract on the cards the answers explain; a
+#               command with no session is a standing note, left before any recorded answer.
 """
 
 

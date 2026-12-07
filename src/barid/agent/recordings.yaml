@@ -2,21 +2,27 @@
 # each answer. `barid agent record` reads it (`--dry-run` prints the plan and its cost without a
 # call); barid.agent.recording holds the format and checks it against the stores.
 #
-# Fifteen sessions: the six campus evaluation questions (questions.yaml), the six hotel golden
-# questions (golden_hotel.yaml), and three that show what neither set asks for: Explore on each
-# site, and "days like this" on the hotel. Between them every capability appears on both sites:
+# Eighteen sessions: the six campus evaluation questions (questions.yaml), the six hotel golden
+# questions (golden_hotel.yaml), and six that show what neither set asks for: Explore on each
+# site, "days like this" on the hotel, how two things are connected and why a card is quiet on the
+# campus, and the hotel's measured fix beside the twin's preview of it. Between them:
 #
-#   capability     campus                     hotel
-#   search         s1, s2                     h2, h5
-#   affected       s2, s4                     h2, h5
-#   similar_days   s5                         hotel-days
-#   explore_repair campus-explore             hotel-explore
-#   estimate       flagship                   h1, h4
-#   outcome        flagship, s1               -
-#   shared_cause   -                          h3
+#   capability     campus                       hotel
+#   search         s1, s2, connection, quiet    h2, h5
+#   affected       s2, s4                       h2, h5
+#   similar_days   s5                           hotel-days
+#   explore_repair campus-explore               hotel-explore
+#   estimate       flagship                     h1, h4
+#   outcome        flagship, s1                 hotel-pool
+#   shared_cause   -                            h3
+#   connection     campus-connection            -
+#   memory         campus-quiet                 -
+#   whatif         -                            hotel-pool
 #
-# Fewer would drop a golden question (the evaluation scores all twelve) or a capability on one
-# site; more would add cost and nothing a judge sees.
+# Fewer would drop a golden question (the evaluation scores all twelve) or a capability a judge
+# looks for (connected context: search, the supply chain, connections, people's notes); more
+# would add cost and nothing new. Guest-room cards group many rooms and take no judgment, so the
+# hotel's judgments and its approval land on unit cards (h2, h5, hotel-days).
 #
 # Each session:
 #   id         the session's file name and the judgments' prefix; the evaluation questions keep their ids
@@ -27,18 +33,35 @@
 #   explore    Explore on (free read-only Cypher behind Relate's EXPLAIN)
 #   shows      what the session's trace must contain (barid.agent.acceptance checks it)
 #   card       the inbox card the answer's main finding should explain
+#   says       words the answer must hold (acceptance checks them), such as "simulated"
 #   after      what people did with the answer, as commands applied by the store build, in time order:
 #              approve (with work_order and applied_on: approved as a work order and graded by its
 #              M&V Outcome), expect, confirm, note, retract (of an earlier note, by its id)
 #
 # Times are local (Asia/Qatar). Every command falls inside the data of the store it applies in:
 # the snapshot ends 2025-12-31, the 2026 campus and the hotel end 2026-10-31.
+#
+# standing: notes people left on cards before any recorded answer. Every build applies them, so
+# the stores the sessions are asked of already hold them: campus-quiet asks why that card is quiet.
 
 # One model for the run. The caps are the ones set for claude-opus-5-5 ($1.50 and $12.00) scaled
 # to this model's prices (half).
 model: claude-sonnet-5-5
 session_cap_usd: 0.75
 total_cap_usd: 6.00
+
+standing:
+  - id: expect-ets-lib-cleaning
+    kind: expect
+    role: energy-manager
+    at: 2026-10-20T09:00:00+03:00
+    card: C-ets_low_delta_t:ETS-LIB:20260614T0700
+    scope: unit
+    rule_ids: [ets_low_delta_t]
+    reason: >
+      The Library heat exchanger is fouled; its cleaning is booked for the November shutdown, so a
+      low delta-T is expected until then.
+    review_at: 2026-11-15
 
 sessions:
   # --- The campus --------------------------------------------------------------------------------
@@ -160,13 +183,35 @@ sessions:
         note: note-eng-z2-exams-extended
         reason: The department says the exams ended on 1 October; the zone is too cold again.
 
+  # How two things are connected: named in words, so the model searches first, then asks Relate for
+  # the shortest paths between them.
+  - id: campus-connection
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: facility-manager
+    question: >
+      How is the Library air unit that ran short of cooling in July connected to the district
+      cooling plant, and which part on that path should be checked first?
+    shows: [search, connection]
+    card: C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900
+
+  # Why a card is quiet: the standing note above silences it; the answer reads the memory trail.
+  - id: campus-quiet
+    site: QA-DOH
+    store: stores/qa-doh-campus.rl
+    role: facility-manager
+    question: >
+      The Library's energy transfer station had a low delta-T card in June, and it is not in
+      today's inbox. Why is it quiet, who said so, and when does it come back?
+    shows: [search, memory]
+    card: C-ets_low_delta_t:ETS-LIB:20260614T0700
+
   # --- The hotel ---------------------------------------------------------------------------------
   - id: h1
     site: QA-DOH-HOTEL
     store: stores/qa-doh-hotel.rl
     role: chief-engineer
     shows: [estimate]
-    card: C-guest_room_unrented_setback:HTL-Z1001:20260906T0000
 
   - id: h2
     site: QA-DOH-HOTEL
@@ -174,27 +219,25 @@ sessions:
     role: chief-engineer
     shows: [search, affected]
     card: C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
+    after:
+      - id: approve-htl-ballroom-schedule
+        kind: approve
+        role: chief-engineer
+        at: 2026-10-31T10:00:00+03:00
+        card: C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
+        reason: Tie the ballroom air unit's schedule to the event bookings.
 
   - id: h3
     site: QA-DOH-HOTEL
     store: stores/qa-doh-hotel.rl
     role: chief-engineer
     shows: [shared_cause]
-    card: C-guest_room_humidity_high:HTL-Z906:20260925T0200
-    after:
-      - id: approve-htl-l08-l09-dehumidification
-        kind: approve
-        role: chief-engineer
-        at: 2026-10-31T10:00:00+03:00
-        card: C-guest_room_humidity_high:HTL-Z906:20260925T0200
-        reason: Turn unoccupied dehumidification back on for levels 8 and 9.
 
   - id: h4
     site: QA-DOH-HOTEL
     store: stores/qa-doh-hotel.rl
     role: energy-manager
     shows: [estimate]
-    card: C-guest_room_unrented_setback:HTL-Z1001:20260906T0000
 
   - id: h5
     site: QA-DOH-HOTEL
@@ -218,7 +261,6 @@ sessions:
       How much fan-coil cooling capacity hangs on each guest riser, and which riser serves the
       rooms on levels 8 and 9?
     shows: [explore_repair]
-    card: C-guest_room_humidity_high:HTL-Z906:20260925T0200
 
   - id: hotel-days
     site: QA-DOH-HOTEL
@@ -229,3 +271,17 @@ sessions:
       looked like that day, and was the unit heating and cooling at once?
     shows: [similar_days]
     card: C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700
+
+  # The hotel's measured fix (I3, the pool cover) beside the twin's preview of it. The building
+  # meter's verdict is not in the catalogue's outcome row, so Explore is on to read it.
+  - id: hotel-pool
+    site: QA-DOH-HOTEL
+    store: stores/qa-doh-hotel.rl
+    role: energy-manager
+    explore: true
+    question: >
+      What did covering the pool save? Give the measured saving with its range, which meter
+      measured it and whether the hotel's own building meter confirms it, and compare it with the
+      twin's preview of the same fix.
+    shows: [outcome, whatif]
+    says: [simulated, HTL-AHU-POOL-M-CHW, inconclusive]
