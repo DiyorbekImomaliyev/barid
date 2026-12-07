@@ -73,15 +73,18 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
     const shades = series.shades.map((s) => ({ ...s, x1: isoDay(s.from), x2: new Date(isoDay(s.to).getTime() + DAY) }));
     const label = { textAnchor: "start" as const, dx: 8, stroke: halo, strokeWidth: 3, paintOrder: "stroke" };
     const last = days.slice(-1);
+    // A phone has room for every third month, and the key names the shading: no label sits on another.
+    const narrow = width < 520;
+    const months = monthsIn(x0, x1).filter((_, i) => !narrow || i % 3 === 0);
     const plot = Plot.plot({
       width,
       height: 220,
       marginTop: 8,
       marginBottom: 24,
       marginLeft: 52,
-      marginRight: width < 520 ? 72 : 132,
+      marginRight: narrow ? 72 : 132,
       style: { background: "transparent", font: "var(--type-copy-12)" },
-      x: { type: "time", domain: [x0, x1], ticks: monthsIn(x0, x1), tickFormat: (d: Date) => fmtMonth.format(d), tickSize: 0, label: null },
+      x: { type: "time", domain: [x0, x1], ticks: months, tickFormat: (d: Date) => fmtMonth.format(d), tickSize: 0, label: null },
       y: { domain: [0, yMax], ticks: 4, tickSize: 0, tickFormat: (d: number) => int(d), label: null },
       marks: [
         Plot.rectX(
@@ -93,9 +96,9 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
           { x1: "x1", x2: "x2", y1: 0, y2: yMax, fill: band, fillOpacity: mix.break },
         ),
         Plot.gridY({ ticks: 4, stroke: tok("grid"), strokeOpacity: 1 }),
-        // Each kind of shading is named once, on its first stretch.
+        // Each kind of shading is named once, on its first stretch, where there is room.
         Plot.text(
-          (["ramadan", "break"] as const).flatMap((k) => shades.filter((s) => s.kind === k).slice(0, 1)),
+          narrow ? [] : (["ramadan", "break"] as const).flatMap((k) => shades.filter((s) => s.kind === k).slice(0, 1)),
           { x: "x1", y: yMax, text: (s: { kind: Shade["kind"] }) => kinds[s.kind], textAnchor: "start", dx: 3, dy: 9, fill: tok("text-3"), stroke: halo, strokeWidth: 3, paintOrder: "stroke" },
         ),
         Plot.lineY(days, { x: "t", y: "baseline", z: "run", stroke: tok("series-expected"), strokeWidth: tokNumber("line-expected"), strokeDasharray: tok("dash") }),
