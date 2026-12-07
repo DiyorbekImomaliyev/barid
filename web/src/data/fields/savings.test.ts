@@ -92,6 +92,8 @@ describe("fixesOf", () => {
 describe("meterWords", () => {
   it("names the meter by what it meters, and falls back to its id", () => {
     expect(meterWords("X", "Lecture Hall", "Building")).toBe("Lecture Hall (whole building)");
+    expect(meterWords("X", "First-floor classrooms", "AHU")).toBe("First-floor classrooms air unit");
+    expect(meterWords("X", "Pool hall dehumidification unit", "AHU")).toBe("Pool hall dehumidification unit");
     expect(meterWords("X", null, null)).toBe("X");
   });
 });

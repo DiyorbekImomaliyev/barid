@@ -13,8 +13,9 @@ const deg = (v: unknown) => {
 export function stepFact(step: PathStep): string {
   const d = step.detail;
   switch (step.kind) {
+    // The district plant serves the campus and the hotel alike, so the fact names neither.
     case "CoolingPlant":
-      return num(d.capacity_tr) === null ? "Supplies the campus" : `${int(num(d.capacity_tr) ?? 0)}\u00a0TR plant, supplies the campus`;
+      return num(d.capacity_tr) === null ? "Supplies the site" : `${int(num(d.capacity_tr) ?? 0)}\u00a0TR plant, supplies the site`;
     case "ETS":
       return `Contracted ${int(num(d.contracted_tr) ?? 0)}\u00a0TR, design ΔT ${deg(d.design_delta_t_c) ?? "unknown"}`;
     case "AHU":

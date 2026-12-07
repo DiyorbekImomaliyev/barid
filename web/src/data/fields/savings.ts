@@ -144,10 +144,13 @@ export interface Fix extends Measure {
   plan: Plan;
 }
 
-/** A meter in words, from what it meters: "First-floor classrooms air unit", "Lecture Hall whole building". */
+/**
+ * A meter in words, from what it meters: "First-floor classrooms air unit", "Lecture Hall whole building". A unit
+ * whose name already says it is a unit ("Pool hall dehumidification unit") keeps its name.
+ */
 export function meterWords(id: string, target: string | null, kind: string | null): string {
   if (!target) return id;
-  if (kind === "AHU") return `${target} air unit`;
+  if (kind === "AHU") return /\bunit$/i.test(target) ? target : `${target} air unit`;
   if (kind === "Building") return `${target} (whole building)`;
   return target;
 }

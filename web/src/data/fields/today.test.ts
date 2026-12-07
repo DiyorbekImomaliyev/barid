@@ -171,7 +171,7 @@ describe("Today's and Review's fields from the campus bundle", () => {
     expect(path[2]).toMatchObject({ ids: ["LH-AHU-2"], name: "First-floor classrooms" });
     // Each step says one fact from the store, and points the model at its place.
     const facts = path.map(stepFact);
-    expect(facts[0]).toBe("1,600\u00a0TR plant, supplies the campus");
+    expect(facts[0]).toBe("1,600\u00a0TR plant, supplies the site");
     expect(facts[4]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
     expect(facts[5]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
     expect(facts[6]).toBe("12 classrooms");
