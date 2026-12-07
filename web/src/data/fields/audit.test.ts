@@ -33,9 +33,12 @@ describe("Audit's fields from the campus copy", () => {
     expect(isQueryId("agent_ledger_accuracy")).toBe(true);
   });
 
-  it("lists no decisions on the untouched copy, and the whole chain passes with the published head", async () => {
+  it("lists the one note the store ships with and no decision on the untouched copy; the whole chain passes", async () => {
     const audit = await read();
-    expect(audit.rows).toEqual([]);
+    // The campus store ships one standing note (an energy manager's expectation on a card, `approvals.yaml`): a
+    // record beside the decisions, not a decision.
+    expect(audit.rows.map((r) => r.verb)).toEqual(["noted"]);
+    expect(audit.rows[0]?.by).toBe("Energy manager");
     expect(audit.cut).toBe(false);
     expect(audit.chain[0]?.kind).toBe("genesis");
     expect(audit.published).toBe(audit.chain.at(-1)?.hash);
@@ -53,7 +56,7 @@ describe("Audit's fields from the campus copy", () => {
     await applyCommand(db, commands, { ...base, id: "web-a", kind: "approve", at: "2026-12-01T10:00:00Z" }, { schemaVersion: campus.manifest.versions.schema });
     await applyCommand(db, commands, { ...base, id: "web-b", kind: "withdraw", reason: "Wrong unit", at: "2026-12-01T10:05:00Z" }, { schemaVersion: campus.manifest.versions.schema });
     const audit = await read();
-    expect(audit.rows.map((r) => r.verb)).toEqual(["withdrawn", "approved"]);
+    expect(audit.rows.map((r) => r.verb)).toEqual(["withdrawn", "approved", "noted"]);
     const [undo, approval] = audit.rows;
     expect(undo).toMatchObject({ by: "Facility manager", reason: "Wrong unit", undoes: "D-web-a" });
     expect(undo?.card?.title).toBeTruthy();

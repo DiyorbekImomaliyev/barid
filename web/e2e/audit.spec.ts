@@ -27,7 +27,9 @@ test.describe("Audit on the store", () => {
 
     await goTo(page, "/audit");
     const rows = page.locator("li[data-event]");
-    await expect(rows).toHaveCount(1);
+    // The approval first, then the one note the campus store ships with.
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(1)).toContainText("Added a note on");
     await expect(rows.first()).toContainText("Approved");
     await expect(rows.first()).toContainText("Facility manager");
     await expect(rows.first().getByRole("link")).toHaveAttribute("href", new RegExp(`/findings/${encodeURIComponent(CLASSROOMS)}/review`));
@@ -45,7 +47,7 @@ test.describe("Audit on the store", () => {
     await goTo(page, "/today");
     await page.getByRole("button", { name: "Undo" }).first().click();
     await goTo(page, "/audit");
-    await expect(rows).toHaveCount(2);
+    await expect(rows).toHaveCount(3);
     await expect(rows.nth(0)).toContainText("Undid an approval of");
     await expect(rows.nth(1)).toContainText("Approved");
     await expect(rows.nth(1)).toContainText("Undone");
@@ -55,7 +57,9 @@ test.describe("Audit on the store", () => {
 
   test("the download is the ledger, one line per event, with the check's result", async ({ page }) => {
     await open(page, "/audit");
-    await expect(page.getByRole("heading", { name: "No decisions yet" })).toBeVisible();
+    // The untouched campus copy holds no decision; the one note it ships with is listed as a note.
+    await expect(page.getByRole("heading", { name: "Decisions and notes 1" })).toBeVisible();
+    await expect(page.locator("li[data-event]")).toContainText(["Added a note on"]);
     const saved = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download record" }).click();
     const file = await saved;
@@ -73,7 +77,7 @@ test.describe("Audit on the store", () => {
 
   test("the hotel's own ledger: approve on Tonight → Audit lists it → Verify passes", async ({ page }) => {
     await open(page, "/audit?site=hotel");
-    await expect(page.getByRole("heading", { name: "No decisions yet" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No decisions or notes yet" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open Tonight" })).toBeVisible();
     // The hotel's record came with its data: its own chain, from its own genesis.
     await expect(page.getByText(/\d+ events? came with Barid/)).toBeVisible();

@@ -66,8 +66,8 @@ function Nothing({ hotel }: { hotel: boolean }) {
     <div className="rounded-(--radius-md) border border-border bg-surface">
       <EmptyState
         icon={ShieldCheck}
-        title="No decisions yet"
-        body={hotel ? "What you approve on Tonight is recorded here." : "What you approve or dismiss on Today is recorded here."}
+        title="No decisions or notes yet"
+        body={hotel ? "What you approve or note on Tonight is recorded here." : "What you approve, dismiss or note on Today is recorded here."}
         action={
           <Link to={hotel ? "/tonight" : "/today"} className="type-label-13 text-accent hover:underline">
             {hotel ? "Open Tonight" : "Open Today"}
@@ -134,7 +134,7 @@ function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
     <>
       <section className="flex flex-col gap-2" aria-labelledby="log">
         <h2 id="log" className="flex h-8 items-center gap-2 type-label-14 text-text">
-          Decisions <span className="type-label-13 tabular text-text-3">{audit.rows.length}</span>
+          Decisions and notes <span className="type-label-13 tabular text-text-3">{audit.rows.length}</span>
         </h2>
         {audit.rows.length ? (
           <ul className="overflow-hidden rounded-(--radius-md) border border-border bg-surface [&>li+li]:border-t [&>li+li]:border-border-subtle">
