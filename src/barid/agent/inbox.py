@@ -1034,7 +1034,8 @@ def _peer_note(
     rooms = {str(r["on_id"]) for r in rows}
     left = len(rooms - {str(r["on_id"]) for r in sized})
     skipped = (
-        f" {left} of its {len(rooms)} rooms had too few such rooms to compare and are not counted."
+        f" {left} of its {len(rooms)} rooms had too few such rooms to compare and "
+        f"{'is' if left == 1 else 'are'} not counted."
         if left
         else ""
     )
@@ -1059,6 +1060,11 @@ def _among(kind: str, name: str) -> str:
 
 def _date(at: dt.datetime) -> str:
     return f"{at.day} {at:%b %Y}"
+
+
+def _hours(n: int, kind: str) -> str:
+    """Hours of a kind, the noun agreeing with the number: "1 unscheduled hour", "40 unscheduled hours"."""
+    return f"{n} {kind} hour{'' if n == 1 else 's'}"
 
 
 def _and(parts: Sequence[str]) -> str:
@@ -1392,7 +1398,7 @@ def _unscheduled_value(db: relate.Connection, row: dict[str, Any], *, still_open
     central = impact(float(delivered) * STANDBY_FRACTION, MeterKind.CHILLED_WATER)
     if central.saved_kwh_elec < MIN_KWH:
         return _none(
-            f"Its unit metered almost no cooling in this finding's {hours} unscheduled hours: "
+            f"Its unit metered almost no cooling in this finding's {_hours(hours, 'unscheduled')}: "
             "the rooms were cool because the weather was, not because they were cooled."
         )
     meter = str(row["cooling_meter"])
@@ -1405,7 +1411,7 @@ def _unscheduled_value(db: relate.Connection, row: dict[str, Any], *, still_open
         high=_elec(float(delivered) * high, MeterKind.CHILLED_WATER),
         qar=round(central.saved_qar, 0),
         tco2=round(central.saved_tco2, 2),
-        period=f"the finding's {hours} unscheduled hours, {first:%d %b %Y} to {last:%d %b %Y}",
+        period=f"the finding's {_hours(hours, 'unscheduled')}, {first:%d %b %Y} to {last:%d %b %Y}",
         source=str(row["id"]),
         note=(
             f"Estimated from the cooling {meter} delivered in this finding's unscheduled hours, "

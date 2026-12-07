@@ -51,7 +51,7 @@
         "meter": { "description": "Set when the finding is on a meter (an anomaly).", "type": ["string", "null"], "minLength": 1 },
         "zones": { "description": "Every zone the card's findings are on or show symptoms in (its RAISED_FOR and COVERS findings), at most 2000.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 2000 },
         "rooms": { "description": "Guest rooms on a card that groups them (a hotel's card is one per cause; its findings, all of them, are its RAISED_FOR and COVERS edges). Only on such a card, as are the keys after it.", "type": "integer", "minimum": 1 },
-        "rooms_open": { "description": "Of those rooms, how many have a finding still open.", "type": "integer", "minimum": 0 },
+        "rooms_open": { "description": "Of those rooms, how many have a finding still open: seen within the week before the data's last hour (the fault engine's case gap). It counts rooms still failing this week, not rooms failing at a given hour.", "type": "integer", "minimum": 0 },
         "floors": { "description": "Floor ids of its rooms, lowest first.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 200 },
         "room_names": { "description": "A few of its rooms by name, open ones first.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 5 },
         "shared": { "description": "Ids of what its rooms share that the card is about (floors, building, riser or fresh-air unit); empty when they share nothing that explains them.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 200 }

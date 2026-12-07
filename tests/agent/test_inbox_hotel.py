@@ -294,8 +294,9 @@ def test_every_grouped_card_lists_draws_and_dates_all_its_rooms(
         found = steps["Finding"]
         assert sorted(found["ids"]) == sorted({r["id"] for r in rows}), "every finding the card stands for"
         assert found["detail"]["findings"] == len(rows)
-        assert found["detail"]["first_seen"][:10] == card["opened_at"][:10], "it starts when the card does"
-        assert found["detail"]["last_seen"][:10] == card["finding"]["last_seen"][:10]
+        # The dates Review shows for the card ("Found ...") and for its finding step are one span.
+        assert found["detail"]["first_seen"] == card["finding"]["first_seen"]
+        assert found["detail"]["last_seen"] == card["finding"]["last_seen"]
 
 
 def test_a_grouped_card_is_approved_on_every_room_then_undone(
