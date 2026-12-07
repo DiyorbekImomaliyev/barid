@@ -195,7 +195,7 @@ def with_beyond_record_estimates(
     series: dict[str, pd.Series | None] = {}
     for record in records:
         found = own.get(record.equipment_id) if record.meter is None and record.estimate is None else None
-        began = local_index(pd.DatetimeIndex([record.case.first_seen]), tz)[0].date().isoformat()
+        began = local_index(pd.DatetimeIndex([record.case.first_seen]), tz).date[0].isoformat()
         if found is None or found[2] is None or began <= found[2]:
             out.append(record)
             continue

@@ -282,7 +282,7 @@ def test_every_grouped_card_lists_draws_and_dates_all_its_rooms(
     the path's finding step spans all its findings, so it starts the day the card was opened."""
     path = catalog.get("web_today_path").statement
     grouped = [c for c in read_cards(shipped, catalog) if (c["where"].get("rooms") or 0) > 1]
-    assert max(c["where"]["rooms"] for c in grouped) > 50, "a card larger than the old cap of 50 rooms"
+    assert max(c["where"].get("rooms") or 0 for c in grouped) > 50, "a card above the old cap of 50 rooms"
     for card in grouped:
         rows = _rooms(shipped, catalog, card["id"])
         zones = sorted({r["zone"] for r in rows})
@@ -290,7 +290,7 @@ def test_every_grouped_card_lists_draws_and_dates_all_its_rooms(
         steps = {s["kind"]: dict(s) for s in shipped.execute(path, {"card": card["id"]}).fetchall()}
         assert steps["Zone"]["ids"] == zones, card["id"]
         assert sorted(steps["FCU"]["ids"]) == sorted(f"{z}-FCU" for z in zones), "each room's own fan coil"
-        assert steps["Rooms"]["detail"]["rooms"] == card["where"]["rooms"]
+        assert steps["Rooms"]["detail"]["rooms"] == card["where"].get("rooms")
         found = steps["Finding"]
         assert sorted(found["ids"]) == sorted({r["id"] for r in rows}), "every finding the card stands for"
         assert found["detail"]["findings"] == len(rows)
