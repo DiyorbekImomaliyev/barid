@@ -44,6 +44,9 @@
 //   baseline_kwh: Adjusted baseline, the model projected over the reporting period, in unit.
 //   actual_kwh: Metered energy over the same reporting hours, in unit.
 //   option: IPMVP option of the frozen plan, B (the unit's meter) or C (whole building).
+//   whole_building_meter: The building's own meter the saving was measured on as well, when M&V tried it, or null.
+//   whole_building_verdict: The verdict on the building's own meter (verified, verified_not_g14_compliant, inconclusive or increased), when M&V tried it.
+//   whole_building_verdict_reason: Why, in one sentence, or null.
 //   saved_kwh_elec: Plant (or metered) electricity avoided, kWh.
 //   saved_tco2: CO2 avoided, tonnes.
 //   saved_qar: Illustrative value of the electricity avoided at the tariff, QAR (derived here, not stored).
@@ -81,6 +84,9 @@ RETURN i.id AS intervention,
        o.baseline_kwh AS baseline_kwh,
        o.actual_kwh AS actual_kwh,
        o.option AS option,
+       o.whole_building_meter AS whole_building_meter,
+       o.whole_building_verdict AS whole_building_verdict,
+       o.whole_building_verdict_reason AS whole_building_verdict_reason,
        o.saved_kwh_elec AS saved_kwh_elec,
        o.saved_tco2 AS saved_tco2,
        round(o.saved_kwh_elec * o.tariff_qar_per_kwh) AS saved_qar,

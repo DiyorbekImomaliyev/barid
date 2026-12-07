@@ -100,3 +100,22 @@ def test_review_and_savings_read_one_interval(outcomes: list[tuple[str, dict[str
         ), row["intervention"]
         checked += 1
     assert checked
+
+
+def test_mv_outcomes_carries_the_fit_and_the_building_meter() -> None:
+    """The fields the screens and the recorded answers quote, read from the Outcome as M&V wrote it."""
+    for site, path in SITES.items():
+        db = relate.connect(str(path), read_only=True)
+        try:
+            found = db.execute(CATALOG.get("mv_outcomes").statement, {"limit": 50}).fetchall()
+        finally:
+            db.close()
+        rows = {r["intervention"]: dict(r) for r in found}
+        fit = ("r2", "n_baseline", "n_reporting", "n_params", "option")
+        for row in rows.values():
+            assert all(row[k] is not None for k in fit), site
+            assert row["saved_kwh"] == pytest.approx(row["baseline_kwh"] - row["actual_kwh"], abs=0.2), site
+        if site == "hotel":
+            i3 = rows["I3"]
+            assert (i3["whole_building_meter"], i3["whole_building_verdict"]) == ("HTL-M-CHW", "inconclusive")
+            assert i3["whole_building_verdict_reason"].startswith("No calibrated interval")
