@@ -96,6 +96,7 @@ export function Disclosure({
   className,
   buttonClassName,
   right,
+  onOpenChange,
 }: {
   summary: ReactNode;
   children: ReactNode;
@@ -103,6 +104,8 @@ export function Disclosure({
   className?: string;
   buttonClassName?: string;
   right?: ReactNode;
+  /** Told when it opens or closes, so content can wait for its first opening. */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
@@ -114,7 +117,8 @@ export function Disclosure({
           aria-expanded={open}
           aria-controls={id}
           onClick={() => {
-            setOpen((o) => !o);
+            setOpen(!open);
+            onOpenChange?.(!open);
           }}
           className={cn(
             "-mx-1 inline-flex min-h-7 items-center gap-1.5 rounded-(--radius-sm) px-1 text-left type-label-13 text-text-2 hover:bg-hover hover:text-text",

@@ -71,6 +71,25 @@ export interface Manifest {
   catalog_skipped: Record<string, string>;
   files: { nodes: string; relationships: string; catalog: string; series: string };
   digest: string;
+  /** The site's audit pack beside the bundle (`barid audit pack`); absent in bundles exported before it. */
+  audit_pack?: AuditPack;
+}
+
+/** A site's decision record as one tar file: its ledger, judgments, decisions and outcomes, with their fingerprints. */
+export interface AuditPack {
+  /** The tar's file name, beside the manifest. */
+  file: string;
+  format: string;
+  bytes: number;
+  sha256: string;
+  /** The content fingerprint of the store the pack was made from. */
+  store_fingerprint: string;
+  /** The content fingerprint of the pack's own graph. */
+  graph_fingerprint: string;
+  /** Ledger events the pack holds. */
+  events: number;
+  /** The chain's head hash. */
+  head: string;
 }
 
 export interface DatasetEntry {

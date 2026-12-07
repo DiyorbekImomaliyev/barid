@@ -98,3 +98,33 @@ test.describe("Audit on the store", () => {
     expect((await saved).suggestedFilename()).toMatch(/^barid-ledger-QA-DOH-HOTEL-\d+\.jsonl$/);
   });
 });
+
+test.describe("The proof to take away", () => {
+  for (const [site, query] of [
+    ["qa-doh-campus", ""],
+    ["qa-doh-hotel", "?site=hotel"],
+  ] as const) {
+    test(`${site}: the audit pack downloads with its size and store fingerprint, and its own README says how to check it`, async ({ page }) => {
+      const manifest = (await (await page.request.get(`/data/${site}/manifest.json`)).json()) as { audit_pack: { file: string; store_fingerprint: string } };
+      await open(page, `/audit${query}`);
+      const link = page.getByRole("link", { name: /^Download the audit pack \([\d.]+ [kM]B\)$/ });
+      await expect(link).toHaveAttribute("href", `data/${site}/${manifest.audit_pack.file}`);
+      await expect(page.locator("[data-store-fingerprint]")).toHaveAttribute("data-store-fingerprint", manifest.audit_pack.store_fingerprint);
+      await page.getByRole("button", { name: "How to check it" }).click();
+      const lines = page.locator("[data-pack-readme]");
+      await expect(lines).toContainText("shasum -a 256 -c SHA256SUMS");
+      await expect(lines).toContainText(`barid audit verify --pack ${manifest.audit_pack.file}`);
+    });
+  }
+
+  test("the events that came with the data open in place, newest first", async ({ page }) => {
+    await open(page, "/audit");
+    await page.getByRole("button", { name: /\d+ events? came with Barid/ }).click();
+    const events = page.locator("[data-built-event]");
+    const seqs = await events.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-built-event"))));
+    expect(seqs.length).toBeGreaterThan(1);
+    expect(seqs[0]).toBeGreaterThan(seqs.at(-1) ?? 0);
+    await events.first().getByRole("button").click();
+    await expect(events.first().locator("pre")).toContainText(/hash {2}sha256:[0-9a-f]{64}/);
+  });
+});

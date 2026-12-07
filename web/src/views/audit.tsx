@@ -4,18 +4,21 @@ import { Link, useSearchParams } from "react-router";
 
 import { ErrorBoundary } from "@/components/error-boundary";
 import { CopyStrip } from "@/components/copy-strip";
+import { AuditPackLink } from "@/components/audit-pack";
 import { LedgerCheck } from "@/components/ledger-check";
 import { LedgerGrades } from "@/components/ledger-grades";
 import { LedgerRow } from "@/components/ledger-row";
 import { Button } from "@/components/ui/button";
+import { Disclosure } from "@/components/ui/popover";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useYourCopy } from "@/data/commands";
 import { useAudit, type Audit as AuditData } from "@/data/fields/audit";
 import { SITE } from "@/data/fields/bundle";
-import { useScreenReady } from "@/data/fields/today";
+import { storeTime, useScreenReady } from "@/data/fields/today";
 import { HOTEL_SITE } from "@/data/hotel";
 import { useSite } from "@/data/prefs";
-import { pluralise } from "@/lib/format";
+import { dayYear, pluralise } from "@/lib/format";
+import type { ChainEvent } from "@/lib/ledger-verify";
 
 function Loading() {
   return (
@@ -75,9 +78,58 @@ function Nothing({ hotel }: { hotel: boolean }) {
   );
 }
 
+/** A ledger event's kind in a few words. */
+const KIND: Readonly<Record<ChainEvent["kind"], string>> = {
+  genesis: "Chain started",
+  judgment_written: "Judgment written",
+  card_created: "Card raised",
+  decided: "Decided",
+  feedback_added: "Note added",
+  feedback_retracted: "Note retracted",
+  outcome_recorded: "Outcome recorded",
+  graded: "Judgment graded",
+};
+
+/** The events that came with the data (not decisions or notes), newest first; each opens on its payload and hash. */
+function BuiltEvents({ events }: { events: readonly ChainEvent[] }) {
+  return (
+    <ul className="mt-1 overflow-hidden rounded-(--radius-md) border border-border bg-surface [&>li+li]:border-t [&>li+li]:border-border-subtle">
+      {[...events].reverse().map((e) => {
+        const at = storeTime(e.at);
+        return (
+          <li key={e.id} data-built-event={e.seq} className="px-4 py-2">
+            <Disclosure
+              summary={
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  <span className="type-label-13 text-text">{KIND[e.kind]}</span>
+                  <span className="type-mono-12 text-text-2">{e.subject}</span>
+                  {at ? <span className="type-copy-12 tabular text-text-3">{dayYear(at)}</span> : null}
+                </span>
+              }
+            >
+              <pre className="mt-2 overflow-x-auto rounded-(--radius-md) bg-bg p-3 type-mono-12 text-text-2">
+                {`seq   ${String(e.seq)}\nhash  ${e.hash}\nprev  ${e.prev_hash}\n\n${pretty(e.payload_json)}`}
+              </pre>
+            </Disclosure>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function pretty(json: string): string {
+  try {
+    return JSON.stringify(JSON.parse(json), null, 2);
+  } catch {
+    return json;
+  }
+}
+
 function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
   const focus = useSearchParams()[0].get("finding");
-  const built = audit.chain.length - audit.rows.length;
+  const decided = new Set(audit.rows.map((r) => r.seq));
+  const built = audit.chain.filter((e) => !decided.has(e.seq));
   return (
     <>
       <section className="flex flex-col gap-2" aria-labelledby="log">
@@ -95,13 +147,16 @@ function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
         )}
       </section>
       <section className="flex flex-col gap-2" aria-labelledby="chain">
-        <h2 id="chain" className="flex h-8 items-center type-label-14 text-text">
-          The record
+        <h2 id="chain" className="flex h-8 items-center gap-2 type-label-14 text-text">
+          The record <span className="type-label-13 tabular text-text-3">{pluralise(audit.chain.length, "event")}</span>
         </h2>
-        <p className="max-w-(--measure) type-copy-13 text-text-2">
-          Every decision is chained to the one before it. {pluralise(built, "event")} came with Barid&rsquo;s data.
-        </p>
         <LedgerCheck audit={audit} />
+        <AuditPackLink site={hotel ? HOTEL_SITE : SITE} />
+        {built.length ? (
+          <Disclosure summary={`${pluralise(built.length, "event")} came with Barid’s data`} buttonClassName="type-copy-12">
+            <BuiltEvents events={built} />
+          </Disclosure>
+        ) : null}
       </section>
       <section className="flex flex-col gap-2" aria-labelledby="grades">
         <h2 id="grades" className="flex h-8 items-center type-label-14 text-text">
