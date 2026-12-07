@@ -59,11 +59,12 @@ aura: ## Push the portfolio store to Neo4j Aura (AURA_ENV=credentials file); ser
 	scripts/push-portfolio.sh
 
 # The hotel's core and recent stays fill most of the default node budget; 300 more keep the last
-# 30 days of its 10 meters, the days Ask Barid's "Days like this" compares.
+# 30 days of its 10 meters, the days Ask Barid's "Days like this" compares, and 18 more hold the
+# twin's preview of each open card without displacing a point.
 web-data: ## Re-export the committed stores as browser bundles (run after any store or catalogue change)
 	uv run barid export stores/qa-doh-campus.rl --out web/public/data/qa-doh-campus \
 		--mv-series reports/mv/campus_I1_daily.csv
-	uv run barid export stores/qa-doh-hotel.rl --out web/public/data/qa-doh-hotel --max-nodes 3300
+	uv run barid export stores/qa-doh-hotel.rl --out web/public/data/qa-doh-hotel --max-nodes 3318
 	uv run barid export --sample --out web/public/data/sample
 
 web: web-data ## Build the browser explorer
