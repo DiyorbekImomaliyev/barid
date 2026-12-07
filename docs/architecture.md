@@ -181,7 +181,7 @@ measured ([ADR 0020](adr/0020-calibrated-savings-intervals.md)). The models behi
 
 | Attribute | Target | Fails when missed | Measured, with source |
 |---|---|---|---|
-| Graph integrity | 32 checks return no row on every committed store | `graph-checks` job, `barid check-stores` | `tests/test_checks.py::test_the_ci_gate_runs_32_checks` counts them; the run prints the result |
+| Graph integrity | 33 checks return no row on every committed store | `graph-checks` job, `barid check-stores` | `tests/test_checks.py::test_the_ci_gate_runs_33_checks` counts them; the run prints the result |
 | Ledger integrity | Chain verifies to its published head | `graph-checks` job, `barid audit verify` | `tests/agent/test_audit.py::test_the_committed_ledger_verifies` |
 | Reproducibility | A rebuilt site store has its committed fingerprint | [`reproduce.yml`](../.github/workflows/reproduce.yml) | Not committed; `make reproduce` prints each comparison. The portfolio has no line ([ADR 0022](adr/0022-content-fingerprints-and-make-reproduce.md)) |
 | Replay with no key | Every recorded session replays | `tests/agent/test_agent_runner_replay.py::test_every_recorded_session_replays_green` | 6 of 6 replayed with every digest matching ([`eval.md`](../reports/agent/eval.md)) |

@@ -173,6 +173,12 @@ ALTER CURRENT GRAPH TYPE SET {
   // Live operations: one per site; the UI shows commit lag from it.
   (live:LiveState => {id :: STRING IS KEY, watermark :: ZONED DATETIME, committed_at :: ZONED DATETIME,
     readings :: INTEGER, rejects :: INTEGER, late :: INTEGER}),
+  // A notice of a card that needs a person, one per card and channel (barid.live.notices): who was
+  // told (the channel and the receiver's origin), what (the JSON sent, word for word), when the
+  // twin posted the card (event time) and when the receiver had it (wall time), and how it went.
+  (notice:Notice => {id :: STRING IS KEY, channel :: STRING NOT NULL, state :: STRING NOT NULL,
+    receiver :: STRING NOT NULL, body_json :: STRING NOT NULL, posted_at :: ZONED DATETIME NOT NULL,
+    attempts :: INTEGER NOT NULL, sent_at :: ZONED DATETIME, error :: STRING}),
 
   // Federation store
   (client:Client => {id :: STRING IS KEY}),
@@ -227,6 +233,7 @@ ALTER CURRENT GRAPH TYPE SET {
   (feedback)-[:CLOSED_BY]->(ledger),
   (ledger)-[:PREV]->(ledger),
   (live)-[:OF_SITE]->(site),
+  (notice)-[:NOTICE_OF]->(inbox),
   (fround)-[:INCLUDED]->(client),
   (model)-[:TRAINED_IN]->(fround),
   (model)-[:DERIVED_FROM]->(model),

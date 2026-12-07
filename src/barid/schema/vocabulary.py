@@ -67,6 +67,7 @@ class Label(StrEnum):
 
     # Live operations
     LIVE_STATE = "LiveState"
+    NOTICE = "Notice"  # one channel's delivery of a card that needs a person (barid.live.notices)
 
     # Federation store
     CLIENT = "Client"
@@ -155,6 +156,7 @@ class Rel(StrEnum):
     RECORDS = "RECORDS"  # LedgerEvent -> any entity
     PREVIEWS = "PREVIEWS"  # TwinPreview -> InboxItem | Intervention (the card or work order it informs)
     OF_SITE = "OF_SITE"  # LiveState -> Site
+    NOTICE_OF = "NOTICE_OF"  # Notice -> InboxItem (the card the facility team was told about)
 
     # Federation
     INCLUDED = "INCLUDED"  # FedRound -> Client

@@ -57,7 +57,10 @@ CREATE (site:Site {{id: 'S'}}), (b:Building {{id: 'B', use_type: 'hotel'}}), (fl
        (e2:LedgerEvent {{id: 'E-S-2', seq: 2, kind: 'feedback_added', subject: 'FB-1', at: {_AT},
                         payload_json: '{{"id":"cmd-3"}}', prev_hash: 'h1', hash: 'h2'}}),
        (e3:LedgerEvent {{id: 'E-S-3', seq: 3, kind: 'feedback_added', subject: 'FB-2', at: {_LATER},
-                        payload_json: '{{"id":"cmd-4"}}', prev_hash: 'h2', hash: 'h3'}})
+                        payload_json: '{{"id":"cmd-4"}}', prev_hash: 'h2', hash: 'h3'}}),
+       (told:Notice {{id: 'N-C-F1-webhook', channel: 'webhook', state: 'sent',
+                     receiver: 'https://hooks.example.com', body_json: '{{}}', posted_at: {_AT},
+                     attempts: 1, sent_at: {_AT}}})
 CREATE (b)-[:LOCATED_AT]->(site), (b)-[:HAS_FLOOR]->(fl), (fl)-[:HAS_ZONE]->(z), (fl)-[:HAS_ZONE]->(z2),
        (z)-[:HAS_ROOM]->(gr), (ets)-[:SERVES_BUILDING]->(b), (ch)-[:CHW_SUPPLIES]->(ahu),
        (ahu)-[:FEEDS]->(vav), (vav)-[:SERVES]->(z), (ets)-[:CHW_SUPPLIES]->(fcu), (fcu)-[:SERVES]->(z2),
@@ -69,7 +72,7 @@ CREATE (b)-[:LOCATED_AT]->(site), (b)-[:HAS_FLOOR]->(fl), (fl)-[:HAS_ZONE]->(z),
        (o)-[:MEASURED_ON]->(m), (old)-[:ABOUT]->(z), (new)-[:ABOUT]->(z), (new)-[:SUPERSEDES]->(old),
        (e1)-[:PREV]->(e0), (e0)-[:RECORDS]->(card), (e1)-[:RECORDS]->(approve),
        (e2)-[:PREV]->(e1), (e3)-[:PREV]->(e2), (e2)-[:RECORDS]->(old), (e3)-[:RECORDS]->(new),
-       (old)-[:FROM]->(e2), (new)-[:FROM]->(e3), (old)-[:CLOSED_BY]->(e3)
+       (old)-[:FROM]->(e2), (new)-[:FROM]->(e3), (old)-[:CLOSED_BY]->(e3), (told)-[:NOTICE_OF]->(card)
 """
 """One of every kind of node and relationship schema 2.1.0 knows, campus and hotel, all valid."""
 
@@ -98,8 +101,8 @@ def _violations(db: relate.Connection) -> dict[str, int]:
     return {check.id: len(db.execute(check.statement).fetchall()) for check in CHECKS}
 
 
-def test_the_ci_gate_runs_32_checks() -> None:
-    assert len(CHECKS) == 32
+def test_the_ci_gate_runs_33_checks() -> None:
+    assert len(CHECKS) == 33
 
 
 def test_well_formed_store_passes_every_check(db: relate.Connection) -> None:
@@ -213,6 +216,17 @@ DEFECTS: dict[str, tuple[str, int]] = {
         1,
     ),
     "check_safety_floor_never_suppressed": ("MATCH (c:InboxItem) SET c.state = 'suppressed'", 1),
+    "check_notice_of_card": (
+        # A second notice of the card by a channel that does not exist, one of no card, and the
+        # well-formed one marked sent without its time.
+        f"MATCH (c:InboxItem {{id: 'C-F1'}}), (n:Notice {{id: 'N-C-F1-webhook'}}) "
+        f"REMOVE n.sent_at "
+        f"CREATE (:Notice {{id: 'N-C-F1-email', channel: 'email', state: 'sent', receiver: 'x', "
+        f"body_json: '{{}}', posted_at: {_AT}, attempts: 1, sent_at: {_AT}}})-[:NOTICE_OF]->(c), "
+        f"(:Notice {{id: 'N-nothing-file', channel: 'file', state: 'pending', receiver: 'notices.jsonl', "
+        f"body_json: '{{}}', posted_at: {_AT}, attempts: 0}})",
+        3,
+    ),
     "check_search_entry_target": (
         f"MATCH (e:SearchEntry), (z:Zone {{id: 'Z1'}}) CREATE (e)-[:DESCRIBES]->(z) "
         f"CREATE (:SearchEntry {{id: 'SE-gone', kind: 'room', title: 'Gone', text: 'gone', "
