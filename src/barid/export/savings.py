@@ -4,8 +4,9 @@ The Outcome and the plan reach the browser through the graph. What the graph doe
 keeps series out of it) is each fix's day-by-day adjusted baseline and metered cooling over its reporting
 period. The bundle copies it from the committed report of the measurement (``reports/mv/<twin>_<id>.json``
 and ``<twin>_<id>_daily.csv``) in kWh of electricity, converted at the Outcome's own ratio, with the days
-that were measured and the site calendar's break and Ramadan stretches for shading. A fix whose report is not
-on the store's meter is left out, and a store with none has no ``savings.json``.
+that were measured and the site calendar's break and Ramadan stretches for shading, and the path of the
+measurement report a person reads (``reports/mv/<twin>_<id>.md``). A fix whose report is not on the store's
+meter is left out, and a store with none has no ``savings.json``.
 """
 
 from __future__ import annotations
@@ -87,10 +88,12 @@ def savings_series(db: relate.Connection, report_dir: Path = REPORT_DIR) -> dict
         outcome = report["outcome"]
         ratio = outcome["saved_kwh_elec"] / outcome["saved_kwh"]
         start, end = report["plan"]["reporting"]
+        report_md = daily.with_name(daily.name.removesuffix("_daily.csv") + ".md")
         fixes[intervention] = {
             "meter": meter,
             "unit": "kWh",
             "source": f"reports/mv/{daily.name}",
+            "report": f"reports/mv/{report_md.name}" if report_md.is_file() else None,
             "reporting": [start, end],
             "window": report["plan"]["window_key"],
             "days": [

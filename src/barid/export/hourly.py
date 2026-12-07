@@ -4,7 +4,8 @@ ADR-002 keeps raw series out of the graph: the twin writes its hourly streams as
 Parquet beside the store (``stores/timeseries/<store id>/``). The explorer's 3D values, its
 inspector and its connections read one hour of a few streams, so the bundle carries only
 those streams for the last ``days`` days of the store, as one wide table: a start instant, an
-hourly step and one list per stream (``null`` for an hour without a reading).
+hourly step and one list per stream (``null`` for an hour without a reading). The weather
+station's outdoor air temperature and humidity come along when its streams are beside the store.
 
 A hotel also writes each guest room's streams (``rooms.parquet``); the bundle carries their air
 temperature and humidity for the last few days only (:func:`room_readings`), in the same shape.
@@ -30,6 +31,7 @@ __all__ = [
     "POINT_SUFFIXES",
     "ROOM_DAYS",
     "ROOM_SUFFIXES",
+    "WEATHER_SUFFIXES",
     "hourly_readings",
     "room_readings",
 ]
@@ -41,6 +43,10 @@ POINT_SUFFIXES = (".ZN_T", ".ZN_SP", ".FAN_STATUS", ".SAT", ".SAT_SP", ".CHWS_T"
 """Room-group air temperature and setpoint; each air unit's fan status, supply air temperature and its
 target; each cooling station's chilled-water supply and return: the readings behind a finding's lanes."""
 
+WEATHER_SUFFIXES = (".OAT", ".OA_RH")
+"""The weather station's outdoor air temperature and relative humidity (``weather.parquet``): what a
+room or a unit is read against, so a chart can show the weather beside it."""
+
 ROOM_DAYS = 3
 """Days of guest-room readings in a hotel's bundle: what its open cards' rooms showed last."""
 
@@ -51,6 +57,7 @@ share of each hour it read occupied, named after the room's zone like the other 
 """A guest room's air temperature and relative humidity."""
 
 _FILES = ("points.parquet", "meters.parquet")
+_WEATHER = "weather.parquet"
 _ROOMS = "rooms.parquet"
 _EVENTS = "room_events.parquet"
 
@@ -90,7 +97,11 @@ def hourly_readings(
     start, hours = _hours(db, end, days)
     frame = _read([folder / name for name in _FILES], hours)
     wanted = frame["stream_id"].isin(sorted(meters)) | frame["stream_id"].str.endswith(POINT_SUFFIXES)
-    return _table(frame.loc[wanted], start, hours)
+    parts = [frame.loc[wanted]]
+    if (folder / _WEATHER).is_file():
+        weather = _read([folder / _WEATHER], hours)
+        parts.append(weather.loc[weather["stream_id"].str.endswith(WEATHER_SUFFIXES)])
+    return _table(pd.concat(parts, ignore_index=True), start, hours)
 
 
 def room_readings(

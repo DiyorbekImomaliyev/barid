@@ -16,7 +16,9 @@ Layout of ``<out>/`` (one folder per store, named by its id)::
     sessions.json   the recorded answers whose judgments the store carries, replayed without a
                     model (``barid.export.sessions``)
     live-run.json   a recorded run of the live twin on the scene the store's twin publishes, for the
-                    Live screen when no live store is served (``barid.export.live``)
+                    Live screen when no live store is served (``barid.export.live``); it names its
+                    site, and the manifest's ``live_run`` says which file and site, or that the
+                    site has none and why
     <id>.audit.tar  the site's audit pack, a static download (``barid.agent.pack``), when the store
                     holds a ledger and the export asks for it; the manifest's ``audit_pack`` names
                     it with its SHA-256 and the store's content fingerprint
@@ -51,7 +53,7 @@ from barid.export.first_view import first_view_json
 from barid.export.graph import Budget, select_graph
 from barid.export.hourly import HOURLY_DAYS, ROOM_DAYS, hourly_readings, room_readings
 from barid.export.live import FILENAME as LIVE_RUN
-from barid.export.live import live_recording, scene_for
+from barid.export.live import live_entry, live_recording, scene_for
 from barid.export.portfolio import portfolio_bundle
 from barid.export.proofs import FILENAME as PROOFS
 from barid.export.proofs import proofs_json
@@ -356,6 +358,8 @@ def export_connection(
     }
     if audit_pack is not None:
         manifest["audit_pack"] = dict(audit_pack)
+    if portfolio is None:
+        manifest["live_run"] = live_entry(live_run)
     if portfolio is not None:
         manifest["built_from"] = list(portfolio.built_from)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", "utf-8")

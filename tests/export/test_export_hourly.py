@@ -18,6 +18,7 @@ from barid.export.hourly import (
     OCCUPANCY_SUFFIX,
     POINT_SUFFIXES,
     ROOM_SUFFIXES,
+    WEATHER_SUFFIXES,
     hourly_readings,
     room_readings,
 )
@@ -58,8 +59,11 @@ def test_hourly_readings_cover_the_last_days_and_equal_the_parquet(campus: relat
     # cooling station's chilled-water supply and return.
     lanes = {"ADM-AHU-1-M-CHW", "LIB-AHU-2-M-CHW", "LIB-AHU-1.SAT_SP", "ETS-LIB.CHWS_T", "ETS-LIB.CHWR_T"}
     assert lanes <= set(streams)
-    assert all(s.endswith(POINT_SUFFIXES) or s.endswith("-M-CHW") for s in streams)
+    # The weather the rooms and units are read against: the station's outdoor air temperature and humidity.
+    assert {"WS-ERA5-DOHA.OAT", "WS-ERA5-DOHA.OA_RH"} <= set(streams)
+    assert all(s.endswith((*POINT_SUFFIXES, *WEATHER_SUFFIXES)) or s.endswith("-M-CHW") for s in streams)
     assert all(len(values) == 48 for values in streams.values())
+    assert all(v is not None for v in streams["WS-ERA5-DOHA.OAT"])
 
     points = pd.read_parquet(_SERIES / "points.parquet", filters=[("stream_id", "==", "LH-L1-Z4.ZN_T")])
     last_hour = points[points["timestamp"] == pd.Timestamp("2026-10-31T23:00:00+03:00")]

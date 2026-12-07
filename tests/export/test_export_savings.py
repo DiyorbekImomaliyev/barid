@@ -36,6 +36,9 @@ def test_each_measured_fix_carries_its_report_in_electricity(campus: relate.Conn
             rows = list(csv.DictReader(handle))
         ratio = report["outcome"]["saved_kwh_elec"] / report["outcome"]["saved_kwh"]
         assert fix["meter"] == report["meter"]
+        # The report a person reads, beside the file the days come from.
+        assert fix["report"] == f"reports/mv/campus_{intervention}.md"
+        assert (REPORT_DIR / f"campus_{intervention}.md").is_file()
         assert fix["reporting"] == report["plan"]["reporting"]
         assert fix["window"] == report["plan"]["window_key"]
         assert len(fix["days"]) == len(rows) == report["plan"]["window_days"]

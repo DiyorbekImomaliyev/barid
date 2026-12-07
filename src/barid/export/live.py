@@ -35,7 +35,7 @@ from barid.live.workspace import Workspace
 from barid.schema import Label
 from barid.twin.publish import SCENES, Scene, payloads, publish, window_readings
 
-__all__ = ["FILENAME", "FORMAT", "STEP", "live_recording", "scene_for"]
+__all__ = ["FILENAME", "FORMAT", "NO_RUN", "STEP", "live_entry", "live_recording", "scene_for"]
 
 FILENAME = "live-run.json"
 FORMAT = "barid-live-run/1"
@@ -59,6 +59,9 @@ _STATE = (
 """The ``web_live_state`` columns a frame keeps: all but the ids, the source and the wall clock."""
 
 _CARDS = f"MATCH (c:`{Label.INBOX_ITEM}`) RETURN c.id AS id ORDER BY id LIMIT 100000"
+_SITE_NAME = f"MATCH (s:`{Label.SITE}` {{id: $site}}) RETURN s.name AS name LIMIT 1"
+NO_RUN = "This site's twin publishes no live scene, so its bundle holds no recorded run of the live twin."
+"""What a site bundle's manifest says when it has no ``live-run.json`` (the Live screen says it too)."""
 _INBOX = "agent_inbox"
 
 
@@ -126,6 +129,15 @@ def _replay(scene: Scene, stores: Path, folder: Path) -> tuple[Path, int]:
     return replay, published.messages
 
 
+def live_entry(recording: bytes | None) -> dict[str, Any]:
+    """What a site bundle's manifest says of its live run: the file, the site and the scene it
+    plays, or that there is none and why."""
+    if recording is None:
+        return {"file": None, "site": None, "scene": None, "reason": NO_RUN}
+    run = json.loads(recording)
+    return {"file": FILENAME, "site": run["site"]["id"], "scene": run["scene"]["id"], "reason": None}
+
+
 def live_recording(scene: Scene, stores: Path, queries: Path, *, step: dt.timedelta = STEP) -> bytes:
     """Replay ``scene`` through a fresh live twin on a copy of its store and return the recording.
 
@@ -151,12 +163,15 @@ def live_recording(scene: Scene, stores: Path, queries: Path, *, step: dt.timede
             rows = run.db.execute(inbox, {"building": None, "limit": 5000}).fetchall()
             cards: list[dict[str, Any]] = [dict(row) for row in rows if row["id"] in posted]
             site = run.site
+            named = run.db.execute(_SITE_NAME, {"site": site}).fetchall()
         finally:
             run.close()
     recording = {
         "format": FORMAT,
         "kind": "recorded run of the live twin",
         "simulated": True,
+        # Whose run this is, so a screen never plays it under another site's name.
+        "site": {"id": site, "name": named[0]["name"] if named else None, "bundle": scene.store},
         "scene": {
             "id": scene.id,
             "title": scene.title,
