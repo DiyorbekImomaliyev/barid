@@ -16,7 +16,7 @@ from rich.console import Console
 from rich.table import Table
 
 from barid.output import JsonOption, emit_json
-from barid.stores import push, serve
+from barid.stores import serve
 from barid.stores.fingerprint import (
     FINGERPRINTS,
     Entry,
@@ -318,6 +318,8 @@ def push_command(
     A connection error is retried three times over about ten minutes. The record says which ran:
     Aura (pushed and read back equal) or local (why not; the same store is served on 127.0.0.1).
     """
+    from barid.stores import push  # noqa: PLC0415 - it reads the portfolio, which loads the savings maths
+
     root = repo_root()
     credentials = to if to.is_absolute() else root / to
     run = push.push_store(credentials, root=root, say=lambda line: console.print(f"  {line}"))
