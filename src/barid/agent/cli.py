@@ -455,10 +455,12 @@ def _evaluate(store: Path, out: Path) -> None:
 
 
 REBUILD = (
-    "uv run barid stores build --all        # stores: judgments, cards, the people's commands, grading",
-    "uv run barid agent audit decisions     # the decisions clone under stores/decisions",
-    "make web-data                          # the browser bundles under web/public/data",
-    "uv run barid agent accept              # the acceptance checks again, judgments included",
+    "uv run barid stores build qa-doh-campus-2025   # then qa-doh-campus, then qa-doh-hotel, in that order",
+    "uv run barid mv verify --intervention I1       # and I2: the M&V reports beside the stores",
+    "uv run barid audit decisions                   # the decisions clone under stores/decisions",
+    "uv run barid audit verify                      # every store's hash chain",
+    "make web-data                                  # the browser bundles under web/public/data",
+    "uv run barid agent accept                      # the acceptance checks again, judgments included",
 )
 
 
