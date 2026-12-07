@@ -290,8 +290,20 @@ def build_options(
         max_turns=settings.max_turns,
         max_budget_usd=settings.max_budget_usd,
         effort=settings.effort,
-        env={**ENV, "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(MAX_OUTPUT_TOKENS)},
+        env={
+            **ENV,
+            "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(MAX_OUTPUT_TOKENS),
+            "MAX_MCP_OUTPUT_TOKENS": str(MCP_RESULT_TOKENS),
+        },
     )
+
+
+MCP_RESULT_TOKENS = 1_000_000
+"""The CLI's size limit on one MCP result, lifted. Over its default (25,000 tokens) the CLI saves a
+result to a file and hands the hooks a note instead, so Barid would digest the note: five rehearsal
+sessions went stale that way (agent_faults and fdd_room_findings on the hotel, 100 to 500 rows;
+agent_daily_energy on the campus, 488). The model never sees a whole result: the PostToolUse hook
+replaces it with the rows cut to MODEL_ROWS_CHARS (barid.agent.session)."""
 
 
 def live_backend(prompt: str, options: Any) -> AsyncIterator[Any]:

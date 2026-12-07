@@ -19,6 +19,7 @@ from typing import Any, cast
 from barid.schema import Label, Rel
 
 __all__ = [
+    "GROWING_LABELS",
     "LEDGER_EVENT_ID",
     "LEDGER_LABELS",
     "LEDGER_RELS",

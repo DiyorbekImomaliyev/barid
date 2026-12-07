@@ -25,7 +25,11 @@ shareable
 cost and time
     every tool call carries ``ms`` and ``cost_usd``, and the session its total cost.
 judgments (after the rebuild)
-    each finding's judgment is in the store and explains at least one card, which is open.
+    each finding's judgment is in the store and is about something the store holds; the card the
+    plan names exists there, and where people act on it (an approval, a note) a judgment of the
+    session explains it and the card is not closed. A finding about something no card shows (a
+    meter's daily energy, a capacity, an observation) explains no card, and that is no fault: it is
+    counted in a note.
 """
 
 from __future__ import annotations
@@ -39,11 +43,12 @@ from typing import Any
 
 import relate
 
+from barid.agent.approvals import resolve_card
 from barid.agent.cost import PRICES, SIDE_CALL_USD, tokens_cost
 from barid.agent.horizon import store_horizon
 from barid.agent.ledger import judgment_id
 from barid.agent.recording import CAPABILITIES, Plan, PlannedSession, card_findings, finding_for_card, shows
-from barid.agent.session import SessionRecord, load_session
+from barid.agent.session import CUT_BY_CLI, SessionRecord, load_session
 from barid.catalog import Catalog
 
 __all__ = ["Verdict", "accept", "check_judgments", "check_record", "first_sentence"]
@@ -146,9 +151,7 @@ def check_record(
     found = sorted({what for text in _strings(data) for what, pattern in _PROBLEMS if pattern.search(text)})
     if found:
         problems.append(f"holds {', '.join(found)}")
-    untimed = [c.n for c in record.tool_calls if c.ms is None or c.cost_usd is None]
-    if untimed:
-        problems.append(f"calls {untimed[:8]} carry no ms or cost_usd")
+    problems += _call_problems(record)
     if record.usage.cost_usd is None:
         problems.append("carries no session cost")
     else:
@@ -163,6 +166,16 @@ def check_record(
         else:
             verdict.notes.append(f"finding {number} explains {planned.card}")
     return verdict
+
+
+def _call_problems(record: SessionRecord) -> list[str]:
+    """Each call reached Barid whole, and carries its time and cost."""
+    problems: list[str] = []
+    if cut := [c.n for c in record.tool_calls if c.error and c.error.startswith(CUT_BY_CLI)]:
+        problems.append(f"calls {cut} reached Barid cut by the CLI, so replay cannot check them")
+    if untimed := [c.n for c in record.tool_calls if c.ms is None or c.cost_usd is None]:
+        problems.append(f"calls {untimed[:8]} carry no ms or cost_usd")
+    return problems
 
 
 COST_TOLERANCE_USD = 0.01
@@ -232,25 +245,50 @@ def _day(read: Callable[[re.Match[str]], dt.date], match: re.Match[str]) -> dt.d
 
 _JUDGMENT = """
 MATCH (j:Judgment {id: $id})
-OPTIONAL MATCH (c:InboxItem)-[:EXPLAINED_BY]->(j)
-RETURN j.id AS id, collect(c.id) AS cards, collect(c.state) AS states
+RETURN j.id AS id,
+       COUNT { (j)-[:ABOUT]->() } AS about,
+       COLLECT { MATCH (c:InboxItem)-[:EXPLAINED_BY]->(j) RETURN c.id + ' ' + c.state LIMIT 100 } AS cards
 LIMIT 1
 """
 
 
-def check_judgments(record: SessionRecord, db: relate.Connection) -> list[str]:
-    """In a store that carries the session: each finding's judgment exists and explains an open card."""
+def check_judgments(
+    record: SessionRecord, db: relate.Connection, planned: PlannedSession | None = None
+) -> tuple[list[str], list[str]]:
+    """In a store that carries the session: problems and notes about its judgments (module docstring)."""
     problems: list[str] = []
+    explained: dict[str, str] = {}
     for index, finding in enumerate(record.diagnosis.findings):
         jid = judgment_id(record.id, index, finding.claim)
         rows = db.execute(_JUDGMENT, {"id": jid}).fetchall()
         if not rows:
             problems.append(f"finding {index + 1}: judgment {jid} is not in the store")
             continue
-        states = [str(s) for s in rows[0]["states"]]
-        if not any(s in OPEN_STATES for s in states):
-            problems.append(f"finding {index + 1}: judgment {jid} explains no open card ({states or 'none'})")
-    return problems
+        if not int(rows[0]["about"]):
+            problems.append(f"finding {index + 1}: judgment {jid} is about nothing this store holds")
+        for entry in rows[0]["cards"]:
+            card, state = str(entry).rsplit(" ", 1)
+            explained[card] = state
+    found = len(record.diagnosis.findings)
+    notes = [f"{len(explained)} cards explained by the session's {found} findings"]
+    if planned is not None and planned.card is not None:
+        problems += _planned_card(planned, explained, db)
+    return problems, notes
+
+
+def _planned_card(planned: PlannedSession, explained: Mapping[str, str], db: relate.Connection) -> list[str]:
+    """Where people act on the planned card, a judgment of the session explains it and it is not closed."""
+    card = resolve_card(db, str(planned.card))
+    if card is None:
+        return [f"the planned card {planned.card} is not in the store"]
+    acted = any(step.card is not None and resolve_card(db, step.card) == card for step in planned.after)
+    if not acted:
+        return []
+    if card not in explained:
+        return [f"people act on {card}, and no judgment of the session explains it"]
+    if explained[card] not in OPEN_STATES:
+        return [f"people act on {card}, and it is {explained[card]}"]
+    return []
 
 
 _CARRIES = "MATCH (j:Judgment {session: $session}) RETURN count(j) AS n LIMIT 1"
@@ -285,8 +323,9 @@ def accept(
             db = relate.connect(str(store), read_only=True)
             try:
                 if int(db.execute(_CARRIES, {"session": record.id}).fetchall()[0]["n"]):
-                    verdict.problems += [f"{label}: {p}" for p in check_judgments(record, db)]
-                    verdict.notes.append(f"judgments checked in {label}")
+                    problems, notes = check_judgments(record, db, planned)
+                    verdict.problems += [f"{label}: {p}" for p in problems]
+                    verdict.notes += [f"judgments checked in {label}: {n}" for n in notes]
             finally:
                 db.close()
         verdicts.append(verdict)

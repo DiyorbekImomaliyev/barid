@@ -19,11 +19,21 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 
 from barid.agent.diagnosis import AgentReport, Diagnosis
-from barid.agent.digest import digest, ledger_free, rows_digest, schema_digest, twin_schema_digest
-from barid.agent.guard import GET_SCHEMA, LIST_QUERIES, READ_CYPHER, SEARCH
+from barid.agent.digest import (
+    GROWING_LABELS,
+    LEDGER_LABELS,
+    PROVENANCE_LABELS,
+    digest,
+    ledger_free,
+    rows_digest,
+    schema_digest,
+    twin_schema_digest,
+)
+from barid.agent.guard import ENHANCED_SCHEMA, GET_SCHEMA, LIST_QUERIES, READ_CYPHER, SEARCH
 from barid.agent.savings import SavingEstimate
 
 __all__ = [
+    "CUT_BY_CLI",
     "FORMAT",
     "MODEL_ROWS_CHARS",
     "TWIN_KINDS",
@@ -33,6 +43,7 @@ __all__ = [
     "Usage",
     "carried_by",
     "content_text",
+    "enhanced_schema_view",
     "fit_rows",
     "load_session",
     "result_facts",
@@ -202,13 +213,21 @@ def shown_listing(content: Any, shown: Collection[str]) -> tuple[str, list[str]]
     return listing_digest(data, only=shown), [i for i in listing_ids(data) or [] if i not in shown]
 
 
+CUT_BY_CLI = "the result reached Barid cut by the CLI, not as Relate returned it"
+"""The error a Relate call is recorded with when its result is not Relate's JSON. The Claude Code
+CLI replaces an MCP result over its size limit with a note (``<persisted-output>``) before the hooks
+see it, so the digest would be of that note and replay could never match it. The runner lifts the
+limit (:data:`barid.agent.runner.MCP_RESULT_TOKENS`); this marks any result cut all the same."""
+
+
 def result_facts(tool: str, content: Any) -> ResultFacts:
     """Digest a tool result. For ``read_cypher`` only columns and rows count (not timings)."""
     text = content_text(content)
     try:
         data: Any = json.loads(text)
     except json.JSONDecodeError:
-        return ResultFacts(row_count=None, digest=digest(text), error=None, model_text=None)
+        error = f"{CUT_BY_CLI}: {' '.join(text.split())[:160]}" if tool in (READ_CYPHER, GET_SCHEMA) else None
+        return ResultFacts(row_count=None, digest=digest(text), error=error, model_text=None)
     if tool == READ_CYPHER and isinstance(data, dict):
         error = data.get("error")
         columns = [str(c) for c in data.get("columns") or []]
@@ -231,6 +250,14 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
             ledger_free_digest=view,
             hits=hits,
         )
+    if tool == ENHANCED_SCHEMA and isinstance(data, dict):
+        return ResultFacts(
+            row_count=1,
+            digest=digest(data),
+            error=None,
+            model_text=None,
+            ledger_free_digest=digest(enhanced_schema_view(cast("dict[str, Any]", data))),
+        )
     if tool == GET_SCHEMA and isinstance(data, dict):
         schema = cast("dict[str, Any]", data)
         return ResultFacts(
@@ -249,6 +276,20 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
         model_text=None,
         listing=listing_ids(data) if tool == LIST_QUERIES and not error else None,
     )
+
+
+def enhanced_schema_view(data: dict[str, Any]) -> dict[str, Any]:
+    """What replay compares of ``get_enhanced_schema``: the stored values of the twin's labels and
+    the ids of the catalogue examples.
+
+    The values of the ledger's and the inbox's labels (a card's state, an intervention's status)
+    change as sessions and people add to the store, and an example's title and statement change
+    with the catalogue's text, which replay checks on the calls that run it.
+    """
+    skip = LEDGER_LABELS | GROWING_LABELS | PROVENANCE_LABELS
+    values = [v for v in data.get("values") or [] if isinstance(v, dict) and v.get("label") not in skip]
+    examples = [e.get("id") for e in data.get("examples") or [] if isinstance(e, dict)]
+    return {"values": values, "examples": examples}
 
 
 TWIN_KINDS = ("equipment", "finding", "room", "rule")

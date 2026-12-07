@@ -61,10 +61,10 @@ from barid.agent.recording import (
     finding_for_card,
     plan_rows,
     record_plan,
-    shows,
+    repaired,
     write_follow_ups,
 )
-from barid.agent.session import SessionRecord, carried_by, load_session
+from barid.agent.session import CUT_BY_CLI, SessionRecord, carried_by, load_session
 from barid.agent.settings import ALLOWED_MODELS, APPROVALS, SESSIONS
 from barid.catalog import Catalog
 from barid.store import clone, open_store
@@ -418,6 +418,8 @@ def _recorded(
     ]
     if wrong:
         return Check("recorded", "fail", "; ".join(wrong)), record
+    if cut := [c.n for c in record.tool_calls if c.error and c.error.startswith(CUT_BY_CLI)]:
+        return Check("recorded", "fail", f"calls {cut} reached Barid cut by the CLI"), record
     return Check("recorded", "ok"), record
 
 
@@ -837,7 +839,7 @@ def signals(
         recall=recall,
         calls=len(record.tool_calls),
         refused=sum(1 for c in record.tool_calls if c.decision == "deny"),
-        repaired=shows(record, "explore_repair"),
+        repaired=repaired(record),
         cost_usd=record.usage.cost_usd,
         seconds=round(record.usage.duration_ms / 1000, 1),
     )
