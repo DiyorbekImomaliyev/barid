@@ -283,3 +283,20 @@ def test_the_example_threshold_is_set_on_the_golden_questions(catalog: Catalog) 
     hits = sum(bool({q.id for q, _ in similar_queries(queries, text)} & used) for text, used in golden)
     assert EXAMPLE_THRESHOLD == 0.2
     assert hits >= 9
+
+
+def test_explore_rows_get_the_same_cut_as_catalogue_rows() -> None:
+    from barid.agent.session import FIELD_CHARS, MODEL_ROWS_CHARS, result_facts  # noqa: PLC0415
+
+    rows = [{"n": i, "text": "x" * 30_000} for i in range(6)] + [{"n": 6, "text": "short"}]
+    content = [{"type": "text", "text": json.dumps({"columns": ["n", "text"], "rows": rows})}]
+    explored = json.loads(result_text("MATCH (n) RETURN n.id AS n, n.text AS text LIMIT 10", {}, content))
+    catalogue = json.loads(str(result_facts(READ_CYPHER, content).model_text))
+    assert explored["row_count"] == catalogue["row_count"] == len(rows)
+    assert explored["rows"] == catalogue["rows"]
+    assert len(explored["rows"][0]["text"]) < FIELD_CHARS + 40
+    big = [{"n": i, "text": "y" * 900} for i in range(100)]
+    content = [{"type": "text", "text": json.dumps({"columns": ["n", "text"], "rows": big})}]
+    explored = json.loads(result_text("MATCH (n) RETURN n.id AS n LIMIT 100", {}, content))
+    assert "rows_left_out" in explored and len(explored["rows"]) < len(big)
+    assert len(json.dumps(explored)) <= MODEL_ROWS_CHARS

@@ -32,6 +32,7 @@ __all__ = [
     "Usage",
     "carried_by",
     "content_text",
+    "fit_rows",
     "load_session",
     "result_facts",
     "save_session",
@@ -248,26 +249,39 @@ def _cut(value: Any) -> Any:
     return value
 
 
-def _model_rows(columns: list[str], rows: list[Any], error: Any) -> str:
+def fit_rows(rows: list[Any], *, beside: int) -> tuple[list[Any], str | None]:
+    """The rows the model is shown, and a note on those left out (None when all fit).
+
+    Each field is cut to :data:`FIELD_CHARS`; then rows are kept whole, in order, while the text
+    stays within :data:`MODEL_ROWS_CHARS` beside ``beside`` characters of other content. A catalogue
+    result and an Explore result go through the same cut.
+    """
     rows = _cut(rows)
-    compact: dict[str, Any] = {"row_count": len(rows), "columns": columns, "rows": rows}
-    if error:
-        compact["error"] = error
-    text = json.dumps(compact, ensure_ascii=False, default=str)
-    if len(text) <= MODEL_ROWS_CHARS:
-        return text
+    size = beside + len(json.dumps(rows, ensure_ascii=False, default=str))
+    if size <= MODEL_ROWS_CHARS:
+        return rows, None
     shown: list[Any] = []
-    size = len(text) - len(json.dumps(rows, ensure_ascii=False, default=str)) + 200
+    size = beside + 200
     for row in rows:
         size += len(json.dumps(row, ensure_ascii=False, default=str)) + 2
         if size > MODEL_ROWS_CHARS:
             break
         shown.append(row)
-    compact["rows"] = shown
-    compact["rows_left_out"] = (
+    note = (
         f"{len(rows) - len(shown)} of {len(rows)} rows are not shown, to keep the session small; "
         "narrow the parameters (a building, a unit, a shorter window) to read them"
     )
+    return shown, note
+
+
+def _model_rows(columns: list[str], rows: list[Any], error: Any) -> str:
+    compact: dict[str, Any] = {"row_count": len(rows), "columns": columns}
+    if error:
+        compact["error"] = error
+    shown, note = fit_rows(rows, beside=len(json.dumps(compact, ensure_ascii=False, default=str)) + 10)
+    compact["rows"] = shown
+    if note is not None:
+        compact["rows_left_out"] = note
     return json.dumps(compact, ensure_ascii=False, default=str)
 
 

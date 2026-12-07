@@ -41,7 +41,7 @@ from typing import Any, cast
 import relate
 
 from barid.agent.guard import Decision, reads_judgments
-from barid.agent.session import content_text
+from barid.agent.session import content_text, fit_rows
 from barid.catalog import statement_params
 
 __all__ = [
@@ -253,16 +253,15 @@ def result_text(statement: str, params: dict[str, Any], content: Any) -> str:
             },
             ensure_ascii=False,
         )
-    return json.dumps(
-        {
-            "explore": "Explore rows: evidence for the conversation, not a finding. Cite catalogue queries "
-            "for "
-            f"findings.{why}",
-            "row_count": len(rows),
-            "columns": [str(c) for c in payload.get("columns") or []],
-            "rows": rows,
-            **asked,
-        },
-        ensure_ascii=False,
-        default=str,
-    )
+    answer: dict[str, Any] = {
+        "explore": "Explore rows: evidence for the conversation, not a finding. Cite catalogue queries "
+        f"for findings.{why}",
+        "row_count": len(rows),
+        "columns": [str(c) for c in payload.get("columns") or []],
+        **asked,
+    }
+    shown, note = fit_rows(rows, beside=len(json.dumps(answer, ensure_ascii=False, default=str)) + 10)
+    answer["rows"] = shown
+    if note is not None:
+        answer["rows_left_out"] = note
+    return json.dumps(answer, ensure_ascii=False, default=str)
