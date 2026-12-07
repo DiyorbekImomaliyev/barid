@@ -86,6 +86,8 @@ const subscribe = (l: () => void) => {
 
 /** The view in force when a decision is made: Audit records it beside the decision (who, by role). */
 export const currentRole = (): Role => state.role;
+/** The site in force, for code that runs before the screens (`data/commands.ts`, `startForRoute`). */
+export const currentSite = (): Site => state.site;
 export const roleName = (r?: Role) => (r ? roleOf(r).name.toLowerCase() : "you");
 
 export const usePrices = () => useSyncExternalStore(subscribe, () => state.prices);

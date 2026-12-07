@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { stableStringify } from "@/data/cache";
-import { openYourCopy, useYourCopy } from "@/data/commands";
+import { openYourCopy, readCopy, useYourCopy } from "@/data/commands";
 import { bundleFile } from "@/data/fields/bundle";
 import { perCooling } from "@/data/fields/cooling";
 import type { Read } from "@/data/fields/today";
@@ -356,7 +356,7 @@ export function usePromise<T>(key: string | null, start: (() => Promise<T>) | nu
 
 /** Run one catalogue query on a site's copy. */
 export function runOnCopy<Id extends QueryId>(site: string, id: Id, params: QueryParams<Id>): Promise<RunResult> {
-  return openYourCopy(site).then((copy) => copy.run(id, params));
+  return readCopy(site).then((copy) => copy.run(id, params));
 }
 
 const once = new Map<string, Promise<unknown>>();

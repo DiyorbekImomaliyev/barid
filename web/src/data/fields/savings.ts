@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { openYourCopy, useYourCopy } from "@/data/commands";
+import { readCopy, useYourCopy } from "@/data/commands";
 import { bundleFile, SITE } from "@/data/fields/bundle";
 import { SCREEN_READS } from "@/data/fields/registry";
 import { proofsOf, type Proofs, type Read } from "@/data/fields/today";
@@ -380,7 +380,7 @@ export interface SavingsData {
 }
 
 async function read(site: string): Promise<SavingsData> {
-  const copy = await openYourCopy(site);
+  const copy = await readCopy(site);
   const [outcomes, waiting, series, proofs] = await Promise.all([
     copy.run(READS.outcomes, { limit: LIMIT }),
     copy.run(READS.waiting, { limit: LIMIT }),
@@ -406,10 +406,10 @@ const asError = (error: unknown) => (error instanceof Error ? error : new Error(
 export function useSavings(): Read<SavingsData> {
   const forced = forcedStateOf(useSearchParams()[0]);
   const site = useSite() === "hotel" ? HOTEL_SITE : SITE;
-  const { phase, decisions, error } = useYourCopy(site);
+  const { phase, readable, decisions, error } = useYourCopy(site);
   const [state, setState] = useState<Read<SavingsData>>({ phase: "loading" });
   useEffect(() => {
-    if (phase !== "open") return;
+    if (!readable) return;
     let live = true;
     read(site).then(
       (value) => {
@@ -422,7 +422,7 @@ export function useSavings(): Read<SavingsData> {
     return () => {
       live = false;
     };
-  }, [site, phase, decisions]);
+  }, [site, phase, readable, decisions]);
   if (phase === "failed" && error) return { phase: "error", error };
   if (forced === "loading") return { phase: "loading" };
   if (forced === "error") return { phase: "error", error: new DataError("unreachable", unreachableText()) };

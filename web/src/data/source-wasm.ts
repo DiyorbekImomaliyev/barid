@@ -8,7 +8,7 @@ import type { Manifest, Params, RunResult } from "@/relate/types";
 
 /**
  * The Relate source: Dataset fields read from the bundle's catalogue queries, run by Relate WASM in a worker over the
- * site's exported graph (`public/data/<site>/`). The engine starts on the first query, after the first paint; this
+ * site's exported graph (`public/data/<site>/`). The engine starts as soon as the route names the site; this
  * module's engine half, the worker and the `.wasm` binary load as their own files, outside the initial JS.
  */
 
@@ -39,27 +39,20 @@ export interface Connection {
   run(query: string, params: Params, timeoutMs?: number): Promise<RunResult>;
 }
 
-/** Resolves once the page has painted a frame, so the engine never competes with the first paint. */
-function afterFirstPaint(): Promise<void> {
-  // A hidden tab paints nothing and runs no animation frames; there is nothing to wait for.
-  if (document.visibilityState === "hidden") return Promise.resolve();
-  return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
-}
-
 /**
- * The screens read the site's graph through the visitor's copy of it (`openYourCopy`), the one engine the page keeps
- * for the site: a second worker loading the same bundle would double the download and the load before the first screen
- * is ready. Each query asks for the copy again, so a copy whose worker has stopped is reopened.
+ * The screens read the site's graph through the visitor's copy of it (`readCopy`), the one engine the page keeps for the
+ * site: a second worker loading the same bundle would double the download and the load before the first screen is
+ * ready. While the copy opens, the bundle's first view answers the runs it holds (`data/first-view.ts`). Each query
+ * asks for the copy again, so a copy whose worker has stopped is reopened.
  */
 async function connectWorker(): Promise<Connection> {
-  await afterFirstPaint();
   // The manifest first, so a page offline or a bundle missing fails with the screens' own words.
   await fetchManifest(new URL(`data/${SITE}/manifest.json`, document.baseURI).href);
-  const { openYourCopy } = await import("@/data/commands");
-  await openYourCopy(SITE);
+  const { readCopy } = await import("@/data/commands");
+  await readCopy(SITE);
   return {
     alive: true,
-    run: async (id, params) => (await openYourCopy(SITE)).run(id as QueryId, params),
+    run: async (id, params) => (await readCopy(SITE)).run(id as QueryId, params),
   };
 }
 

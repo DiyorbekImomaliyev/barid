@@ -69,7 +69,8 @@ export interface Manifest {
   types: LoaderTypes;
   schema: string[];
   catalog_skipped: Record<string, string>;
-  files: { nodes: string; relationships: string; catalog: string; series: string };
+  /** Each file's name; `first_view` holds the answers a screen draws before the copy opens (`data/first-view.ts`). */
+  files: { nodes: string; relationships: string; catalog: string; series: string; first_view?: string };
   digest: string;
   /** The site's audit pack beside the bundle (`barid audit pack`); absent in bundles exported before it. */
   audit_pack?: AuditPack;
@@ -238,6 +239,8 @@ export interface RunResult {
   ms: number;
   /** What PROFILE counted, when the run was profiled; the rows and digest are those of the plain run. */
   profile?: RunProfile;
+  /** `export`: the bundle's first-view answer for this run, shown before the copy ran it (`data/first-view.ts`). */
+  origin?: "export";
 }
 
 export type Params = Record<string, unknown>;

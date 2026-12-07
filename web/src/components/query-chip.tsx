@@ -2,7 +2,7 @@ import { Braces, Copy, FileJson, Table2 } from "lucide-react";
 import { Popover, Tabs } from "radix-ui";
 import { useState, type ReactNode } from "react";
 
-import { openYourCopy } from "@/data/commands";
+import { readCopy, useYourCopy } from "@/data/commands";
 import { SITE } from "@/data/fields/bundle";
 import { useStatements, type Read } from "@/data/fields/today";
 import { HOTEL_SITE } from "@/data/hotel";
@@ -180,9 +180,13 @@ export function RunFacts({ run }: { run: RunResult }) {
     <>
       <span className="tabular">{plural(run.rows.length, "row")}</span>
       <span>·</span>
-      <span className="tabular" data-ms>
-        {formatMs(run.ms)}
-      </span>
+      {run.origin === "export" ? (
+        <span data-origin="export">from the export</span>
+      ) : (
+        <span className="tabular" data-ms>
+          {formatMs(run.ms)}
+        </span>
+      )}
       {run.profile ? (
         <>
           <span>·</span>
@@ -197,6 +201,19 @@ export function RunFacts({ run }: { run: RunResult }) {
       </span>
     </>
   );
+}
+
+/**
+ * Where a run's rows come from, in the chip's words: the visitor's copy, or the bundle's export of the same query shown
+ * while the copy opened, and then whether the copy has run it again and found the same rows (`data/first-view.ts`).
+ */
+function useWhere(run: RunResult | undefined, now: boolean): string {
+  const site = useSite() === "hotel" ? HOTEL_SITE : SITE;
+  const { confirmed } = useYourCopy(site);
+  if (run?.origin !== "export") return now ? "run now on your copy of the building graph" : "run on your copy of the building graph";
+  return confirmed
+    ? "the bundle's export of this query, confirmed on your copy of the building graph"
+    : "the bundle's export of this query, with its digest; your copy is checking it";
 }
 
 /** A catalogue query run on the visitor's copy of the site on screen when the chip opens, unless its run is given. */
@@ -226,7 +243,7 @@ export function StoreQueryChip({
       return;
     }
     const id: QueryId = query;
-    openYourCopy(site)
+    readCopy(site)
       // The worker checks the parameters against the query's declared kinds before it runs.
       .then((copy) => copy.run(id, params as never))
       .then(
@@ -239,6 +256,7 @@ export function StoreQueryChip({
       );
   };
   const rows = shown.phase === "ready" ? plural(shown.value.rows.length, "row") : null;
+  const where = useWhere(shown.phase === "ready" ? shown.value : undefined, true);
   return (
     <Popover.Root
       onOpenChange={(open) => {
@@ -259,7 +277,7 @@ export function StoreQueryChip({
         <Popover.Content aria-label={`Query: ${label}`} align="start" sideOffset={tokenNumber("space-unit") * 2} collisionPadding={16} className={CONTENT}>
           <ChipBody
             title={statement?.title ?? query}
-            subtitle="Catalogue query · run now on your copy of the building graph"
+            subtitle={`Catalogue query · ${where}`}
             cypher={statement?.statement ?? ""}
             table={
               shown.phase === "ready" ? (
@@ -283,6 +301,7 @@ export function StoreQueryChip({
 export function RunPopover({ run, params, label, trigger }: { run: RunResult; params: Record<string, unknown>; label: string; trigger: ReactNode }) {
   const statements = useStatements();
   const statement = statements.phase === "ready" ? statements.value.get(run.id) : undefined;
+  const where = useWhere(run, false);
   return (
     <Popover.Root>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
@@ -290,7 +309,7 @@ export function RunPopover({ run, params, label, trigger }: { run: RunResult; pa
         <Popover.Content aria-label={`Query: ${label}`} align="start" sideOffset={tokenNumber("space-unit") * 2} collisionPadding={16} className={CONTENT}>
           <ChipBody
             title={statement?.title ?? run.id}
-            subtitle="Catalogue query · run on your copy of the building graph"
+            subtitle={`Catalogue query · ${where}`}
             cypher={statement?.statement ?? ""}
             table={<RowsTable columns={run.columns} rows={run.rows} />}
             code={<CypherBlock id={run.id} cypher={statement?.statement ?? ""} params={params} />}

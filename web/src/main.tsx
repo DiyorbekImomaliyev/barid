@@ -51,6 +51,11 @@ const router = createHashRouter([
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element.");
 
+// The visitor's copy of the route's site starts now, beside the page's own code; its first view answers the screen.
+void import("@/data/commands").then(({ startForRoute }) => {
+  startForRoute(window.location.hash);
+});
+
 // Errors caught by a boundary are shown on screen as an error state; keep them out of the console.
 createRoot(root, { onCaughtError: () => undefined }).render(
   <StrictMode>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { openYourCopy } from "@/data/commands";
+import { readCopy } from "@/data/commands";
 import { episodesOf, isActive, twinAtTime, type Episode, type FindingPlace } from "@/data/episodes";
 import { needsYou, statusOf, useInbox, type PathStep, type Read, type TodayItem } from "@/data/fields/today";
 import { hopsOf } from "@/data/fields/today-path";
@@ -173,7 +173,7 @@ export function useJudgment(judgment: string | null): Read<JudgmentTrace | null>
   useEffect(() => {
     if (!judgment) return;
     let live = true;
-    openYourCopy()
+    readCopy()
       .then((copy) => copy.run("agent_judgment_trace", { judgment }))
       .then(
         (result) => {

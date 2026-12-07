@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
 
-import { newCommand, openYourCopy, useYourCopy, type ApplyResult, type CopyState, type YourCopy } from "@/data/commands";
+import { newCommand, openYourCopy, readCopy, useYourCopy, type ApplyResult, type CopyReader, type CopyState } from "@/data/commands";
 import { parseCard, type CardNote, type CardValue, type InboxCard, type NoteCommand, type ReasonCode, type Scope } from "@/data/contract";
 import { SCREEN_READS } from "@/data/fields/registry";
 import type { Status, Twin } from "@/data/model";
@@ -583,7 +583,7 @@ function publish(site: string, next: Read<Inbox>) {
   for (const listener of store.listeners) listener();
 }
 
-async function readInbox(copy: YourCopy): Promise<Inbox> {
+async function readInbox(copy: CopyReader): Promise<Inbox> {
   const [cards, places] = await Promise.all([
     copy.run(SCREEN_READS.inbox.query, { building: null, limit: INBOX_LIMIT }),
     copy.run(SCREEN_READS.places.query, { limit: INBOX_LIMIT }),
@@ -616,12 +616,12 @@ export function useInbox(site: string = SITE): { copy: CopyState; inbox: Read<In
   const copy = useYourCopy(site);
   const store = storeOf(site);
   const current = forced(useForcedState(), useSyncExternalStore(store.subscribe, () => store.read), (value) => ({ ...value, items: [] }));
-  const { phase, decisions, error } = copy;
+  const { phase, readable, decisions, error } = copy;
   useEffect(() => {
     if (phase === "failed" && error) publish(site, { phase: "error", error });
-    if (phase !== "open") return;
+    if (!readable) return;
     let live = true;
-    openYourCopy(site)
+    readCopy(site)
       .then(readInbox)
       .then(
         (value) => {
@@ -634,7 +634,7 @@ export function useInbox(site: string = SITE): { copy: CopyState; inbox: Read<In
     return () => {
       live = false;
     };
-  }, [site, phase, decisions, error]);
+  }, [site, phase, readable, decisions, error]);
   const retry = useCallback(() => {
     publish(site, { phase: "loading" });
     openYourCopy(site).catch(() => undefined);
@@ -652,12 +652,12 @@ export function useScreenReady(ready: boolean) {
 
 /** The last day the copy's data covers (`agent_store_horizon`), for the top bar of Today and Review. */
 export function useStoreHorizon(): Date | null {
-  const { phase } = useYourCopy();
+  const { readable } = useYourCopy();
   const [day, setDay] = useState<Date | null>(null);
   useEffect(() => {
-    if (phase !== "open") return;
+    if (!readable) return;
     let live = true;
-    openYourCopy()
+    readCopy()
       .then((copy) => copy.run(SCREEN_READS.horizon.query, {}))
       .then(
         ({ rows }) => {
@@ -669,7 +669,7 @@ export function useStoreHorizon(): Date | null {
     return () => {
       live = false;
     };
-  }, [phase]);
+  }, [readable]);
   return day;
 }
 
@@ -695,12 +695,12 @@ export interface CardDetail {
 /** One card's evidence path and what has been measured for it, read on the site's copy and again after each decision. */
 export function useCardDetail(card: string | null, site: string = SITE): Read<CardDetail> {
   const forcedState = useForcedState();
-  const { phase, decisions } = useYourCopy(site);
+  const { phase, readable, decisions } = useYourCopy(site);
   const [state, setState] = useState<{ card: string | null; read: Read<CardDetail> }>({ card, read: { phase: "loading" } });
   useEffect(() => {
-    if (phase !== "open" || !card) return;
+    if (!readable || !card) return;
     let live = true;
-    openYourCopy(site)
+    readCopy(site)
       .then((copy) => Promise.all([copy.run(SCREEN_READS.path.query, { card }), copy.run(SCREEN_READS.measured.query, { card })]))
       .then(
         ([path, measured]) => {
@@ -713,7 +713,7 @@ export function useCardDetail(card: string | null, site: string = SITE): Read<Ca
     return () => {
       live = false;
     };
-  }, [site, phase, decisions, card]);
+  }, [site, phase, readable, decisions, card]);
   return forced(forcedState, state.card === card ? state.read : never, (value) => value);
 }
 

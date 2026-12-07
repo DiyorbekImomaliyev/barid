@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 
-import { openYourCopy, useYourCopy } from "@/data/commands";
+import { readCopy, useYourCopy } from "@/data/commands";
 import type { InboxCard } from "@/data/contract";
 import { bundleFile } from "@/data/fields/bundle";
 import { HOTEL_SITE, type HotelRoom, type RoomState, type Tower } from "@/data/hotel";
@@ -441,7 +441,7 @@ export interface HotelNight {
 const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
 
 async function readNight(): Promise<HotelNight> {
-  const copy = await openYourCopy(HOTEL_SITE);
+  const copy = await readCopy(HOTEL_SITE);
   const [towerRun, rulesRun, findingsRun, readingsFile] = await Promise.all([
     copy.run("web_explore_campus", {}),
     copy.run("web_explore_rules", {}),
@@ -460,10 +460,10 @@ async function readNight(): Promise<HotelNight> {
  * but the copy's data may have been reset). The last read stays while the next one runs.
  */
 export function useHotelNight(): Read<HotelNight> {
-  const { phase, decisions, error } = useYourCopy(HOTEL_SITE);
+  const { phase, readable, decisions, error } = useYourCopy(HOTEL_SITE);
   const [read, setRead] = useState<Read<HotelNight>>({ phase: "loading" });
   useEffect(() => {
-    if (phase !== "open") return;
+    if (!readable) return;
     let live = true;
     readNight().then(
       (value) => {
@@ -476,7 +476,7 @@ export function useHotelNight(): Read<HotelNight> {
     return () => {
       live = false;
     };
-  }, [phase, decisions]);
+  }, [phase, readable, decisions]);
   return phase === "failed" && error ? { phase: "error", error } : read;
 }
 
@@ -500,13 +500,13 @@ export function useHotelLastHour(): Date | null {
 
 /** The kind each id is, for ids a card says its rooms share that are not floors (`agent_entity_lookup`). */
 export function useKinds(ids: readonly string[]): ReadonlyMap<string, string> {
-  const { phase } = useYourCopy(HOTEL_SITE);
+  const { readable } = useYourCopy(HOTEL_SITE);
   const key = ids.join(" ");
   const [kinds, setKinds] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
-    if (phase !== "open" || !key) return;
+    if (!readable || !key) return;
     let live = true;
-    openYourCopy(HOTEL_SITE)
+    readCopy(HOTEL_SITE)
       .then((copy) => copy.run("agent_entity_lookup", { ids: key.split(" ") }))
       .then(
         ({ rows }) => {
@@ -517,6 +517,6 @@ export function useKinds(ids: readonly string[]): ReadonlyMap<string, string> {
     return () => {
       live = false;
     };
-  }, [phase, key]);
+  }, [readable, key]);
   return useMemo(() => kinds, [kinds]);
 }

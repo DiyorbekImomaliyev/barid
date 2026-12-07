@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import { openYourCopy, useYourCopy } from "@/data/commands";
+import { readCopy, useYourCopy } from "@/data/commands";
 import { SITE } from "@/data/fields/bundle";
 import { LEDGER_KINDS, type Command } from "@/data/contract";
 import { storeTime, type Read } from "@/data/fields/today";
@@ -192,12 +192,12 @@ const asError = (error: unknown) => (error instanceof Error ? error : new Error(
 /** Audit's reads on the visitor's copy of the site, again after every decision and reset. Opens the copy on first use. */
 export function useAudit(site: string = SITE): Read<Audit> {
   const forcedState = forcedStateOf(useSearchParams()[0]);
-  const { phase, status, decisions, error } = useYourCopy(site);
+  const { phase, readable, status, decisions, error } = useYourCopy(site);
   const [read, setRead] = useState<Read<Audit>>({ phase: "loading" });
   useEffect(() => {
-    if (phase !== "open") return;
+    if (!readable) return;
     let live = true;
-    openYourCopy(site)
+    readCopy(site)
       .then((copy) => Promise.all([copy.run("web_audit_events", { limit: EVENT_LIMIT }), copy.run("agent_ledger_accuracy", { model: null })]))
       .then(
         ([events, grades]) => {
@@ -210,7 +210,7 @@ export function useAudit(site: string = SITE): Read<Audit> {
     return () => {
       live = false;
     };
-  }, [site, phase, status, decisions, error]);
+  }, [site, phase, readable, status, decisions, error]);
   if (phase === "failed" && error) return { phase: "error", error };
   if (forcedState === "loading") return { phase: "loading" };
   if (forcedState === "error") return { phase: "error", error: new DataError("unreachable", unreachableText()) };

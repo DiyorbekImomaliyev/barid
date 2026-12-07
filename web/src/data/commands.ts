@@ -13,11 +13,19 @@
  *
  * `useYourCopy()` gives a view the same as state, and opens the copy when first used. Label what is read from the
  * copy with `COPY_LABEL`. This module and the copy load only when a view asks for them.
+ *
+ * Screens read through `readCopy(site)`: while the copy opens, a run the bundle's first view answers is answered at once
+ * from it (`data/first-view.ts`), when that is safe; every other run, and every run once the copy is open, is the
+ * copy's. When the copy opens it runs each answer shown again and compares the digests: the same, the state says
+ * `confirmed` (and `#root` carries `data-copy="confirmed"`); not the same, a console warning names the query and the
+ * screens read again from the copy.
  */
 import { useEffect, useSyncExternalStore } from "react";
 
 import type { CardState, Command, DecisionRecord } from "@/data/contract";
-import { currentRole, type Role } from "@/data/prefs";
+import { answerRun, firstView, runKey, type FirstViewAnswer } from "@/data/first-view";
+import { HOTEL_SITE } from "@/data/hotel";
+import { currentRole, currentSite, type Role } from "@/data/prefs";
 import { ENGINE_TIMEOUT_MS, QUERY_TIMEOUT_MS, SITE } from "@/data/source-wasm";
 import { whenScreenReady } from "@/scene/start";
 import type { ApplyResult } from "@/lib/commands";
@@ -161,6 +169,10 @@ export interface CopyState {
   error: Error | null;
   /** Whether search can answer: the copy's search entries load after its first screen is ready. */
   search: "preparing" | "ready";
+  /** Whether a screen can read now: the copy is open, or the bundle's first view answers until it is. */
+  readable: boolean;
+  /** Whether the open copy has run every first-view answer shown and found the same rows. */
+  confirmed: boolean;
 }
 
 /** What one site's copy keeps on the page: its state for the views, the opening in flight and its worker. */
@@ -170,6 +182,9 @@ interface Host {
   listeners: Set<() => void>;
   opening: Promise<OpenCopy> | null;
   client: RelateClient | null;
+  /** The site's first-view answers when they may be used, and those shown before the copy opened. */
+  view: ReadonlyMap<string, FirstViewAnswer> | null;
+  shown: Map<string, FirstViewAnswer>;
 }
 
 const hosts = new Map<string, Host>();
@@ -177,7 +192,8 @@ const hosts = new Map<string, Host>();
 function hostOf(site: string): Host {
   let host = hosts.get(site);
   if (!host) {
-    host = { site, state: { phase: "closed", status: null, decisions: [], error: null, search: "preparing" }, listeners: new Set(), opening: null, client: null };
+    const state: CopyState = { phase: "closed", status: null, decisions: [], error: null, search: "preparing", readable: false, confirmed: false };
+    host = { site, state, listeners: new Set(), opening: null, client: null, view: null, shown: new Map() };
     hosts.set(site, host);
   }
   return host;
@@ -189,7 +205,28 @@ function set(host: Host, next: Partial<CopyState>) {
 }
 
 async function publish(host: Host, copy: OpenCopy) {
-  set(host, { phase: "open", status: copy.status, decisions: await copy.decisions(), error: null });
+  set(host, { phase: "open", status: copy.status, decisions: await copy.decisions(), error: null, readable: true });
+}
+
+/**
+ * Run each first-view answer shown on the copy, now open, and compare the digests. A difference should not happen (a
+ * test runs every answer on each bundle); if it does, a warning names the query and the screens read again.
+ */
+async function confirm(host: Host, copy: OpenCopy) {
+  const shown = [...host.shown.values()];
+  host.shown.clear();
+  let differs = false;
+  for (const answer of shown) {
+    const live = await copy.run(answer.query as QueryId, answer.params);
+    if (live.digest !== answer.digest) {
+      differs = true;
+      console.warn(`Barid: the first view of ${answer.query} is not what your copy returns; the screens read your copy again.`);
+    }
+  }
+  set(host, { confirmed: true });
+  const root = document.getElementById("root");
+  if (root) root.dataset.copy = "confirmed";
+  if (differs) (await import("@/data/use-data")).retryData();
 }
 
 async function connect(host: Host): Promise<OpenCopy> {
@@ -203,6 +240,7 @@ async function connect(host: Host): Promise<OpenCopy> {
   const copy = new OpenCopy(host, host.client, await host.client.openCopy(manifest, base, () => undefined, ENGINE_TIMEOUT_MS));
   set(host, { search: copy.status.entries ? "ready" : "preparing" });
   await publish(host, copy);
+  void confirm(host, copy).catch(() => undefined);
   // The search entries load once the first screen is drawn, so they never hold it up; a search asks for them sooner.
   whenScreenReady(() => void copy.searchReady().catch(() => undefined));
   return copy;
@@ -222,6 +260,68 @@ export function openYourCopy(site: string = SITE): Promise<YourCopy> {
     });
   }
   return host.opening;
+}
+
+/** What a screen reads a site's graph through: a catalogue run by id. */
+export interface CopyReader {
+  run<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult>;
+}
+
+/**
+ * A reader of a site's graph (the campus's unless told otherwise), ready as soon as the bundle's first view may answer
+ * or else once the copy is open; it starts both. A run it makes is marked `barid:run` for the browser tests that keep
+ * the first view's list whole.
+ */
+export function readCopy(site: string = SITE): Promise<CopyReader> {
+  const host = hostOf(site);
+  const opening = openYourCopy(site);
+  const reader: CopyReader = { run: (id, params) => runOn(host, id, params) };
+  return firstViewOf(host).then((view) => (view && host.state.phase !== "open" ? reader : opening.then(() => reader)));
+}
+
+function runOn<Id extends QueryId>(host: Host, id: Id, params: QueryParams<Id>): Promise<RunResult> {
+  performance.mark("barid:run", { detail: { site: host.site, query: id, params } });
+  if (host.view && host.state.phase !== "open") {
+    const key = runKey(id, params);
+    const answer = host.view.get(key);
+    if (answer) {
+      host.shown.set(key, answer);
+      return Promise.resolve(answerRun(answer));
+    }
+  }
+  return openYourCopy(host.site).then((copy) => copy.run(id, params));
+}
+
+/** The site's first view, once read; a screen may read from it while the copy opens. */
+function firstViewOf(host: Host): Promise<ReadonlyMap<string, FirstViewAnswer> | null> {
+  return firstView(host.site).then((view) => {
+    if (view && !host.view && host.state.phase !== "open") {
+      host.view = view;
+      set(host, { readable: true });
+    }
+    return host.view;
+  });
+}
+
+/** Start the copy of the site the route is on, and read its first view, before the screen's code asks. */
+export function startCopy(site: string): void {
+  void readCopy(site).catch(() => undefined);
+}
+
+/** The routes whose screens read a site's copy (see `queries/first-view.json`); Settings, Help and the others read none. */
+const READS_A_COPY = /^\/(?:today|findings|tonight|explore|savings|audit)?(?:\/|$)/;
+
+/**
+ * Start the copy of the site a hash route is on, before the route's code has loaded: the shell's rule (`?site=` names
+ * it; Tonight is the hotel's, Today and the findings the campus's; any other page keeps the site in force).
+ */
+export function startForRoute(hash: string): void {
+  const url = new URL(hash.replace(/^#/, "") || "/", "https://barid.invalid");
+  if (!READS_A_COPY.test(url.pathname)) return;
+  const param = url.searchParams.get("site");
+  const named = param === "hotel" || param === "campus" ? param : null;
+  const site = named ?? (url.pathname.startsWith("/tonight") ? "hotel" : /^\/(today|findings)/.test(url.pathname) ? "campus" : currentSite());
+  startCopy(site === "hotel" ? HOTEL_SITE : SITE);
 }
 
 /** Settings, "Your copy": forget the decisions made in this browser, if it holds a copy. A failure lands in `error`. */
@@ -254,7 +354,7 @@ export function useYourCopy(site: string = SITE): CopyState {
     () => host.state,
   );
   useEffect(() => {
-    if (host.state.phase === "closed") openYourCopy(site).catch(() => undefined);
+    if (host.state.phase === "closed") startCopy(site);
   }, [host, site]);
   return snapshot;
 }

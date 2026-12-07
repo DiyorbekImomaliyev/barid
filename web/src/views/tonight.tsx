@@ -454,6 +454,8 @@ function HotelCard({
   onDismiss: () => void;
 }) {
   const { card } = item;
+  // The first view can draw the card before the copy opens; a decision waits for the copy.
+  const copyOpen = useYourCopy(HOTEL_SITE).phase === "open";
   const where = whereLine(card);
   // The place line already names the card's floors; what else its rooms share (a riser, a unit) is the graph's news.
   const beyond = (card.where.shared ?? []).filter((id) => !tower.rooms.some((r) => r.floorId === id));
@@ -478,6 +480,7 @@ function HotelCard({
           </Link>
           <Button
             variant={isRunning(card) ? "primary" : "secondary"}
+            disabled={!copyOpen}
             onClick={() => {
               void approveCard(card, HOTEL_SITE);
             }}

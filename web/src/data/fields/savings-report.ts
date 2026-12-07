@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { openYourCopy } from "@/data/commands";
+import { readCopy } from "@/data/commands";
 import { factorsFromSentence, type Factors } from "@/data/fields/about";
 import { bundleFile } from "@/data/fields/bundle";
 import type { Read } from "@/data/fields/today";
@@ -91,7 +91,7 @@ export function wordsOf(catalog: unknown, id: string): Record<string, string> {
 }
 
 async function read(site: string, fix: string): Promise<ReportRead> {
-  const copy = await openYourCopy(site);
+  const copy = await readCopy(site);
   const [run, catalog] = await Promise.all([copy.run(REPORT_QUERY, { limit: LIMIT }), bundleFile("catalog.json", site)]);
   return { fit: fitOf(run.rows.find((r) => r.intervention === fix)), words: wordsOf(catalog, REPORT_QUERY), run };
 }

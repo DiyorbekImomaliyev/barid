@@ -5,6 +5,8 @@
  * - **Where:** in the origin-private file system (OPFS), as the Relate store `opfs://copy-<site>` with a record
  *   beside it (`copy-<site>.json`) naming the bundle the copy was made from and the ledger head it started at. The
  *   record is written last when a copy is made and removed first when it is deleted, so a copy with a record is whole.
+ *   It also says whether a command was ever applied to the copy (`changed`), so the page knows before the engine starts
+ *   whether the bundle's first view answers as the copy will (`data/first-view.ts`).
  * - **A new bundle version:** a visit with the same bundle reopens the copy as it was left. With a new version, a
  *   copy that holds no command applied here is made again from the new bundle (`replaced`); one that holds some is
  *   kept as it is, on the old version, and reports `outdated` until the person resets it (`kept`). A decision is
@@ -57,6 +59,8 @@ export interface CopyRecord {
   base: string;
   /** The ledger's last event when the copy was made; the copy's own commands come after it (-1: no chain yet). */
   head: number;
+  /** Whether a command was applied to the copy since it was made; absent in a record from before it was kept. */
+  changed?: boolean;
 }
 
 export type Store = Database & { free(): void };
@@ -239,9 +243,14 @@ export class YourCopy {
     const record = await shelf.read();
     if (record?.dataset === manifest.id) {
       const db = await shelf.open();
-      if (countGraph(db).nodes > 0) {
+      if (holdsAny(db)) {
+        if (record.changed === undefined) {
+          // A record from before `changed` was kept says it now, for the next visit's first view.
+          record.changed = appliedHere(db, record).length > 0;
+          await shelf.write(record);
+        }
         if (record.base === manifest.digest) return new YourCopy(shelf, source, { db, record }, "restored");
-        if (appliedHere(db, record).length > 0) return new YourCopy(shelf, source, { db, record }, "kept");
+        if (record.changed) return new YourCopy(shelf, source, { db, record }, "kept");
         return new YourCopy(shelf, source, await YourCopy.make(shelf, source), "replaced");
       }
     }
@@ -257,7 +266,7 @@ export class YourCopy {
     if (countGraph(db).nodes > 0) run(db, "MATCH (n) DETACH DELETE n");
     const { first, later } = splitLater(await source.graph());
     prepareStore(db, manifest.schema, first, manifest.types);
-    const record: CopyRecord = { format: 1, dataset: manifest.id, base: manifest.digest, head: chainHead(db) };
+    const record: CopyRecord = { format: 1, dataset: manifest.id, base: manifest.digest, head: chainHead(db), changed: false };
     await shelf.write(record);
     return { db, record, later };
   }
@@ -309,9 +318,15 @@ export class YourCopy {
     return this.catalogue.run(query, params, profile);
   }
 
-  apply(command: unknown): Promise<ApplyResult> {
+  async apply(command: unknown): Promise<ApplyResult> {
     const inForce = this.source.catalogue.find((q) => q.id === "agent_feedback_in_force")?.statement;
-    return applyCommand(this.db, this.commands, command, { schemaVersion: this.source.manifest.versions.schema, ...(inForce ? { inForce } : {}) });
+    const result = await applyCommand(this.db, this.commands, command, { schemaVersion: this.source.manifest.versions.schema, ...(inForce ? { inForce } : {}) });
+    // The first change: from now on the bundle's first view no longer answers for this copy.
+    if (result.status === "applied" && !this.record.changed) {
+      this.record = { ...this.record, changed: true };
+      await this.shelf.write(this.record);
+    }
+    return result;
   }
 
   /** Delete the copy and make it again from the bundle the page loaded; its search entries load again after. */
@@ -331,6 +346,11 @@ export class YourCopy {
   close() {
     this.shelf.close();
   }
+}
+
+/** Whether the store holds any node: one read, where counting every node and relationship takes a pass over each. */
+function holdsAny(db: Database): boolean {
+  return run(db, "MATCH (n) RETURN 1 AS any LIMIT 1").rows.length > 0;
 }
 
 /** Whether the copy holds the bundle's later part whole: as many search entries and their links as the manifest counts. */
