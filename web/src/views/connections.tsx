@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { StatusIcon } from "@/components/status";
+import { ZoomPan } from "@/components/zoom-pan";
 import type { FindingPlace } from "@/data/episodes";
 import { coldWhileEmptyAt, wastingZonesAt, type ExploreState } from "@/data/explore";
 import type { Status } from "@/data/model";
@@ -24,6 +25,8 @@ const MAX_GAP = 72;
 const H_RICH = 44;
 const H_ROW = 30;
 const GAP_Y = 8;
+/** Rooms open in steps once the column is expanded, so a long list grows without hiding any. */
+const ROOM_STEP = 24;
 
 interface GNode {
   id: string;
@@ -126,8 +129,12 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
   // The graph opens on the path only (the finding's, or the selection's supply and reach); the rest
   // folds into counts, and a count opens everything.
   const viewKey = `${building ?? ""}|${selected ?? ""}|${finding?.id ?? ""}`;
-  const [expandedFor, setExpandedFor] = useState<string | null>(null);
-  const showAll = expandedFor === viewKey;
+  const [expanded, setExpanded] = useState<{ key: string; rooms: number } | null>(null);
+  const showAll = expanded?.key === viewKey;
+  const roomCount = showAll ? expanded.rooms : 0;
+  const expand = (more: boolean) => {
+    setExpanded({ key: viewKey, rooms: showAll && more ? roomCount + ROOM_STEP : ROOM_STEP });
+  };
 
   const graph = useMemo(() => {
     if (!building) return null;
@@ -235,17 +242,20 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
         y: 0,
       };
     });
-    const roomsIn = c.rooms
-      .filter((r) => focusZones.includes(r.zone))
-      .sort((p, q) => zoneOrder.findIndex((z) => z.id === p.zone) - zoneOrder.findIndex((z) => z.id === q.zone));
-    const others = c.rooms.filter((r) => zones.some((z) => z.id === r.zone) && !focusZones.includes(r.zone)).length;
+    // The rooms of the room groups in view; once the column is opened, every room of the building, in steps.
+    const order = (p: { zone: string }, q: { zone: string }) => zoneOrder.findIndex((z) => z.id === p.zone) - zoneOrder.findIndex((z) => z.id === q.zone);
+    const all = c.rooms.filter((r) => zones.some((z) => z.id === r.zone)).sort(order);
+    const focused = all.filter((r) => focusZones.includes(r.zone));
+    const roomsIn = showAll ? [...focused, ...all.filter((r) => !focusZones.includes(r.zone))].slice(0, Math.max(focused.length, roomCount)) : focused;
+    const others = all.length - roomsIn.length;
     const roomNodes: GNode[] = roomsIn.map((r) => ({ id: r.id, kind: "room" as const, col: 4, name: r.name, parents: [r.zone], h: H_ROW, y: 0 }));
     if (others)
       roomNodes.push({
         id: "more-rooms",
         kind: "more",
         col: 4,
-        name: `${String(others)} more rooms`,
+        // A plain count, so nothing looks missing; each press adds up to ROOM_STEP more.
+        name: `${String(roomsIn.length)} of ${String(all.length)} rooms`,
         parents: [],
         h: H_ROW,
         y: 0,
@@ -292,7 +302,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
     place([schedNodes], (n) => n.parents.map(centre).filter((v): v is number => v !== null));
     const height = Math.max(...cols.flat().map((n) => n.y + n.h)) + PAD;
     return { cols, byId, height, roomsIn, focusZones, folded: Boolean(keep) };
-  }, [c, data, building, names, cs.twin, t, latest, day, zone, floor, finding, selected, showAll]);
+  }, [c, data, building, names, cs.twin, t, latest, day, zone, floor, finding, selected, showAll, roomCount]);
 
   if (!graph) {
     return (
@@ -368,8 +378,9 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
   }
 
   return (
-    <div ref={box} className="relative flex min-h-0 flex-1 flex-col overflow-auto bg-canvas">
-      <div className="sticky top-0 z-(--z-labels) shrink-0 border-b border-border-subtle bg-canvas" style={{ width: innerW }}>
+    <div ref={box} className="relative flex min-h-0 flex-1 flex-col bg-canvas">
+      <ZoomPan width={innerW} height={graph.height + 16 + (pathMode ? 64 : 32)} label="Connections">
+      <div className="shrink-0 border-b border-border-subtle bg-canvas" style={{ width: innerW }}>
         <div className={cn("relative", pathMode ? "h-16" : "h-8")}>
           {COLS.map((label, i) => {
             const hop = pathMode ? hops.find((h) => hopCol(h) === i) : undefined;
@@ -431,8 +442,9 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
                   <li key={n.id} className="contents">
                     <button
                       type="button"
+                      data-more={n.id}
                       onClick={() => {
-                        setExpandedFor(viewKey);
+                        expand(n.id === "more-rooms");
                       }}
                       className="absolute flex items-center gap-1 rounded-(--radius-sm) border border-border-strong bg-overlay px-2 text-left type-label-12 text-text-2 hover:bg-hover hover:text-text"
                       style={style}
@@ -480,6 +492,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
           </ul>
         ))}
       </div>
+      </ZoomPan>
       {children}
     </div>
   );

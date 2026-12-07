@@ -56,7 +56,17 @@ function load(): State {
   }
 }
 
-let state: State = load();
+/** A link that names its site (`#/explore?site=hotel`) opens on it from the first render, before the shell's effect. */
+function siteInUrl(): State["site"] | null {
+  try {
+    const site = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("site");
+    return site === "hotel" || site === "campus" ? site : null;
+  } catch {
+    return null;
+  }
+}
+
+let state: State = { ...load(), ...(siteInUrl() ? { site: siteInUrl() ?? "campus" } : {}) };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<State>) {

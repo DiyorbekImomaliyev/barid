@@ -1,10 +1,11 @@
-import { BedDouble, ChevronRight, CircleAlert, PanelRight, X } from "lucide-react";
+import { BedDouble, Cable, ChevronRight, CircleAlert, PanelRight, X } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
 import { setAsk, useAsk } from "@/components/ask-store";
+import { ConnectionPaths } from "@/components/connection-paths";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { LaneStrip } from "@/components/lane-strip";
 import { StaleBanner } from "@/components/stale-banner";
@@ -17,11 +18,14 @@ import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { isActive } from "@/data/episodes";
 import { coldWhileEmptyAt, pickEpisode, useExplore, useHops } from "@/data/explore";
+import { copyLastDay, runOnCopy, usePromise, weekTo } from "@/data/fields/ask-graph";
 import { useCardDetail, useScreenReady } from "@/data/fields/today";
+import { SITE } from "@/data/fields/bundle";
+import { HOTEL_SITE } from "@/data/hotel";
 import { buildingOf } from "@/data/model";
 import { affectsLine, kindOf, type NodeKind } from "@/data/topology";
 import { tempText, zoneReading } from "@/data/readings";
-import { setSite, useSite } from "@/data/prefs";
+import { useSite } from "@/data/prefs";
 import { useNow } from "@/data/time";
 import { cn } from "@/lib/cn";
 import { tokenNumber } from "@/lib/tokens";
@@ -31,6 +35,7 @@ import { buildSite } from "@/scene/layout";
 import type { ViewLevel } from "@/scene/twin-scene";
 import { TwinView } from "@/scene/twin-view";
 import { StoreQuestions } from "@/views/agent-panel";
+import { GraphWalk, WALK_LIMIT } from "@/views/graph-walk";
 import { Connections } from "@/views/connections";
 import { BuildingInspector, EquipmentInspector, FloorInspector, SiteInspector } from "@/views/inspector";
 import { Scrubber } from "@/views/scrubber";
@@ -121,6 +126,8 @@ function ExploreReady() {
   const docked = useMedia(DOCKED);
   const [dockOpen, setDockOpen] = useState(params.get("dock") === "open");
   const [hoverHop] = useState<number | null>(null);
+  // "How is X connected to Y": the selected node, then the next one pressed.
+  const [link, setLink] = useState<{ from: string; to: string | null; picking: boolean } | null>(null);
 
   // The finding's path from the cooling plant, read on the copy (`web_today_path`), the same steps Review plays.
   const detail = useCardDetail(card?.id ?? null);
@@ -219,6 +226,11 @@ function ExploreReady() {
   // A node picked in Connections: a room group or a room selects its room group; equipment keeps its building in view.
   const selectNode = (id: string, kind: NodeKind) => {
     play.stop();
+    // While "Connect to…" waits for its second node, a press picks it and keeps the selection.
+    if (link?.picking && id !== link.from) {
+      setLink({ from: link.from, to: id, picking: false });
+      return;
+    }
     if (kind === "zone") {
       selectZone(id);
       return;
@@ -292,7 +304,7 @@ function ExploreReady() {
           />
           {view === "connections" ? (
             <div className="relative flex min-h-0 flex-1 flex-col">
-              <div className="flex h-(--lanes-header-h) shrink-0 items-center gap-3 border-b border-border-subtle bg-bg pr-2 pl-4">
+              <div className="flex min-h-(--lanes-header-h) shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-subtle bg-bg py-1 pr-2 pl-4">
                 {/* What the graph shows is its heading: what the selection affects, or the finding's path. */}
                 <h2 className="min-w-0 flex-1 truncate type-label-14 text-text">
                   {graphLine ??
@@ -322,7 +334,30 @@ function ExploreReady() {
                     {play.active === null ? "Show why" : "Stop"}
                   </Button>
                 ) : null}
+                {selectedNode ? (
+                  <Button
+                    variant={link?.picking ? "secondary" : "ghost"}
+                    size="sm"
+                    aria-pressed={link?.picking === true}
+                    icon={<Cable aria-hidden className="size-(--icon-sm)" />}
+                    onClick={() => {
+                      setLink(link?.picking ? null : { from: selectedNode, to: null, picking: true });
+                    }}
+                  >
+                    {link?.picking ? "Pick a second node" : "Connect to…"}
+                  </Button>
+                ) : null}
               </div>
+              {link?.to ? (
+                <ConnectionPaths
+                  site={SITE}
+                  from={link.from}
+                  to={link.to}
+                  onClose={() => {
+                    setLink(null);
+                  }}
+                />
+              ) : null}
               <Connections
                 cs={cs}
                 building={graphBuilding}
@@ -435,7 +470,7 @@ function ExploreReady() {
               <Tabs.List aria-label="Dock" className="inline-flex h-(--control-sm) items-center gap-0.5 rounded-(--radius-md) bg-overlay p-0.5">
                 {[
                   { v: "inspector", label: "Details" },
-                  { v: "agent", label: "Questions" },
+                  { v: "agent", label: "Ask Barid" },
                 ].map((t) => (
                   <Tabs.Trigger
                     key={t.v}
@@ -539,43 +574,60 @@ export function ExploreError({ error, retry }: { error: Error; retry: () => void
  * Explore draws the campus's graph; the hotel's tower, its rooms and the units that serve them are drawn on Tonight.
  * On the hotel this page says so and reads nothing, so no campus figure appears under the hotel's name.
  */
+/**
+ * Where the hotel's walk starts unless the URL names a node: the cooling station that serves the tower or, when the
+ * station reaches more than one walk draws, its first riser, which reaches every fan coil, room group and guest room on
+ * its side of the tower.
+ */
+async function hotelStart(): Promise<string | null> {
+  const overview = await runOnCopy(HOTEL_SITE, "agent_campus_overview", { limit: 1 });
+  const station = overview.rows[0]?.ets;
+  if (typeof station !== "string") return null;
+  const window = weekTo((await copyLastDay(HOTEL_SITE)) ?? new Date().toISOString().slice(0, 10));
+  const walk = await runOnCopy(HOTEL_SITE, "agent_affected", { id: station, ...window, limit: WALK_LIMIT });
+  const reached = walk.rows[0]?.reached;
+  const riser = walk.rows.find((r) => r.label === "Collection")?.id;
+  return typeof reached === "number" && reached > walk.rows.length && typeof riser === "string" ? riser : station;
+}
+
 function HotelExplore() {
-  const navigate = useNavigate();
-  useScreenReady(true);
+  const [params, setParams] = useSearchParams();
+  const overview = usePromise(`${HOTEL_SITE}|start`, hotelStart);
+  const start = params.get("node") ?? (overview.phase === "ready" ? overview.value : null);
+  useScreenReady(overview.phase !== "loading");
   return (
-    <EmptyState
-      className="flex-1"
-      level={1}
-      alert={false}
-      icon={BedDouble}
-      title="The hotel is explored on Tonight"
-      body="Tonight draws the tower floor by floor: each room's state, its stay and the units that serve it. Explore here walks the campus's graph."
-      action={
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              void navigate("/tonight");
-            }}
-          >
-            Open Tonight
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setSite("campus");
-            }}
-          >
-            See the campus
-          </Button>
-        </div>
-      }
-    />
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-(--view-toolbar-h) shrink-0 items-center gap-3 border-b border-border-subtle bg-bg px-4">
+        <h1 className="type-heading-16 text-text">Explore</h1>
+        <span className="type-label-13 text-text-2">Connections</span>
+        <Link to="/tonight" className="ml-auto inline-flex items-center gap-1.5 type-label-13 text-text-2 hover:text-text">
+          <BedDouble aria-hidden className="size-(--icon-sm)" />
+          The tower in 3D
+        </Link>
+      </div>
+      {overview.phase === "error" ? (
+        <p className="p-6 type-copy-13 text-text-2">{overview.error.message}</p>
+      ) : start ? (
+        <GraphWalk
+          site={HOTEL_SITE}
+          start={start}
+          onStart={(id) => {
+            const n = new URLSearchParams(params);
+            n.set("node", id);
+            setParams(n);
+          }}
+        />
+      ) : null}
+    </div>
   );
 }
 
 export function Explore() {
-  if (useSite() === "hotel") return <HotelExplore />;
+  // `?site=` is read here too: the shell sets the site after the first render, and the campus graph must never start
+  // loading under the hotel's name.
+  const param = useSearchParams()[0].get("site");
+  const site = useSite();
+  if (param === "hotel" || (param !== "campus" && site === "hotel")) return <HotelExplore />;
   return (
     <ErrorBoundary fallback={(e, retry) => <ExploreError error={e} retry={retry} />}>
       <Suspense fallback={<ExploreLoading />}>
