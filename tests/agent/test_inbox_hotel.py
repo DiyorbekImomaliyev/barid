@@ -341,8 +341,12 @@ def test_running_the_hook_again_writes_the_same_cards(tmp_path: Path, *, strip: 
     work = tmp_path / "qa-doh-hotel.rl"
     shutil.copyfile(_bundle(), work)
     if strip:
+        # From no inbox at all: the cards go, and with them what people did on them and the chain
+        # that recorded it, as before the hook first ran; the hook writes all of it again.
         db = relate.connect(str(work))
-        db.execute("MATCH (c:InboxItem) DETACH DELETE c").consume()
+        db.execute(
+            "MATCH (n) WHERE n:InboxItem OR n:Decision OR n:Feedback OR n:LedgerEvent DETACH DELETE n"
+        ).consume()
         db.close()
     write_hotel_inbox_cards(
         BuildContext(store_id="qa-doh-hotel", root=REPO, work_dir=work, data_dir=tmp_path)
@@ -439,11 +443,14 @@ def test_the_hotel_ledger_holds_the_judgments_recorded_on_the_hotel_and_no_decis
     try:
         [card] = [c for c in read_cards(db, catalog) if c.get("judgment") == jid]
         assert card["state"] == "new" and card["text_source"] == "model"
-        assert db.execute("MATCH (d:Decision) RETURN count(d) AS n").fetchall()[0]["n"] == 0
+        # The one decision is what a person did, from the approvals file's standing commands; no
+        # session's judgment is approved or graded on the hotel.
+        decisions = [str(r["id"]) for r in db.execute("MATCH (d:Decision) RETURN d.id AS id").fetchall()]
+        assert decisions == ["D-approve-htl-upper-setback"]
         graded = "MATCH (j:Judgment) WHERE j.graded_at IS NOT NULL RETURN count(j) AS n"
         assert db.execute(graded).fetchall()[0]["n"] == 0
         kinds = [e.kind for e in events(db)]
-        assert kinds.count("judgment_written") == 1 and "decided" not in kinds and "graded" not in kinds
+        assert kinds.count("judgment_written") == 1 and kinds.count("decided") == 1 and "graded" not in kinds
         assert verify(db).ok
     finally:
         db.close()

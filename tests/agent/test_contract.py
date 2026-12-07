@@ -223,7 +223,8 @@ def test_cards_are_ranked_and_honest(inbox: relate.Connection, catalog: Catalog)
     assert ended == sorted(ended, reverse=True), "ended findings go newest first"
     for card in cards:
         value = card["value"]
-        assert value["basis"] != "measured", "no card is measured before a verified outcome"
+        # Measured only where a person's approval authorised a work order M&V verified (the I1 cards).
+        assert (value["basis"] == "measured") == (card["state"] == "verified"), card["id"]
         assert (value["kwh"] is None) == (value["basis"] == "none")
         assert value["basis"] != "estimate" or value["kwh"] > 0, "an estimate is never zero"
         assert value["basis"] != "none" or value["note"], "none always says why"
