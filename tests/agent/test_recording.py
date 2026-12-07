@@ -196,3 +196,28 @@ def test_the_sessions_of_a_group_send_the_cli_the_same_prefix() -> None:
     finally:
         db.close()
     assert len(commands) == 2 and commands[0] == commands[1]
+
+
+def test_the_cache_measurement_gives_each_session_and_the_total_as_the_api_returned_them() -> None:
+    from barid.agent.recording import cache_measurement  # noqa: PLC0415
+    from barid.agent.session import Usage, load_session  # noqa: PLC0415
+
+    s1, s2 = load_session(SESSIONS / "s1.json"), load_session(SESSIONS / "s2.json")
+    first = s1.model_copy(
+        update={"usage": Usage(input_tokens=16, cache_creation_tokens=40_000, cache_read_tokens=0)}
+    )
+    second = s2.model_copy(
+        update={
+            "usage": Usage(
+                input_tokens=14,
+                cache_creation_tokens=10_000,
+                cache_read_tokens=30_000,
+                first_turn_cache_read=5_800,
+            )
+        }
+    )
+    head, one, two, total = cache_measurement([first, second])
+    assert head.split()[:5] == ["session", "uncached", "written", "read", "read"]
+    assert one.split() == ["s1", "16", "40,000", "0", "0.0", "%", "-"]
+    assert two.split() == ["s2", "14", "10,000", "30,000", "75.0", "%", "5,800"]
+    assert total.split() == ["total", "30", "50,000", "30,000", "37.5", "%", "over", "2", "sessions"]

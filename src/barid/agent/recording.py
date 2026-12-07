@@ -45,7 +45,7 @@ from barid.agent.diagnosis import output_schema
 from barid.agent.guard import Guard
 from barid.agent.horizon import Horizon, store_horizon
 from barid.agent.prompt import prompt_hash, system_prompt
-from barid.agent.session import MODEL_ROWS_CHARS, SessionRecord, load_session, save_session
+from barid.agent.session import MODEL_ROWS_CHARS, SessionRecord, Usage, load_session, save_session
 from barid.agent.settings import ALLOWED_MODELS, AgentSettings
 from barid.agent.tools import (
     ENHANCED_SCHEMA_DESCRIPTION,
@@ -68,6 +68,7 @@ __all__ = [
     "PlannedSession",
     "Run",
     "Step",
+    "cache_measurement",
     "card_findings",
     "check_plan",
     "estimate",
@@ -669,6 +670,7 @@ def record_plan(
         from barid.agent.runner import run_session  # noqa: PLC0415 - the SDK is slow to import
 
         runner = run_session
+    records: list[SessionRecord] = []
     for row in todo:
         if run.spent + session_cap > total_cap:
             run.not_started = [r.session.id for r in todo if r.session.id not in run.recorded]
@@ -679,6 +681,7 @@ def record_plan(
             break
         record = _record_one(row, plan, root=root, catalog=catalog, cap=session_cap, runner=runner)
         save_session(record, sessions)
+        records.append(record)
         row.cost = record.usage.cost_usd or 0.0
         run.spent += row.cost
         run.recorded.append(row.session.id)
@@ -686,7 +689,44 @@ def record_plan(
             f"{row.session.id}: {len(record.diagnosis.findings)} findings, {len(record.tool_calls)} calls, "
             f"{record.stop_reason}, ${row.cost:.4f} (run {usd(run.spent)})"
         )
+    if records:
+        say("Prompt cache, as the API returned it:")
+        for line in cache_measurement(records):
+            say(f"  {line}")
     return run
+
+
+def _input_tokens(usage: Usage) -> str:
+    total = usage.input_tokens + usage.cache_creation_tokens + usage.cache_read_tokens
+    share = 0.0 if total == 0 else 100 * usage.cache_read_tokens / total
+    return (
+        f"{usage.input_tokens:>9,} {usage.cache_creation_tokens:>9,} {usage.cache_read_tokens:>10,} "
+        f"{share:>7.1f} %"
+    )
+
+
+def cache_measurement(records: Sequence[SessionRecord]) -> list[str]:
+    """The prompt cache's hit rate, measured: per session, the input tokens the API returned
+    (uncached, written to the cache, read from it) and the first turn's read, then one total line.
+
+    A session after the first of its group (same store, same Explore setting) that shares the
+    group's prefix reads about the prefix's tokens on its first turn; 0 there means it did not.
+    """
+    lines = [
+        f"{'session':<15} {'uncached':>9} {'written':>9} {'read':>10} {'read %':>9}  first turn read",
+    ]
+    for record in records:
+        first = record.usage.first_turn_cache_read
+        lines.append(
+            f"{record.id:<15} {_input_tokens(record.usage)}  {'-' if first is None else f'{first:,}'}"
+        )
+    total = Usage(
+        input_tokens=sum(r.usage.input_tokens for r in records),
+        cache_creation_tokens=sum(r.usage.cache_creation_tokens for r in records),
+        cache_read_tokens=sum(r.usage.cache_read_tokens for r in records),
+    )
+    lines.append(f"{'total':<15} {_input_tokens(total)}  over {len(records)} sessions")
+    return lines
 
 
 def _record_one(

@@ -17,7 +17,7 @@ import json
 import shutil
 import statistics
 import tempfile
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
@@ -42,6 +42,7 @@ from barid.agent.recording import (
     Plan,
     PlanError,
     Run,
+    cache_measurement,
     load_plan,
     record_plan,
     report_markdown,
@@ -505,6 +506,15 @@ def _show_verdicts(verdicts: list[Verdict]) -> list[str]:
     return failed
 
 
+def _show_cache(ids: Sequence[str], sessions: Path = SESSIONS) -> None:
+    """The prompt cache's measured hit rate over the recorded sessions among ``ids``."""
+    records = [load_session(sessions / f"{i}.json") for i in ids if (sessions / f"{i}.json").exists()]
+    if records:
+        console.print("Prompt cache, as the API returned it:", highlight=False)
+        for line in cache_measurement(records):
+            console.print(f"  {line}", highlight=False, markup=False)
+
+
 REHEARSAL_OUT = Path("build/rehearsal")
 """Where a rehearsal records and builds by default (``build/`` is git-ignored)."""
 
@@ -670,6 +680,7 @@ def _after_recording(loaded: Plan, recorded: list[str]) -> None:
     failed = _show_verdicts(
         accept(loaded, sessions=SESSIONS, root=REPO_ROOT, catalog=Catalog.load(QUERIES), only=recorded)
     )
+    _show_cache(recorded)
     console.print("Then rebuild:\n  " + "\n  ".join(REBUILD), highlight=False, markup=False)
     if failed:
         raise typer.Exit(1)
@@ -690,7 +701,9 @@ def accept_command(
     verdicts = accept(
         loaded, sessions=SESSIONS, root=REPO_ROOT, catalog=Catalog.load(QUERIES), only=only, built=stores
     )
-    if _show_verdicts(verdicts):
+    failed = _show_verdicts(verdicts)
+    _show_cache([v.session for v in verdicts])
+    if failed:
         raise typer.Exit(1)
 
 
