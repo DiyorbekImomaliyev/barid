@@ -24,7 +24,7 @@ from barid.agent.ledger import approve, clear_agent_ledger, grade, judgment_id, 
 from barid.agent.render import render_trail
 from barid.agent.savings import SavingEstimate
 from barid.agent.session import SessionRecord, ToolCall, Usage, load_session
-from barid.agent.settings import APPROVALS, SESSIONS
+from barid.agent.settings import APPROVALS, LEDGER_STORES, SESSIONS
 from barid.catalog import Catalog
 from barid.store import open_store
 
@@ -547,6 +547,51 @@ def test_the_committed_approval_keys_a_recorded_finding_with_an_action() -> None
         finding = record.diagnosis.findings[approval.finding - 1]
         assert jid == judgment_id(record.id, approval.finding - 1, finding.claim)
         assert finding.recommended_action.strip()
+
+
+_PEOPLE = """
+MATCH (d:Decision {command_id: $id})-[:DECIDES]->(c:InboxItem)
+OPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)
+RETURN 'decision' AS kind, c.state AS state, w.id AS work_order, null AS closed
+UNION ALL
+MATCH (n:Feedback {id: 'F-' + $id})
+RETURN 'note' AS kind, n.kind AS state, null AS work_order, n.closed_reason AS closed
+"""
+
+
+@pytest.mark.skipif(not all(s.exists() for s in LEDGER_STORES), reason="the committed stores are not built")
+def test_the_shipped_stores_hold_what_people_did_before_any_recorded_answer() -> None:
+    """The standing commands in the approvals file are in every store that holds their card and
+    whose data reaches their time: an approval of a campus card whose work order M&V verified
+    (the card ends verified), a note superseded by the same role's next and that one retracted,
+    and on the hotel an approval and a confirmation. Each is in the hash-chained ledger."""
+    standing = [f.command for f in load_approvals(APPROVALS).commands if f.session is None]
+    kinds = {c.kind for c in standing}
+    assert {"approve", "note", "retract", "confirm", "expect"} <= kinds
+    found: dict[str, list[dict[str, Any]]] = {}
+    for store in LEDGER_STORES:
+        db = relate.connect(str(store), read_only=True)
+        try:
+            for command in standing:
+                if command.kind == "retract":
+                    continue
+                rows = [dict(r) for r in db.execute(_PEOPLE, {"id": command.id}).fetchall()]
+                events = db.execute(
+                    "MATCH (e:LedgerEvent) WHERE e.subject IN [$d, $f] RETURN count(e) AS n",
+                    {"d": f"D-{command.id}", "f": f"F-{command.id}"},
+                ).fetchall()[0]["n"]
+                assert len(rows) == min(events, 1), f"{store.name}: {command.id} in the graph and the ledger"
+                found.setdefault(command.id, []).extend(rows)
+        finally:
+            db.close()
+    measured = [c for c in standing if c.kind == "approve" and c.work_order == "I1"]
+    assert measured, "an approval under the work order M&V measured"
+    for command in measured:  # in the end-2025 snapshot and the 2026 campus alike
+        assert [r["state"] for r in found[command.id]] == ["verified", "verified"]
+    assert [r["closed"] for r in found["note-lib-ahu1-coil-cleaning"]] == ["superseded"]
+    assert [r["closed"] for r in found["note-lib-ahu1-cleaning-moved"]] == ["retracted"]
+    assert [r["state"] for r in found["approve-htl-upper-setback"]] == ["approved"]
+    assert [r["state"] for r in found["confirm-htl-humid-levels-8-9"]] == ["confirm"]
 
 
 @pytest.mark.xfail(

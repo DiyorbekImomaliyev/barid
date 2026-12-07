@@ -95,6 +95,9 @@ before it) accept a room outside its comfort range for 3 % of occupied hours."""
 MATERIAL_CHANGE = 0.01
 """Hours a fix must add, as a share of the zone's hours, to count against it: the standard
 states its allowance in whole percent, so a smaller change is below what it can judge."""
+PREVIEWED_STATES = ("new", "approved")
+"""The cards a store keeps a preview of: those still to decide, and those approved, whose preview
+says what the twin expected of the work before it was done."""
 CACHE = Path("data") / "processed" / "whatif"
 """Where previews are cached, by the digest of their inputs (git-ignored)."""
 _MODULES = (whatif_twin, campus_simulate, hotel_simulate, hotel_grms)
@@ -284,12 +287,14 @@ def plan_targets(
     db: relate.Connection, catalog: Catalog, site: Site, target: str | None = None
 ) -> list[Plan]:
     """The previews ``target`` asks for (a card, a work order's cards, or an intervention M&V
-    measured); every open card and measured intervention of the store when ``target`` is None."""
+    measured); every card in :data:`PREVIEWED_STATES` and measured intervention of the store when
+    ``target`` is None."""
     as_of = _horizon(db, catalog)
     cards = [dict(r) for r in run_query(db, catalog.get("agent_inbox"), {"building": None, "limit": 1000})]
     measured = [dict(r) for r in run_query(db, catalog.get("mv_outcomes"), {"limit": 100})]
     if target is None:
-        chosen = [c for c in cards if c.get("state") == "new"]
+        # An approved card keeps the preview of its fix: what the twin said about the work it authorised.
+        chosen = [c for c in cards if c.get("state") in PREVIEWED_STATES]
         return [_card_plan(db, catalog, site, c, as_of) for c in chosen] + [
             _intervention_plan(site, m) for m in sorted(measured, key=lambda m: str(m["intervention"]))
         ]
