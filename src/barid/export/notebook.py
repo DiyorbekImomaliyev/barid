@@ -54,6 +54,8 @@ import relate
 import typer
 from rich.console import Console
 
+from barid.agent.audit import append
+from barid.catalog import Catalog
 from barid.paths import bundle_path, repo_root
 from barid.schema import Label, Rel
 from barid.store import relate_cli, transaction
@@ -966,9 +968,15 @@ def import_field_notes(found: VaultNotes, store: Path, *, recorded_at: dt.dateti
             else:
                 (report.unchanged if note.id in known else report.new).append(note)
                 notes.append(note.row())
+        catalog = Catalog.load(repo_root() / "queries")
         with transaction(db):
             db.execute(_WRITE, {"notes": notes, "recorded_at": recorded_at.isoformat()}).consume()
             closed = _rows(db, _SUPERSEDE, notes=notes)
+            # Each note is recorded in the ledger as the app's notes are: the event links the note FROM
+            # it and closes the version it supersedes, so a note's provenance is one hop from it. A
+            # note imported again is the same event, and the ledger returns it unchanged.
+            for row in notes:
+                append(db, catalog, "feedback_added", row["id"], at=recorded_at, payload=row)
         report.superseded = [(r["note"], r["superseded"]) for r in closed]
     finally:
         db.close()
