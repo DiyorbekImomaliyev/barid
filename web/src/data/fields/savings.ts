@@ -296,6 +296,11 @@ export interface Coverage {
   placebo: { covered: number; units: number; pct: number } | null;
   /** The same range on real meters. */
   real: { covered: number; units: number; pct: number } | null;
+  /**
+   * The real meters whose baseline meets Guideline 14: the ones the Outcome's real-meter range is calibrated on
+   * (`savings_interval.sensitivity.all_units`), fewer than the meters the coverage is counted on.
+   */
+  realRangeUnits: number | null;
   targetPct: number;
 }
 
@@ -330,9 +335,12 @@ export function coverageOf(
   const by = hit ? obj(hit.coverage, "its coverage") : null;
   const unit = by ? obj(by[role ?? "pooled"] ?? by.pooled, "its units") : null;
   const recorded = own.units !== null && own.pct !== null ? { covered: Math.round((own.units * own.pct) / 100), units: own.units, pct: own.pct } : null;
+  const sensitivity = obj(obj(json, "proofs.json").savings_interval ?? {}, "the savings proof").sensitivity;
+  const g14 = sensitivity ? obj(obj(sensitivity, "its sensitivity").all_units ?? {}, "its units") : null;
   return {
     placebo: recorded ?? (unit ? { covered: num(unit.covered) ?? 0, units: num(unit.units) ?? 0, pct: num(unit.coverage_pct) ?? 0 } : null),
     real: { covered: real.covered, units: real.units, pct: real.coveragePct },
+    realRangeUnits: g14 ? num(g14.calibration_units) : null,
     targetPct: real.targetPct,
   };
 }

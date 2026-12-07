@@ -57,6 +57,8 @@ test.describe("Savings on the store", () => {
     expect(store.I1?.whole_building_real_includes_zero).toBe(true);
     await expect(i1.locator("[data-real-meters]")).toHaveCount(1);
     await expect(whole.locator("[data-real-meters]")).toContainText("cannot be told from a normal year");
+    // The range on real meters names the meters it is calibrated on: those whose baseline meets Guideline 14.
+    await expect(whole.locator("[data-real-meters]")).toContainText(/calibrated on 93 real meters whose baseline meets Guideline 14/);
     // I2 is measured at the building: the headline carries the sentence, and there is no second line.
     expect(store.I2?.real_includes_zero).toBe(true);
     const i2 = page.locator('[data-fix="I2"]');

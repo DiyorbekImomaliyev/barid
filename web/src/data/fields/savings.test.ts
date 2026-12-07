@@ -128,7 +128,13 @@ describe("coverageOf", () => {
   const unit = (covered: number, units: number, pct: number) => ({ covered, units, coverage_pct: pct, binomial_95_pct: [0, 1], within_target: true });
   const proofs = {
     format: "barid-proofs/1",
-    savings_interval: { title: "t", level_pct: 90, target: { coverage_pct: 90 }, coverage: { pooled: unit(175, 213, 82.16) } },
+    savings_interval: {
+      title: "t",
+      level_pct: 90,
+      target: { coverage_pct: 90 },
+      coverage: { pooled: unit(175, 213, 82.16) },
+      sensitivity: { all_units: { calibration_units: 93, q_lo_pct: -27.8, q_hi_pct: 21.4 } },
+    },
     placebo_interval: {
       windows: [{ window: "w", plans: ["I1"], coverage: { air_unit: unit(58, 63, 92.06), building: unit(34, 36, 94.44), pooled: unit(92, 99, 92.93) } }],
     },
@@ -137,6 +143,8 @@ describe("coverageOf", () => {
     const c = coverageOf(proofs, "I1", "air_unit");
     expect(c.placebo).toEqual({ covered: 58, units: 63, pct: 92.06 });
     expect(c.real).toEqual({ covered: 175, units: 213, pct: 82.16 });
+    // The real-meter range is calibrated on the meters whose baseline meets Guideline 14, not on all 213.
+    expect(c.realRangeUnits).toBe(93);
     expect(c.targetPct).toBe(90);
   });
   it("has no placebo figure for a fix no window names", () => {

@@ -22,11 +22,13 @@ function VerdictPill({ verdict }: { verdict: string | null }) {
 const range = (low: number, high: number) => `${signed(low)} to ${signed(high)}`;
 
 /** What a range calibrated on real meters says when it includes zero: a saving this size is not telling on a real building. */
-function RealMeterLine({ m, units }: { m: Pick<Measure, "realIncludesZero" | "realLow" | "realHigh">; units: number }) {
+function RealMeterLine({ m, units }: { m: Pick<Measure, "realIncludesZero" | "realLow" | "realHigh">; units: number | null }) {
   if (!m.realIncludesZero || m.realLow === null || m.realHigh === null) return null;
   return (
     <p data-real-meters className="type-copy-13 text-text-2">
-      On real buildings a saving this size cannot be told from a normal year: calibrated on <span className="tabular">{int(units)}</span> real meters, the range runs
+      On real buildings a saving this size cannot be told from a normal year: calibrated on{" "}
+      {units === null ? "the real meters" : <span className="tabular">{int(units)}</span>}
+      {units === null ? "" : " real meters"} whose baseline meets Guideline 14, the range runs
       from <span className="tabular text-text">{signed(m.realLow)}</span> to <span className="tabular text-text">{signed(m.realHigh)}</span>
       {NBSP}kWh, which includes zero.
     </p>
@@ -152,7 +154,7 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
           )}
         </p>
         {fix.reason ? <p className="type-copy-13 text-text-2">{fix.reason}</p> : null}
-        <RealMeterLine m={fix} units={coverage.real?.units ?? 0} />
+        <RealMeterLine m={fix} units={coverage.realRangeUnits} />
       </div>
 
       {whole ? (
@@ -178,7 +180,7 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
           <p data-whole-note className="type-copy-12 text-text-2">
             {wholeNote(fix, whole)}
           </p>
-          <RealMeterLine m={whole} units={coverage.real?.units ?? 0} />
+          <RealMeterLine m={whole} units={coverage.realRangeUnits} />
         </div>
       ) : null}
 
