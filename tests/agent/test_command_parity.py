@@ -100,6 +100,7 @@ def test_a_card_that_holds_a_comfort_breach_is_never_kept_quiet(committed: dict[
     scenario = by_name[
         "a note on a card that also holds a comfort breach lowers the rank and never suppresses"
     ]
-    (card,) = scenario["steps"][-1]["cards"]
+    shipped = "F-expect-ets-lib-cleaning"  # the campus's standing note (src/barid/agent/approvals.yaml)
+    (card,) = [c for c in scenario["steps"][-1]["cards"] if shipped not in c["notes"]]
     assert card["state"] == "new" and card["flags"]["suppressed_by"] is None
     assert card["flags"]["rank_lowered_by"] is not None
