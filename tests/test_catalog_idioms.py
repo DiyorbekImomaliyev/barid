@@ -165,9 +165,10 @@ _NO_CARD_ZONES = "a card's zones: no relationship from InboxItem to Zone"
 _NO_CARD_BUILDING = "a card's building: no relationship from InboxItem to Building"
 _NO_WORK_ORDER = "a card's work order: no relationship from InboxItem to Intervention"
 _NO_POINT_PART = "a point's part: no relationship from Point to the part it measures"
+_NO_CARD_NOTES = "a card's notes: no relationship from InboxItem to Feedback"
 JOINS: dict[tuple[str, str], str] = {
-    ("agent_feedback_in_force", "n.rule_ids"): "a note's rules: no SILENCES relationship to Rule",
-    ("agent_inbox", "c.note_ids"): "a card's notes: no relationship from InboxItem to Feedback",
+    ("agent_inbox", "c.note_ids"): _NO_CARD_NOTES,
+    ("agent_memory_trail", "c.note_ids"): _NO_CARD_NOTES,
     ("web_audit_events", "c.building"): _NO_CARD_BUILDING,
     ("web_savings_outcomes", "o.whole_building_meter"): "an outcome's whole-building meter: no relationship",
     ("web_savings_waiting", "i.id"): _NO_WORK_ORDER,
@@ -233,18 +234,29 @@ _CLAUSE = re.compile(r"\b(?:OPTIONAL\s+MATCH|MATCH|WITH|RETURN|UNWIND|ORDER\s+BY
 
 
 def late_search_filters(statement: str) -> list[str]:
-    """``WHERE`` clauses on a search's matches anywhere but right after its ``SCORE AS``."""
+    """``WHERE`` clauses on a search's matches anywhere but right after its ``SCORE AS``.
+
+    A search reaches to the end of the block it is written in, no further. A ``WHERE`` inside a
+    search's own parentheses is the index's filter, the earliest place there is, and is not late.
+    """
     text = code(statement)
     depths = _brace_depths(text)
+    searches = list(_SEARCH.finditer(text))
+    spans = [(m.end() - 1, _matching(text, m.end() - 1, "()")) for m in searches]
     late = []
-    for search in _SEARCH.finditer(text):
-        score = _SCORE.match(text, _matching(text, search.end() - 1, "()") + 1)
+    for search, (_, closed) in zip(searches, spans, strict=True):
+        score = _SCORE.match(text, closed + 1)
         assert score is not None, "a SEARCH without SCORE AS"
         level = depths[search.start()]
-        clauses = [m for m in _CLAUSE.finditer(text, score.end()) if depths[m.start()] == level]
+        block_end = next((i for i in range(score.end(), len(text)) if depths[i] < level), len(text))
+        clauses = [
+            m
+            for m in _CLAUSE.finditer(text, score.end(), block_end)
+            if depths[m.start()] == level and not any(a < m.start() < b for a, b in spans)
+        ]
         for i, clause in enumerate(clauses):
             right_after = i == 0 and not text[score.end() : clause.start()].strip()
-            body = text[clause.start() : clauses[i + 1].start() if i + 1 < len(clauses) else len(text)]
+            body = text[clause.start() : clauses[i + 1].start() if i + 1 < len(clauses) else block_end]
             if (
                 body.upper().startswith("WHERE")
                 and not right_after
@@ -352,6 +364,17 @@ def test_each_rule_catches_the_form_it_forbids() -> None:
         "MATCH (f)-[:ON]->(eq) WHERE f.status = 'open' RETURN f.id"
     )
     assert late_search_filters(late) == ["WHERE f.status = ' '"]
+    two_blocks = (
+        "RETURN COLLECT { MATCH (e:SearchEntry) SEARCH e IN (FULLTEXT INDEX t FOR $text LIMIT 5) "
+        "SCORE AS score WHERE e.kind IN $kinds RETURN e LIMIT 5 } AS words, "
+        "COLLECT { MATCH (e:SearchEntry) SEARCH e IN (VECTOR INDEX v FOR $vector WHERE e.kind IN $kinds "
+        "LIMIT 5) SCORE AS score RETURN e LIMIT 5 } AS near"
+    )
+    assert late_search_filters(two_blocks) == []
+    late_in_block = two_blocks.replace(
+        "RETURN e LIMIT 5 } AS near", "MATCH (e)-->(x) WHERE e.title <> $text RETURN e LIMIT 5 } AS near"
+    )
+    assert late_search_filters(late_in_block) == ["WHERE e.title <> $text"]
     assert unbounded_collects(
         "RETURN COLLECT { MATCH (z:Zone) RETURN COLLECT { MATCH (r:Room) RETURN r LIMIT 5 } }"
     )
