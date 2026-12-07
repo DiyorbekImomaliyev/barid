@@ -16,7 +16,7 @@ control with no test is listed under [Not defended](#not-defended).
 | Guest occupancy | `RoomStay` nodes in the hotel store | Personal data under Qatar's data protection law if identity got in |
 | The ledger | `LedgerEvent` chain, `Decision`, `Judgment` and `Outcome` nodes | The record of what the model claimed, who decided and what M&V measured |
 | Memory | `Feedback` notes | A note can silence a rule, so a false note can hide a fault |
-| Credentials | `ANTHROPIC_API_KEY` or a Claude login; the Aura credentials file; the password `barid stores serve` makes | Spend money or reach a database |
+| Credentials | `ANTHROPIC_API_KEY` or a Claude login; the Aura credentials file; the password `barid stores serve` makes; the notice webhook's URL and `BARID_NOTIFY_SECRET` | Spend money, reach a database, or post as Barid to the facility team |
 | A visitor's copy | The browser's private storage (OPFS) | Their own decisions on the hosted demo |
 
 ## Trust boundaries
@@ -29,6 +29,7 @@ flowchart LR
     mqtt["MQTT publishers"]
     person["Person at the CLI"]
     api["Model API"]
+    team["Facility team's webhook"]
   end
   subgraph barid["Barid process"]
     importer["hotel-import and onboard"]
@@ -48,6 +49,7 @@ flowchart LR
   brick -- "mapped labels" --> importer
   mqtt -- "readings, commands" --> gate --> writer --> store
   person -- "commands with a role" --> writer
+  writer -. "notices, off by default" .-> team
   harness -- "question and rows" --> api
   api -- "tool calls" --> harness
   harness -- "catalogue text only" --> mcp --> store
@@ -57,7 +59,8 @@ flowchart LR
 
 Each subgraph is a boundary. Text that crosses into the Barid process is data: it is screened,
 typed and checked against the graph type before a write. Calls that cross from the model are
-decided by the guard before they reach Relate.
+decided by the guard before they reach Relate. The dotted edge is the one flow out of a live run,
+the notice of a card that needs a person: off until a webhook is named, and listed below.
 
 ## STRIDE table
 
@@ -76,6 +79,8 @@ decided by the guard before they reach Relate.
 | **D** A query that never ends | Any read surface | A 10 s budget per statement for the agent; `barid stores serve` caps a request at 30 s; parameters that size a result are capped (`limit` 500, `k` 50) | `tests/agent/test_catalogue_safe.py::test_a_call_past_its_budget_is_cancelled`; `tests/stores/test_serve.py::test_a_statement_stops_at_its_budget_and_no_request_raises_the_ceiling`; hostile items R1 to R3 | None known within these surfaces |
 | **S I** Someone else reads a served store | `barid stores serve` | Listens on 127.0.0.1 only, read-only and safe, with a password made for the run and passed in the environment, never on the command line | `tests/stores/test_serve.py::test_it_listens_on_loopback_read_only_safe_and_timed`; `tests/stores/test_serve.py::test_a_write_is_refused`; `tests/stores/test_serve.py::test_a_wrong_password_is_refused` | The password is printed on the console so the person can paste it |
 | **I** Secrets in the repository, CI or a recording | Commits, workflows, sessions | No workflow reads a secret; `.env*` files are ignored; the Aura credentials file is refused if others can read it and is never opened by Barid; a planted key never reaches a recording | `tests/stores/test_push.py::test_credentials_others_can_read_are_refused_before_anything_runs`; `tests/stores/test_push.py::test_the_credentials_check_never_opens_the_file`; `tests/agent/test_recording.py::test_the_sign_in_line_names_the_method_and_never_a_secret`; the planted-key check in `tests/agent/test_hostile.py::test_the_session_refuses_shows_and_resolves_as_stated_and_replays` | The replay starts the Relate server with the whole environment ([`mcp.py`](../src/barid/agent/mcp.py)), so a key set in the shell is visible to that process |
+| **I S T** The one outward flow of a run: a notice of a card that needs a person, read on the way, sent somewhere unintended, or forged | The notice webhook ([`notices.py`](../src/barid/live/notices.py)) | Off until `--notify-webhook` or `BARID_NOTIFY_WEBHOOK` names a URL; unset it to turn it off. It carries the card's title, place, start time, kWh and its basis, and a link path, never readings, guest data or ids of people. Only `https://`, or `http://` to this machine; a URL with credentials is refused; redirects are never followed; signed with HMAC-SHA256 over the body when `BARID_NOTIFY_SECRET` is set; the graph and the logs name only the receiver's origin, never the path that often holds a token | `tests/live/test_notices.py::test_anything_else_is_refused`; `tests/live/test_notices.py::test_the_cli_refuses_a_plain_http_receiver_elsewhere_in_three_lines`; `tests/live/test_notices.py::test_the_webhook_gets_the_notice_once_signed_and_the_graph_names_only_its_origin`; `tests/live/test_notices.py::test_an_answer_another_try_cannot_fix_fails_at_once`; `tests/live/test_notices.py::test_without_a_webhook_a_run_opens_no_connection` | With no secret the notice is unsigned; the signature covers no time, so a captured notice can be posted again (it carries the same `X-Barid-Notice` id, which the receiver drops as a repeat); the receiver keeps what it is sent |
+| **D** A receiver that is down, slow or failing stalls the live twin | The notice webhook | Sending runs on a thread of its own after the derive commits, with a 5 s timeout and four attempts; outcomes are recorded later by the one writer; a notice still pending at a stop is sent by the next run | `tests/live/test_notices.py::test_a_receiver_that_never_answers_does_not_hold_ingest_and_the_next_run_sends_the_notice`; `tests/live/test_notices.py::test_a_receiver_that_fails_is_retried_then_recorded_failed_and_ingest_ends_as_without_it`; `tests/live/test_notices.py::test_a_crash_after_the_notice_is_recorded_sends_it_once` | A run that ends waits up to 10 s for the notices in hand |
 
 The agent process reaches exactly this: the model API through the Claude Code process the SDK
 starts; one Relate MCP server on one store, started read-only and safe; and four in-process

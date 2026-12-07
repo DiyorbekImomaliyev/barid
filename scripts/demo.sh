@@ -5,7 +5,8 @@
 #
 #   1. Install the pinned, signature-verified Relate CLI when it is missing.
 #   2. Replay the recorded agent session against the committed campus store.
-#   3. Replay the live twin's 2:07 a.m. night (no broker) and export its browser bundle.
+#   3. Replay the live twin's 2:07 a.m. night (no broker), write the notice the facility team
+#      would get, and export its browser bundle.
 #
 # No API key, no broker, no network after step 1. The full output of each step goes to
 # stores/work/demo/*.log (an ignored folder); -v also shows it as it runs. Exits 1 on the
@@ -107,10 +108,13 @@ live_text="$(tr '\n' ' ' <"$logs/live.log" | tr -s ' ')"
 readings="$(grep -oE '[0-9]+ readings, [0-9]+ duplicates, [0-9]+ rejected' <<<"$live_text" | head -1 || true)"
 card="$(grep -oE '3\. card [^ ]+ posted [0-9.]+ s' <<<"$live_text" | head -1 || true)"
 [[ -n "$card" ]] || fail "the live twin posted no card" "$logs/live.log"
+notice="$(grep -oE 'notice written to [^ :]+' <<<"$live_text" | head -1 || true)"
+[[ -n "$notice" ]] || fail "the live twin wrote no notice for its card" "$logs/live.log"
 grep -q '4\. exported the live store' <<<"$live_text" || fail "the live store was not exported" "$logs/live.log"
 tick "Live twin replayed the 2:07 a.m. night with no broker"
 note "$(commas "${readings%% *}") readings published and ingested (${readings#*readings, }; simulated)"
 note "${card#3. } after its first reading, and the browser bundle holds it"
+note "the facility team's ${notice}; no webhook set, so nothing left the machine"
 
 total=$((SECONDS - started))
 echo
