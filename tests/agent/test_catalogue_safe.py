@@ -7,6 +7,7 @@ a session does, and send each entry the input the guard would send it.
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 import subprocess
 import time
@@ -90,18 +91,9 @@ def _params(query: Query, db: relate.Connection) -> dict[str, Any]:
 def test_every_agent_server_is_read_only_safe_and_budgeted(tmp_path: Path) -> None:
     budget = str(QUERY_TIMEOUT_S)
     for store, freshness in ((CAMPUS, "--read-only"), (tmp_path / "campus", "--read-only=live")):
-        for explore in (False, True):
-            args = server_args(store, explore=explore)
-            assert args[:7] == [
-                "--no-agent-mode",
-                "serve",
-                "--database",
-                str(store),
-                "--mcp",
-                "stdio",
-                freshness,
-            ]
-            assert args[7:] == ["--query-timeout-secs", budget, "--query-timeout-max-secs", budget, "--safe"]
+        args = server_args(store)
+        assert args[:7] == ["--no-agent-mode", "serve", "--database", str(store), "--mcp", "stdio", freshness]
+        assert args[7:] == ["--query-timeout-secs", budget, "--query-timeout-max-secs", budget, "--safe"]
 
 
 @pytest.mark.parametrize("explore", [False, True])
@@ -192,3 +184,42 @@ def test_a_call_past_its_budget_is_cancelled() -> None:
     elapsed, error = asyncio.run(_timed(CAMPUS, 1))
     assert "timed out" in error
     assert elapsed < 5
+
+
+def test_no_key_in_the_parent_reaches_the_relate_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The server replay starts gets a short, named environment, never the parent's."""
+    import contextlib  # noqa: PLC0415
+
+    from mcp.client.stdio import get_default_environment  # noqa: PLC0415
+
+    import barid.agent.mcp as mcp_module  # noqa: PLC0415
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-parent-only")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "parent-only")
+    monkeypatch.setenv("RELATE_MAX_ROWS", "3")
+    seen: dict[str, str] = {}
+
+    class StoppedError(Exception):
+        pass
+
+    @contextlib.asynccontextmanager
+    async def child(params: Any, **_: Any) -> Any:
+        # What mcp's stdio_client hands the child process.
+        seen.update(get_default_environment() | (params.env or {}))
+        raise StoppedError
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(mcp_module, "stdio_client", child)
+
+    async def start() -> None:
+        async with McpExecutor.open(tmp_path / "campus"):
+            pass
+
+    with pytest.raises(StoppedError):
+        asyncio.run(start())
+    assert seen["DO_NOT_TRACK"] == "1" and seen["RELATE_AGENT_MODE"] == "0"
+    assert seen["PATH"] == os.environ["PATH"]
+    for name in ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "RELATE_MAX_ROWS"):
+        assert name not in seen

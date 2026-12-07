@@ -287,7 +287,7 @@ def test_every_recorded_session_replays_green(path: Path, catalog: Catalog) -> N
     db = relate.connect(str(store), read_only=True)
 
     async def run() -> Any:
-        async with McpExecutor.open(store, explore=record.explore) as executor:
+        async with McpExecutor.open(store) as executor:
             return await replay(record, db=db, catalog=catalog, executor=executor)
 
     try:

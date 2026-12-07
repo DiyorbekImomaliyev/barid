@@ -9,7 +9,9 @@ as its default and ceiling. On Relate 1.4 those two flags do not reach MCP stdio
 budget that binds is the one the guard puts on every call; the flags take over if that changes.
 
 Replay talks to the same server through :class:`McpExecutor`, so a replayed result is
-produced by exactly the code that produced the recorded one.
+produced by exactly the code that produced the recorded one. That server is given a short, named
+environment (:func:`server_env`), never the parent's: no key or token set for the model or
+anything else reaches it.
 """
 
 from __future__ import annotations
@@ -27,17 +29,28 @@ from mcp.client.stdio import stdio_client
 from barid.agent.guard import QUERY_TIMEOUT_S
 from barid.store import relate_cli
 
-__all__ = ["ENV", "Executor", "McpExecutor", "ToolResult", "server_args"]
+__all__ = ["ENV", "SERVER_ENV", "Executor", "McpExecutor", "ToolResult", "server_args", "server_env"]
 
 ENV = {"DO_NOT_TRACK": "1", "RELATE_AGENT_MODE": "0"}
 """Telemetry off, and Relate's agent-mode output shaping off (Barid bounds results itself)."""
 
 
-def server_args(store: Path, *, explore: bool = False) -> list[str]:
+SERVER_ENV = ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE")
+"""The parent's variables a Relate server replay starts is given, by name: where programs, the
+home and temporary folders are, and the locale. Relate's own tuning variables are left out too, so
+a replay runs with the engine's defaults whatever the shell set."""
+
+
+def server_env() -> dict[str, str]:
+    """The environment of the Relate server replay starts: :data:`SERVER_ENV`, then :data:`ENV`."""
+    return {name: os.environ[name] for name in SERVER_ENV if name in os.environ} | ENV
+
+
+def server_args(store: Path) -> list[str]:
     """Arguments of ``relate`` that serve ``store`` over MCP stdio: read-only, safe and budgeted.
 
-    Explore and catalogue sessions get the same server, so ``explore`` changes nothing here; the
-    guard is what lets free statements through.
+    Explore and catalogue sessions get the same server; the guard is what lets free statements
+    through.
     """
     freshness = "--read-only" if store.suffix == ".rl" else "--read-only=live"
     budget = str(QUERY_TIMEOUT_S)
@@ -79,11 +92,8 @@ class McpExecutor:
 
     @classmethod
     @asynccontextmanager
-    async def open(cls, store: Path, *, explore: bool = False) -> AsyncGenerator[McpExecutor]:
-
-        params = StdioServerParameters(
-            command=relate_cli(), args=server_args(store, explore=explore), env={**os.environ, **ENV}
-        )
+    async def open(cls, store: Path) -> AsyncGenerator[McpExecutor]:
+        params = StdioServerParameters(command=relate_cli(), args=server_args(store), env=server_env())
         async with AsyncExitStack() as stack:
             quiet = stack.enter_context(Path(os.devnull).open("w", encoding="utf-8"))  # noqa: SIM115 - the stack closes it
             read, write = await stack.enter_async_context(stdio_client(params, errlog=quiet))

@@ -202,7 +202,7 @@ def _replay(name: str, store: Path | None, *, ledger: bool = False) -> bool:
     db = _harness(target, write=ledger)
 
     async def run() -> ReplayResult:
-        async with McpExecutor.open(target, explore=record.explore) as executor:
+        async with McpExecutor.open(target) as executor:
             return await replay(record, db=db, catalog=Catalog.load(QUERIES), executor=executor, store=target)
 
     try:
@@ -424,7 +424,7 @@ def _evaluate(store: Path, out: Path) -> None:
     db = _harness(store, write=False)
 
     async def replayer(record: SessionRecord) -> tuple[Diagnosis, bool]:
-        async with McpExecutor.open(store, explore=record.explore) as executor:
+        async with McpExecutor.open(store) as executor:
             result = await replay(record, db=db, catalog=catalog, executor=executor, store=store)
         return result.diagnosis, result.ok
 

@@ -79,11 +79,10 @@ class Stub:
         del prompt
         pre = options.hooks["PreToolUse"][0].hooks[0]
         post = options.hooks["PostToolUse"][0].hooks[0]
-        explore = any(t == READ_CYPHER and " " in str(a["statement"]) for t, a in self.steps)
         usage = {"input_tokens": 6, "output_tokens": 300, "cache_creation_input_tokens": 2000}
         async with (
             Client(options.mcp_servers["barid"]["instance"]) as barid,
-            McpExecutor.open(self.store, explore=explore) as relate_server,
+            McpExecutor.open(self.store) as relate_server,
         ):
             for n, (tool, args) in enumerate(self.steps):
                 tid = f"toolu_{n}"
