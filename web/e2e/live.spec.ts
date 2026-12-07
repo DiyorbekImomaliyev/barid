@@ -92,6 +92,8 @@ const ENV = { ...process.env, DO_NOT_TRACK: "1", RELATE_AGENT_MODE: "0", UV_NO_S
 
 test.describe("connected mode", () => {
   test.describe.configure({ mode: "serial" });
+  // The one place a page may ask another origin: the live store on this machine.
+  test.use({ allowLoopback: true });
   let work = "";
   let server: ChildProcess | null = null;
   let http = 0;

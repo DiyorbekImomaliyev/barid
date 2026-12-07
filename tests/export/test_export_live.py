@@ -8,6 +8,7 @@ the inbox returns it, and nothing from the wall clock is kept.
 
 from __future__ import annotations
 
+import itertools
 import json
 import shutil
 from pathlib import Path
@@ -59,7 +60,7 @@ def test_it_says_what_it_is(committed: dict[str, Any]) -> None:
 def test_the_frames_move_forward_to_every_reading(committed: dict[str, Any]) -> None:
     frames = committed["frames"]
     assert len(frames) >= 8
-    for before, after in zip(frames, frames[1:], strict=False):
+    for before, after in itertools.pairwise(frames):
         assert after["readings"] >= before["readings"]
         assert after["watermark"] >= before["watermark"]
         assert after["derived_to"] >= before["derived_to"]

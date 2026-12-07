@@ -2,6 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!--
+      Nothing leaves the device: this origin only, for scripts, styles, fonts, data, the workers and the engine.
+      script-src: the theme script below by its hash. style-src 'unsafe-inline': the charts and dialogs write their
+      own style elements. connect-src: this origin, and a live store on this machine for the Live screen's connected
+      mode (the screen asks only a loopback address). The dev server serves the page without this policy.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'sha256-/YLJ8wWuJ0Cw+7x+NU/w6znvLv13U7eFn55srRrk9Fc='; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:*; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Barid · Building cooling twin</title>
     <meta
@@ -11,6 +21,7 @@
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0b0e12" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="manifest" href="./manifest.webmanifest" />
     <script>
       // Theme before first paint, so there is no flash. A ?theme= flag in the hash wins, then the stored choice, then dark.
       (function () {

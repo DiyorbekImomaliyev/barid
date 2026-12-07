@@ -62,8 +62,13 @@ def test_the_committed_bundle_is_the_export(exported: Path, name: str) -> None:
 
 def test_it_is_the_whole_store(exported: Path) -> None:
     manifest = _json(exported / "manifest.json")
-    counts = _rows("MATCH (n) WITH count(n) AS nodes OPTIONAL MATCH ()-[r]->() RETURN nodes, count(r) AS rels")[0]
-    assert (manifest["counts"]["nodes"], manifest["counts"]["relationships"]) == (counts["nodes"], counts["rels"])
+    counts = _rows(
+        "MATCH (n) WITH count(n) AS nodes OPTIONAL MATCH ()-[r]->() RETURN nodes, count(r) AS rels"
+    )[0]
+    assert (manifest["counts"]["nodes"], manifest["counts"]["relationships"]) == (
+        counts["nodes"],
+        counts["rels"],
+    )
     assert manifest["subset"]["core"]["exported"] == counts["nodes"] <= manifest["subset"]["core"]["budget"]
     assert manifest["simulated"] is True
 
@@ -73,7 +78,9 @@ def test_it_carries_the_portfolio_graph_type_and_only_the_portfolio_queries(expo
     graph_type = resources.files("barid.schema").joinpath("portfolio_graph_type.cypher").read_text("utf-8")
     assert manifest["schema"] == split_statements(graph_type)
     shipped = [q["id"] for q in _json(exported / "catalog.json")["queries"]]
-    portfolio = sorted(q.id for q in Catalog.load(QUERIES).of_kind("catalog") if q.id.startswith("portfolio_"))
+    portfolio = sorted(
+        q.id for q in Catalog.load(QUERIES).of_kind("catalog") if q.id.startswith("portfolio_")
+    )
     assert shipped == portfolio
     assert len(portfolio) == 5
 
