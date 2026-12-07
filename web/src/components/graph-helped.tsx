@@ -4,7 +4,7 @@ import { forwardRef, type ComponentProps } from "react";
 import { RunPopover } from "@/components/query-chip";
 import { openYourCopy } from "@/data/commands";
 import { AFFECTED_LIMIT, copyLastDay, dayFor, keptDays, meterFor, reachedOf, SEARCHED_DAYS, SIMILAR_DAYS, siteMeters, usePromise, weekTo } from "@/data/fields/ask-graph";
-import type { TodayItem } from "@/data/fields/today";
+import { whenQuiet, type TodayItem } from "@/data/fields/today";
 import { cn } from "@/lib/cn";
 import { formatMs, int, pluralise } from "@/lib/format";
 import { tokenNumber } from "@/lib/tokens";
@@ -30,16 +30,23 @@ interface Helped {
 /**
  * The queries behind one card, run again on the visitor's copy under PROFILE: its path from the plant to the rooms, what
  * was measured for it, what its finding reaches, and the days shaped like its last day. Each run keeps its rows, digest
- * and time; PROFILE adds Relate's own count of db hits and relationships walked.
+ * and time; PROFILE adds Relate's own count of db hits and relationships walked. They only add to the screen, so each
+ * waits for a quiet moment: a person's Approve never queues behind them.
  */
 async function profileCard(site: string, item: TodayItem): Promise<Helped> {
+  await whenQuiet();
   const copy = await openYourCopy(site);
   const card = item.card.id;
-  const ran = async <Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<Ran> => ({ run: await copy.profile(id, params), params });
+  const ran = async <Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<Ran> => {
+    await whenQuiet();
+    return { run: await copy.profile(id, params), params };
+  };
   const path = await ran("web_today_path", { card });
   const measured = await ran("web_today_outcome", { card });
+  await whenQuiet();
   const window = weekTo((await copyLastDay(site)) ?? new Date().toISOString().slice(0, 10));
   const affected = await ran("agent_affected", { id: item.card.finding.id, ...window, limit: AFFECTED_LIMIT });
+  await whenQuiet();
   const [meters, kept] = await Promise.all([siteMeters(site), keptDays(site)]);
   const meter = meterFor(reachedOf(affected.run), meters);
   const day = meter ? dayFor(meter, item.card.finding.last_seen?.slice(0, 10) ?? null, kept) : null;

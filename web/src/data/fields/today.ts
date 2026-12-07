@@ -514,20 +514,55 @@ export function twinOf(items: readonly TodayItem[], asOf: Date): Twin {
 
 // --- Deciding, on the copy -------------------------------------------------------------------------------------------
 
+/** The person's commands on their way to a copy; reads made in the background wait for them (`whenQuiet`). */
+let commanding = 0;
+const onQuiet: (() => void)[] = [];
+
+async function command(work: () => Promise<ApplyResult>): Promise<ApplyResult> {
+  commanding += 1;
+  try {
+    return await work();
+  } finally {
+    commanding -= 1;
+    if (!commanding) for (const resume of onQuiet.splice(0)) resume();
+  }
+}
+
+const idle = () =>
+  new Promise<void>((resolve) => {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(() => resolve(), { timeout: 1_500 });
+    else setTimeout(resolve, 50);
+  });
+
+/**
+ * Resolves at a quiet moment: the browser idle and no command of the person's on its way to a copy. A read that only
+ * adds to the screen (the queries "How the graph helped" profiles) awaits it before each run, so an Approve pressed
+ * meanwhile waits behind at most the one run already in the engine.
+ */
+export async function whenQuiet(): Promise<void> {
+  for (;;) {
+    if (commanding) await new Promise<void>((resume) => onQuiet.push(resume));
+    await idle();
+    if (!commanding) return;
+  }
+}
+
 /**
  * The decisions Today and Review make, each one command applied to the visitor's copy with the statement Python uses.
- * An approval can be undone (a withdrawal supersedes it); a dismissal is final; an expected-use note can be retracted.
+ * An approval can be undone (a withdrawal supersedes it and the card needs a decision again); a dismissal is final; an
+ * expected-use note can be retracted.
  */
 export const decideOn = (site: string = SITE) => ({
-  approve: async (card: string): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("approve", card, {})),
-  withdraw: async (card: string): Promise<ApplyResult> => (await openYourCopy(site)).undo(card, "Approval undone in Barid."),
-  dismiss: async (card: string, code: ReasonCode, note: string): Promise<ApplyResult> =>
-    (await openYourCopy(site)).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) })),
-  expect: async (card: string, fields: ExpectFields): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("expect", card, fields)),
-  retract: async (note: string, reason = "Note undone in Barid."): Promise<ApplyResult> => (await openYourCopy(site)).apply(newCommand("retract", note, { reason })),
+  approve: (card: string): Promise<ApplyResult> => command(async () => (await openYourCopy(site)).apply(newCommand("approve", card, {}))),
+  withdraw: (card: string): Promise<ApplyResult> => command(async () => (await openYourCopy(site)).undo(card, "Approval undone in Barid.")),
+  dismiss: (card: string, code: ReasonCode, note: string): Promise<ApplyResult> =>
+    command(async () => (await openYourCopy(site)).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) }))),
+  expect: (card: string, fields: ExpectFields): Promise<ApplyResult> => command(async () => (await openYourCopy(site)).apply(newCommand("expect", card, fields))),
+  retract: (note: string, reason = "Note undone in Barid."): Promise<ApplyResult> =>
+    command(async () => (await openYourCopy(site)).apply(newCommand("retract", note, { reason }))),
   /** A note written (again) on a card: `kind` is its command's kind. */
-  say: async (card: string, kind: NoteCommand["kind"], fields: ReturnType<typeof sayAgain>): Promise<ApplyResult> =>
-    (await openYourCopy(site)).apply(newCommand(kind, card, fields)),
+  say: (card: string, kind: NoteCommand["kind"], fields: ReturnType<typeof sayAgain>): Promise<ApplyResult> =>
+    command(async () => (await openYourCopy(site)).apply(newCommand(kind, card, fields))),
 });
 
 /** The campus's decisions, which Today and Review make. */
