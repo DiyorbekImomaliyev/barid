@@ -13,8 +13,9 @@ Before it is applied, a command reads three ways:
 * :func:`preview`: what will change, in words, ending with the card's two effect lines;
 * :func:`diff`: the graph change itself. The command runs in a transaction, the entities it
   touches are read back, and the transaction is rolled back;
-* :func:`undo`: the command that undoes it. A withdrawal supersedes an approval and a retraction
-  closes a note; nothing is ever deleted. A dismissal, a withdrawal and a retraction are final.
+* :func:`undo`: the command that undoes it. A withdrawal supersedes an approval and returns the
+  card to new, to be decided again; a retraction closes a note; nothing is ever deleted. A
+  dismissal, a withdrawal and a retraction have no undo of their own.
 
 ``dismiss`` needs a reason code from the pick-list. Dismissing as ``expected_use`` hands back a
 prefilled ``expect`` command (:func:`expect_from`): the narrowest scope the card names, its rule
@@ -561,7 +562,8 @@ def _words(
         return lines
     if command.kind == "withdraw":
         return [
-            f"{title} moves from approved to withdrawn; approval {row['supersedes']} is superseded and kept.",
+            f"{title} moves from approved to new and needs a decision again; approval {row['supersedes']} "
+            "is superseded and kept.",
             "The work order stays: another card may share it, and nothing is deleted.",
         ]
     until = f"until {command.valid_to}" if command.valid_to else f"with a review on {command.review_at}"

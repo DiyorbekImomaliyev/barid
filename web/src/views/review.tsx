@@ -7,7 +7,7 @@ import { useFlags } from "@/app/flags";
 import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
 import { approveCard, dismissCard, expectCard, memoryActions, withdrawCard } from "@/components/decide";
 import { CardHistory, MemoryPanel } from "@/components/memory-note";
-import { memoryOf } from "@/data/fields/memory";
+import { approvalUndone, memoryOf } from "@/data/fields/memory";
 import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EvidencePath, ShowWhy } from "@/components/evidence-path";
@@ -452,7 +452,7 @@ function Sheet({ item, detail, copy, store }: { item: TodayItem; detail: CardDet
           <CopyStrip copy={copy} />
         </div>
         <Tabs.Content value="review" className="min-h-0 flex-1 overflow-y-auto max-tablet:flex-none max-tablet:overflow-visible">
-          {memoryOf(card) ? (
+          {memoryOf(card) || approvalUndone(card) ? (
             <section className="px-5 pt-4">
               <MemoryPanel card={card} act={memoryActions(card, store)} />
             </section>

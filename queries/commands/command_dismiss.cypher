@@ -5,7 +5,8 @@
 //   A person dismisses the card: a Decision D-<command id> of kind dismiss DECIDES it, with a
 //   reason code (expected_use, already_fixed, wrong, not_now) and optional free text. A command
 //   without a pick-list code, or on a card that is not new or suppressed, returns no row
-//   (refused). Applying the same command again changes nothing and returns the same row.
+//   (refused); on a card whose approval was withdrawn, the dismissal SUPERSEDES that withdrawal.
+//   Applying the same command again changes nothing and returns the same row.
 // commands: [dismiss]
 // params:
 //   id: STRING. The command id.
@@ -29,7 +30,12 @@ MERGE (d:Decision {id: 'D-' + $id})
   ON CREATE SET d:Addressable, d.primary_label = 'Decision', d.kind = 'dismiss', d.role = $role,
                 d.at = datetime($at), d.command_id = $id, d.reason = $reason, d.reason_code = $reason_code
 MERGE (d)-[:DECIDES]->(c)
-WITH c, d, c.state IN ['new', 'suppressed'] AS applies
+WITH c, d, prior IS NULL AS applies
+// The withdrawal in force, if the card's approval was undone: this decision supersedes it.
+FOREACH (undone IN CASE WHEN applies THEN COLLECT {
+    MATCH (c)<-[:DECIDES]-(u:Decision {kind: 'withdraw'}) WHERE NOT EXISTS { MATCH (:Decision)-[:SUPERSEDES]->(u) }
+    RETURN u LIMIT 1 } ELSE [] END |
+  MERGE (d)-[:SUPERSEDES]->(undone))
 SET c.state = CASE WHEN applies THEN 'dismissed' ELSE c.state END,
     c.updated_at = CASE WHEN applies THEN d.at ELSE c.updated_at END
 RETURN d.id AS decision, c.id AS card, c.state AS state

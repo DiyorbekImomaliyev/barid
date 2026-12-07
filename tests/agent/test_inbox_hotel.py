@@ -299,7 +299,7 @@ def test_a_grouped_card_is_approved_on_every_room_then_undone(
     back = undo(approval, role="engineer", at="2026-12-03T10:00:00+03:00", reason="Wrong floor.")
     assert "approval D-cmd-h001 is superseded and kept" in preview(hotel, catalog, back).text()
     apply(hotel, catalog, back)
-    assert _state(hotel, card["id"]) == "withdrawn"
+    assert _state(hotel, card["id"]) == "new"
     assert [e.kind for e in events(hotel)[len(chain) :]] == ["decided", "decided"]
     assert verify(hotel).ok
     for check in catalog.of_kind("checks"):

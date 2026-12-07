@@ -1,6 +1,6 @@
 /**
- * Memory on the cards, on the visitor's own copy. A withdrawn approval keeps its history (approved, then withdrawn),
- * on Review, on Today and as the same two rows in Audit. A note written on the copy keeps the next card like it quiet
+ * Memory on the cards, on the visitor's own copy. A withdrawn approval puts the card back in Needs you, to be decided
+ * again, and keeps its history (approved, then withdrawn) on Review, on Today and as the same two rows in Audit. A note written on the copy keeps the next card like it quiet
  * (memory's verdict runs on the copy after each note command), can be reopened with Undo, and a second role can
  * disagree. A review that has come due needs a note stored with a past review day, which a visitor cannot write, so it
  * is checked against Python's output in the parity test and drawn from built cards in the unit tests.
@@ -39,15 +39,26 @@ test.describe("Withdraw keeps the decision's history", () => {
     expect(await axe(page)).toEqual([]);
   });
 
-  test("Today lists the withdrawn card under All with the same history, and Audit has the same two rows", async ({ page }) => {
+  test("Review offers the decision again, and approving again counts once", async ({ page }) => {
+    await approveThenUndo(page);
+    await expect(page.getByRole("region", { name: "Approval withdrawn" })).toBeVisible();
+    await page.getByRole("button", { name: /^Approve/ }).click();
+    await expect(page.getByRole("button", { name: "Undo" }).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Approval withdrawn" })).toHaveCount(0);
+    await open(page, "/audit");
+    await expect(page.getByRole("listitem").filter({ hasText: /^Approved/ }).filter({ hasText: TITLE })).toHaveCount(2);
+  });
+
+  test("Today shows the card back to be decided, with the same history, and Audit has the same two rows", async ({ page }) => {
     await approveThenUndo(page);
     const review = await page.getByRole("list", { name: "History" }).getByRole("listitem").allTextContents();
 
     await page.getByRole("link", { name: "Today", exact: true }).first().click();
     await page.getByRole("radio", { name: /^All/ }).click();
-    const row = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: TITLE }) }).filter({ hasText: "Approval withdrawn" });
-    await expect(row).toBeVisible();
-    await expect(row.getByRole("list", { name: "History" }).getByRole("listitem")).toHaveText(review);
+    const card = page.locator(`article[data-card="${CLASSROOMS}"]`);
+    await expect(card.getByRole("region", { name: "Approval withdrawn" })).toBeVisible();
+    await expect(card.getByRole("list", { name: "History" }).getByRole("listitem")).toHaveText(review);
+    await expect(card.getByRole("link", { name: "Review" })).toBeVisible();
     expect(await axe(page)).toEqual([]);
 
     await open(page, "/audit");

@@ -99,7 +99,7 @@ describe("applyCommand on your copy", LOADS, () => {
     const results = [];
     for (const command of session.commands) results.push(await applyCommand(db, commands, command, context));
     expect(results.map((r) => r.status)).toEqual(session.commands.map(() => "applied"));
-    expect(results.map((r) => r.card?.after ?? null)).toEqual(["approved", "approved", "dismissed", "new", "withdrawn", null]);
+    expect(results.map((r) => r.card?.after ?? null)).toEqual(["approved", "approved", "dismissed", "new", "new", null]);
     expect(results[0]?.card).toEqual({ id: byId("cmd-0001").target, before: "new", after: "approved" });
 
     const ledger = run(db, "MATCH (e:LedgerEvent) WHERE e.seq > $seq RETURN e.seq - $seq AS nth, e.kind AS kind, e.subject AS subject ORDER BY nth", { seq: built.seq }).rows;

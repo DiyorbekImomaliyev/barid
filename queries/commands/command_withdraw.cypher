@@ -4,9 +4,10 @@
 // description: >
 //   A person withdraws the approval in force on an approved card: a Decision D-<command id> of
 //   kind withdraw DECIDES the card and SUPERSEDES the approval, which stays in the graph, as does
-//   the work order it authorised (another card may share it). The card becomes withdrawn. A card
-//   that is not approved returns no row (refused). Applying the same command again changes
-//   nothing and returns the same row.
+//   the work order it authorised (another card may share it). The card is new again: it needs a
+//   decision, and the next approval or dismissal supersedes this withdrawal, so the card keeps one
+//   decision in force at the head of its chain. A card that is not approved returns no row
+//   (refused). Applying the same command again changes nothing and returns the same row.
 // commands: [withdraw]
 // params:
 //   id: STRING. The command id.
@@ -31,7 +32,7 @@ MERGE (d:Decision {id: 'D-' + $id})
                 d.at = datetime($at), d.command_id = $id, d.reason = $reason, d.work_order = a.work_order
 MERGE (d)-[:DECIDES]->(c)
 MERGE (d)-[:SUPERSEDES]->(a)
-WITH c, d, a, c.state = 'approved' AS applies
-SET c.state = CASE WHEN applies THEN 'withdrawn' ELSE c.state END,
+WITH c, d, a, prior IS NULL AS applies
+SET c.state = CASE WHEN applies THEN 'new' ELSE c.state END,
     c.updated_at = CASE WHEN applies THEN d.at ELSE c.updated_at END
 RETURN d.id AS decision, c.id AS card, c.state AS state, a.id AS supersedes

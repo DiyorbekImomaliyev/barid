@@ -91,11 +91,13 @@ ORDER BY seq"""
 
 
 def sequence() -> list[dict[str, Any]]:
-    """The scripted session's commands, then one replayed and one the card's state refuses."""
+    """The scripted session's commands, then one replayed and one the card's state refuses; then the
+    card whose approval was withdrawn approved again, and the withdrawal replayed (it changes nothing)."""
     commands: list[dict[str, Any]] = json.loads(SESSION.read_text("utf-8"))["commands"]
     by_id = {c["id"]: c for c in commands}
     refused = {**by_id["cmd-0001"], "id": "cmd-0007", "target": by_id["cmd-0003"]["target"]}
-    return [*commands, by_id["cmd-0001"], refused]
+    again = {**by_id["cmd-0002"], "id": "cmd-0008", "at": "2026-12-03T09:30:00+03:00"}
+    return [*commands, by_id["cmd-0001"], refused, again, by_id["cmd-0005"]]
 
 
 ZONE = "ENG-L1-Z1"

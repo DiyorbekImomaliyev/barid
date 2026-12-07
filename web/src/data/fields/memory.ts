@@ -25,6 +25,9 @@ export function memoryOf(card: InboxCard): Memory | null {
   return null;
 }
 
+/** The card's approval was withdrawn: it is open again, with the withdrawal as the decision in force. */
+export const approvalUndone = (card: InboxCard): boolean => (card.state === "new" || card.state === "suppressed") && card.decision?.kind === "withdraw";
+
 /** When a note ends: its end, or the day it asks again. */
 export function untilOf(note: CardNote): string | null {
   const end = storeTime(note.valid_to);

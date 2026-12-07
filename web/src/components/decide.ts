@@ -20,10 +20,10 @@ export async function approveCard(card: InboxCard, site: string = SITE): Promise
   return result;
 }
 
-/** Undo an approval: a withdrawal supersedes it and keeps it on record. */
+/** Undo an approval: a withdrawal supersedes it, keeps it on record and puts the card back in Needs you. */
 export async function withdrawCard(card: InboxCard, site: string = SITE): Promise<ApplyResult> {
   const result = await decideOn(site).withdraw(card.id);
-  toast(result.status === "refused" ? refusedText("undone", result) : "Approval withdrawn and kept on record. Nothing changed in the building.");
+  toast(result.status === "refused" ? refusedText("undone", result) : "Approval withdrawn and kept on record. The card needs you again.");
   return result;
 }
 

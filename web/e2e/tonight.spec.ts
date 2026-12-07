@@ -130,15 +130,17 @@ test.describe("Tonight on the hotel's graph", () => {
     await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(needs - 1));
     // The rail's badge counts what still needs the person.
     if (!isMobile) await expect(page.getByRole("link", { name: new RegExp(`Tonight, ${String(needs - 1)} need you`) })).toBeVisible();
-    // Undo withdraws the approval and keeps it on record, as it does on Today.
+    // Undo withdraws the approval and keeps it on record: the card is back to be decided, as it is on Today.
     await row.getByRole("button", { name: "Undo" }).click();
-    await expect(page.locator("[data-decided]").filter({ hasText: title })).toContainText("Approval withdrawn");
+    await expect(needsCards(page)).toHaveCount(total);
+    await expect(needsCards(page).filter({ hasText: title }).getByRole("region", { name: "Approval withdrawn" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(needs));
     // A dismissal is final and leaves the list.
     await needsCards(page).first().getByRole("button", { name: /^More actions/ }).click();
     await page.getByRole("menuitem", { name: /^Dismiss/ }).click();
     await page.getByRole("dialog").getByRole("radio", { name: /Not now/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: /^Dismiss/ }).click();
-    await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(needs - 2));
+    await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(needs - 1));
   });
 
   test("a card opens in Review on the hotel's copy: its path, Show why, its figure and Approve", async ({ page }) => {

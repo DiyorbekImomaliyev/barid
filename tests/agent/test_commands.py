@@ -275,7 +275,7 @@ def test_undo_withdraws_an_approval_and_retracts_a_note(campus: relate.Connectio
     shown = preview(campus, catalog, back)
     assert "approval D-cmd-approve-1 is superseded and kept" in shown.text()
     apply(campus, catalog, back)
-    assert _state(campus, card["id"]) == "withdrawn"
+    assert _state(campus, card["id"]) == "new", "a withdrawn approval needs a decision again"
     kept = campus.execute(
         "MATCH (w:Decision {id: 'D-cmd-approve-1-undo'})-[:SUPERSEDES]->(a:Decision {id: 'D-cmd-approve-1'}) "
         "RETURN count(a) AS n"
@@ -297,6 +297,50 @@ def test_undo_withdraws_an_approval_and_retracts_a_note(campus: relate.Connectio
         with pytest.raises(CommandError, match="final"):
             undo(final, role="engineer", at=AT, reason="x")
     assert verify(campus).ok
+
+
+_CHAIN = (
+    "MATCH (x:Decision)-[:DECIDES]->(:InboxItem {id: $c}) "
+    "OPTIONAL MATCH (x)-[:SUPERSEDES]->(p:Decision) RETURN x.id AS d, p.id AS p, x.at AS at ORDER BY at, d"
+)
+
+
+def test_a_withdrawn_approval_is_decided_again_with_one_decision_in_force(
+    campus: relate.Connection, catalog: Catalog
+) -> None:
+    card = _cards(campus, catalog)[0]["id"]
+    first = _command("approve", card)
+    back = undo(first, role="engineer", at="2026-12-03T10:00:00+03:00", reason="Wrong unit.")
+    again = _command("approve", card, n=2, at="2026-12-03T10:30:00+03:00")
+    for command in (first, back, again):
+        apply(campus, catalog, command)
+    assert _state(campus, card) == "approved"
+    chain = [(str(r["d"]), r["p"]) for r in campus.execute(_CHAIN, {"c": card}).fetchall()]
+    assert chain == [
+        ("D-cmd-approve-1", None),
+        ("D-cmd-approve-1-undo", "D-cmd-approve-1"),
+        ("D-cmd-approve-2", "D-cmd-approve-1-undo"),
+    ], "each decision supersedes the one before it"
+    shown = [c for c in _cards(campus, catalog) if c["id"] == card]
+    assert len(shown) == 1 and shown[0]["decision"]["id"] == "D-cmd-approve-2"
+
+    # A replay of the older commands changes nothing: the card stays approved by the newest.
+    size, ledger = _size(campus), events(campus)
+    for command in (first, back):
+        apply(campus, catalog, command)
+    assert _state(campus, card) == "approved" and _size(campus) == size and events(campus) == ledger
+
+    # Undone again, a dismissal now closes it, superseding the second withdrawal.
+    second = undo(again, role="engineer", at="2026-12-03T11:00:00+03:00", reason="Still wrong.")
+    apply(campus, catalog, second)
+    dismissal = _command("dismiss", card, n=3, reason_code="wrong", at="2026-12-03T11:30:00+03:00")
+    apply(campus, catalog, dismissal)
+    assert _state(campus, card) == "dismissed"
+    last = campus.execute(_CHAIN, {"c": card}).fetchall()[-1]
+    assert (last["d"], last["p"]) == ("D-cmd-dismiss-3", "D-cmd-approve-2-undo")
+    assert verify(campus).ok
+    for check in catalog.of_kind("checks"):
+        assert not campus.execute(check.statement).fetchall(), check.id
 
 
 _GROUPED = "MATCH (c:InboxItem) WHERE EXISTS { (c)-[:COVERS]->() } RETURN c.id AS id ORDER BY c.rank LIMIT 10"
@@ -321,7 +365,7 @@ def test_a_card_for_several_symptoms_is_approved_undone_and_dismissed(
     back = undo(approval, role="engineer", at="2026-12-03T10:00:00+03:00", reason="Wrong cause.")
     assert "is superseded and kept" in preview(campus, catalog, back).text()
     apply(campus, catalog, back)
-    assert _state(campus, one["id"]) == "withdrawn"
+    assert _state(campus, one["id"]) == "new"
 
     dismissal = _command("dismiss", two["id"], n=7, reason_code="wrong")
     assert preview(campus, catalog, dismissal).lines[0].endswith("moves from new to dismissed: wrong.")

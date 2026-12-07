@@ -7,7 +7,8 @@
 //   order moves from proposed to approved; a new one carries the command's action (or the card's)
 //   and is applied to what the card's findings are on (every room of a card that groups them,
 //   through its RAISED_FOR and COVERS edges). The work order's M&V plan is frozen at the first
-//   approval. Only a new or suppressed card can be approved. Applying the same command again
+//   approval. Only a new or suppressed card can be approved; on a card whose approval was
+//   withdrawn, the new decision SUPERSEDES that withdrawal. Applying the same command again
 //   changes nothing and returns the same row; a different command reusing its id returns no row.
 //   No row means refused.
 // commands: [approve]
@@ -41,11 +42,15 @@ MERGE (w:Intervention {id: d.work_order})
   ON MATCH SET w.status = CASE WHEN w.status = 'proposed' THEN 'approved' ELSE w.status END
 SET w.plan_frozen_at = coalesce(w.plan_frozen_at, d.at)
 MERGE (d)-[:AUTHORISES]->(w)
-WITH c, d, w,
+WITH c, d, w, prior IS NULL AS applies,
      CASE WHEN w.proposed_by = c.id THEN [(c)-[:RAISED_FOR|COVERS]->(:Finding)-[:ON]->(x) | x] ELSE [] END
        AS applied_to
 FOREACH (x IN applied_to | MERGE (w)-[:APPLIED_TO]->(x))
-WITH c, d, w, c.state IN ['new', 'suppressed'] AS applies
+// The withdrawal in force, if the card's approval was undone: this decision supersedes it.
+FOREACH (undone IN CASE WHEN applies THEN COLLECT {
+    MATCH (c)<-[:DECIDES]-(u:Decision {kind: 'withdraw'}) WHERE NOT EXISTS { MATCH (:Decision)-[:SUPERSEDES]->(u) }
+    RETURN u LIMIT 1 } ELSE [] END |
+  MERGE (d)-[:SUPERSEDES]->(undone))
 SET c.state = CASE WHEN applies THEN 'approved' ELSE c.state END,
     c.updated_at = CASE WHEN applies THEN d.at ELSE c.updated_at END
 RETURN d.id AS decision, c.id AS card, c.state AS state, w.id AS work_order

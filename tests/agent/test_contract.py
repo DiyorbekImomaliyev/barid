@@ -382,7 +382,7 @@ def test_the_scripted_commands_leave_the_designed_graph(fresh: relate.Connection
     by_id = {c["id"]: c for c in fixture["commands"]}
     assert states[by_id["cmd-0001"]["target"]] == "approved"
     assert states[by_id["cmd-0003"]["target"]] == "dismissed"
-    assert states[by_id["cmd-0005"]["target"]] == "withdrawn"
+    assert states[by_id["cmd-0005"]["target"]] == "new", "a withdrawn approval needs a decision again"
     assert states[by_id["cmd-0004"]["target"]] == "new", "a note does not decide a card"
     kinds = {d["id"]: (d["kind"], d["supersedes"]) for d in decisions}
     assert kinds["D-cmd-0002"] == ("approve", None), "a superseded approval is kept"

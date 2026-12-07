@@ -63,7 +63,8 @@ describe("the campus fixture holds to the contract", () => {
     const cards = [...session.cards, ...session.cards_after].map(parseCard);
     expect(cards.length).toBeGreaterThan(session.cards.length);
     // "suppressed": the campus ships a quiet card (a standing note in src/barid/agent/approvals.yaml).
-    expect(new Set(cards.map((c) => c.state))).toEqual(new Set(["new", "suppressed", "approved", "dismissed", "withdrawn"]));
+    // A withdrawn approval puts its card back to new.
+    expect(new Set(cards.map((c) => c.state))).toEqual(new Set(["new", "suppressed", "approved", "dismissed"]));
     expect(cards.every((c) => CARD_STATES.includes(c.state))).toBe(true);
   });
 
@@ -128,7 +129,7 @@ describe("the hotel fixture holds to the contract", () => {
       expect(card.where.floors?.length).toBeGreaterThan(0);
     }
     expect(cards.filter((c) => c.where.rooms === undefined).every((c) => c.where.shared === undefined)).toBe(true);
-    expect(hotel.cards_after.map(parseCard).map((c) => c.state)).toEqual(["approved", "withdrawn"]);
+    expect(hotel.cards_after.map(parseCard).map((c) => c.state)).toEqual(["approved", "new"]);
   });
 
   it("refuses a grouped card with a sixth room name", () => {

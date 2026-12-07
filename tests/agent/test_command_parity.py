@@ -53,7 +53,8 @@ def test_the_sequence_covers_every_outcome_and_a_valid_chain(committed: dict[str
     commands, events = committed["commands"], committed["events"]
     for command in commands:
         assert not list(_validator("command").iter_errors(command)), command["id"]
-    assert committed["outcomes"] == ["applied"] * 6 + ["replayed", "refused"]
+    # The last two: a card approved again after its approval was withdrawn, then that withdrawal replayed.
+    assert committed["outcomes"] == ["applied"] * 6 + ["replayed", "refused", "applied", "replayed"]
     assert {c["kind"] for c in commands} >= {"approve", "dismiss", "withdraw", "expect", "retract"}
 
     applied = [c for c, o in zip(commands, committed["outcomes"], strict=True) if o == "applied"]
@@ -61,6 +62,7 @@ def test_the_sequence_covers_every_outcome_and_a_valid_chain(committed: dict[str
         "feedback_added",
         "decided",
         "feedback_retracted",
+        "decided",
     ]
     # The events continue the chain the store was built with: the first names that head.
     head = committed["head"]

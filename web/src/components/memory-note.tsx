@@ -1,4 +1,4 @@
-import { BellOff, CalendarClock, MessagesSquare } from "lucide-react";
+import { BellOff, CalendarClock, MessagesSquare, Undo2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { MemoryActions } from "@/components/decide";
@@ -6,7 +6,7 @@ import { WhyQuiet } from "@/components/memory-trail";
 import { Button } from "@/components/ui/button";
 import type { CardNote, InboxCard } from "@/data/contract";
 import { roleName, useAudit } from "@/data/fields/audit";
-import { historyOf, memoryOf, untilOf, type HistoryRow } from "@/data/fields/memory";
+import { approvalUndone, historyOf, memoryOf, untilOf, type HistoryRow } from "@/data/fields/memory";
 import { commandKindOf, storeTime } from "@/data/fields/today";
 import { dayYear, time } from "@/lib/format";
 
@@ -53,11 +53,19 @@ function Frame({ icon, title, children, label }: { icon: ReactNode; title: strin
 
 const ICON = "size-(--icon-sm) text-text-2";
 
-/** The card's memory, or nothing: kept quiet (Reopen), two notes (keep one), or a review due (Still true?). */
+/**
+ * The card's memory, or nothing: kept quiet (Reopen), two notes (keep one), a review due (Still true?), or an approval
+ * that was withdrawn, so the card needs a decision again (its history).
+ */
 export function MemoryPanel({ card, act }: { card: InboxCard; act: MemoryActions }) {
   const [busy, setBusy] = useState(false);
   const memory = memoryOf(card);
-  if (!memory) return null;
+  if (!memory)
+    return approvalUndone(card) ? (
+      <Frame icon={<Undo2 aria-hidden className={ICON} />} title="Approval withdrawn" label="Approval withdrawn">
+        <CardHistory card={card} />
+      </Frame>
+    ) : null;
   const run = (work: () => Promise<unknown>) => () => {
     if (busy) return;
     setBusy(true);
@@ -158,7 +166,7 @@ export function DecisionHistory({ rows }: { rows: readonly HistoryRow[] }) {
   );
 }
 
-/** A withdrawn card's history, read from Audit's rows on the copy: the same two rows Audit lists. */
+/** A card's approvals and withdrawals, read from Audit's rows on the copy: the same rows Audit lists. */
 export function CardHistory({ card }: { card: InboxCard }) {
   const audit = useAudit();
   return audit.phase === "ready" ? <DecisionHistory rows={historyOf(audit.value.rows, card.id)} /> : null;
