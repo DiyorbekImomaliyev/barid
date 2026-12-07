@@ -36,7 +36,7 @@ import pandas as pd
 from barid.fdd.config import ContextThresholds, ZoneThresholds
 from barid.twin.era5 import Weather
 from barid.twin.hotel.grms import GuestControls, guest_controls, room_faults, room_steps
-from barid.twin.hotel.scenario import HotelScenario, load_hotel_scenario
+from barid.twin.hotel.scenario import HotelIntervention, HotelScenario, load_hotel_scenario
 from barid.twin.hotel.simulate import (
     Drivers,
     HotelLayout,
@@ -637,7 +637,7 @@ class HotelTwin:
             if room.zone_id in fix.zones or room.floor_id in fix.acts_on
         ]
 
-    def _drivers(self, active: list[Scenario], hours: slice) -> Drivers:
+    def _drivers(self, active: list[Scenario], hours: slice, fixes: Sequence[HotelIntervention]) -> Drivers:
         weather = self.book.weather
         d = hotel_drivers(
             self.hotel,
@@ -646,8 +646,32 @@ class HotelTwin:
             occupants=self.occupants,
             bookings=self.bookings,
             active=active,
+            fixes=fixes,
         )
         return _rows(d, hours)
+
+    def _podium_zones(self, fix: Fix) -> list[int]:
+        """Podium zones the fix acts in: named, holding a room it names, or served by its unit."""
+        return [
+            self.layout.zone(zone.id)
+            for _, zone in self.hotel.building.podium_zones()
+            if zone.id in fix.zones
+            or zone.served_by in fix.acts_on
+            or any(room.id in fix.acts_on for room in zone.rooms)
+        ]
+
+    def _meter(self, meter: str) -> Callable[[HotelRun], FloatArray] | None:
+        """What a chilled-water meter reads in a run: an AHU's or MAU's branch, or the building's ETS."""
+        b = self.hotel.building
+        if meter == b.chw_meter_id:
+            return lambda r: r.meters.building_chw_w
+        for a, ahu in enumerate(b.ahus):
+            if b.unit_meter_id(ahu.id) == meter:
+                return lambda r: r.meters.ahu_w[:, a]
+        for m, mau in enumerate(b.maus):
+            if b.unit_meter_id(mau.id) == meter:
+                return lambda r: r.meters.mau_w[:, m]
+        return None
 
     def _guest(self, rooms: Iterable[int], active: list[Scenario], hours: slice) -> GuestControls:
         """The actual guest-room controls with ``rooms`` recomputed under ``active``."""
@@ -674,17 +698,41 @@ class HotelTwin:
         return GuestControls(**arrays)
 
     def answer(self, fix: Fix, *, weathers: Sequence[WeatherName] = WEATHERS) -> TwinAnswer:
-        """Step the baseline and the fix over the window on each weather."""
+        """Step the baseline and the fix over the window on each weather.
+
+        Every run holds the hotel's work orders from their dates, as the store's run does. A card's
+        baseline carries its fault on; the fix ends it. One of the twin's own work orders is
+        previewed as the twin's counterfactual: the same run with that work order withheld.
+        """
         hotel = self.hotel
-        if fix.intervention is not None:
-            msg = "the hotel twin's own interventions are not wired to the preview yet"
-            raise NotModelledError(msg)
         if fix.window[1] > hotel.end or fix.window[0] < hotel.start:
             msg = f"the window {fix.window[0]} .. {fix.window[1]} is outside the twin's period"
             raise NotModelledError(msg)
         warm_start = max(hotel.start, fix.window[0] - dt.timedelta(days=WARMUP_DAYS))
         d0, d1 = (warm_start - hotel.start).days, (fix.window[1] - hotel.start).days + 1
         hours = slice(d0 * 24, d1 * 24)
+        works = list(hotel.interventions)
+        if fix.intervention is not None:
+            work = next((w for w in works if w.id == fix.intervention), None)
+            if work is None:
+                msg = f"the hotel twin holds no work order {fix.intervention}"
+                raise NotModelledError(msg)
+            active = list(hotel.scenarios)
+            base_g = fix_g = _rows(self.controls, hours)
+            base_d = self._drivers(active, hours, [w for w in works if w.id != work.id])
+            fix_d = self._drivers(active, hours, works)
+            zones = sorted({*self._rooms(fix), *self._podium_zones(fix)})
+            meter = self._meter(fix.meter) if fix.meter else None
+            if _equal(base_d, fix_d):
+                return TwinAnswer(changed=False, deltas=(), comfort=(), in_force=(), weather={}, runs=0)
+            return self._runs(
+                fix,
+                warm_start,
+                ((base_g, base_d), (fix_g, fix_d)),
+                zones=zones,
+                meter=meter,
+                weathers=weathers,
+            )
         rooms = self._rooms(fix)
         base_s, fix_s, repaired = _variants(hotel.scenarios, fix, warm_start)
         guest_kinds = {s.kind for s in hotel.scenarios if hotel.rooms_of(s)}
@@ -698,13 +746,30 @@ class HotelTwin:
             fix_g = self._guest(sorted(touched), fix_s, hours)
         else:
             base_g = fix_g = _rows(self.controls, hours)
-        base_d = self._drivers(base_s, hours)
-        fix_d = base_d if base_s == fix_s else self._drivers(fix_s, hours)
+        base_d = self._drivers(base_s, hours, works)
+        fix_d = base_d if base_s == fix_s else self._drivers(fix_s, hours, works)
         if _equal(base_g, fix_g) and _equal(base_d, fix_d):
             return TwinAnswer(changed=False, deltas=(), comfort=(), in_force=(), weather={}, runs=0)
+        zones = sorted({*rooms, *(self.layout.zone(z) for z in fix.zones if z in self.layout.zone_ids)})
+        return self._runs(
+            fix, warm_start, ((base_g, base_d), (fix_g, fix_d)), zones=zones, meter=None, weathers=weathers
+        )
+
+    def _runs(
+        self,
+        fix: Fix,
+        warm_start: dt.date,
+        inputs: tuple[tuple[GuestControls, Drivers], tuple[GuestControls, Drivers]],
+        *,
+        zones: list[int],
+        meter: Callable[[HotelRun], FloatArray] | None,
+        weathers: Sequence[WeatherName],
+    ) -> TwinAnswer:
+        """The baseline and the fix stepped on each weather, from the warm-up to the window's end."""
+        hotel = self.hotel
+        (base_g, base_d), (fix_g, fix_d) = inputs
         window = slice((fix.window[0] - warm_start).days * 24, None)
         days = _days(warm_start, fix.window[1])
-        zones = sorted({*rooms, *(self.layout.zone(z) for z in fix.zones if z in self.layout.zone_ids)})
         deltas: list[Delta] = []
         picked: dict[str, dict[str, int]] = {}
         comfort: tuple[ZoneComfort, ...] = ()
@@ -725,6 +790,9 @@ class HotelTwin:
                         (before.meters.building_elec_w[window] - after.meters.building_elec_w[window]).sum()
                     )
                     / 1000.0,
+                    meter_kwh_th=None
+                    if meter is None
+                    else float((meter(before)[window] - meter(after)[window]).sum()) / 1000.0,
                 )
             )
             if name == "central":

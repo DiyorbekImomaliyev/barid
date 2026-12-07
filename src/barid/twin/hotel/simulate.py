@@ -1008,10 +1008,12 @@ def hotel_drivers(
     occupants: Occupants,
     bookings: tuple[Booking, ...],
     active: list[Scenario],
+    fixes: Sequence[HotelIntervention] = (),
 ) -> Drivers:
-    """The drivers of one run with the planted scenarios in ``active``, for a caller that steps
-    :func:`run` itself on a part of the period (the what-if preview, :mod:`barid.live.whatif`).
+    """The drivers of one run with the planted scenarios in ``active`` and the work orders in
+    ``fixes`` (each from its date), for a caller that steps :func:`run` itself on a part of the
+    period (the what-if preview, :mod:`barid.live.whatif`).
 
     Exactly what :func:`simulate_hotel` hands :func:`run`; every array is hourly on ``index``.
     """
-    return _drivers(hotel, layout, index, occupants=occupants, bookings=bookings, active=active)
+    return _drivers(hotel, layout, index, occupants=occupants, bookings=bookings, active=active, fixes=fixes)
