@@ -58,7 +58,8 @@ WITH typed,
        UNWIND range(0, size(typed) - 1) AS i
        WITH typed[i] + CASE WHEN i = size(typed) - 1 THEN '*' ELSE '' END AS word
        WHERE word =~ '.*[0-9].*'
-         AND NOT EXISTS {
+       WITH word
+       WHERE NOT EXISTS {
            MATCH (e:SearchEntry)
            SEARCH e IN (FULLTEXT INDEX search_entry_text FOR word LIMIT 1) SCORE AS score
          }
@@ -89,6 +90,7 @@ WITH typed, phrase, held,
        SEARCH e IN (FULLTEXT INDEX search_entry_text FOR begun LIMIT 50) SCORE AS score
        WHERE e.kind IN $kinds
        MATCH (e)-[:DESCRIBES]->(x)
+       WITH e, x WHERE toLower(left(e.title, size(typed[0]))) = typed[0] OR toLower(left(x.id, size(typed[0]))) = typed[0]
        // The name and the tag as the words they are made of, as barid.agent.search.terms splits them.
        WITH e, x, [said IN [e.title, x.id] |
                    reduce(s = '', w IN split(reduce(t = toLower(said), p IN [',', ':', ';', '(', ')', '%', "'", '"', '–', '-', '_', '.', '/', '&', '+', '#'] | replace(t, p, ' ')), ' ') |
