@@ -1,7 +1,8 @@
-import { ArrowDownRight, CircleAlert, CircleCheck, Clock, Droplets, Undo2 } from "lucide-react";
+import { ArrowDownRight, Bot, CircleAlert, CircleCheck, Clock, Droplets, Undo2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { showAnswer } from "@/components/ask-store";
 import { approveCard, dismissCard, expectCard, memoryActions, withdrawCard } from "@/components/decide";
 import { CopyStrip, OutdatedCopyBanner } from "@/components/copy-strip";
 import { DismissDialog } from "@/components/dismiss-dialog";
@@ -19,6 +20,7 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Stat } from "@/components/viz";
 import { openYourCopy, useYourCopy } from "@/data/commands";
+import { explainedBy, recordedAnswers, type RecordedAnswer } from "@/data/fields/ask";
 import {
   aboveLimit,
   countsOf,
@@ -39,7 +41,6 @@ import {
   type HotelNight,
 } from "@/data/fields/hotel";
 import {
-  APPROVING_LINE_HOTEL,
   endedUndecided,
   isRunning,
   reasonWord,
@@ -415,24 +416,51 @@ function ReviewedRow({ item }: { item: TodayItem }) {
   );
 }
 
+/** The hotel's recorded answers, read once the screen is ready, so the first view waits for nothing new. */
+function useAnswersWhenReady(ready: boolean): readonly RecordedAnswer[] {
+  const [answers, setAnswers] = useState<readonly RecordedAnswer[]>([]);
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    // A failed read shows no link here; Ask Barid itself says why it has no answers.
+    recordedAnswers(HOTEL_SITE).then(
+      (value) => {
+        if (live) setAnswers(value);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [ready]);
+  return answers;
+}
+
 /** A card from the hotel's inbox: the store card, plus where it is in words, what its rooms share, and the action. */
 function HotelCard({
   item,
   tower,
   selected,
+  explained,
   onSelect,
   onDismiss,
 }: {
   item: TodayItem;
   tower: Tower;
   selected: boolean;
+  /** The recorded answer that explains this card, if one does. */
+  explained: RecordedAnswer | null;
   onSelect: () => void;
   onDismiss: () => void;
 }) {
   const { card } = item;
   const where = whereLine(card);
-  const kinds = useKinds((card.where.shared ?? []).filter((id) => !tower.rooms.some((r) => r.floorId === id)));
-  const shared = sharedWords(card, tower, kinds);
+  // The place line already names the card's floors; what else its rooms share (a riser, a unit) is the graph's news.
+  const beyond = (card.where.shared ?? []).filter((id) => !tower.rooms.some((r) => r.floorId === id));
+  const kinds = useKinds(beyond);
+  const shared = beyond.length ? sharedWords({ ...card, where: { ...card.where, shared: beyond } }, tower, kinds) : null;
+  // One room is named; many are counted, and "Show rooms in the tower" lights them.
+  const one = card.where.rooms === 1 && card.where.room_names?.length === 1 ? card.where.room_names[0] : null;
   return (
     <StoreCard
       item={item}
@@ -460,27 +488,38 @@ function HotelCard({
       }
     >
       <div className="flex flex-col gap-1 pl-6.5">
-        <p className="type-copy-13 text-text-2" data-where>
-          {where.rooms ? <span className="text-text">{where.rooms}</span> : null}
-          {where.names ? ` · ${where.names}` : ""}
-        </p>
+        {where.rooms ? (
+          <p className="type-copy-13 text-text" data-where>
+            {one ?? where.rooms}
+          </p>
+        ) : null}
         {shared ? (
           <p className="type-copy-13 text-text-2" data-shared>
             What they share: <span className="text-text">{shared}</span>
           </p>
         ) : null}
-        <p data-agent-text="" className="type-copy-13 text-pretty text-text-2" data-action>
+        {/* The store's action, quoted; its first two lines here, all of it on Review. */}
+        <p data-agent-text="" className="line-clamp-2 type-copy-13 text-pretty text-text-2" data-action>
           {card.recommended_action}
         </p>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={selected}
-          className="w-fit aria-pressed:bg-overlay aria-pressed:text-text"
-          onClick={onSelect}
-        >
-          {selected ? "Hide rooms in the tower" : "Show rooms in the tower"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button variant="ghost" size="sm" aria-pressed={selected} className="w-fit aria-pressed:bg-overlay aria-pressed:text-text" onClick={onSelect}>
+            {selected ? "Hide rooms in the tower" : "Show rooms in the tower"}
+          </Button>
+          {explained ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-explained={explained.id}
+              icon={<Bot aria-hidden className="size-(--icon-sm)" />}
+              onClick={() => {
+                showAnswer(HOTEL_SITE, explained.id);
+              }}
+            >
+              Ask Barid explained this
+            </Button>
+          ) : null}
+        </div>
       </div>
     </StoreCard>
   );
@@ -512,7 +551,9 @@ function TonightScreen() {
   const [picked, setPicked] = useState<string | null>(null);
   const [trial, setTrial] = useState<number | null>(keptLimit);
   const [dismissing, setDismissing] = useState<TodayItem | null>(null);
-  useScreenReady(inbox.phase === "ready" && night.phase === "ready");
+  const ready = inbox.phase === "ready" && night.phase === "ready";
+  useScreenReady(ready);
+  const answers = useAnswersWhenReady(ready);
 
   const items = useMemo(() => (inbox.phase === "ready" ? inbox.value.items : []), [inbox]);
   const needs = items.filter((i) => runningNew(i.card));
@@ -575,6 +616,7 @@ function TonightScreen() {
       item={item}
       tower={data?.tower ?? { floors: [], rooms: [], perFloor: 0, lastDay: "" }}
       selected={picked === item.card.id}
+      explained={explainedBy(answers, item.card)}
       onSelect={() => {
         pick(item);
       }}
@@ -594,7 +636,6 @@ function TonightScreen() {
             <h1 className="type-heading-24 text-text">Tonight</h1>
             <CopyStrip copy={copy} />
           </header>
-          <p className="-mt-2 type-copy-13 text-text-2">{APPROVING_LINE_HOTEL}</p>
           <div role="status" aria-label="Hotel status" className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <Stat icon={<StatusIcon status="waste" size="sm" />} value={inbox.phase === "ready" ? needs.length : "–"} word="need you" />
             <Stat

@@ -5,6 +5,8 @@
  */
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { disk, type State } from "./hotel-store";
 import { expect, open, test, READY_MS } from "./fixtures";
@@ -27,20 +29,24 @@ test.describe("Tonight on the hotel's graph", () => {
     expect(await needsCards(page).locator("h3").allTextContents()).toEqual(expected.map((c) => c.title));
     await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(expected.length));
     await expect(page.locator("[data-clock]")).toHaveText("Data to 31 Oct 2026, 23:00");
-    await expect(page.getByText("Approving opens a work order; Barid then measures or watches the result. Barid never touches equipment.")).toBeVisible();
+    // What approving does is said once, on each card, not again above the list.
+    await expect(page.getByText(/^Approving opens a work order/)).toHaveCount(0);
+    await expect(needsCards(page).first().getByRole("list", { name: "What approving does" })).toContainText("If you approve");
     await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
   });
 
   test("each card says where, when, its figure, its safety mark and the store's action", async ({ page }) => {
     await open(page, "/tonight");
     const first = needsCards(page).first();
-    await expect(first.locator("[data-where]")).toContainText(/\d+ rooms/);
-    await expect(first.locator("[data-where]")).toContainText("Room ");
+    // Many rooms are counted, not listed: "Show rooms in the tower" lights them.
+    await expect(first.locator("[data-where]")).toHaveText(/^\d+ rooms(, \d+ open now)?$/);
     await expect(first.getByText(/^Running since /)).toBeVisible();
     await expect(first.getByText("No saving estimated")).toBeVisible();
     await expect(first.getByText("Safety floor")).toBeVisible();
     await expect(first.locator("[data-action]")).not.toBeEmpty();
-    await expect(first.locator("[data-shared]")).toContainText("levels 8 and 9");
+    // The place line names the floors the rooms share; "What they share" is kept for what else they share.
+    await expect(first.getByText("Levels 8–9", { exact: true })).toBeVisible();
+    await expect(first.locator("[data-shared]")).toHaveCount(0);
   });
 
   test("picking a card narrows the tower's bands to that card's floors", async ({ page }) => {
@@ -50,7 +56,7 @@ test.describe("Tonight on the hotel's graph", () => {
     // Before a pick: every floor where an undecided, running card has a room.
     await expect(tower).toHaveAttribute("data-bands", /^\d+( \d+){2,}$/);
     const all = await floors();
-    const card = needsCards(page).filter({ has: page.locator("[data-shared]", { hasText: "levels 8 and 9" }) }).first();
+    const card = needsCards(page).filter({ has: page.getByText("Levels 8–9", { exact: true }) }).first();
     await card.getByRole("button", { name: "Show rooms in the tower" }).click();
     await expect(tower).toHaveAttribute("data-bands", "8 9");
     await card.getByRole("button", { name: "Hide rooms in the tower" }).click();
@@ -211,6 +217,53 @@ test.describe("Tonight on the hotel's graph", () => {
     await expect(rules).toContainText(`${String(Math.round(d.riseK * 1.8))} °F (about ${String(Math.round(d.riseK * 10) / 10)} K) within ${String(d.setbackMinutes)} minutes`);
     await expect(rules).toContainText(`${String(Math.round(d.unrentedC * 1.8 + 32))} °F`);
     await expect(rules).toContainText(`${String(d.humidityLimit)} %`);
+  });
+
+  test("a card a recorded answer explains links to that answer, read once the screen is ready", async ({ page }) => {
+    // The hotel has no recording yet: one is served in place of its sessions.json, about the top card's own finding.
+    let named: (card: string) => void = () => undefined;
+    const top = new Promise<string>((resolve) => {
+      named = resolve;
+    });
+    let asked = false;
+    await page.route("**/data/qa-doh-hotel/sessions.json", async (route) => {
+      asked = true;
+      // The finding the card is raised for, as the bundle's graph links it.
+      const card = await top;
+      const raised = readFileSync(join(process.cwd(), "public", "data", "qa-doh-hotel", "rels.jsonl"), "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as { s: string; t: string; type: string })
+        .find((r) => r.s === card && r.type === "RAISED_FOR");
+      const fault = raised?.t ?? "";
+      const record = {
+        format: 2,
+        id: "t-night",
+        question: "What needs the night manager first tonight?",
+        model: "claude-sonnet-4-6",
+        store: "stores/qa-doh-hotel.rl",
+        as_of: "2026-10-31",
+        created_at: "2026-12-07T10:00:00+03:00",
+        explore: false,
+        report: { summary: "The top card first: its rooms are above the humidity limit tonight. Then the rest." },
+        diagnosis: { summary: "The top card first.", building: null, findings: [{ claim: "Its rooms are above the limit.", fault_ids: [fault], entity_ids: [], evidence: [] }], open_questions: [] },
+        tool_calls: [],
+        usage: { cost_usd: 0.01, duration_ms: 9000, input_tokens: 100, output_tokens: 20, num_turns: 1 },
+      };
+      await route.fulfill({ json: { format: "barid-sessions/1", sessions: [{ judgments: [], record }] } });
+    });
+    await open(page, "/tonight");
+    const first = needsCards(page).first();
+    named((await first.getAttribute("data-card")) ?? "");
+    const link = first.locator("[data-explained]");
+    await expect(link).toHaveText("Ask Barid explained this");
+    expect(asked).toBe(true);
+    // Only the card the answer is about links to it.
+    await expect(page.locator("[data-explained]")).toHaveCount(1);
+    await link.click();
+    const dock = page.locator('aside[aria-label="Ask Barid"]');
+    await expect(dock.locator('[data-answer="t-night"]')).toBeVisible();
+    await expect(dock.locator("[data-lead]")).toHaveText("The top card first: its rooms are above the humidity limit tonight.");
   });
 
   test("has no axe violations in either theme", async ({ page }) => {
