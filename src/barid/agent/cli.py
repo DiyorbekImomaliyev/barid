@@ -1007,7 +1007,7 @@ def audit_verify_command(
     stores: Annotated[
         list[Path] | None,
         typer.Argument(
-            help="Stores to verify (default: the campus bundles and the hotel); with --pack, the pack's store."
+            help="Stores to verify (default: every store with a ledger); with --pack, the pack's store."
         ),
     ] = None,
     pack: Annotated[
