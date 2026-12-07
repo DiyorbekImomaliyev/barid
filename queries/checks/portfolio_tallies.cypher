@@ -3,7 +3,8 @@
 // title: The portfolio's counts and kWh add up
 // description: >
 //   A building FLAGGED_BY a rule counts at least one finding, no more open findings than
-//   findings, and no more open cards than open findings (one card per finding); its first day
+//   findings, no more open cards than open findings (a card stands for one or more) and no more
+//   cards still to decide than open cards; its first day
 //   is not after its last, and its priced kWh a year is null without an open card and never
 //   negative. A building that USED a month has non-negative energy, kwh = building_kwh +
 //   cooling_kwh, cooling_kwh = cooling_kwh_th at its site's plant_kw_per_tr (3.51685284 kWh_th
@@ -18,6 +19,7 @@
 MATCH (b:Building)-[f:FLAGGED_BY]->(r:Rule)
 WHERE f.findings < 1 OR f.open_findings < 0 OR f.open_findings > f.findings
    OR f.open_cards < 0 OR f.open_cards > f.open_findings OR f.first_day > f.last_day
+   OR f.cards_to_decide < 0 OR f.cards_to_decide > f.open_cards
    OR f.open_kwh_per_year < 0 OR (f.open_cards = 0 AND f.open_kwh_per_year IS NOT NULL)
 RETURN b.id AS building, r.id AS other, 'findings, open findings, cards or priced kWh out of range' AS problem
 LIMIT 100

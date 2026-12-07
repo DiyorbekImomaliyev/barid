@@ -140,6 +140,7 @@ def _site(n: int, *, kwh_th: float = 100.0) -> SiteExtract:
                 "card": f"C-F{n}",
                 "building": building,
                 "rule": "ets_low_delta_t",
+                "state": "new",
                 "basis": "estimate" if n == 1 else "none",
                 "kwh": 1200.0 if n == 1 else None,
                 "period": "per year if it continues, at its rate since 01 Jun 2025" if n == 1 else None,
@@ -236,15 +237,21 @@ def test_open_kwh_counts_only_cards_priced_a_year_ahead() -> None:
             "card": "C1",
             "building": "B",
             "rule": "r",
+            "state": "new",
             "basis": "estimate",
             "kwh": 10.0,
             "period": "per year if",
         },
-        {"card": "C2", "building": "B", "rule": "r", "basis": "estimate", "kwh": 7.0, "period": "the window"},
-        {"card": "C3", "building": "B", "rule": "r", "basis": "none", "kwh": None, "period": None},
+        {"card": "C2", "building": "B", "rule": "r", "state": "approved", "basis": "estimate", "kwh": 7.0}
+        | {"period": "the window"},
+        {"card": "C3", "building": "B", "rule": "r", "state": "suppressed", "basis": "none", "kwh": None}
+        | {"period": None},
     ]
     [edge] = flagged(findings, cards, "s")
     assert edge["props"]["open_cards"] == 3 and edge["props"]["open_kwh_per_year"] == 10.0
+    # Three open findings on three cards, of which one still needs a person: decided and
+    # put-aside cards are open but not to decide.
+    assert (edge["props"]["open_findings"], edge["props"]["cards_to_decide"]) == (3, 1)
     [unpriced] = flagged(findings, cards[1:], "s")
     assert unpriced["props"]["open_kwh_per_year"] is None  # nothing priced is not zero
     with pytest.raises(ValueError, match="found nothing"):
@@ -498,6 +505,13 @@ def test_sites_side_by_side(stores: dict[str, relate.Connection]) -> None:
             site, "MATCH (:Rule)<-[:DETECTED_BY]-(f:Finding {status: 'open'}) RETURN count(f) AS n"
         )
         assert row["open_findings"] == still["n"]
+        # The second count is the one Today and Tonight show: open cards nobody has decided yet.
+        [need] = _all(
+            site,
+            "MATCH (c:InboxItem {state: 'new'})-[:RAISED_FOR]->(f:Finding {status: 'open'})"
+            "-[:DETECTED_BY]->(:Rule) RETURN count(c) AS n",
+        )
+        assert row["cards_to_decide"] == need["n"] <= row["open_findings"]
         energy = _run(
             stores[PORTFOLIO_ID],
             "portfolio_energy_by_month",

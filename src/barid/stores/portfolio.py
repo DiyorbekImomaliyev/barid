@@ -9,8 +9,9 @@ aggregates those questions need and nothing a single-site owner would keep to th
 * each Site, DETAILED_IN the SiteStore it came from (its registry id and content fingerprint);
 * its Buildings, cooling plants and energy transfer stations;
 * the Rules each site RUNS, the Cause each rule's findings are diagnosed as, and per building a
-  FLAGGED_BY edge to each rule with the count of its findings, the open ones, and what the open
-  ones' cards price as electricity a year;
+  FLAGGED_BY edge to each rule with the count of its findings, the open ones, the cards those
+  are grouped onto and the ones still to decide, and what the open cards price as electricity a
+  year;
 * the Interventions whose Outcome was measured, as MeasuredOutcomes (the result without its
   meter), with the causes they were applied against;
 * electricity by building and Month (USED): the building's own meter plus the plant electricity
@@ -110,10 +111,16 @@ building its transfer station serves, or the zones its air or fresh-air unit ser
 _OPEN_CARDS = f"""
 MATCH (c:{Label.INBOX_ITEM})-[:RAISED_FOR]->(f:{Label.FINDING})-[:{Rel.DETECTED_BY}]->(r:{Label.RULE})
 WHERE f.status = 'open'
-RETURN c.id AS card, c.building AS building, r.id AS rule, c.value_basis AS basis, c.value_kwh AS kwh,
-       c.value_period AS period
+RETURN c.id AS card, c.building AS building, r.id AS rule, c.state AS state, c.value_basis AS basis,
+       c.value_kwh AS kwh, c.value_period AS period
 ORDER BY card
 """
+"""Each card whose finding is still open, keyed by its building and the rule of the finding it is
+raised for (a card that groups findings counts once), with its state and what it prices."""
+
+TO_DECIDE = "new"
+"""The state of a card that needs a person: nobody has decided it and no note has put it aside.
+Today and Tonight count the open cards in this state as "need you"."""
 _MEASURED = f"""
 MATCH (i:{Label.INTERVENTION})-[:{Rel.VERIFIED_BY}]->(o:{Label.OUTCOME})
 RETURN i.id AS id, i.kind AS kind, i.status AS status, i.start AS start, i.building AS building,
@@ -263,9 +270,13 @@ def monthly_energy(building_meters: Sequence[Row], meters: Path, tz: str, store_
 def flagged(findings: Iterable[Row], open_cards: Iterable[Row], store_id: str) -> list[Row]:
     """One row per building and rule with findings: the FLAGGED_BY edge's properties.
 
-    ``open_kwh_per_year`` sums the open findings' cards that price a year's electricity; a card
-    with no estimate, or one priced over a past window, adds nothing, and ``open_cards`` still
-    counts it. It is null when no open card is priced, which is not the same as zero.
+    Three counts that answer different questions: ``open_findings`` is what the rule saw still
+    running (a hotel's one fault on a floor is dozens of room findings); ``open_cards`` the cards
+    those findings are grouped onto, one per cause; ``cards_to_decide`` the open cards that still
+    need a person (state ``new``: not decided, not put aside by a note), as Today and Tonight
+    count them. ``open_kwh_per_year`` sums the open findings' cards that price a year's
+    electricity; a card with no estimate, or one priced over a past window, adds nothing, and
+    ``open_cards`` still counts it. It is null when no open card is priced, which is not zero.
     """
     tally: dict[tuple[str, str], Row] = {}
     for f in findings:
@@ -305,6 +316,7 @@ def flagged(findings: Iterable[Row], open_cards: Iterable[Row], store_id: str) -
                     "first_day": row["first_day"],
                     "last_day": row["last_day"],
                     "open_cards": len(cards[(building, rule)]),
+                    "cards_to_decide": sum(1 for c in cards[(building, rule)] if c["state"] == TO_DECIDE),
                     "open_kwh_per_year": round(sum(priced), 1) if priced else None,
                 },
             }

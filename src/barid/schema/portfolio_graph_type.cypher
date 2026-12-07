@@ -62,11 +62,13 @@ ALTER CURRENT GRAPH TYPE SET {
   (ets)-[:SERVES_BUILDING]->(bldg),
   (site)-[:RUNS]->(rule),
   (rule)-[:DIAGNOSES]->(cause),
-  // A rule's findings in a building: all of them, the open ones, their first and last day, and
-  // what the open ones' cards price as electricity a year if they continue (null: none priced).
+  // A rule's findings in a building: all of them, the open ones, their first and last day, the
+  // cards the open ones are grouped onto (one per cause) and of those the ones that still need a
+  // person (not decided, not put aside by a note), and what the open cards price as electricity
+  // a year if they continue (null: none priced).
   (bldg)-[:FLAGGED_BY => {findings :: INTEGER NOT NULL, open_findings :: INTEGER NOT NULL,
     first_day :: DATE NOT NULL, last_day :: DATE NOT NULL, open_cards :: INTEGER NOT NULL,
-    open_kwh_per_year :: FLOAT}]->(rule),
+    cards_to_decide :: INTEGER NOT NULL, open_kwh_per_year :: FLOAT}]->(rule),
   // A building's energy in a month: kwh = building_kwh (its electricity meter) + cooling_kwh
   // (the plant electricity for its chilled water, cooling_kwh_th).
   (bldg)-[:USED => {kwh :: FLOAT NOT NULL, building_kwh :: FLOAT NOT NULL, cooling_kwh :: FLOAT NOT NULL,

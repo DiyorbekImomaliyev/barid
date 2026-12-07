@@ -576,7 +576,7 @@ vector search filters only on the properties its index declares in `WITH [...]`.
 | `SERVES_BUILDING` | `ETS` | `Building` |  |  |
 | `RUNS` | `Site` | `Rule` |  | yes |
 | `DIAGNOSES` | `Rule` | `Cause` |  | yes |
-| `FLAGGED_BY` | `Building` | `Rule` | `findings :: INTEGER NOT NULL`, `open_findings :: INTEGER NOT NULL`, `first_day :: DATE NOT NULL`, `last_day :: DATE NOT NULL`, `open_cards :: INTEGER NOT NULL`, `open_kwh_per_year :: FLOAT` | yes |
+| `FLAGGED_BY` | `Building` | `Rule` | `findings :: INTEGER NOT NULL`, `open_findings :: INTEGER NOT NULL`, `first_day :: DATE NOT NULL`, `last_day :: DATE NOT NULL`, `open_cards :: INTEGER NOT NULL`, `cards_to_decide :: INTEGER NOT NULL`, `open_kwh_per_year :: FLOAT` | yes |
 | `USED` | `Building` | `Month` | `kwh :: FLOAT NOT NULL`, `building_kwh :: FLOAT NOT NULL`, `cooling_kwh :: FLOAT NOT NULL`, `cooling_kwh_th :: FLOAT NOT NULL`, `hours :: INTEGER NOT NULL` | yes |
 | `AFFECTS` | `Event` | `Site` |  |  |
 | `DURING` | `Event` | `Month` |  | yes |
