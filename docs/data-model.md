@@ -347,6 +347,7 @@ portfolio leaves behind.
 | `Decision` |  | `id :: STRING` (key), `kind :: STRING`, `role :: STRING`, `at :: ZONED DATETIME`, `command_id :: STRING` | `reason`, `reason_code`, `work_order`, `param_name`, `param_value` |  |
 | `Feedback` |  | `id :: STRING` (key), `kind :: STRING`, `text :: STRING`, `valid_from :: ZONED DATETIME`, `recorded_at :: ZONED DATETIME`, `by_role :: STRING`, `scope :: STRING` | `valid_to`, `review_at`, `closed_at`, `closed_reason`, `closed_by` |  |
 | `LedgerEvent` |  | `id :: STRING` (key), `seq :: INTEGER`, `kind :: STRING`, `subject :: STRING`, `at :: ZONED DATETIME`, `payload_json :: STRING`, `prev_hash :: STRING`, `hash :: STRING` |  |  |
+| `TwinPreview` |  | `id :: STRING` (key), `target :: STRING`, `title :: STRING`, `simulated :: BOOLEAN`, `method :: STRING`, `as_of :: DATE`, `window_start :: DATE`, `window_end :: DATE`, `remedy :: STRING`, `verdict :: STRING`, `reason :: STRING`, `digest :: STRING` | `kwh`, `kwh_low`, `kwh_high`, `kwh_th`, `building_kwh`, `comfort_hours_before`, `comfort_hours_after`, `humid_hours_before`, `humid_hours_after`, `in_force`, `refused_zones` | the twin's what-if of a fix before approval: simulated, never an Outcome |
 
 **Live operations**
 
@@ -478,6 +479,7 @@ enforcement yet.
 | `CLOSED_BY` | `Feedback` | `LedgerEvent` |  | graph type |
 | `PREV` | `LedgerEvent` | `LedgerEvent` |  | graph type |
 | `RECORDS` | `LedgerEvent` | any node |  | check `undeclared_endpoints` |
+| `PREVIEWS` | `TwinPreview` | `InboxItem` or `Intervention` |  | check `undeclared_endpoints` |
 | `OF_SITE` | `LiveState` | `Site` |  | graph type |
 
 **Federation**
