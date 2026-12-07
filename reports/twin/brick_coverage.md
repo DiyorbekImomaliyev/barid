@@ -133,6 +133,7 @@ Why a rule cannot run (AHUs lacking each point, the two most common), and what m
 | check_day_profile_dimension | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_dismiss_has_reason | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_fault_resolution | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_feedback_provenance | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_feedback_review_at | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_feedback_scope | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_feedback_validity | 0 / 0 | 0 / 0 | 0 / 0 |
@@ -145,10 +146,14 @@ Why a rule cannot run (AHUs lacking each point, the two most common), and what m
 | check_one_card_per_finding | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_outcome_measured_on | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_point_without_stream | 40 / 1307 | 1 / 100 | 1 / 30 |
+| check_portfolio_aggregates_only | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_portfolio_links_back | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_portfolio_tallies | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_primary_label | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_room_without_zone | 0 / 0 | 2 / 110 | 0 / 0 |
 | check_safety_floor_never_suppressed | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_schedule_versions | 0 / 0 | 0 / 0 | 0 / 0 |
+| check_search_entry_target | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_stays_do_not_overlap | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_supersedes_same_label | 0 / 0 | 0 / 0 | 0 / 0 |
 | check_supersedes_same_role | 0 / 0 | 0 / 0 | 0 / 0 |
