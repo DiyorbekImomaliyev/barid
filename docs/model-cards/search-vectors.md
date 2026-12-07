@@ -21,7 +21,9 @@ None is learned from. The vector has 384<!--=src/barid/schema/vocabulary.py#SEAR
 
 ## Method
 
-BM25 over lowercased words, and cosine over hashed word and trigram features, merged by reciprocal rank fusion inside the search statement; equal fused scores order by id. Each entry also carries the building trade's words for its label, so "fan coil" finds a unit whose own text says only `FCU`.
+BM25 over lowercased words, and cosine over hashed word and trigram features, merged by reciprocal rank fusion inside the search statement; equal fused scores order by id. A name or tag that is, or starts with, the words typed ranks first. Each entry also carries the building trade's words for its label, so "fan coil" finds a unit whose own text says only `FCU`.
+
+The search finds nothing rather than the nearest spelling when the words are not in the site: a typed number no entry holds ("room 1204" on the campus), or no word found anywhere and no vector score of at least 0.7 (a cosine of 0.4). The labelled set's negative cases hold both.
 
 ## Metrics
 
@@ -35,6 +37,7 @@ By site: the labelled set holds campus questions and hotel questions, and the te
 
 - Words that share no letters but mean the same ("cooler", "chiller") do not match.
 - Short queries of common word pieces match many entries; fusion with BM25 is what ranks them.
+- A misspelling that matches no word is found only when its vector is that close: "ballrom" finds the hotel's ballroom, "recepton" finds nothing on the campus.
 - The vector is built from an entry's name, not its long summary, so a detail only in the summary is found by the word list alone.
 
 ## Privacy

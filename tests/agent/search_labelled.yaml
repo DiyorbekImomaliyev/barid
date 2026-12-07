@@ -2,6 +2,10 @@
 # they mean. Written by the authors from the stores' rooms, equipment, rules and cards, before
 # the search was tuned, and phrased in a manager's words, not the ids'. `relevant` lists every
 # entry that answers the words; recall@5 is the share of them (up to five) in the first five hits.
+# An empty `relevant` marks words nothing in the site answers (letters that make no word, a room
+# number the site lacks, a kind of room it does not have): the search must return no row. Those,
+# and the cases after them that type a name or its start, were added when the search learned to
+# find nothing and to rank a name or tag that is or starts with the words first.
 campus:
   - text: board room
     relevant: [ADM-R102]
@@ -46,6 +50,22 @@ campus:
       - ahu_sat_high_cooling_saturated:LIB-AHU-1:20240622T1100
       - ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100
       - ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900
+  - text: reception
+    relevant: [ADM-R001]
+  - text: board r
+    relevant: [ADM-R102]
+  - text: LIB-AHU-2
+    relevant: [LIB-AHU-2]
+  - text: zzzz qqqq
+    relevant: []
+  - text: room 1204
+    relevant: []
+  - text: xylophone
+    relevant: []
+  - text: ballroom
+    relevant: []
+  - text: swimming pool
+    relevant: []
 hotel:
   - text: ballroom air handler
     relevant: [HTL-AHU-BALL]
@@ -90,3 +110,17 @@ hotel:
       - function_space_unbooked_cooling
       - function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
       - C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
+  - text: east gu
+    relevant: [HTL-RISER-E]
+  - text: htl z1108
+    relevant: [HTL-Z1108-FCU]
+  - text: zzzz
+    relevant: []
+  - text: room 9999
+    relevant: []
+  - text: xylophone
+    relevant: []
+  - text: auditorium
+    relevant: []
+  - text: lecture theatre
+    relevant: []

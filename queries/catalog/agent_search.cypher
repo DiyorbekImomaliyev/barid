@@ -4,14 +4,20 @@
 // description: >
 //   Hybrid search in one statement. Three ranked lists are read and fused by reciprocal rank,
 //   as Relate's hybrid-recall recipe does: the full-text index over the search entries' words
-//   (BM25, accents folded), the vector index over their embeddings (cosine, rescaled to [0, 1];
-//   only scores above 0.5, a positive cosine, count) and the full-text index over the words of
-//   notes. An entry DESCRIBES one room, unit, finding, rule or card (barid.agent.search). Each
-//   list keeps its best 50 of the kinds asked for, the kind filtered inside the vector search
-//   and right after the full-text one, equal scores in id order; a hit earns 1 / (60 + rank)
-//   from each list it is in, ranks from 1, and equal sums order by id. Each hit comes with
-//   where it is: the building and floor when it has one of each, up to three units that serve
-//   or supply it, and the node a card's finding, a finding or a note is about.
+//   (BM25, accents folded), the vector index over their embeddings (cosine, rescaled to [0, 1])
+//   and the full-text index over the words of notes. An entry DESCRIBES one room, unit, finding,
+//   rule or card (barid.agent.search). Each list keeps its best 50 of the kinds asked for, the
+//   kind filtered inside the vector search and right after the full-text one, equal scores in id
+//   order; a hit earns 1 / (60 + rank) from each list it is in, ranks from 1. A fourth read, the
+//   words typed with the last one as a prefix ('board AND r*', the first 50 in id order), finds
+//   the entries whose name or tag is or starts with them: those rank first (the name or tag
+//   itself, then a name, then a tag), the rest by their fused sum, equal sums by id. A search finds nothing, rather than the
+//   nearest spelling, when what was typed is not in the graph: a typed word with a digit (a room
+//   number, a unit tag, a level) that no entry or note holds, the last one as the start of a
+//   word; or no word found anywhere and no vector score of at least 0.7 (a cosine of 0.4).
+//   Otherwise a vector score counts above 0.5, a positive cosine. Each hit comes with where it
+//   is: the building and floor when it has one of each, up to three units that serve or supply
+//   it, and the node a card's finding, a finding or a note is about.
 // audience: harness
 // params:
 //   text:
@@ -38,13 +44,33 @@
 //   vector_rank: Its place in the vector list, or null.
 //   words_score: Its full-text (BM25) score, or null.
 //   vector_score: Its vector score in [0, 1], or null.
+//   name_match: exact when its name or tag is the words typed, name when its name starts with them, tag when its tag does, or null.
 //   building: The building it is in or serves, when exactly one.
 //   floor: The floor it is on or serves, when exactly one.
 //   served_by: Up to three ids of the units that serve it or supply it, in id order.
 //   about: The node a card's finding, a finding or a note is about, or null.
 // ---
-WITH COLLECT {
-       WITH $text AS words WHERE words <> ''
+WITH [t IN split(toLower($text), ' ') WHERE t <> ''] AS typed
+WITH typed,
+     reduce(s = '', t IN typed | s + CASE WHEN s = '' THEN '' ELSE ' ' END + t) AS phrase,
+     reduce(q = '', t IN typed | q + CASE WHEN q = '' THEN '' ELSE ' AND ' END + t) + '*' AS begun,
+     COLLECT {
+       UNWIND range(0, size(typed) - 1) AS i
+       WITH typed[i] + CASE WHEN i = size(typed) - 1 THEN '*' ELSE '' END AS word
+       WHERE word =~ '.*[0-9].*'
+         AND NOT EXISTS {
+           MATCH (e:SearchEntry)
+           SEARCH e IN (FULLTEXT INDEX search_entry_text FOR word LIMIT 1) SCORE AS score
+         }
+         AND NOT EXISTS {
+           MATCH (n:Feedback)
+           SEARCH n IN (FULLTEXT INDEX feedback_text FOR word LIMIT 1) SCORE AS score
+         }
+       RETURN word LIMIT 1
+     } = [] AS held
+WITH typed, phrase, held,
+     COLLECT {
+       WITH $text AS words WHERE held AND words <> ''
        MATCH (e:SearchEntry)
        SEARCH e IN (FULLTEXT INDEX search_entry_text FOR words LIMIT 50) SCORE AS score
        WHERE e.kind IN $kinds
@@ -52,39 +78,60 @@ WITH COLLECT {
        RETURN {node: x, kind: e.kind, title: e.title, score: score} AS hit ORDER BY score DESC, x.id LIMIT 50
      } AS words,
      COLLECT {
-       MATCH (e:SearchEntry)
-       SEARCH e IN (VECTOR INDEX search_entry_embedding FOR $vector WHERE e.kind IN $kinds LIMIT 50) SCORE AS score
-       WITH e, score WHERE score > 0.5
-       MATCH (e)-[:DESCRIBES]->(x)
-       RETURN {node: x, kind: e.kind, title: e.title, score: score} AS hit ORDER BY score DESC, x.id LIMIT 50
-     } AS vector,
-     COLLECT {
-       WITH $text AS words WHERE words <> '' AND 'note' IN $kinds
+       WITH $text AS words WHERE held AND words <> '' AND 'note' IN $kinds
        MATCH (n:Feedback)
        SEARCH n IN (FULLTEXT INDEX feedback_text FOR words LIMIT 50) SCORE AS score
        RETURN {node: n, kind: 'note', title: n.text, score: score} AS hit ORDER BY score DESC, n.id LIMIT 50
-     } AS notes
+     } AS notes,
+     COLLECT {
+       WITH begun WHERE held AND typed <> []
+       MATCH (e:SearchEntry)
+       SEARCH e IN (FULLTEXT INDEX search_entry_text FOR begun LIMIT 50) SCORE AS score
+       WHERE e.kind IN $kinds
+       MATCH (e)-[:DESCRIBES]->(x)
+       // The name and the tag as the words they are made of, as barid.agent.search.terms splits them.
+       WITH e, x, [said IN [e.title, x.id] |
+                   reduce(s = '', w IN split(reduce(t = toLower(said), p IN [',', ':', ';', '(', ')', '%', "'", '"', '–', '-', '_', '.', '/', '&', '+', '#'] | replace(t, p, ' ')), ' ') |
+                          CASE WHEN w = '' THEN s WHEN s = '' THEN w ELSE s + ' ' + w END)] AS said
+       WITH e, x, CASE WHEN phrase IN said THEN 3
+                       WHEN e.title <> x.id AND said[0] STARTS WITH phrase THEN 2
+                       WHEN said[1] STARTS WITH phrase THEN 1
+                       ELSE 0 END AS named
+       WHERE named > 0
+       RETURN {node: x, kind: e.kind, title: e.title, named: named} AS hit ORDER BY named DESC, x.id LIMIT 50
+     } AS names
+WITH words, notes, names,
+     COLLECT {
+       WITH typed <> [] AND words = [] AND notes = [] AND names = [] AS unfound WHERE held
+       MATCH (e:SearchEntry)
+       SEARCH e IN (VECTOR INDEX search_entry_embedding FOR $vector WHERE e.kind IN $kinds LIMIT 50) SCORE AS score
+       WITH e, score WHERE score > 0.5 AND (score >= 0.7 OR NOT unfound)
+       MATCH (e)-[:DESCRIBES]->(x)
+       RETURN {node: x, kind: e.kind, title: e.title, score: score} AS hit ORDER BY score DESC, x.id LIMIT 50
+     } AS vector
 UNWIND [i IN range(0, size(words) - 1) | words[i] + {words_rank: i + 1, words_score: words[i].score}]
      + [i IN range(0, size(notes) - 1) | notes[i] + {words_rank: i + 1, words_score: notes[i].score}]
-     + [i IN range(0, size(vector) - 1) | vector[i] + {vector_rank: i + 1, vector_score: vector[i].score}] AS hit
+     + [i IN range(0, size(vector) - 1) | vector[i] + {vector_rank: i + 1, vector_score: vector[i].score}]
+     + names AS hit
 WITH hit.node AS x, hit.kind AS kind, hit.title AS title,
      min(hit.words_rank) AS words_rank, max(hit.words_score) AS words_score,
-     min(hit.vector_rank) AS vector_rank, max(hit.vector_score) AS vector_score
-WITH x, kind, title, words_rank, words_score, vector_rank, vector_score,
+     min(hit.vector_rank) AS vector_rank, max(hit.vector_score) AS vector_score,
+     coalesce(max(hit.named), 0) AS named
+WITH x, kind, title, words_rank, words_score, vector_rank, vector_score, named,
      coalesce(1.0 / (60 + words_rank), 0.0) + coalesce(1.0 / (60 + vector_rank), 0.0) AS fused
-ORDER BY fused DESC, x.id
+ORDER BY named DESC, fused DESC, x.id
 LIMIT $limit
-WITH x, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+WITH x, kind, title, words_rank, words_score, vector_rank, vector_score, named, fused,
      coalesce(COLLECT { MATCH (x)-[:RAISED_FOR]->(:Finding)-[:ON]->(a) RETURN a LIMIT 1 }[0],
               COLLECT { MATCH (x:Finding)-[:ON]->(a) RETURN a LIMIT 1 }[0],
               COLLECT { MATCH (x:Feedback)-[:ABOUT]->(a) RETURN a LIMIT 1 }[0], x) AS at
-WITH x, at, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+WITH x, at, kind, title, words_rank, words_score, vector_rank, vector_score, named, fused,
      COLLECT { MATCH (at:Zone) RETURN at LIMIT 1 }
      + COLLECT { MATCH (z:Zone)-[:HAS_ROOM]->(at) RETURN z LIMIT 10 }
      + COLLECT { MATCH (at)-[:FEEDS|HAS_PART]->{0,1}()-[:SERVES]->(z:Zone) RETURN DISTINCT z LIMIT 1000 } AS zones
-WITH x, at, zones, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+WITH x, at, zones, kind, title, words_rank, words_score, vector_rank, vector_score, named, fused,
      COLLECT { UNWIND zones AS z MATCH (f:Floor)-[:HAS_ZONE]->(z) RETURN DISTINCT f LIMIT 1000 } AS floors
-WITH x, at, zones, floors, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+WITH x, at, zones, floors, kind, title, words_rank, words_score, vector_rank, vector_score, named, fused,
      COLLECT {
        UNWIND floors AS f
        MATCH (b:Building)-[:HAS_FLOOR]->(f)
@@ -106,9 +153,10 @@ WITH x, at, zones, floors, kind, title, words_rank, words_score, vector_rank, ve
 RETURN kind, x.id AS id, x.primary_label AS label, title,
        round(fused, 6) AS rrf, words_rank, vector_rank,
        round(words_score, 4) AS words_score, round(vector_score, 4) AS vector_score,
+       CASE named WHEN 3 THEN 'exact' WHEN 2 THEN 'name' WHEN 1 THEN 'tag' END AS name_match,
        CASE WHEN size(buildings) = 1 THEN buildings[0] END AS building,
        CASE WHEN size(floors) = 1 THEN floors[0].name END AS floor,
        served_by,
        CASE WHEN at <> x THEN at.id END AS about
-ORDER BY fused DESC, id
+ORDER BY named DESC, fused DESC, id
 LIMIT $limit

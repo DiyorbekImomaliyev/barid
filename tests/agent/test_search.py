@@ -194,6 +194,7 @@ def test_a_hit_shows_each_lists_rank_and_score_and_where_it_is(tower: relate.Con
         "vector_rank": 1,
         "words_score": hits[0]["words_score"],
         "vector_score": hits[0]["vector_score"],
+        "name_match": None,
         "building": "Tower",
         "floor": "Tower, level 11",
         "served_by": ["ETS-1"],
@@ -236,6 +237,35 @@ def test_notes_are_found_by_their_words_as_soon_as_they_are_written(tower: relat
 def test_equal_scores_rank_by_id(tower: relate.Connection) -> None:
     hits = [h for h in search(tower, CATALOG, "corridor box", ["equipment"], 10) if h["id"].startswith("V-")]
     assert sorted((h["words_rank"], h["id"]) for h in hits) == [(1, "V-1"), (2, "V-2"), (3, "V-3")]
+
+
+def test_a_name_or_tag_that_is_or_starts_with_the_words_ranks_first(tower: relate.Connection) -> None:
+    def first(text: str, n: int = 2) -> list[tuple[str, str | None]]:
+        return [(h["id"], h["name_match"]) for h in search(tower, CATALOG, text, None, 10)][:n]
+
+    assert first("room 1108", 3) == [
+        ("R1108", "exact"),
+        ("C-guest_room_humidity_high:Z1108", "name"),
+        ("guest_room_humidity_high", None),
+    ]
+    assert first("ballroom") == [("BALLROOM", "exact"), ("AHU-BALL", "name")]
+    assert first("gran", 1) == [("BALLROOM", "name")]
+    assert first("Z1108-F", 1) == [("Z1108-FCU", "tag")]
+
+
+def test_a_number_the_graph_holds_nowhere_finds_nothing(tower: relate.Connection) -> None:
+    assert search(tower, CATALOG, "room 1204") == []
+    assert search(tower, CATALOG, "1108 room 77") == []
+    # The last word may be half typed: it is held when a word starts with it.
+    assert search(tower, CATALOG, "room 110", ["room"])[0]["id"] == "R1108"
+
+
+def test_words_found_nowhere_need_a_close_vector(tower: relate.Connection) -> None:
+    vector_only = params("zzzz qqqq") | {"text": ""}
+    assert tower.execute(CATALOG.get("agent_search").statement, vector_only).fetchall(), "noise above 0.5"
+    assert search(tower, CATALOG, "zzzz qqqq") == []
+    [hit, *_] = search(tower, CATALOG, "balroom")
+    assert (hit["words_rank"], hit["vector_score"] >= 0.7) == (None, True)
 
 
 def test_words_with_no_terms_find_nothing_and_fail_nothing(tower: relate.Connection) -> None:
@@ -309,16 +339,21 @@ def _found(db: relate.Connection, text: str, mode: str) -> list[str]:
     return [str(r["id"]) for r in db.execute(CATALOG.get("agent_search").statement, p).fetchall()]
 
 
+def _labelled() -> dict[str, list[dict[str, Any]]]:
+    return yaml.safe_load(LABELLED.read_text())
+
+
 def recall_at_k(boxes: dict[str, Toolbox]) -> tuple[int, dict[str, float], float]:
-    """Mean recall@5 of each list and of the fusion over the labelled set, how many queries it holds, and
-    the fusion's mean reciprocal rank of the first relevant hit in the first five."""
-    labelled: dict[str, list[dict[str, Any]]] = yaml.safe_load(LABELLED.read_text())
+    """Mean recall@5 of each list and of the fusion over the labelled queries something answers, how
+    many there are, and the fusion's mean reciprocal rank of the first relevant hit in the first five."""
     scores: dict[str, list[float]] = {"words": [], "vector": [], "fused": []}
     reciprocal: list[float] = []
-    for site, items in labelled.items():
+    for site, items in _labelled().items():
         db = boxes[site].db
         for item in items:
             relevant = set(item["relevant"])
+            if not relevant:
+                continue
             for mode, recalls in scores.items():
                 found = _found(db, item["text"], mode)
                 recalls.append(len(relevant & set(found)) / min(len(relevant), K))
@@ -330,12 +365,26 @@ def recall_at_k(boxes: dict[str, Toolbox]) -> tuple[int, dict[str, float], float
 
 
 def test_recall_on_the_labelled_manager_queries(boxes: dict[str, Toolbox]) -> None:
-    """Measured on 30 queries (14 campus, 16 hotel): words 0.937, vector 0.963, fused 0.963, MRR@5 0.932,
-    the same as the in-process ranking this statement replaced."""
+    """Measured on 35 queries (17 campus, 18 hotel): words 0.946, vector 0.940, fused 0.969, MRR@5 0.941.
+    The 30 written before the search was tuned score as they did before names ranked first: words
+    0.937, vector 0.963, fused 0.963, MRR@5 0.932."""
     n, recall, mrr = recall_at_k(boxes)
-    assert n >= 20
+    assert n >= 30
     assert recall["fused"] >= 0.95 and mrr >= 0.9, (recall, mrr)
     assert recall["words"] >= 0.9 and recall["vector"] >= 0.9, recall
+
+
+def test_words_nothing_in_the_site_answers_find_nothing(boxes: dict[str, Toolbox]) -> None:
+    """Letters that make no word, a room number the site lacks, a kind of room it does not have: no row,
+    though the vector list alone would offer the nearest spellings."""
+    unanswered = [
+        (site, item["text"]) for site, items in _labelled().items() for item in items if not item["relevant"]
+    ]
+    assert len(unanswered) >= 8
+    found = {(site, text): ids for site, text in unanswered if (ids := _found(boxes[site].db, text, "fused"))}
+    assert not found
+    nearest = _found(boxes["campus"].db, "room 1204", "vector")
+    assert nearest, "the vector list alone finds rooms that look like room 1204"
 
 
 def test_the_same_question_gives_the_same_hits(boxes: dict[str, Toolbox]) -> None:
