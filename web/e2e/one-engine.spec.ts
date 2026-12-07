@@ -32,4 +32,19 @@ test.describe("one engine per site", () => {
     expect(count(urls, /\/data\/qa-doh-hotel\/nodes\.jsonl$/)).toBeLessThanOrEqual(1);
     expect(count(urls, /\/data\/qa-doh-campus\/nodes\.jsonl$/)).toBe(0);
   });
+
+  test("Portfolio loads its own small graph and no site's", async ({ page }) => {
+    const urls = fetched(page);
+    await open(page, "/portfolio");
+    expect(count(urls, /\/data\/qa-doh-portfolio\/nodes\.jsonl$/)).toBeLessThanOrEqual(1);
+    expect(count(urls, /\/data\/qa-doh-(campus|hotel)\/nodes\.jsonl$/)).toBe(0);
+  });
+
+  test("Live's recorded mode reads one small file and no graph", async ({ page }) => {
+    const urls = fetched(page);
+    await open(page, "/live");
+    expect(count(urls, /\/data\/qa-doh-campus\/live-run\.json$/)).toBe(1);
+    expect(count(urls, /nodes\.jsonl$/)).toBe(0);
+    expect(count(urls, /relate_bg-[^/]*\.wasm$/)).toBe(0);
+  });
 });

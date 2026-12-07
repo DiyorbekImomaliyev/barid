@@ -40,6 +40,8 @@ const router = createHashRouter([
       { path: "findings", element: <Navigate to="/today?list=all" replace /> },
       { path: "charts", element: view(async () => (await import("@/views/charts")).Charts) },
       { path: "findings/:id/review", element: view(async () => (await import("@/views/review")).Review) },
+      { path: "portfolio", element: view(async () => (await import("@/views/portfolio")).Portfolio) },
+      { path: "live", element: view(async () => (await import("@/views/live")).Live) },
       { path: "*", element: <Placeholder /> },
     ],
   },
@@ -56,3 +58,4 @@ createRoot(root, { onCaughtError: () => undefined }).render(
     </TooltipProvider>
   </StrictMode>,
 );
+

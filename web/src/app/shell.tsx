@@ -290,6 +290,22 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
                 <span className="ml-auto pl-4 type-copy-12 text-text-2">{x.sub}</span>
               </DropdownMenu.Item>
             ))}
+            {/* Views of the sites, not a third site: they keep the site chosen. */}
+            <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
+            {[
+              { name: "Portfolio", sub: "Both sites", to: "/portfolio" },
+              { name: "Live twin", sub: "As readings arrive", to: "/live" },
+            ].map((x) => (
+              <DropdownMenu.Item
+                key={x.to}
+                onSelect={() => void navigate(x.to)}
+                className="flex h-(--control) cursor-default items-center gap-2 rounded-(--radius-sm) px-2 type-copy-13 text-text outline-none select-none data-[highlighted]:bg-hover"
+              >
+                <span className="flex w-4 justify-center">{pathname === x.to ? <Check aria-hidden className="size-(--icon-sm) text-accent" /> : null}</span>
+                {x.name}
+                <span className="ml-auto pl-4 type-copy-12 text-text-2">{x.sub}</span>
+              </DropdownMenu.Item>
+            ))}
           </DropdownMenu.Content>
         </DropdownMenu.Root>
         {/* The hotel is a hero screen; one hint on Today says where it is. */}
