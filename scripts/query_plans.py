@@ -112,7 +112,10 @@ CASES: dict[str, str | dict[str, str]] = {
         "RETURN {judgment: coalesce(j.id, 'no-judgment')} AS p"
     ),
     "agent_ledger_accuracy": "RETURN {model: null} AS p",
-    "agent_memory_trail": f"{_CARD}RETURN {{card: c.id, limit: 50}} AS p",
+    "agent_memory_trail": (
+        "MATCH (c:InboxItem) WITH c ORDER BY size(coalesce(c.note_ids, [])) DESC, c.rank, c.id LIMIT 1 "
+        "RETURN {card: c.id, limit: 50} AS p"
+    ),
     "agent_meter_subtree": (
         "MATCH (m:Meter) WITH m ORDER BY m.id LIMIT 1 RETURN {meter: m.id, limit: 500} AS p"
     ),
