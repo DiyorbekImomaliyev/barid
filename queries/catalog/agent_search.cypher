@@ -8,16 +8,18 @@
 //   and the full-text index over the words of notes. An entry DESCRIBES one room, unit, finding,
 //   rule or card (barid.agent.search). Each list keeps its best 50 of the kinds asked for, the
 //   kind filtered inside the vector search and right after the full-text one, equal scores in id
-//   order; a hit earns 1 / (60 + rank) from each list it is in, ranks from 1. A fourth read, the
-//   words typed with the last one as a prefix ('board AND r*', the first 50 in id order), finds
-//   the entries whose name or tag is or starts with them: those rank first (the name or tag
-//   itself, then a name, then a tag), the rest by their fused sum, equal sums by id. A search finds nothing, rather than the
-//   nearest spelling, when what was typed is not in the graph: a typed word with a digit (a room
-//   number, a unit tag, a level) that no entry or note holds, the last one as the start of a
-//   word; or no word found anywhere and no vector score of at least 0.7 (a cosine of 0.4).
-//   Otherwise a vector score counts above 0.5, a positive cosine. Each hit comes with where it
-//   is: the building and floor when it has one of each, up to three units that serve or supply
-//   it, and the node a card's finding, a finding or a note is about.
+//   order; a hit earns 1 / (60 + rank) from each list it is in, ranks from 1. A hit whose name or
+//   tag is or starts with the words typed ranks first (the name or tag itself, then a name, then a
+//   tag), the rest by their fused sum, equal sums by id. When neither words list finds anything
+//   (the last word is still being typed), a fourth read, the words with the last as a prefix
+//   ('board AND r*', the first 50 in id order), adds the entries whose name or tag begins with
+//   them. A
+//   search finds nothing, rather than the nearest spelling, when what was typed is not in the
+//   graph: a typed word with a digit (a room number, a unit tag, a level) that no entry or note
+//   holds, the last one as the start of a word; or no word found anywhere and no vector score of
+//   at least 0.7 (a cosine of 0.4). Otherwise a vector score counts above 0.5, a positive cosine.
+//   Each hit comes with where it is: the building and floor when it has one of each, up to three
+//   units that serve or supply it, and the node a card's finding, a finding or a note is about.
 // audience: harness
 // params:
 //   text:
@@ -69,7 +71,7 @@ WITH typed,
          }
        RETURN word LIMIT 1
      } = [] AS held
-WITH typed, phrase, held,
+WITH typed, phrase, held, begun,
      COLLECT {
        WITH $text AS words WHERE held AND words <> ''
        MATCH (e:SearchEntry)
@@ -83,28 +85,23 @@ WITH typed, phrase, held,
        MATCH (n:Feedback)
        SEARCH n IN (FULLTEXT INDEX feedback_text FOR words LIMIT 50) SCORE AS score
        RETURN {node: n, kind: 'note', title: n.text, score: score} AS hit ORDER BY score DESC, n.id LIMIT 50
-     } AS notes,
+     } AS notes
+WITH typed, phrase, held, words, notes,
      COLLECT {
-       WITH begun WHERE held AND typed <> []
+       // When no word is found whole (the last is still being typed), the entries whose name or tag
+       // begins with what is typed: the words typed, the last as a prefix.
+       WITH begun WHERE held AND typed <> [] AND words = [] AND notes = []
        MATCH (e:SearchEntry)
        SEARCH e IN (FULLTEXT INDEX search_entry_text FOR begun LIMIT 50) SCORE AS score
        WHERE e.kind IN $kinds
+         AND (toLower(left(e.title, size(typed[0]))) = typed[0]
+              OR toLower(left(substring(e.id, 2), size(typed[0]))) = typed[0])
        MATCH (e)-[:DESCRIBES]->(x)
-       WITH e, x WHERE toLower(left(e.title, size(typed[0]))) = typed[0] OR toLower(left(x.id, size(typed[0]))) = typed[0]
-       // The name and the tag as the words they are made of, as barid.agent.search.terms splits them.
-       WITH e, x, [said IN [e.title, x.id] |
-                   reduce(s = '', w IN split(reduce(t = toLower(said), p IN [',', ':', ';', '(', ')', '%', "'", '"', '–', '-', '_', '.', '/', '&', '+', '#'] | replace(t, p, ' ')), ' ') |
-                          CASE WHEN w = '' THEN s WHEN s = '' THEN w ELSE s + ' ' + w END)] AS said
-       WITH e, x, CASE WHEN phrase IN said THEN 3
-                       WHEN e.title <> x.id AND said[0] STARTS WITH phrase THEN 2
-                       WHEN said[1] STARTS WITH phrase THEN 1
-                       ELSE 0 END AS named
-       WHERE named > 0
-       RETURN {node: x, kind: e.kind, title: e.title, named: named} AS hit ORDER BY named DESC, x.id LIMIT 50
-     } AS names
-WITH words, notes, names,
+       RETURN {node: x, kind: e.kind, title: e.title} AS hit ORDER BY x.id LIMIT 50
+     } AS begins
+WITH typed, phrase, words, notes, begins,
      COLLECT {
-       WITH typed <> [] AND words = [] AND notes = [] AND names = [] AS unfound WHERE held
+       WITH typed <> [] AND words = [] AND notes = [] AND begins = [] AS unfound WHERE held
        MATCH (e:SearchEntry)
        SEARCH e IN (VECTOR INDEX search_entry_embedding FOR $vector WHERE e.kind IN $kinds LIMIT 50) SCORE AS score
        WITH e, score WHERE score > 0.5 AND (score >= 0.7 OR NOT unfound)
@@ -114,13 +111,27 @@ WITH words, notes, names,
 UNWIND [i IN range(0, size(words) - 1) | words[i] + {words_rank: i + 1, words_score: words[i].score}]
      + [i IN range(0, size(notes) - 1) | notes[i] + {words_rank: i + 1, words_score: notes[i].score}]
      + [i IN range(0, size(vector) - 1) | vector[i] + {vector_rank: i + 1, vector_score: vector[i].score}]
-     + names AS hit
-WITH hit.node AS x, hit.kind AS kind, hit.title AS title,
+     + begins AS hit
+WITH typed, phrase, hit.node AS x, hit.kind AS kind, hit.title AS title,
      min(hit.words_rank) AS words_rank, max(hit.words_score) AS words_score,
-     min(hit.vector_rank) AS vector_rank, max(hit.vector_score) AS vector_score,
-     coalesce(max(hit.named), 0) AS named
-WITH x, kind, title, words_rank, words_score, vector_rank, vector_score, named,
-     coalesce(1.0 / (60 + words_rank), 0.0) + coalesce(1.0 / (60 + vector_rank), 0.0) AS fused
+     min(hit.vector_rank) AS vector_rank, max(hit.vector_score) AS vector_score
+// A hit's name and tag as the words they are made of (as barid.agent.search.terms splits them),
+// for the hits whose name or tag begins with the first word typed.
+WITH phrase, x, kind, title, words_rank, words_score, vector_rank, vector_score,
+     coalesce(1.0 / (60 + words_rank), 0.0) + coalesce(1.0 / (60 + vector_rank), 0.0) AS fused,
+     CASE WHEN typed <> [] AND (toLower(left(title, size(typed[0]))) = typed[0]
+                                OR toLower(left(x.id, size(typed[0]))) = typed[0])
+       THEN [said IN [title, x.id] |
+             reduce(s = '', w IN split(reduce(t = toLower(said), p IN [',', ':', ';', '(', ')', '%', "'", '"', '–', '-', '_', '.', '/', '&', '+', '#'] | replace(t, p, ' ')), ' ') |
+                    CASE WHEN w = '' THEN s WHEN s = '' THEN w ELSE s + ' ' + w END)]
+     END AS said
+WITH x, kind, title, words_rank, words_score, vector_rank, vector_score, fused,
+     CASE WHEN said IS NULL THEN 0
+          WHEN phrase IN said THEN 3
+          WHEN title <> x.id AND said[0] STARTS WITH phrase THEN 2
+          WHEN said[1] STARTS WITH phrase THEN 1
+          ELSE 0 END AS named
+WHERE fused > 0 OR named > 0
 ORDER BY named DESC, fused DESC, x.id
 LIMIT $limit
 WITH x, kind, title, words_rank, words_score, vector_rank, vector_score, named, fused,
