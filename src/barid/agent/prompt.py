@@ -82,8 +82,9 @@ what serves it, up to the plant. Use it for "who feels this fault" and "what coo
 24-hour load shape is most like a given day's. Use it for "was this day run like a working day" and \
 "which other days looked like this".
 - agent_connection returns the shortest paths between two ids through the building (places, the \
-cooling supply from the plant to a room, meters, findings and their cards, who uses a room). Use it \
-for "how is X connected to Y"; search first when the question names X or Y in words.
+cooling supply from the plant to a room, meters, timetables, who uses a room); through: findings \
+also walks the findings and their cards. Use it for "how is X connected to Y"; search first when \
+the question names X or Y in words.
 - agent_memory_trail says why a card is quiet or ranked lower: the people's notes in force on it, \
 who wrote each, what it does to the card, the place and rules it covers, and the ledger event it \
 came from. agent_feedback_in_force lists the notes in force on a card or a place at any time. A \

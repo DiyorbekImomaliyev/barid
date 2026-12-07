@@ -2,23 +2,33 @@
 // id: agent_connection
 // title: How two things in a building are connected - the shortest paths between them
 // description: >
-//   The shortest paths between two nodes, named by their ids, through the building itself: its
-//   places (site, building, floor, zone, room), the cooling supply from the plant down to a room
-//   (transfer station, air unit, air box, fan-coil or fresh-air unit), points and meters, the
-//   findings on equipment and zones with the cards raised for them, and who uses a room
-//   (classes, bookings, hotel stays). Relationships are walked either way. It returns every
-//   path of the shortest length and, with two groups, every path of the next length too; a path
-//   has at most eight hops. The ledger, the calendar, the rules, the schedules and the daily
-//   profiles are left out, so a path reads as the building and not as the paperwork about it.
+//   The shortest paths between two nodes, named by their ids. By default (through building) a
+//   path runs through the building's own relationships only: its places (site, building, floor,
+//   zone, room), the cooling supply from the plant down to a room (transfer station, riser, air
+//   unit, air box, fan-coil or fresh-air unit), points and meters, the timetable a unit follows,
+//   and who uses a room (classes, bookings, hotel stays). With through findings the findings on
+//   equipment and zones and the cards raised for them are walked too, so two places can also be
+//   linked by a fault seen in both. Relationships are walked either way, except HAS_PART, which
+//   is walked downward only, from a whole to its parts: a riser is never the way between two of
+//   its fan coils. It returns every path of the shortest length and, with two groups, every path
+//   of the next length too; a path has at most eight hops. The ledger, the calendar, the rules
+//   and the daily profiles are left out, so a path reads as the building and not as the
+//   paperwork about it.
 // params:
 //   from:
 //     type: string
 //     example: LH-R101
-//     description: Id of one end, e.g. a room, a zone, a unit, a meter, a point, a finding or a card.
+//     description: Id of one end, e.g. a room, a zone, a unit, a timetable, a meter, a point, a
+//       finding or a card.
 //   to:
 //     type: string
 //     example: DCP-1
 //     description: Id of the other end.
+//   through:
+//     type: string?
+//     values: [building, findings]
+//     description: building (or null) for the building's own relationships; findings to walk the
+//       findings and their cards as well.
 //   groups:
 //     type: int
 //     range: [1, 2]
@@ -37,14 +47,29 @@
 // ---
 MATCH (a:Addressable {id: $from})
 MATCH (b:Addressable {id: $to})
-MATCH p =SHORTEST $groups GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS_ROOM|SUPPLIES_ETS|SERVES_BUILDING
-  |CHW_SUPPLIES|BUFFERS|HAS_PART|FEEDS|SERVES|POINT_OF|METERS|ON|SYMPTOM_IN|RAISED_FOR|COVERS
-  |SCHEDULED_IN|BOOKS|IN_ROOM]-()){1,8} (b)
-WITH collect(p) AS paths
-WITH paths, COLLECT { UNWIND paths AS q RETURN DISTINCT length(q) AS hops ORDER BY hops LIMIT 2 } AS lengths
-UNWIND paths AS p
-WITH p, lengths, nodes(p) AS ns, relationships(p) AS rs
-RETURN 1 + size([h IN lengths WHERE h < size(rs)]) AS group,
+CALL (a, b) {
+  FILTER coalesce($through, 'building') = 'building'
+  MATCH p = SHORTEST 2 GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS_ROOM|SUPPLIES_ETS|SERVES_BUILDING
+    |CHW_SUPPLIES|BUFFERS|HAS_PART|FEEDS|SERVES|POINT_OF|METERS|FOLLOWS_SCHEDULE|SCHEDULED_IN|BOOKS|IN_ROOM]-()){1,8} (b)
+  RETURN p
+  UNION ALL
+  FILTER $through = 'findings'
+  MATCH p = SHORTEST 2 GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS_ROOM|SUPPLIES_ETS|SERVES_BUILDING
+    |CHW_SUPPLIES|BUFFERS|HAS_PART|FEEDS|SERVES|POINT_OF|METERS|FOLLOWS_SCHEDULE|SCHEDULED_IN|BOOKS|IN_ROOM
+    |ON|SYMPTOM_IN|RAISED_FOR|COVERS]-()){1,8} (b)
+  RETURN p
+}
+// HAS_PART downward only: a path that climbs from a part to its whole and straight down to another part is dropped.
+WITH p, nodes(p) AS ns, relationships(p) AS rs
+WHERE NONE(i IN range(1, size(rs) - 1)
+           WHERE type(rs[i - 1]) = 'HAS_PART' AND type(rs[i]) = 'HAS_PART'
+             AND startNode(rs[i - 1]) = ns[i] AND startNode(rs[i]) = ns[i])
+WITH collect({ns: ns, rs: rs}) AS paths
+WITH paths, COLLECT { UNWIND paths AS q RETURN DISTINCT size(q.rs) AS hops ORDER BY hops LIMIT 2 } AS lengths
+UNWIND paths AS q
+WITH q.ns AS ns, q.rs AS rs, 1 + size([h IN lengths WHERE h < size(q.rs)]) AS group
+WHERE group <= $groups
+RETURN group,
        size(rs) AS hops,
        [n IN ns | {id: n.id, label: n.primary_label, name: n.name}] AS nodes,
        [i IN range(0, size(rs) - 1) | {type: type(rs[i]),

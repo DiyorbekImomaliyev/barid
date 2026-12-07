@@ -7,7 +7,9 @@
 //   HAS_ROOM, up to six hops. Downstream it reaches everything the node feeds (ETS, riser, AHU,
 //   FCU, fresh-air unit, VAV, zone, room, and the building an ETS serves); upstream, the same
 //   relationships walked backwards, everything that serves it, up to the plant and its storage.
-//   For a finding the walk starts at the equipment or zone the finding is ON. Each room reached
+//   For a finding the walk starts at the equipment or zone the finding is ON. From a timetable
+//   it goes down to the units that follow it in the window (FOLLOWS_SCHEDULE, by its dates) and
+//   on from them to what they feed. Each room reached
 //   carries who uses it in the window: courses timetabled there on a weekday the window holds
 //   (summer courses only if a summer term overlaps it, others only if a regular term does),
 //   events booked there, and rented guest stays that overlap it (stay ids only, never a guest).
@@ -15,12 +17,13 @@
 //   rows draw as a tree: start first, then upstream, then downstream, nearest first, and every
 //   row's via is an earlier row. When the walk reaches more than limit nodes the farthest are
 //   left out; reached says how many there were. Use it for "if this unit fails, which rooms and
-//   people feel it" and "what serves this room"; agent_expected_use gives the hours.
+//   people feel it", "what serves this room" and "which rooms run to this timetable";
+//   agent_expected_use gives the hours.
 // params:
 //   id:
 //     type: string
 //     example: ETS-ADM
-//     description: Id of the equipment, zone, room, building or finding to start from.
+//     description: Id of the equipment, zone, room, building, timetable or finding to start from.
 //   since:
 //     type: date
 //     example: '2025-03-01'
@@ -62,6 +65,12 @@ WITH origin, ws, we,
      } + COLLECT {
        MATCH (origin) ((a)-[:BUFFERS|SUPPLIES_ETS|SERVES_BUILDING|CHW_SUPPLIES|HAS_PART|FEEDS|SERVES|HAS_ROOM]->()){1,6} (n)
        WITH n, min([size(a), a[-1].id]) AS best
+       RETURN {n: n, side: 2, depth: best[0], via: best[1]} AS r LIMIT 2000
+     } + COLLECT {
+       MATCH (origin)<-[f:FOLLOWS_SCHEDULE]-(unit)
+       WHERE coalesce(f.from, ws) <= we AND coalesce(f.until, we) >= ws
+       MATCH (unit) ((a)-[:BUFFERS|SUPPLIES_ETS|SERVES_BUILDING|CHW_SUPPLIES|HAS_PART|FEEDS|SERVES|HAS_ROOM]->()){0,5} (n)
+       WITH n, min([size(a) + 1, CASE WHEN size(a) = 0 THEN origin.id ELSE a[-1].id END]) AS best
        RETURN {n: n, side: 2, depth: best[0], via: best[1]} AS r LIMIT 2000
      } AS walked
 UNWIND [{n: origin, side: 0, depth: 0, via: null}] + walked AS r

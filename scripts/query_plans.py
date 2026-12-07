@@ -86,7 +86,7 @@ CASES: dict[str, str | dict[str, str]] = {
     "agent_connection": (
         "MATCH (f:Fault)-[:SYMPTOM_IN]->(z:Zone) WITH z ORDER BY z.id LIMIT 1 "
         "MATCH (plant:CoolingPlant) WITH z, plant ORDER BY plant.id LIMIT 1 "
-        "RETURN {from: z.id, to: plant.id, groups: 2, limit: 20} AS p"
+        "RETURN {from: z.id, to: plant.id, through: null, groups: 2, limit: 20} AS p"
     ),
     "agent_daily_energy": f"{_BUILDING}RETURN {{building: b.id, {_WINDOW}, limit: 400}} AS p",
     "agent_energy_by_day_type": f"{_BUILDING}RETURN {{building: b.id, {_WINDOW}}} AS p",

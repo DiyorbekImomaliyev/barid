@@ -14,7 +14,11 @@ from barid.catalog import Catalog
 from barid.store import run
 
 REPO = Path(__file__).resolve().parents[2]
-STORES = {"campus": REPO / "stores" / "qa-doh-campus-2025.rl", "hotel": REPO / "stores" / "qa-doh-hotel.rl"}
+STORES = {
+    "campus": REPO / "stores" / "qa-doh-campus-2025.rl",
+    "campus-2026": REPO / "stores" / "qa-doh-campus.rl",
+    "hotel": REPO / "stores" / "qa-doh-hotel.rl",
+}
 DOWNSTREAM = {
     "BUFFERS",
     "SUPPLIES_ETS",
@@ -65,6 +69,21 @@ def _tree(rows: list[dict[str, Any]]) -> None:
         assert row["via"] is None or row["via"] in seen, row
         seen.add(row["id"])
     assert len(seen) == len(rows)
+
+
+def test_a_timetable_reaches_the_units_that_follow_it_in_the_window(
+    guard: Guard, dbs: dict[str, relate.Connection]
+) -> None:
+    """The Lecture Hall's units run to the teaching timetable until 3 Jan 2026 and to the break setback after."""
+    term = affected(guard, dbs["campus-2026"], "QA-DOH-LH:SCHEDULE:teaching", "2025-03-01", "2025-03-07")
+    _tree(term)
+    units = [r["id"] for r in term if r["depth"] == 1]
+    assert units == ["LH-AHU-1", "LH-AHU-2"]
+    assert all(r["via"] == "QA-DOH-LH:SCHEDULE:teaching" for r in term if r["depth"] == 1)
+    assert {"Zone", "Room"} <= {r["label"] for r in term}
+    assert all(r["direction"] in {"start", "downstream"} for r in term)
+    later = affected(guard, dbs["campus-2026"], "QA-DOH-LH:SCHEDULE:teaching", "2026-03-01", "2026-03-07")
+    assert [r["id"] for r in later] == ["QA-DOH-LH:SCHEDULE:teaching"]
 
 
 def test_the_ballroom_unit_reaches_its_rooms_and_their_bookings(
