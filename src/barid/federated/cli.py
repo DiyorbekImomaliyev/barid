@@ -138,9 +138,13 @@ def build_federation_store(clients: list[ClientData], outcome: Outcome, path: Pa
     final_models = dict(outcome.final_models)
     if outcome.privacy is not None:
         privacy = outcome.privacy
-        rounds += privacy.records
+        # the graph keeps the settings calibrated to a target epsilon; privacy.json has every setting
+        stored = {s.label for s in privacy.settings if s.target_epsilon is not None}
+        rounds += [r for r in privacy.records if r.variant in stored]
         first = privacy.study.seeds[0]
         for label, model in privacy.final_models.items():
+            if label not in stored:
+                continue
             cv = [privacy.temporal[label][first][c.id].summary()["cv_rmse"] for c in clients]
             metrics[model_id(round_scope(STRATEGY, None, label), final)] = {
                 "test_cv_rmse_mean_of_clients": round(float(np.mean(cv)), 3)

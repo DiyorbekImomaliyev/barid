@@ -147,6 +147,7 @@ def test_the_run_writes_the_privacy_report_and_the_federation_store(
     by_id = {r["id"]: r for r in rows}
     assert by_id[f"fedavg/v{config.fed.rounds:03d}"]["eps"] is None
     assert by_id[f"dp_fedavg/eps4/v{config.fed.rounds:03d}"]["eps"] == pytest.approx(4.0, abs=1e-3)
+    assert not any(m.startswith(("dp_fedavg/z1/", "dp_fedavg/clip-only/")) for m in by_id)  # report only
     assert all(r["secagg"] for r in rows)
 
 
