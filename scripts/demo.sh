@@ -27,10 +27,11 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
-# The commands below load only their own stage, and need two of the package's extras: ml (scipy)
-# and domain (the prayer-time library). Not the agent SDK or the MQTT client: the demo replays
-# recordings. `uv run` installs them on a clean clone; with UV_NO_SYNC set it leaves the environment alone.
-run=(uv run --no-dev --extra ml --extra domain)
+# The commands below load only their own stage, and need three of the package's extras: ml (scipy),
+# domain (the prayer-time library) and agent (the MCP client: a replay sends each recorded call to
+# Relate's MCP server; no model and no key). Not the MQTT client: the live scene is replayed from a
+# file. `uv run` installs them on a clean clone; with UV_NO_SYNC set it leaves the environment alone.
+run=(uv run --no-dev --extra ml --extra domain --extra agent)
 
 started=$SECONDS
 step_start=$SECONDS

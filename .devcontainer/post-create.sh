@@ -13,8 +13,9 @@ python3 -m pip install --quiet --user "uv==${UV_VERSION}"
 export PATH="$HOME/.local/bin:$PATH"
 
 scripts/ensure-relate.sh
-# `make demo` needs the ml and domain extras only; run `uv sync --all-extras` to also run the tests.
-uv sync --locked --extra ml --extra domain
+# `make demo` needs the ml, domain and agent extras (the agent extra brings the MCP client the replay
+# talks to Relate through); run `uv sync --all-extras` to also run the tests.
+uv sync --locked --extra ml --extra domain --extra agent
 (cd web && npm ci --no-audit --no-fund)
 
 echo

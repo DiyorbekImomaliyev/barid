@@ -4,7 +4,7 @@
 one example. `barid --version` prints the package, schema, Relate engine and Relate CLI versions.
 
 A stage's libraries load only when its command runs, so `barid -h` and `barid --version` answer at
-once. `barid check-stores` needs no optional extra; `barid demo`, `barid live demo` and `barid audit verify` need the `ml` and `domain` extras (`uv sync --extra ml --extra domain`), not the agent SDK or the MQTT client.
+once. `barid check-stores` needs no optional extra; `barid audit verify` needs the `ml` and `domain` extras; `barid demo` and `barid live demo` also need `agent`, which brings the MCP client a replay uses to send each recorded call to Relate (no model, no key): `uv sync --extra ml --extra domain --extra agent`. None of them needs the MQTT client.
 
 ## Exit codes
 

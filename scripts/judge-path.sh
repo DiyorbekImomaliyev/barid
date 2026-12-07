@@ -35,8 +35,9 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
-# The demo needs two extras (ml and domain), not the agent SDK or the MQTT client: it replays recordings.
-extras=(--extra ml --extra domain)
+# The demo needs three extras: ml, domain and agent (the MCP client its replay talks to Relate
+# through; no model and no key). Not the MQTT client.
+extras=(--extra ml --extra domain --extra agent)
 uvrun=(uv run --no-dev "${extras[@]}")
 names=()
 seconds=()
