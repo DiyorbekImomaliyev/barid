@@ -632,6 +632,8 @@ function TonightScreen() {
                       {hourText}, {dayYear(new Date(`${at}+03:00`))}
                     </span>
                   </div>
+                  {/* The key sits above the rack: 27 floors push anything below it out of the first screen. */}
+                  <Legend counts={counts} over={over.size} limit={limit} />
                   <Rack
                     tower={data.tower}
                     states={states}
@@ -648,7 +650,6 @@ function TonightScreen() {
                       setRoom(r.id);
                     }}
                   />
-                  <Legend counts={counts} over={over.size} limit={limit} />
                   <div className="-mx-4 border-t border-border-subtle">
                     <Panel
                       night={data}
