@@ -36,6 +36,14 @@
 //   nmbe: Baseline NMBE percent, n - p.
 //   baseline_meets_g14: Baseline within the Guideline 14 hourly limits.
 //   fsu_68: Fractional savings uncertainty at 68 % (Guideline 14 asks below 0.5).
+//   r2: Baseline coefficient of determination.
+//   n_baseline: Baseline hours used.
+//   n_reporting: Reporting hours used.
+//   n_params: Baseline model parameters p (the p of n - p).
+//   selected_baseline: Name of the baseline model recorded, e.g. 'Calendar-aware TOWT + humidity'.
+//   baseline_kwh: Adjusted baseline, the model projected over the reporting period, in unit.
+//   actual_kwh: Metered energy over the same reporting hours, in unit.
+//   option: IPMVP option of the frozen plan, B (the unit's meter) or C (whole building).
 //   saved_kwh_elec: Plant (or metered) electricity avoided, kWh.
 //   saved_tco2: CO2 avoided, tonnes.
 //   saved_qar: Illustrative value of the electricity avoided at the tariff, QAR (derived here, not stored).
@@ -65,6 +73,14 @@ RETURN i.id AS intervention,
        o.nmbe AS nmbe,
        o.baseline_meets_g14 AS baseline_meets_g14,
        o.fsu_68 AS fsu_68,
+       o.r2 AS r2,
+       o.n_baseline AS n_baseline,
+       o.n_reporting AS n_reporting,
+       o.n_params AS n_params,
+       o.selected_baseline AS selected_baseline,
+       o.baseline_kwh AS baseline_kwh,
+       o.actual_kwh AS actual_kwh,
+       o.option AS option,
        o.saved_kwh_elec AS saved_kwh_elec,
        o.saved_tco2 AS saved_tco2,
        round(o.saved_kwh_elec * o.tariff_qar_per_kwh) AS saved_qar,

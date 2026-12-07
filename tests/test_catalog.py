@@ -412,6 +412,7 @@ CASES: dict[str, tuple[tuple[str, ...], str]] = {
     "portfolio_rule_waste": ((PORTFOLIO,), "RETURN {limit: 500} AS p"),
     "portfolio_sites": ((PORTFOLIO,), "RETURN {} AS p"),
     "mv_unverified_interventions": ((CAMPUS,), "RETURN {limit: 500} AS p"),
+    "web_today_outcome": ((CAMPUS, HOTEL), "MATCH (c:InboxItem) RETURN {card: c.id} AS p"),
 }
 """For every entry with a COLLECT {}: the stores and a statement listing its parameter sets, one per
 entity where the entry takes one (for a lineage, every leaf: its walk covers every ancestor), else

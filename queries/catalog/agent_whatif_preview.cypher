@@ -31,6 +31,8 @@
 //   kwh_high: Highest of the weather runs, kWh.
 //   comfort_hours_before: Occupied hours out of the comfort band in the scope, without the fix.
 //   comfort_hours_after: The same with the fix.
+//   humid_hours_before: Hours above the humidity cap summed over the guest rooms in the scope, without the fix; null where no cap applies (the campus).
+//   humid_hours_after: The same with the fix.
 //   refused_zones: Zones the comfort guard refused the fix for.
 //   simulated: Always true.
 // ---
@@ -55,6 +57,8 @@ RETURN p.id AS preview,
        p.kwh_high AS kwh_high,
        p.comfort_hours_before AS comfort_hours_before,
        p.comfort_hours_after AS comfort_hours_after,
+       p.humid_hours_before AS humid_hours_before,
+       p.humid_hours_after AS humid_hours_after,
        p.refused_zones AS refused_zones,
        p.simulated AS simulated
 ORDER BY as_of DESC, preview
