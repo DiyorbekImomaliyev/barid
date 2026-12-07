@@ -83,8 +83,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       # Each command loads only its own stage: these need the ml and domain extras (scipy, the
-      # prayer-time library) but not the agent SDK or the MQTT client.
-      - run: uv sync --locked --extra ml --extra domain
+      # prayer-time library) and agent (barid audit verify is an agent command, which loads the
+      # MCP client), not the MQTT client.
+      - run: uv sync --locked --extra ml --extra domain --extra agent
       - name: Install Relate CLI (signature-verified)
         run: |
           scripts/install-relate.sh "$HOME/.local/bin"
@@ -115,6 +116,11 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - run: uv sync --locked --all-extras
+      # The export writes each bundle's audit pack with the Relate CLI.
+      - name: Install Relate CLI (signature-verified)
+        run: |
+          scripts/install-relate.sh "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Regenerate the bundles and compare with the committed ones
         run: scripts/export-diff.sh
 
