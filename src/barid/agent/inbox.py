@@ -1446,6 +1446,11 @@ def _screening_value(db: relate.Connection, row: dict[str, Any], *, still_open: 
             "the weather."
         )
     first, last = _day(row["first_seen"]), _day(row["last_seen"])
+    days = (
+        f" on {first.day} {first:%b %Y}"
+        if first == last
+        else f", {first.day} {first:%b %Y} to {last.day} {last:%b %Y}"
+    )
     value = _Value(
         what="saving",
         basis="estimate",
@@ -1454,7 +1459,7 @@ def _screening_value(db: relate.Connection, row: dict[str, Any], *, still_open: 
         high=_elec(row["screening_high"], MeterKind.CHILLED_WATER),
         qar=round(central.saved_qar, 0),
         tco2=round(central.saved_tco2, 2),
-        period=f"the finding's flagged hours, {first.day} {first:%b %Y} to {last.day} {last:%b %Y}",
+        period=f"the finding's flagged hours{days}",
         source=str(row["id"]),
         note=_sentence(str(row["screening_method"] or f"A screening estimate on {meter}")),
     )
