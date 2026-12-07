@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import { useFlags } from "@/app/flags";
 import { setAsk } from "@/components/ask-store";
 import { ConnectionPaths } from "@/components/connection-paths";
+import { RunPopover } from "@/components/query-chip";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { LaneStrip } from "@/components/lane-strip";
 import { StaleBanner } from "@/components/stale-banner";
@@ -18,10 +19,11 @@ import { coldWhileEmptyAt, pickEpisode, useExplore, useHops } from "@/data/explo
 import { useCardDetail } from "@/data/fields/today";
 import { SITE } from "@/data/fields/bundle";
 import { buildingOf } from "@/data/model";
-import { affectsLine, kindOf, type NodeKind } from "@/data/topology";
+import { scheduleWords } from "@/data/paths";
+import { affectsLine, kindOf, useReach, type NodeKind } from "@/data/topology";
 import { tempText, zoneReading } from "@/data/readings";
 import { useSite } from "@/data/prefs";
-import { useNow } from "@/data/time";
+import { localDay, useNow } from "@/data/time";
 import { cn } from "@/lib/cn";
 import { tokenNumber } from "@/lib/tokens";
 import { DOCKED, useMedia } from "@/lib/use-media";
@@ -209,16 +211,54 @@ function ExploreReady() {
   };
   const graphBuilding = buildingId ?? (finding?.building ?? null);
   const selectedNode = node ?? zone;
+  // What the selection serves and what serves it, walked on the copy for the app's day: the heading, the lit path and
+  // the panel's counts all read this one run, and its chip opens it.
+  const reachRead = useReach(selectedNode, localDay(tNow - 1));
+  const reach = reachRead.phase === "ready" ? reachRead.value : null;
+  const nameOf = (id: string): string | null => {
+    const c = data.campus;
+    switch (kindOf(c, id)) {
+      case "plant":
+        return names.plant;
+      case "ets":
+        return names.ets(id);
+      case "ahu":
+        return names.ahu(id);
+      case "fcu":
+        return `Own fan coil, ${names.zone(c.zones.find((z) => z.terminal === id)?.id ?? "")}`;
+      case "zone":
+        return names.zone(id);
+      case "room":
+        return c.rooms.find((r) => r.id === id)?.name ?? null;
+      case "schedule":
+        return scheduleWords(c.schedules.find((s) => s.id === id)?.name);
+      default:
+        return c.buildings.some((b) => b.id === id) ? names.building(id) : c.floors.some((f) => f.id === id) ? names.floor(id) : null;
+    }
+  };
   const graphLine = (() => {
     if (!selectedNode) return null;
+    if (reachRead.phase === "error") return <span className="type-copy-13 text-text-2">{reachRead.error.message}</span>;
+    if (!reach) return <span className="type-copy-13 text-text-2">Walking the graph from {nameOf(selectedNode) ?? "here"}</span>;
     const k = kindOf(data.campus, selectedNode);
+    let text: string;
     if (k === "zone" || k === "room") {
-      const z = k === "room" ? data.campus.rooms.find((r) => r.id === selectedNode)?.zone : selectedNode;
-      const u = z ? data.campus.zones.find((x) => x.id === z) : undefined;
-      const name = k === "room" ? (data.campus.rooms.find((r) => r.id === selectedNode)?.name ?? "") : names.zone(selectedNode);
-      return `${name} · cooled by ${u?.ahu ? names.ahu(u.ahu).toLowerCase() : "its own fan coil"}, ${names.ets(u?.ets ?? data.campus.ets.find((e) => e.building === buildingOf(data, z ?? "")?.id)?.id ?? "")}`;
-    }
-    return affectsLine(data.campus, running, selectedNode, tNow);
+      const unit = reach.up.find((r) => r.label === "AHU" || r.label === "FCU");
+      const station = reach.up.find((r) => r.label === "ETS");
+      text = `${nameOf(selectedNode) ?? ""} · cooled by ${unit?.label === "AHU" ? names.ahu(unit.id).toLowerCase() : "its own fan coil"}${station ? `, ${names.ets(station.id)}` : ""}`;
+    } else text = affectsLine(k, reach, running);
+    return (
+      <RunPopover
+        run={reach.run}
+        params={reach.params}
+        label="What it affects"
+        trigger={
+          <button type="button" data-affects={selectedNode} className="max-w-full truncate rounded-(--radius-sm) text-left underline decoration-border-strong decoration-dotted underline-offset-4 hover:decoration-text-2">
+            {text}
+          </button>
+        }
+      />
+    );
   })();
   const pathRooms = finding ? data.campus.rooms.filter((r) => finding.zones.includes(r.zone)).length : 0;
   const strip = empty ? "No open findings" : cs.inbox.phase === "loading" ? "Reading your copy" : "Select a finding";
@@ -309,6 +349,7 @@ function ExploreReady() {
               {link?.to ? (
                 <ConnectionPaths
                   site={SITE}
+                  nameOf={nameOf}
                   from={link.from}
                   to={link.to}
                   onClose={() => {
@@ -323,6 +364,7 @@ function ExploreReady() {
                 hops={hops}
                 activeHop={play.active}
                 selected={selectedNode}
+                reach={reach}
                 zone={zone}
                 floor={floor}
                 onSelect={selectNode}
@@ -378,7 +420,8 @@ function ExploreReady() {
                 {finding && play.active === null ? (
                   <div
                     className={cn(
-                      "absolute top-3 left-4 z-(--z-labels) flex max-w-(--measure) items-center gap-2 rounded-(--radius-md) border border-border bg-raised p-1.5 shadow-e2",
+                      // Clear of the floor stepper at the top right, on a phone as on a desktop.
+                      "absolute top-3 left-4 z-(--z-labels) flex max-w-[min(var(--measure),calc(100%-7rem))] items-center gap-2 rounded-(--radius-md) border border-border bg-raised p-1.5 shadow-e2",
                       !docked && "pl-3",
                     )}
                   >
@@ -426,6 +469,7 @@ function ExploreReady() {
               <EquipmentInspector
                 {...common}
                 nodeId={equipment}
+                reach={reach}
                 onNode={(id) => {
                   const k = kindOf(data.campus, id);
                   if (k) selectNode(id, k);

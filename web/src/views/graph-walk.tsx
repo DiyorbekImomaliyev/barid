@@ -74,7 +74,18 @@ async function walkFrom(site: string, id: string): Promise<Walk> {
  * first nodes and the rest in steps, with a count, so nothing is hidden. A node opens its own walk, or asks how it is
  * connected to another node (`agent_connection`).
  */
-export function GraphWalk({ site, start, onStart }: { site: string; start: string; onStart: (id: string) => void }) {
+export function GraphWalk({
+  site,
+  start,
+  onStart,
+  nameOf,
+}: {
+  site: string;
+  start: string;
+  onStart: (id: string) => void;
+  /** The screen's own name for a node the store leaves unnamed; null when it has none. */
+  nameOf?: (id: string) => string | null;
+}) {
   const read = usePromise(`${site}|${start}`, () => walkFrom(site, start));
   const [shown, setShown] = useState<{ start: string; counts: Record<number, number> }>({ start, counts: {} });
   const [picked, setPicked] = useState<{ start: string; id: string | null; to: string | null; connecting: boolean }>({ start, id: null, to: null, connecting: false });
@@ -83,7 +94,7 @@ export function GraphWalk({ site, start, onStart }: { site: string; start: strin
   const walk = read.phase === "ready" ? read.value : null;
   const columns = useMemo(() => (walk ? columnsOf(walk.rows) : []), [walk]);
   const byId = useMemo(() => new Map((walk?.rows ?? []).map((r) => [r.id, r])), [walk]);
-  const name = (id: string) => byId.get(id)?.name ?? id;
+  const name = (id: string) => byId.get(id)?.name ?? nameOf?.(id) ?? id;
 
   // Where each drawn node sits; a column grows downward only, so expanding never moves what is drawn.
   const layout = useMemo(() => {
@@ -175,6 +186,7 @@ export function GraphWalk({ site, start, onStart }: { site: string; start: strin
       {pick.id && pick.to ? (
         <ConnectionPaths
           site={site}
+          nameOf={nameOf}
           from={pick.id}
           to={pick.to}
           onClose={() => {
@@ -248,8 +260,8 @@ export function GraphWalk({ site, start, onStart }: { site: string; start: strin
                       )}
                       style={{ left: p.x, top: p.y, width: COL_W, height: NODE_H }}
                     >
-                      <span className="truncate type-label-13 text-text">{n.name ?? n.id}</span>
-                      <span className="truncate type-copy-12 text-text-2">{n.name ? `${kindLabel("equipment", n.label)} · ${n.id}` : kindLabel("equipment", n.label)}</span>
+                      <span className="truncate type-label-13 text-text">{name(n.id)}</span>
+                      <span className="truncate type-copy-12 text-text-2">{name(n.id) !== n.id ? `${kindLabel("equipment", n.label)} · ${n.id}` : kindLabel("equipment", n.label)}</span>
                     </button>
                   </li>
                 );

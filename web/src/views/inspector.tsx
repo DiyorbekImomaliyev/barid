@@ -1,6 +1,8 @@
 import { ArrowLeft, Building2, CalendarDays, ChevronRight, Factory, Fan, Gauge, Layers, MapPin, SquareDashed } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 
+import { RunPopover } from "@/components/query-chip";
+
 import { Term } from "@/components/term";
 import { Disclosure, InfoMark } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -8,7 +10,7 @@ import { StatusIcon, StatusPill } from "@/components/status";
 import { runningAt, type Episode } from "@/data/episodes";
 import { coldWhileEmptyAt, type ExploreState } from "@/data/explore";
 import { buildingOf } from "@/data/model";
-import { affectedBy, kindOf } from "@/data/topology";
+import { kindOf, type Reach } from "@/data/topology";
 import { cn } from "@/lib/cn";
 import { activeSchedule, scheduleWords } from "@/data/paths";
 import { hourWords, spText, tempText, zoneReading } from "@/data/readings";
@@ -421,17 +423,25 @@ export function FloorInspector({
 
 /**
  * A plant, station, unit or timetable selected in Connections. The same selection holds in the
- * 3D view and here: what it is, how it runs at the app time, and what it affects, counted from the store.
+ * 3D view and here: what it is, how it runs at the app time, and what it affects, walked on the copy (`agent_affected`).
  */
-export function EquipmentInspector({ cs, nodeId, finding, onFinding, onNode }: Common & { nodeId: string; onNode: (id: string) => void }) {
+export function EquipmentInspector({
+  cs,
+  nodeId,
+  reach,
+  finding,
+  onFinding,
+  onNode,
+}: Common & { nodeId: string; reach: Reach | null; onNode: (id: string) => void }) {
   const now = useNow(cs.data);
   const tNow = now.t.getTime();
   const c = cs.data.campus;
   const day = localDay(tNow - 1);
   const kind = kindOf(c, nodeId);
   if (!kind || kind === "zone" || kind === "room") return null;
-  const reach = affectedBy(c, nodeId, day);
-  const findings = cs.episodes.filter((f) => f.zones.some((z) => reach.zones.includes(z)));
+  const walked = reach?.id === nodeId ? reach : null;
+  const zones = new Set(walked?.zones ?? []);
+  const findings = cs.episodes.filter((f) => f.zones.some((z) => zones.has(z)));
   const ets = c.ets.find((e) => e.id === nodeId);
   const ahu = c.ahus.find((a) => a.id === nodeId);
   const fcuZone = c.zones.find((z) => z.terminal === nodeId && !z.ahu);
@@ -454,20 +464,24 @@ export function EquipmentInspector({ cs, nodeId, finding, onFinding, onNode }: C
   const fan = reading(cs, tNow, `${nodeId}.FAN_STATUS`);
   const sat = reading(cs, tNow, `${nodeId}.SAT`);
   const meter = kind === "ets" ? reading(cs, tNow, `${code}-M-CHW`) : null;
-  const followers = kind === "schedule" ? reach.units : [];
+  const followers = kind === "schedule" ? (walked?.units ?? []) : [];
   const dayType = cs.data.daily.get(day)?.day_type ?? null;
   const children: { id: string; name: string }[] =
     kind === "plant"
       ? c.ets.map((e) => ({ id: e.id, name: cs.names.ets(e.id) }))
       : kind === "ets"
-        ? reach.units.map((u) => ({ id: u, name: c.ahus.some((a) => a.id === u) ? cs.names.ahu(u) : "Own fan coil" }))
+        ? (walked?.next ?? [])
+            .filter((r) => r.label === "AHU" || r.label === "FCU")
+            .map((r) => ({ id: r.id, name: r.label === "AHU" ? cs.names.ahu(r.id) : "Own fan coil" }))
         : [];
-  const counts: [string, number][] = [
-    ["Cooling stations", kind === "plant" ? reach.ets.length : 0],
-    ["Units", kind === "plant" || kind === "ets" || kind === "schedule" ? reach.units.length : 0],
-    ["Room groups", reach.zones.length],
-    ["Rooms", reach.rooms.length],
-  ];
+  const counts: [string, number][] = walked
+    ? [
+        ["Cooling stations", kind === "plant" ? walked.ets.length : 0],
+        ["Units", kind === "plant" || kind === "ets" || kind === "schedule" ? walked.units.length : 0],
+        ["Room groups", walked.zones.length],
+        ["Rooms", walked.rooms.length],
+      ]
+    : [];
   return (
     <div className="flex flex-col gap-6 p-4">
       <Header icon={icon} title={title} sub={sub} />
@@ -503,8 +517,26 @@ export function EquipmentInspector({ cs, nodeId, finding, onFinding, onNode }: C
           </dl>
         </Section>
       ) : null}
-      <Section title="Affects">
-        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 type-copy-13">
+      <Section
+        title="Affects"
+        action={
+          walked ? (
+            <RunPopover
+              run={walked.run}
+              params={walked.params}
+              label="What it affects"
+              trigger={
+                <button type="button" className="rounded-(--radius-sm) type-copy-12 text-text-2 underline decoration-border-strong decoration-dotted underline-offset-2 hover:text-text">
+                  The walk
+                </button>
+              }
+            />
+          ) : (
+            <span className="type-copy-12 text-text-3">Walking the graph</span>
+          )
+        }
+      >
+        <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 type-copy-13" aria-busy={!walked}>
           {counts
             .filter(([, n]) => n > 0)
             .map(([w, n]) => (

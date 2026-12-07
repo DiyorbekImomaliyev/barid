@@ -381,6 +381,13 @@ export function HotelExplore() {
     update({ view: "connections", node: id }, true);
   };
 
+  // A guest room's room group is named by the room's number; the store names the rooms, not their groups.
+  const groupNumber = useMemo(() => new Map((data?.tower.rooms ?? []).map((r) => [r.zone, r.number])), [data]);
+  const nameOf = (id: string) => {
+    const n = groupNumber.get(id);
+    return n ? `Room group ${n}` : null;
+  };
+
   const hourText = data ? time(new Date(`${at}+03:00`)) : "";
   const crumbs = [
     { label: "Hotel tower", onClick: () => { selectFloor(null); } },
@@ -422,6 +429,7 @@ export function HotelExplore() {
             <GraphWalk
               site={HOTEL_SITE}
               start={start}
+              nameOf={nameOf}
               onStart={(id) => {
                 update({ node: id }, true);
               }}

@@ -10,7 +10,7 @@ import { scheduleWords, type Hop } from "@/data/paths";
 import { tempText, zoneReading } from "@/data/readings";
 import type { Campus } from "@/data/types";
 import { localDay, readingIndex } from "@/data/time";
-import { affectedBy, etsOf, kindOf, scheduleOf, supplyOf, unitOf, type NodeKind } from "@/data/topology";
+import { etsOf, kindOf, scheduleOf, unitOf, type NodeKind, type Reach } from "@/data/topology";
 import { cn } from "@/lib/cn";
 import { int } from "@/lib/format";
 
@@ -74,12 +74,11 @@ function findingUnits(c: Campus, finding: Pick<FindingPlace, "zones" | "unit">):
   return finding.unit && kindOf(c, finding.unit) !== "ets" ? [finding.unit, ...units] : units;
 }
 
-/** The ids on the path: the selection's supply and reach, or the finding's units and room groups, with their stations. */
-function pathKeep(c: Campus, selected: string | null, finding: FindingPlace | null, day: string): Set<string> | null {
+/** The ids on the path: what the selection reaches on the copy, or the finding's units and room groups, with their stations. */
+function pathKeep(c: Campus, selected: string | null, reach: Reach | null, finding: FindingPlace | null): Set<string> | null {
   let ids: string[];
   if (selected) {
-    const reach = affectedBy(c, selected, day);
-    ids = [c.plant.id, selected, ...supplyOf(c, selected), ...reach.ets, ...reach.units, ...reach.zones];
+    ids = [c.plant.id, selected, ...(reach?.all ?? [])];
   } else if (finding) {
     ids = [c.plant.id, ...(finding.unit ? [finding.unit] : []), ...findingUnits(c, finding), ...finding.zones];
   } else return null;
@@ -97,6 +96,8 @@ export interface ConnectionsProps {
   activeHop: number | null;
   /** The selected node: a plant, station, unit, timetable, room group or room id. */
   selected: string | null;
+  /** What the selected node serves and what serves it, walked on the copy (`agent_affected`); null while it runs. */
+  reach: Reach | null;
   /** The room group in view (Explore's zone), so its rooms open. */
   zone: string | null;
   floor: string | null;
@@ -107,7 +108,7 @@ export interface ConnectionsProps {
   children?: ReactNode;
 }
 
-export function Connections({ cs, building, finding, hops, activeHop, selected, zone, floor, onSelect, onBuilding, t, latest, children }: ConnectionsProps) {
+export function Connections({ cs, building, finding, hops, activeHop, selected, reach: walk, zone, floor, onSelect, onBuilding, t, latest, children }: ConnectionsProps) {
   const { data, names } = cs;
   const c = data.campus;
   const box = useRef<HTMLDivElement>(null);
@@ -153,7 +154,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
 
     // Rooms open for the room groups in view: the selected one, else the finding's, else the open floor's.
     const selKind = selected ? kindOf(c, selected) : null;
-    const reach = selected && selKind !== "zone" && selKind !== "room" ? affectedBy(c, selected, day).zones.filter((z) => zones.some((x) => x.id === z)) : null;
+    const reach = selected && selKind !== "zone" && selKind !== "room" ? (walk?.zones ?? []).filter((z) => zones.some((x) => x.id === z)) : null;
     const focusZones = zone
       ? [zone]
       : reach
@@ -167,7 +168,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
             : [];
 
     // What stays drawn: the path, or everything once a count is opened.
-    const keep = pathKeep(c, showAll ? null : selected, showAll || finding?.building !== building ? null : finding, day);
+    const keep = pathKeep(c, showAll ? null : selected, walk, showAll || finding?.building !== building ? null : finding);
     const kept = <T extends GNode>(xs: T[]) => (keep ? xs.filter((n) => keep.has(n.id)) : xs);
     const folded = (xs: GNode[], col: number, one: string, many: string): GNode[] => {
       const n = keep ? xs.filter((x) => !keep.has(x.id)).length : 0;
@@ -302,7 +303,7 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
     place([schedNodes], (n) => n.parents.map(centre).filter((v): v is number => v !== null));
     const height = Math.max(...cols.flat().map((n) => n.y + n.h)) + PAD;
     return { cols, byId, height, roomsIn, focusZones, folded: Boolean(keep) };
-  }, [c, data, building, names, cs.twin, t, latest, day, zone, floor, finding, selected, showAll, roomCount]);
+  }, [c, data, building, names, cs.twin, t, latest, day, zone, floor, finding, selected, walk, showAll, roomCount]);
 
   if (!graph) {
     return (
@@ -318,12 +319,13 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
   const gap = Math.min(MAX_GAP, Math.max(MIN_GAP, spare / 5));
   const xs = COL_W.map((_, i) => PAD + COL_W.slice(0, i).reduce((s, w) => s + w, 0) + gap * i);
   const innerW = (xs[5] ?? 0) + (COL_W[5] ?? 0) + PAD;
+  // The column titles (with the path's step numbers) stay pinned while the canvas pans.
+  const headH = pathMode ? 64 : 32;
 
   // What is lit: the selection's supply path and everything it affects, or the finding's path.
   let lit: Set<string> | null = null;
   if (selected) {
-    const reach = affectedBy(c, selected, day);
-    lit = new Set([selected, ...supplyOf(c, selected), ...reach.ets, ...reach.units, ...reach.zones, ...reach.rooms]);
+    lit = new Set([selected, ...(walk?.all ?? [])]);
     for (const n of graph.cols[5] ?? []) if (n.parents.some((p) => lit?.has(p)) || n.id === selected) lit.add(n.id);
   } else if (pathMode && finding) {
     const units = findingUnits(c, finding);
@@ -379,10 +381,13 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
 
   return (
     <div ref={box} className="relative flex min-h-0 flex-1 flex-col bg-canvas">
-      <ZoomPan width={innerW} height={graph.height + 16 + (pathMode ? 64 : 32)} label="Connections">
-      <div className="shrink-0 border-b border-border-subtle bg-canvas" style={{ width: innerW }}>
-        <div className={cn("relative", pathMode ? "h-16" : "h-8")}>
-          {COLS.map((label, i) => {
+      <ZoomPan
+        width={innerW}
+        height={graph.height + 16 + headH}
+        label="Connections"
+        header={{
+          height: headH,
+          node: COLS.map((label, i) => {
             const hop = pathMode ? hops.find((h) => hopCol(h) === i) : undefined;
             return (
               <div key={label} className="absolute top-2 flex flex-col gap-0.5" style={{ left: xs[i], width: COL_W[i] }}>
@@ -402,9 +407,10 @@ export function Connections({ cs, building, finding, hops, activeHop, selected, 
                 {hop ? <span className="line-clamp-2 type-copy-12 text-text-2">{hop.short}</span> : null}
               </div>
             );
-          })}
-        </div>
-      </div>
+          }),
+        }}
+      >
+      <div aria-hidden style={{ width: innerW, height: headH }} />
       <div className="relative shrink-0" style={{ width: innerW, height: graph.height + 16 }}>
         <svg aria-hidden className="absolute inset-0 overflow-visible" width={innerW} height={graph.height + 16}>
           <g transform="translate(0 16)">
