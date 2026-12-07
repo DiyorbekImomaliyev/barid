@@ -46,20 +46,21 @@ function afterFirstPaint(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 }
 
-/** Start the worker and load the site's bundle into it. */
+/**
+ * The screens read the site's graph through the visitor's copy of it (`openYourCopy`), the one engine the page keeps
+ * for the site: a second worker loading the same bundle would double the download and the load before the first screen
+ * is ready. Each query asks for the copy again, so a copy whose worker has stopped is reopened.
+ */
 async function connectWorker(): Promise<Connection> {
   await afterFirstPaint();
-  const base = new URL(`data/${SITE}/`, document.baseURI).href;
-  const manifest = await fetchManifest(new URL("manifest.json", base).href);
-  const { RelateClient } = await import("@/relate/client");
-  const client = new RelateClient();
-  try {
-    await client.open(manifest, base, () => undefined, ENGINE_TIMEOUT_MS);
-  } catch (error) {
-    client.dispose();
-    throw error;
-  }
-  return client;
+  // The manifest first, so a page offline or a bundle missing fails with the screens' own words.
+  await fetchManifest(new URL(`data/${SITE}/manifest.json`, document.baseURI).href);
+  const { openYourCopy } = await import("@/data/commands");
+  await openYourCopy(SITE);
+  return {
+    alive: true,
+    run: async (id, params) => (await openYourCopy(SITE)).run(id as QueryId, params),
+  };
 }
 
 async function fetchManifest(url: string): Promise<Manifest> {

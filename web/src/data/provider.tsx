@@ -27,26 +27,49 @@ export function DataProvider({ source = appSource, children }: { source?: DataSo
   );
 }
 
+/**
+ * A load that starts when it is first read (React `use()` calls `then`), not when the page mounts: the hotel's screens,
+ * Settings and Help read none of the campus dataset, so they never load the campus graph.
+ */
+function startWhenRead<T>(start: () => Promise<T>): Promise<T> {
+  let running: Promise<T> | null = null;
+  const run = () => (running ??= start());
+  const lazy: Promise<T> = {
+    then: (onFulfilled, onRejected) => run().then(onFulfilled, onRejected),
+    catch: (onRejected) => run().catch(onRejected),
+    finally: (onFinally) => run().finally(onFinally),
+    [Symbol.toStringTag]: "Promise",
+  };
+  return lazy;
+}
+
 function Load({ source, children }: { source: DataSource; children: ReactNode }) {
   const [params] = useSearchParams();
   const forced = forcedStateOf(params);
   const online = useOnline();
-  const dataset = useMemo(() => forceState(source, forced).load(), [source, forced]);
+  const { dataset, load } = useMemo(() => {
+    const load = { failed: false };
+    const dataset = startWhenRead(() =>
+      forceState(source, forced)
+        .load()
+        .catch((error: unknown) => {
+          load.failed = true;
+          throw error;
+        }),
+    );
+    return { dataset, load };
+  }, [source, forced]);
   const value = useMemo(() => ({ dataset, health: healthOf(forced, online) }), [dataset, forced, online]);
 
   useEffect(() => {
-    let failed = false;
-    dataset.catch(() => {
-      failed = true;
-    });
     const onOnline = () => {
-      if (failed) retryData();
+      if (load.failed) retryData();
     };
     window.addEventListener("online", onOnline);
     return () => {
       window.removeEventListener("online", onOnline);
     };
-  }, [dataset]);
+  }, [load]);
 
   return <DataContext value={value}>{children}</DataContext>;
 }
