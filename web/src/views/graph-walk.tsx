@@ -137,8 +137,7 @@ export function GraphWalk({ site, start, onStart }: { site: string; start: strin
               data-rows={walk.rows.length}
               className="rounded-(--radius-sm) type-copy-12 tabular text-text-2 underline decoration-border-strong decoration-dotted underline-offset-2 hover:text-text"
             >
-              {int(walk.reached)} reached from {name(start)}
-              {walk.rows.length < walk.reached ? `, nearest ${int(walk.rows.length)} drawn` : ""}
+              From {name(start)} · {walk.rows.length < walk.reached ? `${int(walk.rows.length)} of ${int(walk.reached)} drawn, nearest first` : `${int(walk.reached)} reached`}
             </button>
           }
         />
@@ -183,7 +182,20 @@ export function GraphWalk({ site, start, onStart }: { site: string; start: strin
           }}
         />
       ) : null}
-      <ZoomPan width={layout.width} height={layout.height} label="The graph">
+      <ZoomPan
+        width={layout.width}
+        height={layout.height}
+        label="The graph"
+        anchor={(layout.cols.find((c) => c.at === 0)?.x ?? 0) + COL_W / 2}
+        header={{
+          height: HEAD,
+          node: layout.cols.map((c) => (
+            <span key={c.at} className="absolute top-2 truncate type-label-12 text-text-3" style={{ left: c.x, width: COL_W }} data-column-title={c.at}>
+              {columnTitle(c)} <span className="tabular">{c.visible.length < c.nodes.length ? `${int(c.visible.length)} of ${int(c.nodes.length)}` : int(c.nodes.length)}</span>
+            </span>
+          )),
+        }}
+      >
         <svg aria-hidden className="absolute inset-0 overflow-visible" width={layout.width} height={layout.height}>
           {layout.cols.flatMap((c) =>
             c.visible.map((n) => {
@@ -214,10 +226,7 @@ export function GraphWalk({ site, start, onStart }: { site: string; start: strin
           const total = c.nodes.length;
           const left = total - c.visible.length;
           return (
-            <ul key={c.at} aria-label={columnTitle(c)} data-column={c.at} className="contents">
-              <li className="absolute top-2 type-label-12 text-text-3" style={{ left: c.x, width: COL_W }} aria-hidden>
-                {columnTitle(c)} <span className="tabular">{c.visible.length < total ? `${int(c.visible.length)} of ${int(total)}` : int(total)}</span>
-              </li>
+            <ul key={c.at} aria-label={`${columnTitle(c)}, ${c.visible.length < total ? `${int(c.visible.length)} of ${int(total)}` : int(total)}`} data-column={c.at} className="contents">
               {c.visible.map((n) => {
                 const p = layout.at.get(n.id);
                 if (!p) return null;

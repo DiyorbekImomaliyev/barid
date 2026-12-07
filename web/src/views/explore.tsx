@@ -1,10 +1,9 @@
-import { BedDouble, Cable, ChevronRight, CircleAlert, PanelRight, X } from "lucide-react";
-import { Tabs } from "radix-ui";
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Cable, CircleAlert, PanelRight } from "lucide-react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
-import { setAsk, useAsk } from "@/components/ask-store";
+import { setAsk } from "@/components/ask-store";
 import { ConnectionPaths } from "@/components/connection-paths";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { LaneStrip } from "@/components/lane-strip";
@@ -12,16 +11,12 @@ import { StaleBanner } from "@/components/stale-banner";
 import { PlayCaption } from "@/components/play-caption";
 import { usePlay } from "@/components/use-play";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
-import { InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { isActive } from "@/data/episodes";
 import { coldWhileEmptyAt, pickEpisode, useExplore, useHops } from "@/data/explore";
-import { copyLastDay, runOnCopy, usePromise, weekTo } from "@/data/fields/ask-graph";
-import { useCardDetail, useScreenReady } from "@/data/fields/today";
+import { useCardDetail } from "@/data/fields/today";
 import { SITE } from "@/data/fields/bundle";
-import { HOTEL_SITE } from "@/data/hotel";
 import { buildingOf } from "@/data/model";
 import { affectsLine, kindOf, type NodeKind } from "@/data/topology";
 import { tempText, zoneReading } from "@/data/readings";
@@ -35,47 +30,11 @@ import { buildSite } from "@/scene/layout";
 import type { ViewLevel } from "@/scene/twin-scene";
 import { TwinView } from "@/scene/twin-view";
 import { StoreQuestions } from "@/views/agent-panel";
-import { GraphWalk, WALK_LIMIT } from "@/views/graph-walk";
+import { ExploreDock, ViewToolbar } from "@/views/explore-frame";
+import { HotelExplore } from "@/views/hotel-explore";
 import { Connections } from "@/views/connections";
 import { BuildingInspector, EquipmentInspector, FloorInspector, SiteInspector } from "@/views/inspector";
 import { Scrubber } from "@/views/scrubber";
-
-/** Docked, the side panel names the place and the camera bar moves between levels, so the crumbs show only undocked. */
-function ViewToolbar({
-  crumbs,
-  dockButton,
-  switcher,
-}: {
-  crumbs: { label: string; onClick?: () => void }[] | null;
-  dockButton?: ReactNode;
-  switcher?: ReactNode;
-}) {
-  return (
-    <div className="flex h-(--view-toolbar-h) shrink-0 items-center gap-3 border-b border-border-subtle bg-bg px-4">
-      <h1 className="type-heading-16 text-text">Explore</h1>
-      {switcher}
-      {/* The schematic note is an info mark outside the canvas. */}
-      <InfoMark label="About this model">
-        Schematic layout, not to scale. Buildings, floors and rooms come from the building graph; positions are drawn.
-      </InfoMark>
-      <nav aria-label="Selection" className="ml-auto flex min-w-0 items-center gap-1 type-copy-13 text-text-2">
-        {(crumbs ?? []).map((c, i) => (
-          <span key={c.label} className="flex min-w-0 items-center gap-1">
-            {i > 0 ? <ChevronRight aria-hidden className="size-(--icon-sm) shrink-0 text-text-3" /> : null}
-            {c.onClick && i < (crumbs ?? []).length - 1 ? (
-              <button type="button" onClick={c.onClick} className="truncate rounded-(--radius-sm) hover:text-text hover:underline">
-                {c.label}
-              </button>
-            ) : (
-              <span className={cn("truncate", i === (crumbs ?? []).length - 1 && "text-text")}>{c.label}</span>
-            )}
-          </span>
-        ))}
-      </nav>
-      {dockButton}
-    </div>
-  );
-}
 
 function ExploreReady() {
   const cs = useExplore();
@@ -113,9 +72,7 @@ function ExploreReady() {
   const nodeKind = node ? kindOf(data.campus, node) : null;
   const equipment = node && nodeKind && nodeKind !== "room" && nodeKind !== "zone" ? node : null;
 
-  // The top bar's "Ask Barid" and this tab are one state.
-  const ask = useAsk();
-  const tab = ask ? "agent" : "inspector";
+  // The top bar's "Ask Barid" and the dock's tab are one state.
   const tabParam = params.get("tab");
   useEffect(() => {
     if (tabParam === "agent") setAsk(true);
@@ -272,6 +229,7 @@ function ExploreReady() {
       <div className="relative flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <ViewToolbar
+            about="Schematic layout, not to scale. Buildings, floors and rooms come from the building graph; positions are drawn."
             switcher={
               <Segmented
                 label="View"
@@ -457,67 +415,32 @@ function ExploreReady() {
           )}
         </div>
 
-        <aside
-          aria-label="Details"
-          hidden={!docked && !dockOpen}
-          className={cn(
-            "flex w-(--dock-w) shrink-0 flex-col border-l border-border bg-surface",
-            !docked && "absolute inset-y-0 right-0 z-(--z-dock) shadow-e3",
-          )}
-        >
-          <Tabs.Root value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex h-(--dock-header-h) shrink-0 items-center border-b border-border-subtle px-4">
-              <Tabs.List aria-label="Dock" className="inline-flex h-(--control-sm) items-center gap-0.5 rounded-(--radius-md) bg-overlay p-0.5">
-                {[
-                  { v: "inspector", label: "Details" },
-                  { v: "agent", label: "Ask Barid" },
-                ].map((t) => (
-                  <Tabs.Trigger
-                    key={t.v}
-                    value={t.v}
-                    className="inline-flex h-full items-center gap-1.5 rounded-(--radius-sm) px-3 type-label-13 text-text-2 hover:text-text data-[state=active]:bg-raised data-[state=active]:text-text data-[state=active]:shadow-e2"
-                  >
-                    {t.label}
-                  </Tabs.Trigger>
-                ))}
-              </Tabs.List>
-              {!docked ? (
-                <IconButton
-                  label="Close details"
-                  shortcut="Esc"
-                  size="sm"
-                  className="ml-auto"
-                  onClick={() => {
-                    setDockOpen(false);
-                  }}
-                >
-                  <X className="size-(--icon)" />
-                </IconButton>
-              ) : null}
-            </div>
-            <Tabs.Content value="inspector" className="min-h-0 flex-1 overflow-y-auto">
-              {equipment ? (
-                <EquipmentInspector
-                  {...common}
-                  nodeId={equipment}
-                  onNode={(id) => {
-                    const k = kindOf(data.campus, id);
-                    if (k) selectNode(id, k);
-                  }}
-                />
-              ) : floor ? (
-                <FloorInspector {...common} floorId={floor} zone={zone} onZone={selectZone} />
-              ) : buildingId ? (
-                <BuildingInspector {...common} buildingId={buildingId} onFloor={(f) => selectPlace(f, buildingId)} />
-              ) : (
-                <SiteInspector {...common} onBuilding={(b) => selectPlace(null, b)} />
-              )}
-            </Tabs.Content>
-            <Tabs.Content value="agent" className="min-h-0 flex-1">
-              <StoreQuestions finding={card} names={names} />
-            </Tabs.Content>
-          </Tabs.Root>
-        </aside>
+        <ExploreDock
+          docked={docked}
+          open={dockOpen}
+          onClose={() => {
+            setDockOpen(false);
+          }}
+          details={
+            equipment ? (
+              <EquipmentInspector
+                {...common}
+                nodeId={equipment}
+                onNode={(id) => {
+                  const k = kindOf(data.campus, id);
+                  if (k) selectNode(id, k);
+                }}
+              />
+            ) : floor ? (
+              <FloorInspector {...common} floorId={floor} zone={zone} onZone={selectZone} />
+            ) : buildingId ? (
+              <BuildingInspector {...common} buildingId={buildingId} onFloor={(f) => selectPlace(f, buildingId)} />
+            ) : (
+              <SiteInspector {...common} onBuilding={(b) => selectPlace(null, b)} />
+            )
+          }
+          agent={<StoreQuestions finding={card} names={names} />}
+        />
       </div>
       <Scrubber data={data} />
     </div>
@@ -567,58 +490,6 @@ export function ExploreError({ error, retry }: { error: Error; retry: () => void
         </Button>
       }
     />
-  );
-}
-
-/**
- * Explore draws the campus's graph; the hotel's tower, its rooms and the units that serve them are drawn on Tonight.
- * On the hotel this page says so and reads nothing, so no campus figure appears under the hotel's name.
- */
-/**
- * Where the hotel's walk starts unless the URL names a node: the cooling station that serves the tower or, when the
- * station reaches more than one walk draws, its first riser, which reaches every fan coil, room group and guest room on
- * its side of the tower.
- */
-async function hotelStart(): Promise<string | null> {
-  const overview = await runOnCopy(HOTEL_SITE, "agent_campus_overview", { limit: 1 });
-  const station = overview.rows[0]?.ets;
-  if (typeof station !== "string") return null;
-  const window = weekTo((await copyLastDay(HOTEL_SITE)) ?? new Date().toISOString().slice(0, 10));
-  const walk = await runOnCopy(HOTEL_SITE, "agent_affected", { id: station, ...window, limit: WALK_LIMIT });
-  const reached = walk.rows[0]?.reached;
-  const riser = walk.rows.find((r) => r.label === "Collection")?.id;
-  return typeof reached === "number" && reached > walk.rows.length && typeof riser === "string" ? riser : station;
-}
-
-function HotelExplore() {
-  const [params, setParams] = useSearchParams();
-  const overview = usePromise(`${HOTEL_SITE}|start`, hotelStart);
-  const start = params.get("node") ?? (overview.phase === "ready" ? overview.value : null);
-  useScreenReady(overview.phase !== "loading");
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-(--view-toolbar-h) shrink-0 items-center gap-3 border-b border-border-subtle bg-bg px-4">
-        <h1 className="type-heading-16 text-text">Explore</h1>
-        <span className="type-label-13 text-text-2">Connections</span>
-        <Link to="/tonight" className="ml-auto inline-flex items-center gap-1.5 type-label-13 text-text-2 hover:text-text">
-          <BedDouble aria-hidden className="size-(--icon-sm)" />
-          The tower in 3D
-        </Link>
-      </div>
-      {overview.phase === "error" ? (
-        <p className="p-6 type-copy-13 text-text-2">{overview.error.message}</p>
-      ) : start ? (
-        <GraphWalk
-          site={HOTEL_SITE}
-          start={start}
-          onStart={(id) => {
-            const n = new URLSearchParams(params);
-            n.set("node", id);
-            setParams(n);
-          }}
-        />
-      ) : null}
-    </div>
   );
 }
 

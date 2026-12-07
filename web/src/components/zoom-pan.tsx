@@ -14,6 +14,8 @@ import { cn } from "@/lib/cn";
 const MIN = 0.35;
 const MAX = 2.5;
 const STEP = 1.25;
+/** The least zoom a canvas opens at: below it the labels cannot be read, so a narrow screen opens here and pans instead. */
+const READABLE = 0.8;
 
 interface View {
   k: number;
@@ -27,19 +29,26 @@ const clamp = (k: number) => Math.min(MAX, Math.max(MIN, k));
  * A canvas that zooms and pans, as a graph tool does: the wheel pans and Ctrl or ⌘ with the wheel (a trackpad pinch)
  * zooms at the pointer; a drag on the background pans; two fingers pinch. Zoom in, zoom out and fit sit in the corner,
  * and the canvas takes +, −, 0 and the arrows from the keyboard. The content keeps its own layout: growing it never moves
- * what is already drawn.
+ * what is already drawn. A `header` (column titles) stays pinned to the top while the content pans under it, and the
+ * frame clips rather than scrolls, so a control focused far down never carries the titles or the zoom controls away.
  */
 export function ZoomPan({
   width,
   height,
   label,
   children,
+  header,
+  anchor = 0,
   className,
 }: {
   width: number;
   height: number;
   label: string;
   children: ReactNode;
+  /** Drawn at the content's scale and sideways position, pinned to the top; the content leaves its height free. */
+  header?: { height: number; node: ReactNode };
+  /** The content x a canvas too wide to read when fitted opens on (at the readable zoom); its left edge by default. */
+  anchor?: number;
   className?: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -96,13 +105,17 @@ export function ZoomPan({
     };
   }, [zoom]);
 
-  // A canvas wider than its frame opens fitted to the width, so nothing starts out of view.
+  // A canvas wider than its frame opens fitted to the width, so nothing starts out of view; where that would make the
+  // labels too small to read (a phone), it opens at the readable zoom on its anchor and pans.
   const fitted = useRef(false);
   useLayoutEffect(() => {
-    if (fitted.current || !width || !box.current) return;
+    const el = box.current;
+    if (fitted.current || !width || !el) return;
     fitted.current = true;
-    if (width > box.current.clientWidth) fit();
-  }, [width, fit]);
+    if (width <= el.clientWidth) return;
+    if (el.clientWidth / width >= READABLE) fit();
+    else setView({ k: READABLE, x: Math.min(0, Math.max(el.clientWidth - width * READABLE, el.clientWidth / 2 - anchor * READABLE)), y: 0 });
+  }, [width, fit, anchor]);
 
   const distance = () => {
     const [a, b] = [...pointers.current.values()];
@@ -112,7 +125,7 @@ export function ZoomPan({
   return (
     <div
       className={cn(
-        "relative min-h-0 flex-1 overflow-hidden bg-canvas",
+        "relative min-h-0 flex-1 overflow-clip bg-canvas",
         className,
       )}
     >
@@ -226,6 +239,20 @@ export function ZoomPan({
           {children}
         </div>
       </div>
+      {header ? (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 z-(--z-labels) overflow-clip border-b border-border-subtle bg-canvas"
+          style={{ height: header.height * view.k }}
+          data-pinned-header
+        >
+          <div
+            className="absolute top-0 left-0 origin-top-left"
+            style={{ width, height: header.height, transform: `translate(${String(view.x)}px, 0) scale(${String(view.k)})` }}
+          >
+            {header.node}
+          </div>
+        </div>
+      ) : null}
       <div
         role="toolbar"
         aria-label="Zoom"
