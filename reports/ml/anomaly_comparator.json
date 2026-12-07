@@ -1,0 +1,780 @@
+{
+  "title": "Unexplained-energy detector against a same-weekday z-score comparator",
+  "reproduce": "uv run python scripts/compare_unexplained_energy.py",
+  "simulated": true,
+  "test_from": "2025-04-01",
+  "test_to": "2026-10-31",
+  "development_period": [
+    "2024-09-03",
+    "2025-03-31"
+  ],
+  "comparator": {
+    "rule": "raise a day when its energy is more than the threshold standard deviations above the mean of the same weekday of the previous eight weeks (at least four of them present)",
+    "weeks": 8,
+    "min_weeks": 4,
+    "spread_floor_share_of_median_day": 0.1,
+    "knows": "daily energy only: no weather, no calendar, no operating mode, no persistence rule",
+    "threshold": 1.0,
+    "threshold_rule": "smallest value in 0.0 to 9.0 (step 0.1) with a false-alarm rate on fault-free development meter-months at or under the target",
+    "target_false_alarm_rate": 0.05,
+    "threshold_target_reached": true,
+    "development_meter_days": 1118
+  },
+  "test": {
+    "summary": {
+      "detectors": {
+        "unexplained-energy detector": {
+          "faults": 6,
+          "detected": 3,
+          "detection_rate": 0.5,
+          "detection_interval": [
+            0.11811724875702523,
+            0.8818827512429748
+          ],
+          "median_delay_days": 8.0,
+          "judged_days": 4174,
+          "raised_days": 250,
+          "false_alarm_rate": 0.059894585529468136,
+          "false_alarm_interval": [
+            0.03722942297407454,
+            0.08473590935067689
+          ]
+        },
+        "same-weekday rolling z-score": {
+          "faults": 6,
+          "detected": 6,
+          "detection_rate": 1.0,
+          "detection_interval": [
+            0.5407418735600996,
+            1.0
+          ],
+          "median_delay_days": 4.0,
+          "judged_days": 4174,
+          "raised_days": 677,
+          "false_alarm_rate": 0.1621945376137997,
+          "false_alarm_interval": [
+            0.13371357228507144,
+            0.19375750300120048
+          ]
+        }
+      },
+      "meter_months": 137,
+      "false_alarm_difference": {
+        "second_minus_first": [
+          "same-weekday rolling z-score",
+          "unexplained-energy detector"
+        ],
+        "value": 0.10229995208433157,
+        "interval": [
+          0.06513293066316805,
+          0.13851941092519235
+        ]
+      },
+      "bootstrap": {
+        "draws": 2000,
+        "seed": 20250101,
+        "unit": "meter-month",
+        "level": 0.95
+      }
+    },
+    "faults": {
+      "S2 on LIB-M-ELEC": {
+        "judged_days": 40,
+        "unexplained-energy detector": {
+          "detected": false,
+          "delay_days": null,
+          "raised_days": 0
+        },
+        "same-weekday rolling z-score": {
+          "detected": true,
+          "delay_days": 3,
+          "raised_days": 4
+        }
+      },
+      "S4 on ADM-M-ELEC": {
+        "judged_days": 92,
+        "unexplained-energy detector": {
+          "detected": true,
+          "delay_days": 6,
+          "raised_days": 53
+        },
+        "same-weekday rolling z-score": {
+          "detected": true,
+          "delay_days": 5,
+          "raised_days": 5
+        }
+      },
+      "S6 on LIB-M-ELEC": {
+        "judged_days": 140,
+        "unexplained-energy detector": {
+          "detected": true,
+          "delay_days": 43,
+          "raised_days": 40
+        },
+        "same-weekday rolling z-score": {
+          "detected": true,
+          "delay_days": 13,
+          "raised_days": 9
+        }
+      },
+      "S7 on LIB-M-ELEC": {
+        "judged_days": 105,
+        "unexplained-energy detector": {
+          "detected": true,
+          "delay_days": 8,
+          "raised_days": 40
+        },
+        "same-weekday rolling z-score": {
+          "detected": true,
+          "delay_days": 7,
+          "raised_days": 8
+        }
+      },
+      "S8 on ENG-M-CHW": {
+        "judged_days": 56,
+        "unexplained-energy detector": {
+          "detected": false,
+          "delay_days": null,
+          "raised_days": 0
+        },
+        "same-weekday rolling z-score": {
+          "detected": true,
+          "delay_days": 0,
+          "raised_days": 6
+        }
+      },
+      "S9 on ADM-M-ELEC": {
+        "judged_days": 29,
+        "unexplained-energy detector": {
+          "detected": false,
+          "delay_days": null,
+          "raised_days": 0
+        },
+        "same-weekday rolling z-score": {
+          "detected": true,
+          "delay_days": 0,
+          "raised_days": 4
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "which": "detector",
+      "faults": 6,
+      "detected": 3,
+      "detection_low_pct": 11.8,
+      "detection_high_pct": 88.2,
+      "median_delay_days": 8.0,
+      "raised_days": 250,
+      "judged_days": 4174,
+      "false_alarm_pct": 6.0,
+      "false_alarm_low_pct": 3.7,
+      "false_alarm_high_pct": 8.5,
+      "development_false_alarm_pct": 11.0
+    },
+    {
+      "which": "comparator",
+      "faults": 6,
+      "detected": 6,
+      "detection_low_pct": 54.1,
+      "detection_high_pct": 100.0,
+      "median_delay_days": 4.0,
+      "raised_days": 677,
+      "judged_days": 4174,
+      "false_alarm_pct": 16.2,
+      "false_alarm_low_pct": 13.4,
+      "false_alarm_high_pct": 19.4,
+      "development_false_alarm_pct": 4.3
+    },
+    {
+      "which": "difference",
+      "false_alarm_pct": 10.2,
+      "false_alarm_low_pct": 6.5,
+      "false_alarm_high_pct": 13.9,
+      "meter_months": 137
+    }
+  ],
+  "development": {
+    "summary": {
+      "detectors": {
+        "unexplained-energy detector": {
+          "faults": 3,
+          "detected": 3,
+          "detection_rate": 1.0,
+          "detection_interval": [
+            0.29240177382128674,
+            1.0
+          ],
+          "median_delay_days": 1.0,
+          "judged_days": 1118,
+          "raised_days": 123,
+          "false_alarm_rate": 0.11001788908765653,
+          "false_alarm_interval": [
+            0.06035900211642786,
+            0.17141082185546413
+          ]
+        },
+        "same-weekday rolling z-score": {
+          "faults": 3,
+          "detected": 2,
+          "detection_rate": 0.6666666666666666,
+          "detection_interval": [
+            0.09429932405024613,
+            0.9915962413403874
+          ],
+          "median_delay_days": 0.0,
+          "judged_days": 1118,
+          "raised_days": 48,
+          "false_alarm_rate": 0.04293381037567084,
+          "false_alarm_interval": [
+            0.01795251700417624,
+            0.07238767763192602
+          ]
+        }
+      },
+      "meter_months": 37,
+      "false_alarm_difference": {
+        "second_minus_first": [
+          "same-weekday rolling z-score",
+          "unexplained-energy detector"
+        ],
+        "value": -0.06708407871198568,
+        "interval": [
+          -0.12431954186491392,
+          -0.01436105268393331
+        ]
+      },
+      "bootstrap": {
+        "draws": 2000,
+        "seed": 20250101,
+        "unit": "meter-month",
+        "level": 0.95
+      }
+    }
+  },
+  "faults_on_meters_the_detector_did_not_judge": [
+    {
+      "fault": "S9",
+      "meter": "ADM-M-CHW",
+      "scored_days": 29,
+      "raised_days": 3,
+      "detected": true,
+      "delay_days": 0
+    },
+    {
+      "fault": "S2",
+      "meter": "LIB-AHU-1-M-CHW",
+      "scored_days": 40,
+      "raised_days": 5,
+      "detected": true,
+      "delay_days": 3
+    },
+    {
+      "fault": "S7",
+      "meter": "LIB-AHU-1-M-CHW",
+      "scored_days": 105,
+      "raised_days": 12,
+      "detected": true,
+      "delay_days": 35
+    },
+    {
+      "fault": "S2",
+      "meter": "LIB-AHU-2-M-CHW",
+      "scored_days": 40,
+      "raised_days": 5,
+      "detected": true,
+      "delay_days": 3
+    },
+    {
+      "fault": "S7",
+      "meter": "LIB-AHU-2-M-CHW",
+      "scored_days": 105,
+      "raised_days": 14,
+      "detected": true,
+      "delay_days": 14
+    },
+    {
+      "fault": "S2",
+      "meter": "LIB-M-CHW",
+      "scored_days": 40,
+      "raised_days": 5,
+      "detected": true,
+      "delay_days": 3
+    },
+    {
+      "fault": "S7",
+      "meter": "LIB-M-CHW",
+      "scored_days": 105,
+      "raised_days": 12,
+      "detected": true,
+      "delay_days": 35
+    }
+  ],
+  "checks": {
+    "detector_reproduces_committed_report": {
+      "planted_faults": 6,
+      "detected": 3,
+      "judged_meter_days": 4174,
+      "raised_meter_days": 250
+    },
+    "max_abs_gap_between_daily_energy_here_and_the_detectors_actual": 0.0
+  },
+  "threshold_table": [
+    {
+      "threshold": 0.0,
+      "false_alarm_rate": 0.3184257602862254,
+      "days": 1118
+    },
+    {
+      "threshold": 0.1,
+      "false_alarm_rate": 0.21914132379248658,
+      "days": 1118
+    },
+    {
+      "threshold": 0.2,
+      "false_alarm_rate": 0.20930232558139536,
+      "days": 1118
+    },
+    {
+      "threshold": 0.3,
+      "false_alarm_rate": 0.20125223613595708,
+      "days": 1118
+    },
+    {
+      "threshold": 0.4,
+      "false_alarm_rate": 0.17889087656529518,
+      "days": 1118
+    },
+    {
+      "threshold": 0.5,
+      "false_alarm_rate": 0.17173524150268335,
+      "days": 1118
+    },
+    {
+      "threshold": 0.6,
+      "false_alarm_rate": 0.15384615384615385,
+      "days": 1118
+    },
+    {
+      "threshold": 0.7,
+      "false_alarm_rate": 0.11538461538461539,
+      "days": 1118
+    },
+    {
+      "threshold": 0.8,
+      "false_alarm_rate": 0.06708407871198568,
+      "days": 1118
+    },
+    {
+      "threshold": 0.9,
+      "false_alarm_rate": 0.05456171735241502,
+      "days": 1118
+    },
+    {
+      "threshold": 1.0,
+      "false_alarm_rate": 0.04293381037567084,
+      "days": 1118
+    },
+    {
+      "threshold": 1.1,
+      "false_alarm_rate": 0.03935599284436494,
+      "days": 1118
+    },
+    {
+      "threshold": 1.2,
+      "false_alarm_rate": 0.03577817531305903,
+      "days": 1118
+    },
+    {
+      "threshold": 1.3,
+      "false_alarm_rate": 0.03309481216457961,
+      "days": 1118
+    },
+    {
+      "threshold": 1.4,
+      "false_alarm_rate": 0.03130590339892665,
+      "days": 1118
+    },
+    {
+      "threshold": 1.5,
+      "false_alarm_rate": 0.029516994633273702,
+      "days": 1118
+    },
+    {
+      "threshold": 1.6,
+      "false_alarm_rate": 0.028622540250447227,
+      "days": 1118
+    },
+    {
+      "threshold": 1.7,
+      "false_alarm_rate": 0.0259391771019678,
+      "days": 1118
+    },
+    {
+      "threshold": 1.8,
+      "false_alarm_rate": 0.0259391771019678,
+      "days": 1118
+    },
+    {
+      "threshold": 1.9,
+      "false_alarm_rate": 0.023255813953488372,
+      "days": 1118
+    },
+    {
+      "threshold": 2.0,
+      "false_alarm_rate": 0.02146690518783542,
+      "days": 1118
+    },
+    {
+      "threshold": 2.1,
+      "false_alarm_rate": 0.020572450805008944,
+      "days": 1118
+    },
+    {
+      "threshold": 2.2,
+      "false_alarm_rate": 0.020572450805008944,
+      "days": 1118
+    },
+    {
+      "threshold": 2.3,
+      "false_alarm_rate": 0.020572450805008944,
+      "days": 1118
+    },
+    {
+      "threshold": 2.4,
+      "false_alarm_rate": 0.01967799642218247,
+      "days": 1118
+    },
+    {
+      "threshold": 2.5,
+      "false_alarm_rate": 0.018783542039355994,
+      "days": 1118
+    },
+    {
+      "threshold": 2.6,
+      "false_alarm_rate": 0.018783542039355994,
+      "days": 1118
+    },
+    {
+      "threshold": 2.7,
+      "false_alarm_rate": 0.018783542039355994,
+      "days": 1118
+    },
+    {
+      "threshold": 2.8,
+      "false_alarm_rate": 0.018783542039355994,
+      "days": 1118
+    },
+    {
+      "threshold": 2.9,
+      "false_alarm_rate": 0.017889087656529516,
+      "days": 1118
+    },
+    {
+      "threshold": 3.0,
+      "false_alarm_rate": 0.017889087656529516,
+      "days": 1118
+    },
+    {
+      "threshold": 3.1,
+      "false_alarm_rate": 0.01699463327370304,
+      "days": 1118
+    },
+    {
+      "threshold": 3.2,
+      "false_alarm_rate": 0.01699463327370304,
+      "days": 1118
+    },
+    {
+      "threshold": 3.3,
+      "false_alarm_rate": 0.01699463327370304,
+      "days": 1118
+    },
+    {
+      "threshold": 3.4,
+      "false_alarm_rate": 0.01699463327370304,
+      "days": 1118
+    },
+    {
+      "threshold": 3.5,
+      "false_alarm_rate": 0.016100178890876567,
+      "days": 1118
+    },
+    {
+      "threshold": 3.6,
+      "false_alarm_rate": 0.016100178890876567,
+      "days": 1118
+    },
+    {
+      "threshold": 3.7,
+      "false_alarm_rate": 0.016100178890876567,
+      "days": 1118
+    },
+    {
+      "threshold": 3.8,
+      "false_alarm_rate": 0.01520572450805009,
+      "days": 1118
+    },
+    {
+      "threshold": 3.9,
+      "false_alarm_rate": 0.014311270125223614,
+      "days": 1118
+    },
+    {
+      "threshold": 4.0,
+      "false_alarm_rate": 0.013416815742397137,
+      "days": 1118
+    },
+    {
+      "threshold": 4.1,
+      "false_alarm_rate": 0.013416815742397137,
+      "days": 1118
+    },
+    {
+      "threshold": 4.2,
+      "false_alarm_rate": 0.011627906976744186,
+      "days": 1118
+    },
+    {
+      "threshold": 4.3,
+      "false_alarm_rate": 0.01073345259391771,
+      "days": 1118
+    },
+    {
+      "threshold": 4.4,
+      "false_alarm_rate": 0.01073345259391771,
+      "days": 1118
+    },
+    {
+      "threshold": 4.5,
+      "false_alarm_rate": 0.009838998211091235,
+      "days": 1118
+    },
+    {
+      "threshold": 4.6,
+      "false_alarm_rate": 0.009838998211091235,
+      "days": 1118
+    },
+    {
+      "threshold": 4.7,
+      "false_alarm_rate": 0.008944543828264758,
+      "days": 1118
+    },
+    {
+      "threshold": 4.8,
+      "false_alarm_rate": 0.008050089445438283,
+      "days": 1118
+    },
+    {
+      "threshold": 4.9,
+      "false_alarm_rate": 0.007155635062611807,
+      "days": 1118
+    },
+    {
+      "threshold": 5.0,
+      "false_alarm_rate": 0.007155635062611807,
+      "days": 1118
+    },
+    {
+      "threshold": 5.1,
+      "false_alarm_rate": 0.007155635062611807,
+      "days": 1118
+    },
+    {
+      "threshold": 5.2,
+      "false_alarm_rate": 0.007155635062611807,
+      "days": 1118
+    },
+    {
+      "threshold": 5.3,
+      "false_alarm_rate": 0.007155635062611807,
+      "days": 1118
+    },
+    {
+      "threshold": 5.4,
+      "false_alarm_rate": 0.007155635062611807,
+      "days": 1118
+    },
+    {
+      "threshold": 5.5,
+      "false_alarm_rate": 0.006261180679785331,
+      "days": 1118
+    },
+    {
+      "threshold": 5.6,
+      "false_alarm_rate": 0.006261180679785331,
+      "days": 1118
+    },
+    {
+      "threshold": 5.7,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 5.8,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 5.9,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.0,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.1,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.2,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.3,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.4,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.5,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.6,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.7,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.8,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 6.9,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 7.0,
+      "false_alarm_rate": 0.005366726296958855,
+      "days": 1118
+    },
+    {
+      "threshold": 7.1,
+      "false_alarm_rate": 0.004472271914132379,
+      "days": 1118
+    },
+    {
+      "threshold": 7.2,
+      "false_alarm_rate": 0.004472271914132379,
+      "days": 1118
+    },
+    {
+      "threshold": 7.3,
+      "false_alarm_rate": 0.004472271914132379,
+      "days": 1118
+    },
+    {
+      "threshold": 7.4,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 7.5,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 7.6,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 7.7,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 7.8,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 7.9,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.0,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.1,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.2,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.3,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.4,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.5,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.6,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.7,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.8,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 8.9,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    },
+    {
+      "threshold": 9.0,
+      "false_alarm_rate": 0.0035778175313059034,
+      "days": 1118
+    }
+  ]
+}
