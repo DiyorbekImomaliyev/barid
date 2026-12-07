@@ -38,7 +38,9 @@ RETURN c.id AS id, properties(c) AS card,
 ORDER BY id
 """
 _NODES = "MATCH (n) RETURN count(n) AS n"
-_RELS = "MATCH ()-[r]->() RETURN count(r) AS n"
+_RELS = "MATCH ()-[r]->() WHERE type(r) <> 'PREVIEWS' RETURN count(r) AS n"
+"""The twin's previews link to the cards in a later hook (:mod:`barid.live.whatif`), so a card
+written afresh has none yet; they are not the inbox hook's to write."""
 
 
 @pytest.fixture(scope="module")
