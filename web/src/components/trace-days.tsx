@@ -44,7 +44,8 @@ function chartsHref(day: Pick<SimilarDay, "date" | "building">): string {
   return `/charts?${p.toString()}`;
 }
 
-function DayRow({ day }: { day: SimilarDay }) {
+/** A day: its shape, its date and kind, its electricity for cooling (its cooling where the site states no plant factor), its distance. */
+function DayRow({ day, perCooling }: { day: SimilarDay; perCooling: number | null }) {
   const date = isoDay(day.date);
   const label = `${weekday(date)} ${dayYear(date)}`;
   return (
@@ -59,7 +60,9 @@ function DayRow({ day }: { day: SimilarDay }) {
           <span className="truncate type-copy-13 text-text">{label}</span>
           <span className="truncate type-copy-12 text-text-2">{day.self ? "This day" : dayType(day.dayType)}</span>
         </span>
-        <span className="type-copy-12 text-text-2 tabular">{day.kwh === null ? "" : `${int(day.kwh)} kWh`}</span>
+        <span className="type-copy-12 text-text-2 tabular" data-day-kwh="">
+          {day.kwh === null ? "" : `${int(perCooling === null ? day.kwh : day.kwh * perCooling)} kWh`}
+        </span>
         <span className="text-right type-copy-12 text-text-2 tabular">
           {day.self ? "" : <span className="sr-only">distance </span>}
           {day.self ? "" : day.distance.toFixed(4)}
@@ -75,6 +78,7 @@ function DayRow({ day }: { day: SimilarDay }) {
  * (`agent_similar_days`, a vector search in Relate), each with its distance and its shape. A day opens Charts.
  */
 export function DaysLikeThis({ read }: { read: Read<DaysRead | null> }) {
+  const perCooling = read.phase === "ready" ? (read.value?.perCooling ?? null) : null;
   return (
     <section aria-labelledby="ask-days" className="flex flex-col gap-2" data-section="days">
       <h4 id="ask-days" className="type-label-13 text-text">
@@ -108,12 +112,12 @@ export function DaysLikeThis({ read }: { read: Read<DaysRead | null> }) {
           <div className="grid grid-cols-[3rem_1fr_auto_3.5rem] gap-x-2 px-0 type-copy-12 text-text-2" aria-hidden>
             <span>Shape</span>
             <span>Day</span>
-            <span>Cooling</span>
+            <span>{perCooling === null ? "Cooling" : "Electricity"}</span>
             <span className="text-right">Distance</span>
           </div>
           <ol aria-label="Days like this" className="flex flex-col">
             {read.value.days.map((d) => (
-              <DayRow key={d.id} day={d} />
+              <DayRow key={d.id} day={d} perCooling={perCooling} />
             ))}
           </ol>
         </>

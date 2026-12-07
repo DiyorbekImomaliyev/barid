@@ -29,12 +29,11 @@ export const CAMPUS_ORDER: readonly Measure[] = ["cooling", "units", "classes", 
 export const daily = (r: Range) => r === "year";
 
 /**
- * Plant electricity per kWh of chilled-water cooling: the plant's 0.9 kW a ton of refrigeration over the 3.51685 kWh
- * of cooling in a ton-hour. Every energy figure a person reads is electricity; the meters count cooling.
+ * The readings a chart draws, and the plant electricity per kWh of chilled-water cooling (`perCooling`, read from the
+ * site's manifest by `data/fields/cooling.ts`): every energy figure a person reads is electricity; the meters count
+ * cooling.
  */
-export const ELEC_PER_COOLING = 0.9 / 3.51685;
-
-export type Data = Pick<ExploreData, "campus" | "series" | "daily">;
+export type Data = Pick<ExploreData, "campus" | "series" | "daily"> & { perCooling: number };
 
 const fmtMonth = dateFormat({ month: "short", timeZone: "Asia/Qatar" });
 const fmtDayNumber = dateFormat({ day: "numeric", timeZone: "Asia/Qatar" });
@@ -118,13 +117,15 @@ function yearWords(t0: number, t1: number): string {
 }
 
 /** The cooling of one meter each day over `[t0, t1)`: the plant's electricity, one reading a day, null for a day with none. */
-export const dailyValues = (days: Data["daily"], target: string, times: readonly number[]): (number | null)[] =>
+export const dailyValues = (days: Data["daily"], target: string, times: readonly number[], perCooling: number): (number | null)[] =>
   times.map((t) => {
     const kwh = days.get(localDay(t))?.kwh[target];
-    return kwh === undefined ? null : kwh * ELEC_PER_COOLING;
+    return kwh === undefined ? null : kwh * perCooling;
   });
 
 export interface DailySpec {
+  /** Plant electricity per kWh of cooling. */
+  perCooling: number;
   /** The place the row is about, as the header names it. */
   place: string;
   /** What the daily meter reads for the place (a building's id). */
@@ -143,7 +144,7 @@ export function dailyLanes(days: Data["daily"], spec: DailySpec): LaneSet | null
   const t1 = span.last + DAY;
   const times: number[] = [];
   for (let t = t0; t < t1; t += DAY) times.push(t);
-  const values = dailyValues(days, spec.target, times);
+  const values = dailyValues(days, spec.target, times, spec.perCooling);
   const total = values.reduce<number>((s, v) => s + (v ?? 0), 0);
   const ran = spec.ran;
   const marked = ran ? times.map((t) => t + DAY > ran.from && (ran.to === null || t < ran.to)) : [];
@@ -173,7 +174,7 @@ export function dailyLanes(days: Data["daily"], spec: DailySpec): LaneSet | null
         values,
         format: (v) => v.toFixed(0),
         suffix: "kWh",
-        ...(spec.vs ? { compare: { values: dailyValues(days, spec.vs.target, times), label: spec.vs.label } } : {}),
+        ...(spec.vs ? { compare: { values: dailyValues(days, spec.vs.target, times, spec.perCooling), label: spec.vs.label } } : {}),
       },
     ],
   };
@@ -244,7 +245,7 @@ function closedHourLevel(data: Data, meter: string): number | null {
     if (v !== null && (type === "closed" || type === "saturday")) idle.push(v);
   });
   const level = median(idle);
-  return level === null ? null : level * ELEC_PER_COOLING;
+  return level === null ? null : level * data.perCooling;
 }
 
 const nonNull = (xs: readonly (number | null)[]): number[] => xs.filter((v): v is number => v !== null);
@@ -262,6 +263,7 @@ export function chartLanes(data: Data, names: Names, o: ChartOpts): LaneSet | nu
       target: o.building,
       vs: vsBuilding ? { target: vsBuilding, label: names.building(vsBuilding) } : null,
       ran,
+      perCooling: data.perCooling,
     });
   }
 
@@ -303,11 +305,11 @@ export function chartLanes(data: Data, names: Names, o: ChartOpts): LaneSet | nu
       gutterUnit: "for cooling, an hour",
       // The meter is the building's: with a room group open, the row says it covers every room.
       ...(o.zone ? { scope: "Whole building" } : {}),
-      values: slice(meter).map((v) => (v === null ? null : v * ELEC_PER_COOLING)),
+      values: slice(meter).map((v) => (v === null ? null : v * data.perCooling)),
       format: (v) => v.toFixed(v < 10 ? 1 : 0),
       suffix: "kWh",
       ...(closed !== null ? { reference: { value: closed, label: "closed day", bare: true } } : {}),
-      ...(vsCooling && vsMeterBuilding ? { compare: { values: vsCooling.map((v) => (v === null ? null : v * ELEC_PER_COOLING)), label: names.building(vsMeterBuilding) } } : {}),
+      ...(vsCooling && vsMeterBuilding ? { compare: { values: vsCooling.map((v) => (v === null ? null : v * data.perCooling)), label: names.building(vsMeterBuilding) } } : {}),
     });
   }
   if (want("units")) {

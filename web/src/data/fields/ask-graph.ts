@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { stableStringify } from "@/data/cache";
 import { openYourCopy, useYourCopy } from "@/data/commands";
 import { bundleFile } from "@/data/fields/bundle";
+import { perCooling } from "@/data/fields/cooling";
 import type { Read } from "@/data/fields/today";
-import { hitOf, searchParams, type SearchHit } from "@/lib/search";
+import { hitOf, searchParams, type SearchHit, type SearchKind } from "@/lib/search";
 import type { QueryId, QueryParams } from "@/relate/catalogue";
 import type { RunResult } from "@/relate/types";
 
@@ -293,11 +294,12 @@ export interface Searched {
 }
 
 /**
- * The best `limit` hits for `query`, searched and ranked by Relate on the site's copy (`agent_search`), once the copy
- * holds its search entries: they load after the first screen, and a search before then waits for them.
+ * The best `limit` hits for `query`, searched and ranked by Relate on the site's copy (`agent_search`), of the given
+ * kinds (all when null): the search box's search, and a recorded search step run again. The copy holds its search
+ * entries only after the first screen, and a search before then waits for them.
  */
-export function searchCopy(site: string, query: string, limit: number): Promise<Searched> {
-  const params = searchParams(query, null, limit);
+export function searchCopy(site: string, query: string, limit: number, kinds: readonly SearchKind[] | null = null): Promise<Searched> {
+  const params = searchParams(query, kinds, limit);
   return openYourCopy(site)
     .then((copy) => copy.searchReady().then(() => copy.run("agent_search", params)))
     .then((run) => ({ site, hits: run.rows.map(hitOf), run, params }));
@@ -421,6 +423,8 @@ export interface DaysRead {
   days: SimilarDay[];
   /** How many recent days of each meter the copy keeps. */
   kept: number;
+  /** Plant electricity per kWh of cooling, from the site's manifest: a day's cooling shown as Charts shows it. */
+  perCooling: number | null;
   runs: { similar: RunResult; shapes: RunResult };
 }
 
@@ -439,7 +443,7 @@ export const SEARCHED_DAYS = 50;
 export function useSimilarDays(site: string, walk: readonly Reached[] | null, preferred: string | null): Read<DaysRead | null> {
   const key = walk ? `${site}|${stableStringify(walk.map((r) => r.id))}|${preferred ?? ""}` : null;
   return usePromise(key, async () => {
-    const [meters, kept] = await Promise.all([siteMeters(site), keptDays(site)]);
+    const [meters, kept, factor] = await Promise.all([siteMeters(site), keptDays(site), perCooling(site)]);
     const meter = meterFor(walk ?? [], meters);
     const day = meter ? dayFor(meter, preferred, kept) : null;
     if (!meter || !day) return null;
@@ -447,6 +451,6 @@ export function useSimilarDays(site: string, walk: readonly Reached[] | null, pr
     const similar = await runOnCopy(site, "agent_similar_days", { day: from, k: SEARCHED_DAYS });
     const ids = similar.rows.map((r) => text(r.day)).filter((x): x is string => x?.startsWith(`${meter.id}:`) === true);
     const shapes = await runOnCopy(site, "web_day_shapes", { days: ids.slice(0, SIMILAR_DAYS) });
-    return { meter, day, days: similarDaysOf(similar, shapes, from).slice(0, SIMILAR_DAYS), kept, runs: { similar, shapes } };
+    return { meter, day, days: similarDaysOf(similar, shapes, from).slice(0, SIMILAR_DAYS), kept, perCooling: factor, runs: { similar, shapes } };
   });
 }

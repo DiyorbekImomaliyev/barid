@@ -5,7 +5,8 @@ import { hotelCompare, hotelLanes, hotelMeasures, hotelWindow, type HotelData, t
 import type { LaneSet } from "@/components/lanes/build";
 import { isActive, type Episode } from "@/data/episodes";
 import { pickEpisode, useExplore, type ExploreState } from "@/data/explore";
-import { bundleFile, dailyOf, seriesOf } from "@/data/fields/bundle";
+import { bundleFile, dailyOf, seriesOf, SITE } from "@/data/fields/bundle";
+import { perCooling } from "@/data/fields/cooling";
 import {
   keptLimit,
   readingsSpan,
@@ -131,11 +132,11 @@ export function selectionOf(model: ChartsModel, params: URLSearchParams): Select
 
 // --- The campus -----------------------------------------------------------------------------------------------------
 
-type CampusInputs = Pick<ExploreState, "data" | "names" | "episodes" | "needs" | "all">;
+type CampusInputs = Pick<ExploreState, "data" | "names" | "episodes" | "needs" | "all"> & { perCooling: number };
 
-export function campusModel({ data, names, episodes, needs, all }: CampusInputs): ChartsModel {
+export function campusModel({ data, names, episodes, needs, all, perCooling }: CampusInputs): ChartsModel {
   const asOf = new Date(data.meta.as_of).getTime();
-  const chart: Data = data;
+  const chart: Data = { campus: data.campus, series: data.series, daily: data.daily, perCooling };
   const finding = (e: Episode): ChartFinding => ({
     id: e.id,
     title: e.title,
@@ -194,12 +195,45 @@ export function campusModel({ data, names, episodes, needs, all }: CampusInputs)
 /** "A", "A and B", "A, B and C". */
 const list = (xs: readonly string[]): string => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1] ?? ""}`);
 
+/**
+ * The site's plant electricity per kWh of cooling, from its manifest. A manifest that does not state the plant's kW per
+ * ton is an error: Charts shows electricity, and would otherwise have to make the factor up.
+ */
+function usePerCooling(site: string): Read<number> {
+  const [read, setRead] = useState<{ site: string; read: Read<number> }>({ site, read: { phase: "loading" } });
+  useEffect(() => {
+    let live = true;
+    perCooling(site).then(
+      (value) => {
+        if (!live) return;
+        setRead({
+          site,
+          read: value === null ? { phase: "error", error: new Error("This site's data does not state the cooling plant's electricity per ton, so Charts cannot show electricity.") } : { phase: "ready", value },
+        });
+      },
+      (error: unknown) => {
+        if (live) setRead({ site, read: { phase: "error", error: error instanceof Error ? error : new Error(String(error)) } });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [site]);
+  return read.site === site ? read.read : { phase: "loading" };
+}
+
 /** The campus, ready or not: Charts waits for the cards, since the page opens on one. */
 export function useCampusCharts(): Read<ChartsModel> & { retry: () => void } {
   const explore = useExplore();
+  const factor = usePerCooling(SITE);
   const { data, names, episodes, needs, all, inbox, retry } = explore;
-  const model = useMemo(() => (inbox.phase === "ready" ? campusModel({ data, names, episodes, needs, all }) : null), [inbox.phase, data, names, episodes, needs, all]);
+  const per = factor.phase === "ready" ? factor.value : null;
+  const model = useMemo(
+    () => (inbox.phase === "ready" && per !== null ? campusModel({ data, names, episodes, needs, all, perCooling: per }) : null),
+    [inbox.phase, data, names, episodes, needs, all, per],
+  );
   if (inbox.phase === "error") return { phase: "error", error: inbox.error, retry };
+  if (factor.phase === "error") return { phase: "error", error: factor.error, retry };
   return model ? { phase: "ready", value: model, retry } : { phase: "loading", retry };
 }
 
@@ -216,16 +250,18 @@ export interface HotelInputs {
   files: HotelFiles;
   /** The humidity limit the visitor kept, else the rule's. */
   limit?: number | null;
+  /** Plant electricity per kWh of cooling, from the hotel's manifest. */
+  perCooling: number;
 }
 
 const at = (local: string) => Date.parse(`${local}+03:00`);
 
-export function hotelModel({ night, items, files, limit = null }: HotelInputs): ChartsModel {
+export function hotelModel({ night, items, files, limit = null, perCooling: per }: HotelInputs): ChartsModel {
   const { tower, readings } = night;
   const building = campusOf(night.runs.tower).buildings[0];
   if (!building) throw new Error("the hotel has no building");
   const meter = `${building.code}-M-CHW`;
-  const data: HotelData = { series: files.series, daily: files.daily, readings, building: { id: building.id, name: building.name, meter } };
+  const data: HotelData = { series: files.series, daily: files.daily, readings, building: { id: building.id, name: building.name, meter }, perCooling: per };
   const last = readingsSpan(readings).last;
   const asOf = at(last);
   const roomOf = new Map(tower.rooms.map((r) => [r.zone, r]));
@@ -335,11 +371,15 @@ export function useHotelCharts(): Read<ChartsModel> & { retry: () => void } {
   const night = useHotelNight();
   const { inbox, retry } = useInbox(HOTEL_SITE);
   const files = useHotelFiles();
+  const factor = usePerCooling(HOTEL_SITE);
   const model = useMemo(
-    () => (night.phase === "ready" && inbox.phase === "ready" && files.phase === "ready" ? hotelModel({ night: night.value, items: inbox.value.items, files: files.value }) : null),
-    [night, inbox, files],
+    () =>
+      night.phase === "ready" && inbox.phase === "ready" && files.phase === "ready" && factor.phase === "ready"
+        ? hotelModel({ night: night.value, items: inbox.value.items, files: files.value, perCooling: factor.value })
+        : null,
+    [night, inbox, files, factor],
   );
-  const failed = [night, inbox, files].find((r) => r.phase === "error");
+  const failed = [night, inbox, files, factor].find((r) => r.phase === "error");
   if (failed?.phase === "error") return { phase: "error", error: failed.error, retry };
   return model ? { phase: "ready", value: model, retry } : { phase: "loading", retry };
 }

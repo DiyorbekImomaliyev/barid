@@ -4,11 +4,12 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { stripFor } from "@/components/lane-sets";
-import { ELEC_PER_COOLING, spanWords } from "@/components/lanes/chart-set";
+import { spanWords } from "@/components/lanes/chart-set";
 import type { ValueLane } from "@/components/lanes/build";
 import { episodesOf } from "@/data/episodes";
 import { findingOf } from "@/data/explore";
 import { dailyOf, seriesOf } from "@/data/fields/bundle";
+import { KWH_PER_TON_HOUR, perCoolingOf } from "@/data/fields/cooling";
 import { campusOf, faultsOf, rulesOf } from "@/data/fields/explore";
 import { findingsOf, readingsOf, rulesOf as guestRulesOf, towerOf } from "@/data/fields/hotel";
 import { itemsOf } from "@/data/fields/today";
@@ -24,6 +25,13 @@ import { campusModel, hotelModel, selectionOf, type ChartsModel } from "./charts
 const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../public/${path}`, import.meta.url)), "utf8"));
 const HOUR = 3_600_000;
 
+/** Plant electricity per kWh of cooling, as each site's manifest states it: what the screen multiplies by. */
+const perCooling = (site: string): number => {
+  const value = perCoolingOf(json(`data/${site}/manifest.json`));
+  if (value === null) throw new Error(`the ${site} manifest states no plant factor`);
+  return value;
+};
+
 function open(site: string) {
   const { manifest, graph } = bundle(site);
   const db = newDb();
@@ -33,6 +41,22 @@ function open(site: string) {
 
 const params = (query = "") => new URLSearchParams(query);
 const valueLane = (set: { lanes: readonly { id: string }[] } | null, id: string) => set?.lanes.find((l) => l.id === id) as ValueLane | undefined;
+
+describe("cooling to electricity", () => {
+  it("is the plant's kW per ton the manifest states, over the kWh of cooling in a ton-hour, on both sites", () => {
+    for (const site of ["qa-doh-campus", "qa-doh-hotel"]) {
+      const sentence = (json(`data/${site}/manifest.json`) as { impact_assumptions: string }).impact_assumptions;
+      const plant = Number(/plant electricity at ([\d.]+) kW\/TR/.exec(sentence)?.[1]);
+      expect(plant).toBeGreaterThan(0);
+      expect(perCooling(site)).toBeCloseTo(plant / KWH_PER_TON_HOUR, 12);
+    }
+  });
+
+  it("is null where the manifest does not state the plant's kW per ton", () => {
+    expect(perCoolingOf({ impact_assumptions: "electricity to CO2 at 0.4606 kg/kWh (a source); electricity to money at 0.130 QAR/kWh (a price)." })).toBeNull();
+    expect(perCoolingOf({})).toBeNull();
+  });
+});
 
 describe("Charts on the campus store", () => {
   let data: ExploreData;
@@ -57,7 +81,7 @@ describe("Charts on the campus store", () => {
       series: seriesOf(json("data/qa-doh-campus/hourly.json")),
       daily: dailyOf(json("data/qa-doh-campus/series.json")),
     };
-    model = campusModel({ data, names, episodes, needs, all });
+    model = campusModel({ data, names, episodes, needs, all, perCooling: perCooling("qa-doh-campus") });
   }, 60_000);
 
   it("opens on a finding that is running now, in its building and room group", () => {
@@ -113,12 +137,12 @@ describe("Charts on the campus store", () => {
     const i = (hour - Date.parse(data.series.start)) / HOUR;
     expect(valueLane(set, "temp")?.values[at]).toBe(data.series.streams[`${sel.zone ?? ""}.ZN_T`]?.[i]);
     const meter = `${data.campus.buildings.find((b) => b.id === sel.building)?.code ?? ""}-M-CHW`;
-    expect(valueLane(set, "chw")?.values[at]).toBeCloseTo((data.series.streams[meter]?.[i] ?? NaN) * ELEC_PER_COOLING, 9);
+    expect(valueLane(set, "chw")?.values[at]).toBeCloseTo((data.series.streams[meter]?.[i] ?? NaN) * perCooling("qa-doh-campus"), 9);
     expect(set?.t1).toBe(Date.parse("2026-11-01T00:00:00+03:00"));
 
     const year = model.lanes({ ...sel, range: "year", zone: null, measures: ["cooling"] });
     const day = (year?.times ?? []).indexOf(Date.parse("2026-07-15T00:00:00+03:00"));
-    expect(valueLane(year, "chw")?.values[day]).toBeCloseTo((data.daily.get("2026-07-15")?.kwh[sel.building] ?? NaN) * ELEC_PER_COOLING, 9);
+    expect(valueLane(year, "chw")?.values[day]).toBeCloseTo((data.daily.get("2026-07-15")?.kwh[sel.building] ?? NaN) * perCooling("qa-doh-campus"), 9);
     expect(year?.times).toHaveLength(365);
   });
 
@@ -145,7 +169,7 @@ describe("Charts on the campus store", () => {
 
   it("offers no row the bundle has no readings for, and says so for a building without hourly readings", () => {
     const streams = Object.fromEntries(Object.entries(data.series.streams).filter(([id]) => !id.startsWith("LIB-")));
-    const without = campusModel({ data: { ...data, series: { ...data.series, streams } }, names, episodes, needs: [], all: [] });
+    const without = campusModel({ data: { ...data, series: { ...data.series, streams } }, names, episodes, needs: [], all: [], perCooling: perCooling("qa-doh-campus") });
     const lib = without.buildings.find((b) => b.name === "Library");
     expect(lib?.hourly).toBe(false);
     expect(without.measures({ building: lib?.id ?? "", zone: null, range: "week" })).toEqual([]);
@@ -188,6 +212,7 @@ describe("Charts on the hotel store", () => {
       items,
       files: { series: seriesOf(json(`data/${site}/hourly.json`)), daily: dailyOf(json(`data/${site}/series.json`)) },
       limit: 65,
+      perCooling: perCooling(site),
     });
   }, 60_000);
 

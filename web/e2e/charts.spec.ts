@@ -15,8 +15,16 @@ import { store } from "./store";
 const campusDir = new URL("../public/data/qa-doh-campus/", import.meta.url);
 const file = (name: string): unknown => JSON.parse(readFileSync(new URL(name, campusDir), "utf8"));
 const HOUR = 3_600_000;
-/** Plant electricity per kWh of chilled-water cooling: 0.9 kW a ton over 3.51685 kWh a ton-hour. */
-const ELEC = 0.9 / 3.51685;
+/**
+ * Plant electricity per kWh of chilled-water cooling, from the manifest on disk: the plant's kW per ton its impact
+ * assumptions state, over the 3.51685 kWh of cooling in a ton-hour. The screen reads the same sentence; the two agree.
+ */
+const ELEC = (() => {
+  const sentence = (file("manifest.json") as { impact_assumptions: string }).impact_assumptions;
+  const plant = Number(/plant electricity at ([\d.]+) kW\/TR/.exec(sentence)?.[1]);
+  if (!(plant > 0)) throw new Error("the manifest states no plant kW per ton");
+  return plant / 3.51685;
+})();
 
 interface Hourly {
   start: string;
@@ -163,6 +171,16 @@ test.describe("Charts on the hotel store", () => {
     const at = hotel.readingAt(chosen?.zone ?? "", 22);
     await expect(gutter(page, "Room temp")).toContainText(`${(Math.round(at.temp * 10) / 10).toFixed(1)} °C`);
     await expect(gutter(page, "Humidity")).toContainText(`${String(Math.round(at.rh))} %`);
+    // The tower's electricity for cooling at that hour (the last-but-one reading: the last is 23:00 to 24:00) is its
+    // meter's cooling at the hotel manifest's own plant factor.
+    const hotelDir = new URL("../public/data/qa-doh-hotel/", import.meta.url);
+    const hotelFile = (name: string): unknown => JSON.parse(readFileSync(new URL(name, hotelDir), "utf8"));
+    const sentence = (hotelFile("manifest.json") as { impact_assumptions: string }).impact_assumptions;
+    const factor = Number(/plant electricity at ([\d.]+) kW\/TR/.exec(sentence)?.[1]) / 3.51685;
+    const tower = (hotelFile("hourly.json") as Hourly).streams["HTL-M-CHW"]?.at(-2);
+    if (tower === undefined || tower === null || !(factor > 0)) throw new Error("the hotel bundle has no last hour for its meter, or no plant factor");
+    const elec = tower * factor;
+    await expect(gutter(page, "Electricity")).toContainText(`${elec.toFixed(elec < 10 ? 1 : 0)} kWh`);
     const text = await page.locator("main").innerText();
     for (const campus of ["Lecture Hall", "Engineering", "Library", "Administration"]) expect(text).not.toContain(campus);
     await expect(page.locator("[data-clock]").first()).toHaveText(/31 Oct 2026, 23:00/);

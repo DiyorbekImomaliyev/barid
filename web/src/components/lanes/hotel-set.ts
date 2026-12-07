@@ -1,5 +1,5 @@
 import { runs, type Lane, type LaneSet } from "@/components/lanes/build";
-import { calendarRuns, dailyLanes, ELEC_PER_COOLING, type Measure, type Range } from "@/components/lanes/chart-set";
+import { calendarRuns, dailyLanes, type Measure, type Range } from "@/components/lanes/chart-set";
 import { ranges } from "@/components/lane-sets";
 import type { Readings } from "@/data/fields/hotel";
 import { HOUR } from "@/data/time";
@@ -21,6 +21,8 @@ export interface HotelData {
   readings: Readings;
   /** The tower, as the store names it, and the id its daily meter reads. */
   building: { id: string; name: string; meter: string };
+  /** Plant electricity per kWh of cooling, from the hotel's manifest. */
+  perCooling: number;
 }
 
 /** A finding on a room, as the hours it covered: `to` is null while it runs. */
@@ -75,7 +77,7 @@ export function hotelCompare(d: HotelData, zones: readonly string[], zone: strin
 export function hotelLanes(d: HotelData, o: HotelOpts): LaneSet | null {
   const { building } = d;
   if (o.range === "year") {
-    return dailyLanes(d.daily, { place: building.name, target: building.id, vs: null, ran: null });
+    return dailyLanes(d.daily, { place: building.name, target: building.id, vs: null, ran: null, perCooling: d.perCooling });
   }
   const { t0, t1 } = hotelWindow(d.readings);
   const times = Array.from({ length: d.readings.hours }, (_, i) => t0 + i * HOUR);
@@ -150,7 +152,7 @@ export function hotelLanes(d: HotelData, o: HotelOpts): LaneSet | null {
       ...(o.zone ? { scope: "Whole building" } : {}),
       values: times.map((t) => {
         const v = at(t);
-        return v === null ? null : v * ELEC_PER_COOLING;
+        return v === null ? null : v * d.perCooling;
       }),
       format: (v) => v.toFixed(v < 10 ? 1 : 0),
       suffix: "kWh",
