@@ -223,7 +223,9 @@ def test_the_committed_hotel_report_measures_the_pool_cover_where_it_acts() -> N
         "every hour",
     )
     assert plan["candidates"] == [c.name for c in HOTEL_CANDIDATES]
-    assert o["calibration_set"] == "hotel air_unit placebo units, every hour, every day"
+    assert o["calibration_set"] == (
+        "hotel air_unit placebo units, every hour, every day, its own weather years left out"
+    )
     assert (o["ci_low_cal"], o["ci_high_cal"]) == (head["low_kwh"], head["high_kwh"])
     excludes_zero = head["low_kwh"] > 0 or head["high_kwh"] < 0
     expected = Verdict.VERIFIED if excludes_zero and o["baseline_meets_g14"] else Verdict.INCONCLUSIVE

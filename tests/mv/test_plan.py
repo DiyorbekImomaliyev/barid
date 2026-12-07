@@ -138,7 +138,9 @@ def test_a_hotel_plan_declares_the_hotels_candidates_and_has_no_calendar_window(
     assert (plan.meter, plan.option, plan.role, plan.twin) == ("AHU-1-M-CHW", "B", UNIT, "hotel")
     assert plan.candidates == tuple(c.name for c in HOTEL_CANDIDATES)
     assert plan.window == Window() and plan.calibration_key == "every hour, every day"
-    assert plan.calibration == "hotel air_unit placebo units, every hour, every day"
+    assert plan.calibration == (
+        "hotel air_unit placebo units, every hour, every day, its own weather years left out"
+    )
     assert plan.features == ("outdoor dry-bulb temperature", "outdoor humidity ratio")
     assert derive_plan(graph, "ZONE").candidates == tuple(c.name for c in CANDIDATES)
     with pytest.raises(PlanError, match="no placebo twin"):

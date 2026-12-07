@@ -355,12 +355,18 @@ def test_nothing_but_the_commands_module_writes_a_decision(catalog: Catalog) -> 
     # statements' text into the browser bundle: the browser applies them to a person's own copy.
     # rehearsal.py reads decisions to check that the follow-ups landed in its store copies, and empties
     # those copies (clones of the committed stores) before building them, as a fresh build starts.
+    # pack.py copies decisions into the audit pack and export/notebook.py writes them into the field
+    # notebook: both only read them.
     assert modules == {
         "barid/agent/commands.py",
         "barid/agent/audit.py",
         "barid/export/bundle.py",
         "barid/agent/rehearsal.py",
+        "barid/agent/pack.py",
+        "barid/export/notebook.py",
     }
+    for reader in ("agent/pack.py", "export/notebook.py"):
+        assert not _WRITES_DECISION.search((REPO / "src" / "barid" / reader).read_text("utf-8")), reader
     rehearsal = (REPO / "src" / "barid" / "agent" / "rehearsal.py").read_text("utf-8")
     assert re.findall(r"\b(CREATE|MERGE|SET|DELETE)\b", rehearsal) == ["DELETE"]
     assert "DETACH DELETE" in rehearsal and "copy = clone(" in rehearsal, "it deletes only on its own copies"

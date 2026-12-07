@@ -22,7 +22,9 @@ from barid.live.applier import CommandQueue
 from barid.live.workspace import Workspace
 
 _WRITE = re.compile(r"\b(MERGE|CREATE|SET|DELETE|REMOVE)\b")
-_DECISION = re.compile(r":(Decision|Feedback|Intervention)\b")
+_DECISION = re.compile(r"\b(MERGE|CREATE)\s*\(\s*\w*\s*:\s*(Decision|Feedback|Intervention)\b")
+"""A statement that creates or merges one of those nodes. The ledger's append names Feedback only to
+link a note to the event that records it, which writes no note."""
 _CARD = re.compile(r":InboxItem\b")
 
 

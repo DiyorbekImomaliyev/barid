@@ -101,7 +101,7 @@ def _rows_response(rows: list[list[Any]]) -> dict[str, Any]:
 
 
 def test_traces_never_enter_a_digest_so_a_recording_is_unchanged(catalog: Catalog) -> None:
-    """Two runs with different timings give the same recorded digest and the same call."""
+    """Two runs with different timings give the same digest and the same call apart from its time."""
     guard = Guard(catalog)
     statement = "agent_campus_overview"
     recorded: list[tuple[Any, ...]] = []
@@ -112,7 +112,9 @@ def test_traces_never_enter_a_digest_so_a_recording_is_unchanged(catalog: Catalo
         text = json.dumps(_rows_response([[1]]))
         recorder.after("u1", READ_CYPHER, [{"type": "text", "text": text}])
         (call,) = recorder.calls
-        recorded.append((call.model_dump_json(), result_facts(READ_CYPHER, text).digest))
+        # A call records its time and cost for the screen to show; they enter no digest.
+        untimed = call.model_dump_json(exclude={"ms", "cost_usd"})
+        recorded.append((untimed, result_facts(READ_CYPHER, text).digest))
         (trace,) = recorder.traces
         assert trace.surface == "mcp" and trace.query_id == statement and trace.rows == 1
         recorded[-1] += (trace.ms,)

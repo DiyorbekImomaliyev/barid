@@ -38,9 +38,11 @@ EVERY_NODE = {
     "check_addressable_missing",
     "check_finding_has_label",
     "check_no_personal_data",
+    "check_portfolio_aggregates_only",
     "check_primary_label",
 }
-"""Checks whose job is to read every node: a label or a property no node may lack."""
+"""Checks whose job is to read every node: a label or a property no node may lack, or (the portfolio's)
+a label no node may carry."""
 
 
 def _plans() -> ModuleType:
