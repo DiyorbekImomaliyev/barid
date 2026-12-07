@@ -456,7 +456,7 @@ def _in_short(summary: Mapping[str, Any]) -> list[str]:
             "a guarantee too weak to mean much" if cheap["epsilon"] > WEAK_EPSILON else "a usable guarantee"
         )
         lines.append(
-            f"- **The cost falls below two points only at ε = {_eps(cheap['epsilon'])}** "
+            f"- **The cost stays under two points only at ε = {_eps(cheap['epsilon'])} or weaker** "
             f"({_setting_name(cheap)}: {_cv(cheap['temporal']['cv_rmse']['mean'])} %), {weak}."
         )
     else:
@@ -497,7 +497,7 @@ def _table(summary: Mapping[str, Any]) -> list[str]:
         "ε (exact)",
         "ε (RDP)",
         "DP-FedAvg CV(RMSE) %",
-        "Points lost to FedAvg without DP",
+        "Points lost to FedAvg without DP (negative: better)",
     ]
     columns += ["Fine-tuned locally %"]
     if cold:
@@ -696,7 +696,7 @@ def privacy_chart(summary: Mapping[str, Any]) -> str:
     ]
     values += [v for _, v in references]
     log_y = max(values) / max(min(values), 1e-9) > 10
-    width, height, left, right, top, bottom = 760, 360, 64, 170, 80, 46
+    width, height, left, right, top, bottom = 780, 360, 96, 170, 80, 46
 
     def ty(v: float) -> float:
         return math.log10(v) if log_y else v
