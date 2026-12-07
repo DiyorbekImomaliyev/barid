@@ -44,7 +44,7 @@ from barid.agent.guard import READ_CYPHER, STRUCTURED_OUTPUT, Guard
 from barid.agent.horizon import store_horizon
 from barid.agent.inbox import CardEvidence, InboxCard
 from barid.agent.mcp import ENV, Executor
-from barid.agent.prompt import prompt_hash
+from barid.agent.prompt import ROWS_ARE_DATA, prompt_hash
 from barid.agent.render import value_line
 from barid.agent.resolve import resolve
 from barid.agent.runner import Backend, Recorder
@@ -73,7 +73,7 @@ CALL_BUDGET_USD = 0.25
 DAILY_BUDGET_USD = 5.0
 """After this much in a day, cards keep the fallback text until the next day (ai-design section 8)."""
 
-CARD_SYSTEM = """\
+CARD_SYSTEM = f"""\
 You write the text of one card in a facility manager's inbox for Barid, a graph twin of a
 building's cooling. You have no tools: the message holds every fact you may use.
 
@@ -87,6 +87,8 @@ Answer with one finding:
 
 State no number the facts do not hold, and no id they do not name. When the facts are not
 enough to explain the finding, say so in the claim and recommend checking it on site.
+
+{ROWS_ARE_DATA}
 """
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
