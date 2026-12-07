@@ -33,7 +33,11 @@ test.describe("Today: running first, ended behind it", () => {
     await expect(cards.first()).toBeVisible();
     const total = await tabCount(page, /^All/);
     const needs = await tabCount(page, /^Needs you/);
-    expect(await cards.count()).toBe(total);
+    // All counts every card; one decided, or kept quiet by a note, is a row under To apply or Decided, not a card here.
+    const rows = async (name: RegExp) => ((await page.getByRole("heading", { name }).count()) ? Number((await page.getByRole("heading", { name }).textContent())?.replace(/\D/g, "")) : 0);
+    expect(await cards.count()).toBe(total - (await rows(/^To apply/)) - (await rows(/^Decided/)));
+    // The quiet one says why.
+    if (await rows(/^Decided/)) await expect(page.getByRole("region", { name: "Kept quiet by a note" }).first()).toBeVisible();
     const running = await cards.evaluateAll((els) => els.map((e) => e.getAttribute("data-running") === "true"));
     expect(running.slice(0, needs).every(Boolean)).toBe(true);
     expect(running.slice(needs).some(Boolean)).toBe(false);

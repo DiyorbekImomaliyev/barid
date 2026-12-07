@@ -3,21 +3,29 @@
  * evidence path and the query behind it, Approve changes the copy, and the Measured stage says what the data says.
  */
 import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
 
 import { expect, open, test, READY_MS } from "./fixtures";
 
 /** The Lecture Hall unit's card: four first-floor room groups cooled while empty and too cold, one cause. */
 const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
+/** The count a list's heading shows ("Decided 1"), or 0 when the list is not there. */
+async function listed(page: Page, name: RegExp): Promise<number> {
+  const heading = page.getByRole("heading", { name });
+  return (await heading.count()) ? Number((await heading.textContent())?.replace(/\D/g, "")) : 0;
+}
+
 test.describe("Today and Review on the store", () => {
   test("Today lists the cards from the visitor's copy, with the store's two lines", async ({ page }) => {
     await open(page, "/today?list=all");
     const cards = page.locator("article[data-card]");
     await expect(cards.first()).toBeVisible();
-    // "All" lists every card: its tab's count is what the store holds.
+    // "All" counts every card the store holds: the undecided ones drawn as cards, and those decided or kept quiet by a
+    // note listed as rows under To apply and Decided.
     const total = Number((await page.getByRole("radio", { name: /^All/ }).textContent())?.replace(/\D/g, ""));
     expect(total).toBeGreaterThan(0);
-    expect(await cards.count()).toBe(total);
+    expect((await cards.count()) + (await listed(page, /^To apply/)) + (await listed(page, /^Decided/))).toBe(total);
     const first = cards.first();
     // A card in the list is its title, place, figure and actions; what approving does and the graph change are on Review.
     await expect(first.getByRole("list", { name: "What approving does" })).toHaveCount(0);

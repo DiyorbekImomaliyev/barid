@@ -61,13 +61,16 @@ describe("findings in time, on the store", () => {
     for (const e of episodes.filter((x) => x.to !== null)) expect(e.to).toBeGreaterThan(e.lastSeen);
   });
 
-  it("marks, at the latest hour, only the places of the running findings", () => {
+  it("marks, at the latest hour, only the places of the running findings that need someone", () => {
     const running = episodes.filter((e) => isActive(e, LATEST));
     expect(running.map((e) => e.to)).toEqual(running.map(() => null));
     const twin = twinAtTime(episodes, new Date(LATEST), LATEST);
-    const expected = new Set(running.flatMap((e) => e.zones));
-    expect(new Set(twin.zoneStatus.keys())).toEqual(expected);
-    expect(new Set(twin.buildingStatus.keys())).toEqual(new Set(running.map((e) => e.building)));
+    // A card a note keeps quiet is still running but is not drawn as an alarm (the store ships one such note).
+    const quiet = running.filter((e) => e.card?.item.card.state === "suppressed");
+    expect(quiet.length).toBeGreaterThan(0);
+    const alarms = running.filter((e) => !e.card || e.card.item.card.state === "new");
+    expect(new Set(twin.zoneStatus.keys())).toEqual(new Set(alarms.flatMap((e) => e.zones)));
+    expect(new Set(twin.buildingStatus.keys())).toEqual(new Set(alarms.map((e) => e.building)));
     // The Lecture Hall's findings all ended: it reads calm now.
     expect(twin.buildingStatus.has("QA-DOH-LH")).toBe(false);
   });
