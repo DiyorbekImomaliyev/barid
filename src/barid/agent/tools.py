@@ -100,7 +100,7 @@ ESTIMATE_DESCRIPTION = (
     "Outcomes: mv_outcomes), and never compute a saving yourself."
 )
 SEARCH_DESCRIPTION = (
-    "Hybrid search run in the graph database (Neo4j's full-text and vector search in one Cypher "
+    "Hybrid search run in the graph database (Relate's full-text and vector search in one Cypher "
     "statement, fused by reciprocal rank) over the cooling graph: equipment (district cooling plant, "
     "thermal storage, ETS, AHU, FCU, VAV, fresh-air unit, chilled-water riser), rooms and guest rooms, "
     "findings (faults), rules, inbox cards and notes. Each hit shows its rank and score in the words list "
