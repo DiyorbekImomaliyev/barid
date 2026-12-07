@@ -67,8 +67,8 @@
     }
   ],
   "head": {
-    "seq": 41,
-    "hash": "sha256:8f86d92c14dbfc7f577b07e2c94a84dc2e6a0311fb2f200d83244101d4227b47"
+    "seq": 42,
+    "hash": "sha256:81f3fa428bd1ffff9beef06c6a7f430731f3df6db1ad106a93184a03f3e34aa6"
   },
   "outcomes": [
     "applied",
@@ -82,64 +82,64 @@
   ],
   "events": [
     {
-      "id": "E-QA-DOH-42",
-      "seq": 42,
+      "id": "E-QA-DOH-43",
+      "seq": 43,
       "kind": "decided",
       "subject": "D-cmd-0001",
       "at": "2026-12-03T09:00:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"cmd-0001\",\"kind\":\"approve\",\"role\":\"facility-manager\",\"target\":\"C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600\"}",
-      "prev_hash": "sha256:8f86d92c14dbfc7f577b07e2c94a84dc2e6a0311fb2f200d83244101d4227b47",
-      "hash": "sha256:4abfb9fe09cabd7aba44485d92548e9d4b1990e4cc6f69f1d7fe360148674c39"
-    },
-    {
-      "id": "E-QA-DOH-43",
-      "seq": 43,
-      "kind": "decided",
-      "subject": "D-cmd-0002",
-      "at": "2026-12-03T09:05:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
-      "prev_hash": "sha256:4abfb9fe09cabd7aba44485d92548e9d4b1990e4cc6f69f1d7fe360148674c39",
-      "hash": "sha256:c8624de4daf20c20fe488244dec9e231fd006cc9f5031261f7bcdd20e1eddf48"
+      "prev_hash": "sha256:81f3fa428bd1ffff9beef06c6a7f430731f3df6db1ad106a93184a03f3e34aa6",
+      "hash": "sha256:366e4c9424a824500e06a3d1f2396e6b2cccfc5ed743431c419aaf16641ced0c"
     },
     {
       "id": "E-QA-DOH-44",
       "seq": 44,
       "kind": "decided",
-      "subject": "D-cmd-0003",
-      "at": "2026-12-03T09:10:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"cmd-0003\",\"kind\":\"dismiss\",\"reason\":\"Exam week: the hall was booked.\",\"reason_code\":\"expected_use\",\"role\":\"facility-manager\",\"target\":\"C-zone_too_cold:ENG-L1-Z2:20260906T1600\"}",
-      "prev_hash": "sha256:c8624de4daf20c20fe488244dec9e231fd006cc9f5031261f7bcdd20e1eddf48",
-      "hash": "sha256:a685dc4b91bec8fb9ee1493ced56994142f454d8b23347209590cf0ff46ea455"
+      "subject": "D-cmd-0002",
+      "at": "2026-12-03T09:05:00+03:00",
+      "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
+      "prev_hash": "sha256:366e4c9424a824500e06a3d1f2396e6b2cccfc5ed743431c419aaf16641ced0c",
+      "hash": "sha256:bba34e8dc31cbc052d71739cfd214af3f9fbc31da5adeddcc67ade4b0e1a94af"
     },
     {
       "id": "E-QA-DOH-45",
       "seq": 45,
-      "kind": "feedback_added",
-      "subject": "F-cmd-0004",
-      "at": "2026-12-03T09:15:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\"}",
-      "prev_hash": "sha256:a685dc4b91bec8fb9ee1493ced56994142f454d8b23347209590cf0ff46ea455",
-      "hash": "sha256:a8d01d43927cc836de270e70c7c08e807ff536e9c88a22e53e6bf28b8e2afdc7"
+      "kind": "decided",
+      "subject": "D-cmd-0003",
+      "at": "2026-12-03T09:10:00+03:00",
+      "payload_json": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"cmd-0003\",\"kind\":\"dismiss\",\"reason\":\"Exam week: the hall was booked.\",\"reason_code\":\"expected_use\",\"role\":\"facility-manager\",\"target\":\"C-zone_too_cold:ENG-L1-Z2:20260906T1600\"}",
+      "prev_hash": "sha256:bba34e8dc31cbc052d71739cfd214af3f9fbc31da5adeddcc67ade4b0e1a94af",
+      "hash": "sha256:93274cd98977148eea67f675fd379691d99847cac1f65aae0d554cd252112cb9"
     },
     {
       "id": "E-QA-DOH-46",
       "seq": 46,
-      "kind": "decided",
-      "subject": "D-cmd-0005",
-      "at": "2026-12-03T09:20:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
-      "prev_hash": "sha256:a8d01d43927cc836de270e70c7c08e807ff536e9c88a22e53e6bf28b8e2afdc7",
-      "hash": "sha256:3b394319a68364d5ce50735ecc3740b6e760b73b75e318e1bc9c837e105b7d16"
+      "kind": "feedback_added",
+      "subject": "F-cmd-0004",
+      "at": "2026-12-03T09:15:00+03:00",
+      "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\"}",
+      "prev_hash": "sha256:93274cd98977148eea67f675fd379691d99847cac1f65aae0d554cd252112cb9",
+      "hash": "sha256:cf84e0e4d027bb5f480b9744ac9264f0555d04c842c4db96a9ed4f95cdee96cb"
     },
     {
       "id": "E-QA-DOH-47",
       "seq": 47,
+      "kind": "decided",
+      "subject": "D-cmd-0005",
+      "at": "2026-12-03T09:20:00+03:00",
+      "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
+      "prev_hash": "sha256:cf84e0e4d027bb5f480b9744ac9264f0555d04c842c4db96a9ed4f95cdee96cb",
+      "hash": "sha256:d817a9b9d84894d774f69f87227f4673619a2cfb43a7a685d88f36722ff16574"
+    },
+    {
+      "id": "E-QA-DOH-48",
+      "seq": 48,
       "kind": "feedback_retracted",
       "subject": "F-cmd-0004",
       "at": "2026-12-03T09:25:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:25:00+03:00\",\"id\":\"cmd-0006\",\"kind\":\"retract\",\"reason\":\"Ramadan is over.\",\"role\":\"facility-manager\",\"target\":\"F-cmd-0004\"}",
-      "prev_hash": "sha256:3b394319a68364d5ce50735ecc3740b6e760b73b75e318e1bc9c837e105b7d16",
-      "hash": "sha256:e3a81bbb627df9693aece3137e7a956c561fc2238049ce77ad049735961cb84d"
+      "prev_hash": "sha256:d817a9b9d84894d774f69f87227f4673619a2cfb43a7a685d88f36722ff16574",
+      "hash": "sha256:ba8e376c55c99a5c0da6071f32b65acfde989c746bcfd2ea5373d50b9c74d543"
     }
   ],
   "added": {
@@ -153,7 +153,7 @@
         "building": null,
         "limit": 500
       },
-      "digest": "sha256:199b63ca7df49ec7f99d05e5c369ddf002505bf72337a38fb69067e7382061a0"
+      "digest": "sha256:a7ee56f98da18c93fd2315ee1b071e4adabb5b8201591c85612f1b8fbc98b380"
     },
     "decisions": {
       "statement": "MATCH (d:Decision)\nOPTIONAL MATCH (d)-[:DECIDES]->(c:InboxItem)\nOPTIONAL MATCH (d)-[:SUPERSEDES]->(p:Decision)\nOPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)\nRETURN d.id AS id, d.kind AS kind, d.role AS role, toString(d.at) AS at, d.command_id AS command_id,\n       c.id AS card, c.state AS card_state, d.reason AS reason, d.reason_code AS reason_code,\n       d.work_order AS work_order, p.id AS supersedes, w.status AS work_order_status,\n       toString(w.plan_frozen_at) AS plan_frozen_at\nORDER BY id",
@@ -161,11 +161,11 @@
     },
     "notes": {
       "statement": "MATCH (f:Feedback)\nOPTIONAL MATCH (f)-[:ABOUT]->(x)\nRETURN f.id AS id, f.kind AS kind, f.text AS text, f.by_role AS by_role, f.scope AS scope,\n       toString(f.valid_from) AS valid_from, toString(f.valid_to) AS valid_to,\n       toString(f.review_at) AS review_at, toString(f.closed_at) AS closed_at,\n       f.closed_reason AS closed_reason, f.closed_by AS closed_by, x.id AS about,\n       [(f)-[:SILENCES]->(r) | r.id] AS silences,\n       [(f)-[:FROM]->(e) | e.id] AS source, [(f)-[:CLOSED_BY]->(e) | e.id] AS closed_event\nORDER BY id",
-      "digest": "sha256:d01b596d1d08033f54cced34deb2664d2789dbc66aa9ecca6681c27fca167b94"
+      "digest": "sha256:2583904c857bfa0fc08974848951d415a1dd8945e3eaa3e4e914b8c9af298cfa"
     },
     "ledger": {
       "statement": "MATCH (e:LedgerEvent)\nOPTIONAL MATCH (e)-[:PREV]->(p:LedgerEvent)\nOPTIONAL MATCH (e)-[:RECORDS]->(s)\nRETURN e.id AS id, e.seq AS seq, e.kind AS kind, e.subject AS subject, toString(e.at) AS at,\n       e.payload_json AS payload_json, e.prev_hash AS prev_hash, e.hash AS hash,\n       p.id AS prev, s.id AS records\nORDER BY seq",
-      "digest": "sha256:57997ac340641eb8ce2a13380bd0d1150547a01e1a1b5c0132ba106c257e0d51"
+      "digest": "sha256:0bc4c108b49dcc7a659dfb33c28113bcda919423b50812486b3f89179be7ae12"
     }
   },
   "links": "MATCH (f:Feedback)\nRETURN f.id AS note, f.closed_reason AS closed_reason,\n       COLLECT { MATCH (f)-[:FROM]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS event ORDER BY event }\n         AS source,\n       COLLECT { MATCH (f)-[:CLOSED_BY]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS event ORDER BY event }\n         AS closed_by,\n       COLLECT { MATCH (f)-[:SUPERSEDES]->(o:Feedback) RETURN o.id AS older ORDER BY older } AS supersedes\nORDER BY note",
@@ -192,6 +192,20 @@
           "command": "mem-1",
           "outcome": "applied",
           "cards": [
+            {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
             {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
@@ -223,10 +237,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -271,6 +294,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -301,10 +338,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -316,6 +362,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -346,13 +406,22 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
-              "closed_reason": "superseded",
+              "note": "F-expect-ets-lib-cleaning",
+              "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
               ],
-              "closed_by": [
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": "superseded",
+              "source": [
                 "E-QA-DOH-43 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-44 feedback_added"
               ],
               "supersedes": []
             },
@@ -360,7 +429,7 @@
               "note": "F-mem-2",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-44 feedback_added"
               ],
               "closed_by": [],
               "supersedes": [
@@ -407,6 +476,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -437,10 +520,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -452,6 +544,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
               "rank": 8,
@@ -484,7 +590,7 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
@@ -493,10 +599,19 @@
               "supersedes": []
             },
             {
-              "note": "F-mem-2",
+              "note": "F-mem-1",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-43 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-2",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-44 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -541,6 +656,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -571,10 +700,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -586,6 +724,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
               "rank": 8,
@@ -616,13 +768,22 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
-              "closed_reason": "superseded",
+              "note": "F-expect-ets-lib-cleaning",
+              "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
               ],
-              "closed_by": [
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": "superseded",
+              "source": [
                 "E-QA-DOH-43 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-44 feedback_added"
               ],
               "supersedes": []
             },
@@ -630,7 +791,7 @@
               "note": "F-mem-2",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-44 feedback_added"
               ],
               "closed_by": [],
               "supersedes": [
@@ -685,6 +846,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -715,10 +890,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -730,6 +914,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
               "rank": 8,
@@ -762,7 +960,7 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
@@ -771,10 +969,19 @@
               "supersedes": []
             },
             {
-              "note": "F-mem-2",
+              "note": "F-mem-1",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-43 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-2",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-44 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -786,6 +993,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -816,7 +1037,7 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
@@ -825,13 +1046,22 @@
               "supersedes": []
             },
             {
-              "note": "F-mem-2",
-              "closed_reason": "retracted",
+              "note": "F-mem-1",
+              "closed_reason": null,
               "source": [
                 "E-QA-DOH-43 feedback_added"
               ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-2",
+              "closed_reason": "retracted",
+              "source": [
+                "E-QA-DOH-44 feedback_added"
+              ],
               "closed_by": [
-                "E-QA-DOH-44 feedback_retracted"
+                "E-QA-DOH-45 feedback_retracted"
               ],
               "supersedes": []
             }
@@ -862,6 +1092,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
               "state": "new",
               "rank": 19,
@@ -878,10 +1122,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -913,6 +1166,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
               "state": "new",
               "rank": 22,
@@ -929,10 +1196,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -985,6 +1261,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -1015,10 +1305,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1028,16 +1327,40 @@
         {
           "command": "mem-2",
           "outcome": "applied",
-          "cards": [],
+          "cards": [
+            {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            }
+          ],
           "links": [
+            {
+              "note": "F-expect-ets-lib-cleaning",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
             {
               "note": "F-mem-1",
               "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [
-                "E-QA-DOH-43 feedback_retracted"
+                "E-QA-DOH-44 feedback_retracted"
               ],
               "supersedes": []
             }
@@ -1048,6 +1371,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -1078,13 +1415,22 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
-              "closed_reason": "retracted",
+              "note": "F-expect-ets-lib-cleaning",
+              "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
               ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": "retracted",
+              "source": [
+                "E-QA-DOH-43 feedback_added"
+              ],
               "closed_by": [
-                "E-QA-DOH-43 feedback_retracted"
+                "E-QA-DOH-44 feedback_retracted"
               ],
               "supersedes": []
             },
@@ -1092,7 +1438,7 @@
               "note": "F-mem-3",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-45 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1137,6 +1483,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -1167,10 +1527,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1196,6 +1565,20 @@
               ]
             },
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "new",
               "rank": 8,
@@ -1226,7 +1609,7 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
@@ -1235,10 +1618,19 @@
               "supersedes": []
             },
             {
-              "note": "F-mem-2",
+              "note": "F-mem-1",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-43 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-2",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-44 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1283,6 +1675,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "suppressed",
               "rank": 8,
@@ -1313,10 +1719,19 @@
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-1",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-43 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1340,11 +1755,25 @@
               "notes": [
                 "F-mem-2"
               ]
+            },
+            {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
             }
           ],
           "links": [
             {
-              "note": "F-mem-1",
+              "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-42 feedback_added"
@@ -1353,10 +1782,19 @@
               "supersedes": []
             },
             {
-              "note": "F-mem-2",
+              "note": "F-mem-1",
               "closed_reason": null,
               "source": [
                 "E-QA-DOH-43 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-mem-2",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-44 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1396,6 +1834,20 @@
           "outcome": "applied",
           "cards": [
             {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "suppressed",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
+            {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "dismissed",
               "rank": 8,
@@ -1408,12 +1860,36 @@
               "notes": []
             }
           ],
-          "links": []
+          "links": [
+            {
+              "note": "F-expect-ets-lib-cleaning",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            }
+          ]
         },
         {
           "command": "mem-2",
           "outcome": "applied",
           "cards": [
+            {
+              "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
+              "state": "new",
+              "rank": 4,
+              "flags": {
+                "conflict": false,
+                "rank_lowered_by": null,
+                "review_due": true,
+                "suppressed_by": null
+              },
+              "notes": [
+                "F-expect-ets-lib-cleaning"
+              ]
+            },
             {
               "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
               "state": "dismissed",
@@ -1443,10 +1919,19 @@
           ],
           "links": [
             {
+              "note": "F-expect-ets-lib-cleaning",
+              "closed_reason": null,
+              "source": [
+                "E-QA-DOH-42 feedback_added"
+              ],
+              "closed_by": [],
+              "supersedes": []
+            },
+            {
               "note": "F-mem-2",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-44 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
