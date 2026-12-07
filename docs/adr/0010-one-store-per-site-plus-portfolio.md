@@ -57,7 +57,8 @@ plant-to-room paths stay whole.
 * `tests/stores/test_portfolio.py::test_the_portfolio_is_built_after_the_sites_it_adds_up` keeps the
   build order.
 * `tests/stores/test_push.py::test_a_push_lands_reads_back_equal_and_is_recorded` runs the push
-  against a local stand-in; no CI job pushes to Aura.
+  against a local stand-in; no CI job pushes to Aura. One real push is recorded in
+  [`push.md`](../../reports/portfolio/push.md): 116 nodes and 376 relationships, read back equal.
 
 ## More information
 
