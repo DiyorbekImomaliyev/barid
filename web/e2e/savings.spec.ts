@@ -38,7 +38,12 @@ test.describe("Savings on the store", () => {
       await expect(card.locator("[data-range]")).toContainText(`${int(Number(o.ci_low_cal_elec))} to ${int(Number(o.ci_high_cal_elec))}`);
       await expect(card.locator("[data-range]")).toContainText(`${Number(o.saved_pct).toFixed(1)}\u00a0%`);
       await expect(card.locator("[data-verdict]")).toHaveText(new RegExp(`^${String(o.verdict)}$`, "i"));
-      await expect(card).toContainText(String(o.verdict_reason));
+      // The verdict's reason is one click away, on the verdict itself.
+      await card.locator("[data-verdict]").click();
+      const why = page.getByRole("dialog", { name: `Why ${String(o.verdict).replace(/_/g, " ")}` });
+      await expect(why).toContainText(String(o.verdict_reason));
+      await page.keyboard.press("Escape");
+      await expect(why).toBeHidden();
     }
     // Simulated is said once; no sample data is on the screen.
     await expect(main.getByText(/simulated/i)).toHaveCount(1);
@@ -50,21 +55,28 @@ test.describe("Savings on the store", () => {
     const i1 = page.locator('[data-fix="I1"]');
     const whole = i1.locator('[data-whole="I1"]');
     await expect(whole).toContainText(int(Number(store.I1?.whole_building_saved_kwh) * (Number(store.I1?.saved_kwh_elec) / Number(store.I1?.saved_kwh))));
-    // One line says why the building reads less than the unit, from the two figures on screen.
-    await expect(whole.locator("[data-whole-note]")).toContainText(/^The building meter reads [\d,]+ kWh less: each meter has its own baseline/);
+    // "Why the numbers differ" opens the one sentence that says why the building reads less than the unit.
+    const note = whole.locator("[data-whole-note]");
+    await expect(note).toBeHidden();
+    await whole.getByRole("button", { name: "Why the numbers differ" }).click();
+    await expect(note).toContainText(/^The building meter reads [\d,]+ kWh less: each meter has its own baseline/);
     // I1's headline range excludes zero on real meters; its building line includes it.
     expect(store.I1?.real_includes_zero).toBe(false);
     expect(store.I1?.whole_building_real_includes_zero).toBe(true);
     await expect(i1.locator("[data-real-meters]")).toHaveCount(1);
-    await expect(whole.locator("[data-real-meters]")).toContainText("cannot be told from a normal year");
-    // The range on real meters names the meters it is calibrated on: those whose baseline meets Guideline 14.
-    await expect(whole.locator("[data-real-meters]")).toContainText(/calibrated on 93 real meters whose baseline meets Guideline 14/);
-    // I2 is measured at the building: the headline carries the sentence, and there is no second line.
+    // One short line per meter; the range, what it is calibrated on and its source open behind it.
+    await expect(whole.locator("[data-real-meters]")).toHaveText("On real meters the range includes zero");
+    const detail = whole.locator("[data-real-meters-detail]");
+    await expect(detail).toBeHidden();
+    await whole.getByRole("button", { name: "On real meters the range includes zero" }).click();
+    await expect(detail).toContainText(/calibrated on 93 real meters whose baseline meets Guideline 14/);
+    await expect(detail).toContainText("could not be told from a normal year");
+    await expect(detail.getByRole("button", { name: /^Source of real meters: proofs\.json$/ })).toBeVisible();
+    // I2 is measured at the building: the headline carries the line, and there is no second one.
     expect(store.I2?.real_includes_zero).toBe(true);
     const i2 = page.locator('[data-fix="I2"]');
     await expect(i2.locator("[data-whole]")).toHaveCount(0);
-    await expect(i2.locator("[data-real-meters]")).toHaveCount(1);
-    await expect(i2.locator("[data-real-meters]")).toContainText("includes zero");
+    await expect(i2.locator("[data-real-meters]")).toHaveText("On real meters the range includes zero");
   });
 
   test("the plan opens with its meter, periods, window, model, range and frozen version", async ({ page }) => {
@@ -85,7 +97,7 @@ test.describe("Savings on the store", () => {
     await open(page, "/savings");
     const chart = page.locator('[data-chart="I1"]');
     await expect(chart.locator("svg").first()).toBeVisible();
-    await expect(chart.getByText(/^On the \d+ days it acts/)).toBeVisible();
+    await expect(chart.getByText("Electricity for cooling a day, kWh")).toBeVisible();
     expect(await chart.locator("svg rect").count()).toBeGreaterThan(5);
     expect(await chart.locator("svg path").count()).toBeGreaterThan(1);
     await expect(chart.locator("[data-shade]")).toHaveText(["Ramadan", "Break"]);
@@ -121,7 +133,14 @@ test.describe("Savings on the store", () => {
     expect(o.whole_building_ci_low_cal).toBeUndefined();
     const whole = card.locator('[data-whole="I3"]');
     await expect(whole).toContainText("no calibrated range");
+    await whole.getByRole("button", { name: "Why the numbers differ" }).click();
     await expect(whole.locator("[data-whole-note]")).toContainText("reads the other way");
+    // On real meters both of the hotel's ranges include zero: one short line for each meter, no more.
+    expect(o.real_includes_zero).toBe(true);
+    expect(o.whole_building_real_includes_zero).toBe(true);
+    await expect(card.locator("[data-real-meters]")).toHaveText(["On real meters the range includes zero", "On real meters the range includes zero"]);
+    await expect(card.locator("[data-real-meters-detail]")).toHaveCount(2);
+    for (const detail of await card.locator("[data-real-meters-detail]").all()) await expect(detail).toBeHidden();
     await card.getByRole("button", { name: /^The plan, frozen at approval/ }).click();
     await expect(page.locator('[data-plan="I3"]')).toContainText(String(o.plan_digest));
     await expect(page.locator('[data-plan="I3"]')).toContainText(new RegExp(`on \\d+ of ${String(o.n_calibration)} no-fix units`));

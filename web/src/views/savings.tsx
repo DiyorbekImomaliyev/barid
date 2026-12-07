@@ -46,10 +46,7 @@ function WaitingRow({ w }: { w: Waiting }) {
 function Header({ simulated, right }: { simulated: boolean; right?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-      <div className="flex flex-col gap-1">
-        <h1 className="type-heading-24 text-text">Savings</h1>
-        <p className="type-copy-14 text-text-2">What each fix saved on its meter, and how far to trust it.</p>
-      </div>
+      <h1 className="type-heading-24 text-text">Savings</h1>
       <div className="flex flex-wrap items-center gap-3">
         {simulated ? (
           <span data-simulated className="inline-flex h-5 items-center rounded-(--radius-full) bg-overlay px-2 type-label-12 whitespace-nowrap text-text-2">

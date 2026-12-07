@@ -2,7 +2,7 @@ import * as Plot from "@observablehq/plot";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { Fix, FixSeries, Shade } from "@/data/fields/savings";
-import { dateFormat, int, isoDay, one } from "@/lib/format";
+import { dateFormat, int, isoDay } from "@/lib/format";
 import { monthsIn } from "@/components/month-ticks";
 import { token, tokenNumber } from "@/lib/tokens";
 import { useThemeName } from "@/lib/use-theme";
@@ -56,7 +56,6 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
   const theme = useThemeName();
   const days = useMemo(() => runsOf(series), [series]);
   const shown = new Set(series.shades.map((s) => s.kind));
-  const below = fix.pct === null ? null : one(fix.pct);
 
   useEffect(() => {
     const el = host.current;
@@ -114,13 +113,9 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
     };
   }, [days, series, width, theme]);
 
-  const title = below
-    ? `On the ${String(days.length)} days it acts, the meter ran ${below} % under what it would have used`
-    : `The meter against what it would have used, on the ${String(days.length)} days the fix acts`;
   return (
     <figure ref={box} className="flex flex-col gap-1" data-chart={fix.id}>
-      <figcaption className="type-label-13 text-text">{title}</figcaption>
-      <p className="type-copy-12 text-text-2">Electricity for cooling a day, kWh</p>
+      <figcaption className="type-copy-12 text-text-2">Electricity for cooling a day, kWh</figcaption>
       <div
         role="img"
         data-days={days.length}
