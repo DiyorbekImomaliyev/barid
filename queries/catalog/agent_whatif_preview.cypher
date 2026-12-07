@@ -9,8 +9,13 @@
 //   `simulated` is always true, `kwh` is the twin's electricity over the window, and what was
 //   measured after the fact is the intervention's Outcome.
 // params:
-//   id: Card, work order, intervention or decision id.
-//   limit: Maximum number of rows to return.
+//   id:
+//     type: string
+//     description: Card, work order (WO-... or INT-...), intervention (I1) or decision id.
+//   limit:
+//     type: int
+//     range: [1, 500]
+//     description: Maximum number of rows to return.
 // returns:
 //   preview: TwinPreview id.
 //   target: Id of the card or intervention it previews.
