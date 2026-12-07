@@ -52,6 +52,7 @@ def _versus(preview: Mapping[str, Any], hindsight: Mapping[str, Any]) -> dict[st
     own = hindsight["by_weather"][0]["meter_kwh_th"]
     saved, low, high = float(measured["saved_kwh"]), float(measured["ci_low"]), float(measured["ci_high"])
     return {
+        "site": preview["site"],
         "meter": measured["meter"],
         "window": preview["window"],
         "as_of": preview["as_of"],
@@ -77,6 +78,7 @@ def build_report(root: Path, *, cache_dir: Path | None = None) -> dict[str, Any]
     """Every open card's preview on both sites, and each measured intervention against M&V."""
     sites: dict[str, list[dict[str, Any]]] = {}
     versus: dict[str, dict[str, Any]] = {}
+    unmodelled: dict[str, dict[str, Any]] = {}
     catalog = Catalog.load(root / "queries")
     for site in STORES:
         site_: Site = site
@@ -88,6 +90,13 @@ def build_report(root: Path, *, cache_dir: Path | None = None) -> dict[str, Any]
                 preview = previewer.run(db, catalog, plan).preview
                 if plan.measured is None or plan.fix is None:
                     rows.append(_card_row(preview))
+                    continue
+                if "by_weather" not in preview:  # an intervention the twin cannot step yet
+                    unmodelled[plan.target] = {
+                        "site": site,
+                        "verdict": preview["verdict"],
+                        "reason": preview["reason"],
+                    }
                     continue
                 known = dataclasses.replace(plan.fix, as_of=plan.fix.window[1])
                 hindsight = previewer.run(db, catalog, dataclasses.replace(plan, fix=known)).preview
@@ -102,6 +111,7 @@ def build_report(root: Path, *, cache_dir: Path | None = None) -> dict[str, Any]
         "method": METHOD,
         "sites": sites,
         "interventions": versus,
+        "not_modelled": unmodelled,
     }
 
 
@@ -115,11 +125,12 @@ def report_markdown(report: Mapping[str, Any]) -> str:
         "",
         "What the twin says each open card's fix would do over the 365 days to the store's last day,",
         "before anyone decides. A twin preview is a simulation, not a measured saving: kWh is electricity",
-        "(chilled water at 0.9 kW/TR plus the buildings' own meters); the range is the same pair on the",
-        "mildest and the hottest month the weather record holds. Comfort is occupied hours outside the",
-        "band (1 K below, 2 K above the set point), and, in hotel guest rooms, hours above the 60 % RH",
-        "cap. The guard refuses a fix that leaves a zone past 3 % of its occupied hours with more than",
-        "1 % added.",
+        "(chilled water at 0.9 kW/TR plus the buildings' own meters). Each day takes its own weather if",
+        "the store had seen it, else the same day a year earlier; the range is the same pair run with each",
+        "month's mildest and hottest year on record by then. Comfort is occupied hours outside the band",
+        "(1 K below, 2 K above the set point), and, in hotel guest rooms, hours above the 60 % RH cap.",
+        "The guard refuses a fix that leaves a zone out of band for more than 3 % of its occupied hours",
+        "with more than 1 % added. Seconds to compute are printed by `barid whatif`, not stored here.",
         "",
     ]
     for site, rows in report["sites"].items():
@@ -173,7 +184,15 @@ def report_markdown(report: Mapping[str, Any]) -> str:
             f"{v['weather_part_kwh_th']:+,.0f} kWh_th of the gap is the year's weather, "
             f"{v['twin_vs_mv_kwh_th']:+,.0f} kWh_th is between the twin and the M&V estimate."
         )
-    lines += ["", "The hotel holds no measured intervention yet, so it has no row here.", ""]
+    for name, u in report["not_modelled"].items():
+        lines.append(f"- **{name}** ({u['site']}): no preview. {u['reason']}")
+    measured = {v["site"] for v in report["interventions"].values()} | {
+        u["site"] for u in report["not_modelled"].values()
+    }
+    lines.append("")
+    for site in report["sites"]:
+        if site not in measured:
+            lines += [f"The {site} holds no measured intervention, so it has no row here.", ""]
     return "\n".join(lines)
 
 
