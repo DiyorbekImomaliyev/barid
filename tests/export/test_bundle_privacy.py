@@ -42,6 +42,10 @@ PHONE = re.compile(r"\+\d{1,3}[ -]?\d{3,4}[ -]?\d{3,4}\b")
 STAY_ID = re.compile(r"RS-[A-Z0-9-]+-\d{4}-\d{2}-\d{2}")
 DESCRIPTIONS = {"catalog.json", "commands.json", "manifest.json"}
 """What the bundle is, not its data: query text, and the labels and property names it counts."""
+ANSWERS = {"first-view.json"}
+"""Catalogue runs answered on the bundle's graph, which the skeleton checks: their keys are the queries'
+columns (``agent_affected`` counts a room's ``bookings``), not stored properties. Their values are checked
+below like every file's."""
 
 
 def _files(bundle: str) -> list[Path]:
@@ -91,7 +95,7 @@ def _skeleton(tmp: Path, bundle: str) -> list[dict[str, Any]]:
         maps = [
             {"props": {str(key): True for key in found} | {"id": f"{name}{where}"}}
             for name, path in files.items()
-            if path.suffix == ".json" and name not in DESCRIPTIONS
+            if path.suffix == ".json" and name not in DESCRIPTIONS | ANSWERS
             for where, found in _maps(json.loads(path.read_text("utf-8")), "")
         ]
         db.execute("UNWIND $rows AS row CREATE (n:JsonMap) SET n = row.props", {"rows": maps}).consume()
