@@ -110,7 +110,7 @@ RETURN c.id AS id,
          THEN {what: 'saving', basis: 'measured', kwh: o.saved_kwh_elec,
                low: round(coalesce(o.ci_low_cal, o.ci_low) * to_elec, 1),
                high: round(coalesce(o.ci_high_cal, o.ci_high) * to_elec, 1),
-               qar: o.saved_qar, tco2: o.saved_tco2,
+               qar: round(o.saved_kwh_elec * o.tariff_qar_per_kwh), tco2: o.saved_tco2,
                period: 'measured from ' + o.reporting_start + ' to ' + o.reporting_end,
                simulated: coalesce(o.simulated, c.simulated), source: o.id, verdict: o.verdict, note: null}
          ELSE {what: c.value_what, basis: c.value_basis, kwh: c.value_kwh, low: c.value_low,

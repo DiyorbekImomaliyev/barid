@@ -202,7 +202,6 @@ OUTCOME_CONTRACT: Mapping[str, OutcomeField] = MappingProxyType(
         "grid_kgco2_per_kwh": _F("Grid CO2 intensity used.", "kgCO2/kWh"),
         "saved_tco2": _F("CO2 avoided: saved_kwh_elec x grid_kgco2_per_kwh / 1000.", "tCO2"),
         "tariff_qar_per_kwh": _F("Illustrative electricity price used.", "QAR/kWh"),
-        "saved_qar": _F("Illustrative value of saved_kwh_elec at tariff_qar_per_kwh.", "QAR"),
         "impact_assumptions": _F("The conversion chain in words, with its sources."),
     }
 )

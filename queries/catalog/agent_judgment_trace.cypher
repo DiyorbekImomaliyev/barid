@@ -38,5 +38,5 @@ RETURN j {.id, .model, .claim, .confidence, .status, .prompt_hash, .session, .qu
        COLLECT { MATCH (i)-[:APPLIED_TO]->(t) RETURN t.id ORDER BY t.id LIMIT 1000 } AS applied_to,
        CASE WHEN o IS NULL THEN null ELSE o {.id, .verdict, .verdict_reason, .unit, .saved_kwh, .saved_pct,
          .ci_low, .ci_high, .confidence, .baseline_meets_g14, .simulated, .saved_kwh_elec, .saved_tco2,
-         .saved_qar, .impact_assumptions, .method} END AS outcome
+         saved_qar: round(o.saved_kwh_elec * o.tariff_qar_per_kwh), .impact_assumptions, .method} END AS outcome
 LIMIT 1

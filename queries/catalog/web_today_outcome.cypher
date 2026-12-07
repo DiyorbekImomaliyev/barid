@@ -34,7 +34,7 @@ RETURN w.id = c.work_order AS own,
                low: round(coalesce(o.ci_low_cal, o.ci_low) * to_elec, 1),
                high: round(coalesce(o.ci_high_cal, o.ci_high) * to_elec, 1),
                calibrated: o.ci_low_cal IS NOT NULL, level_pct: round(o.confidence * 100),
-               qar: o.saved_qar, saved_pct: round(o.saved_pct, 1),
+               qar: round(o.saved_kwh_elec * o.tariff_qar_per_kwh), saved_pct: round(o.saved_pct, 1),
                reporting_start: toString(o.reporting_start), reporting_end: toString(o.reporting_end),
                meter: o.meter, meets_g14: o.baseline_meets_g14, true_in_interval: o.true_in_interval,
                simulated: coalesce(o.simulated, false)}

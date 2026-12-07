@@ -316,7 +316,6 @@ FIELDS: Mapping[str, tuple[str, ...]] = {
         "verdict",
         "verdict_reason",
         "saved_kwh_elec",
-        "saved_qar",
         "saved_tco2",
         "tariff_qar_per_kwh",
         "grid_kgco2_per_kwh",

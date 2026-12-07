@@ -457,7 +457,7 @@ def test_only_a_verified_outcome_makes_a_card_measured(fresh: relate.Connection,
     fresh.execute(
         "MATCH (w:Intervention {id: $w}) "
         "CREATE (w)-[:VERIFIED_BY]->(:Outcome:Addressable {id: 'test-outcome', verdict: 'inconclusive', "
-        "saved_kwh: 1000.0, saved_kwh_elec: 256.0, ci_low: 500.0, ci_high: 1500.0, saved_qar: 33.0, "
+        "saved_kwh: 1000.0, saved_kwh_elec: 256.0, ci_low: 500.0, ci_high: 1500.0, tariff_qar_per_kwh: 0.13, "
         "saved_tco2: 0.12, reporting_start: '2027-01-01', reporting_end: '2027-05-31', simulated: true})",
         {"w": card["work_order"]},
     ).consume()

@@ -47,7 +47,7 @@ RETURN COUNT { MATCH (:Building) } AS buildings,
 MATCH (:Intervention)-[:VERIFIED_BY]->(o:Outcome)
 WHERE o.verdict IN $verdicts
 RETURN count(o) AS outcomes, count(CASE WHEN o.verdict = 'verified' THEN 1 END) AS compliant,
-       sum(o.saved_kwh_elec) AS kwh_elec, sum(o.saved_tco2) AS tco2, sum(o.saved_qar) AS qar,
+       sum(o.saved_kwh_elec) AS kwh_elec, sum(o.saved_tco2) AS tco2, sum(round(o.saved_kwh_elec * o.tariff_qar_per_kwh)) AS qar,
        collect(DISTINCT o.unit) AS units
 LIMIT 1`,
     params: { verdicts: "Verdicts counted as a saving" },
@@ -229,7 +229,7 @@ RETURN o.id AS id, o.verdict AS verdict, o.verdict_reason AS verdict_reason, o.s
        o.ci_low AS ci_low, o.ci_high AS ci_high, o.confidence AS confidence,
        o.plant_kw_per_tr AS plant_kw_per_tr, o.saved_kwh_elec AS saved_kwh_elec,
        o.grid_kgco2_per_kwh AS grid_kgco2_per_kwh, o.saved_tco2 AS saved_tco2,
-       o.tariff_qar_per_kwh AS tariff_qar_per_kwh, o.saved_qar AS saved_qar, o.impact_assumptions AS impact_assumptions,
+       o.tariff_qar_per_kwh AS tariff_qar_per_kwh, round(o.saved_kwh_elec * o.tariff_qar_per_kwh) AS saved_qar, o.impact_assumptions AS impact_assumptions,
        o.method AS method, o.selected_baseline AS selected_baseline,
        o.cv_rmse AS cv_rmse, o.nmbe AS nmbe, o.r2 AS r2, o.baseline_meets_g14 AS baseline_meets_g14,
        o.fsu_68 AS fsu_68, o.meets_g14_fsu AS meets_g14_fsu,

@@ -38,7 +38,7 @@
 //   fsu_68: Fractional savings uncertainty at 68 % (Guideline 14 asks below 0.5).
 //   saved_kwh_elec: Plant (or metered) electricity avoided, kWh.
 //   saved_tco2: CO2 avoided, tonnes.
-//   saved_qar: Illustrative value of the electricity avoided, QAR.
+//   saved_qar: Illustrative value of the electricity avoided at the tariff, QAR (derived here, not stored).
 //   impact_assumptions: The conversion factors and their sources.
 //   method: Baseline and uncertainty method.
 // ---
@@ -67,7 +67,7 @@ RETURN i.id AS intervention,
        o.fsu_68 AS fsu_68,
        o.saved_kwh_elec AS saved_kwh_elec,
        o.saved_tco2 AS saved_tco2,
-       o.saved_qar AS saved_qar,
+       round(o.saved_kwh_elec * o.tariff_qar_per_kwh) AS saved_qar,
        o.impact_assumptions AS impact_assumptions,
        o.method AS method
 ORDER BY o.reporting_end DESC, intervention
