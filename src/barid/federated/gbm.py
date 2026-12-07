@@ -32,6 +32,8 @@ class GBMConfig:
     min_data_in_leaf: int = 200
     row_fraction: float = 0.5
     """Share of each client's training cells used (seeded), to bound memory and time."""
+    num_threads: int = 2
+    """Fixed, so a fit neither takes a shared machine's every core nor varies with it."""
 
 
 def _training_rows(clients: Sequence[ClientData], config: GBMConfig, seed: int) -> tuple[F32, F32]:
@@ -60,6 +62,7 @@ def fit_gbm(clients: Sequence[ClientData], config: GBMConfig, seed: int) -> Pred
         "bagging_freq": 1,
         "seed": seed,
         "deterministic": True,
+        "num_threads": config.num_threads,
         "force_row_wise": True,
         "verbose": -1,
     }

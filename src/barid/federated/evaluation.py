@@ -17,11 +17,19 @@ from dataclasses import dataclass
 
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 
 from barid.federated.dataset import ClientData
 from barid.stats.metrics import HOURLY, fit_metrics
 
-__all__ = ["ClientScore", "Predictor", "score_client", "stacked_rows"]
+__all__ = [
+    "ClientScore",
+    "Predictor",
+    "naive_predictions",
+    "score_client",
+    "score_predictions",
+    "stacked_rows",
+]
 
 F32 = npt.NDArray[np.float32]
 F64 = npt.NDArray[np.float64]
@@ -55,14 +63,55 @@ def stacked_rows(client: ClientData) -> F32:
 
 
 def score_client(client: ClientData, predictor: Predictor) -> ClientScore:
-    """Score one predictor on a client's test year."""
+    """Score one predictor on a client's test year.
+
+    A model must forecast every scored hour: a meter with a non-finite prediction there (a model
+    that overflowed, as heavy differential-privacy noise can make it) scores an infinite error,
+    rather than being scored on the hours that happen to be finite.
+    """
+    n_h, n_m = client.test.y.shape
+    with np.errstate(over="ignore", invalid="ignore"):
+        predictions = np.asarray(predictor(stacked_rows(client)), dtype=np.float64).reshape(n_h, n_m)
+    return score_predictions(client, predictions, must_cover=True)
+
+
+def naive_predictions(client: ClientData, lag_hours: int) -> F64:
+    """Each meter's own normalised reading ``lag_hours`` before every test hour (NaN where it is missing).
+
+    The seasonal naive forecast: "the same hour one week earlier" at 168, "the same hour the day
+    before" at 24. Unlike the models it reads the building's past load, so it cannot serve a
+    building with no history; the first test week reads the last week of the training year.
+    """
+    index = client.train.index.append(client.test.index)
+    readings = pd.DataFrame(np.vstack([client.train.y, client.test.y]).astype(np.float64), index=index)
+    readings = readings[~readings.index.duplicated(keep="first")]
+    lagged = readings.shift(freq=f"{lag_hours}h").reindex(client.test.index)
+    return lagged.to_numpy(dtype=np.float64)
+
+
+def score_predictions(client: ClientData, predictions: F64, *, must_cover: bool = False) -> ClientScore:
+    """Score an (hour, meter) array of test-year predictions; hours with missing weather are not scored.
+
+    With ``must_cover`` a meter missing a prediction on any scored hour gets an infinite error; without
+    it (a naive forecast has nothing to repeat where a reading is missing) such hours are skipped, and
+    a meter with no scored hour at all has no score (NaN).
+    """
     y = client.test.y.astype(np.float64)
-    n_h, n_m = y.shape
+    n_m = y.shape[1]
     valid_hours = np.isfinite(client.test.hours).all(axis=1)
-    predictions = np.asarray(predictor(stacked_rows(client)), dtype=np.float64).reshape(n_h, n_m)
+    predictions = np.array(predictions, dtype=np.float64)
     predictions[~valid_hours] = np.nan
-    metrics = [fit_metrics(y[:, j], predictions[:, j], n_params=0) for j in range(n_m)]
-    squared = (y - predictions) ** 2
+    scored = np.isfinite(y) & valid_hours[:, None]
+    covered = scored & np.isfinite(predictions)
+    cv, nmbe, nmae = np.full(n_m, np.nan), np.full(n_m, np.nan), np.full(n_m, np.nan)
+    for j in range(n_m):
+        if must_cover and (covered[:, j] != scored[:, j]).any():
+            cv[j], nmae[j] = np.inf, np.inf
+        elif covered[:, j].any():
+            m = fit_metrics(y[:, j], predictions[:, j], n_params=0)
+            cv[j], nmbe[j], nmae[j] = m.cv_rmse_pct, m.nmbe_pct, m.nmae_pct
+    with np.errstate(over="ignore", invalid="ignore"):
+        squared = (y - predictions) ** 2
     finite = np.isfinite(squared)
     per_hour = finite.sum(axis=1)
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -76,8 +125,8 @@ def score_client(client: ClientData, predictor: Predictor) -> ClientScore:
     with np.errstate(invalid="ignore", divide="ignore"):
         daily = np.where(counts > 0, sums / counts, np.nan)
     return ClientScore(
-        cv_rmse=np.array([m.cv_rmse_pct for m in metrics]),
-        nmbe=np.array([m.nmbe_pct for m in metrics]),
-        nmae=np.array([m.nmae_pct for m in metrics]),
+        cv_rmse=cv,
+        nmbe=nmbe,
+        nmae=nmae,
         daily_se=daily,
     )

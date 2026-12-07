@@ -49,5 +49,6 @@ Write the federation code by hand, in numpy (`barid.federated`):
 * `tests/federated/test_federated_core.py::test_fedavg_records_every_round_and_is_deterministic`
 * `tests/federated/test_federated_core.py::test_dm_matches_hand_computation_at_horizon_one`
 
-The privacy claim above (data locality only) still holds. [ADR 0021](0021-federated-privacy-secagg-default-dp-measured.md)
-proposes secure aggregation and measured differential privacy; neither is built.
+[ADR 0021](0021-federated-privacy-secagg-default-dp-measured.md) amends the privacy claim above:
+updates now reach the server through secure aggregation by default, and client-level differential
+privacy is offered and its cost measured.

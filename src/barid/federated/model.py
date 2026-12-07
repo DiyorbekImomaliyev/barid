@@ -25,11 +25,13 @@ __all__ = [
     "Params",
     "average",
     "fingerprint",
+    "flatten",
     "init_params",
     "loss_and_grad",
     "n_params",
     "predict",
     "train",
+    "unflatten",
     "wire_bytes",
 ]
 
@@ -177,3 +179,16 @@ def fingerprint(params: Params) -> str:
 
 def flatten(params: Params) -> F64:
     return np.concatenate([p.ravel() for p in params])
+
+
+def unflatten(vector: F64, like: Params) -> Params:
+    """The inverse of :func:`flatten`: ``vector`` cut into arrays shaped like ``like``."""
+    if vector.size != n_params(like):
+        msg = f"{vector.size} numbers cannot fill a model of {n_params(like)} parameters"
+        raise ValueError(msg)
+    out: Params = []
+    offset = 0
+    for p in like:
+        out.append(np.asarray(vector[offset : offset + p.size], dtype=np.float64).reshape(p.shape).copy())
+        offset += p.size
+    return out

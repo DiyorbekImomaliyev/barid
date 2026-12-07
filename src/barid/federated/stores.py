@@ -76,12 +76,19 @@ def site_id(site: str) -> str:
     return f"bdg2-{site.lower()}"
 
 
-def climate_summary(weather: pd.DataFrame) -> dict[str, float]:
-    """Climate aggregates for the WeatherStation node, from weather alone.
+def climate_summary(weather: pd.DataFrame, year: int | None = TRAIN_YEAR) -> dict[str, float]:
+    """Climate aggregates for the WeatherStation node, from one year's weather alone.
+
+    The year is the federated training year, so nothing the store says about its climate,
+    and so nothing in the clustering signature built from it, comes from the test year.
+    ``year=None`` summarises every year in ``weather``, as the signature once did (both the
+    training and the test year); the experiment report uses it to show what the change moved.
 
     CDD18 follows the data card: daily mean temperature minus 18 degC, floored at zero,
     summed and divided by the number of years.
     """
+    if year is not None:
+        weather = weather.loc[str(year)]
     t = pd.Series(weather["temperature_c"])
     daily = t.resample("D").mean()
     years = pd.DatetimeIndex(daily.index).year.nunique()
@@ -182,6 +189,7 @@ def build_client_store(data: Bdg2, spec: ClientSpec, path: Path) -> StoreSummary
                     "id": station,
                     "name": f"NOAA ISD station for BDG2 {spec.site}",
                     "source": "BDG2 weather (NOAA ISD)",
+                    "climate_year": TRAIN_YEAR,
                     **climate_summary(weather),
                 }
             ],

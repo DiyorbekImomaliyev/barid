@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import numpy as np
+import pandas as pd
 import pytest
 
-from barid.federated.dataset import ClientData
+from barid.federated.dataset import ClientData, Split
 from barid.federated.dm import diebold_mariano
-from barid.federated.evaluation import score_client, stacked_rows
+from barid.federated.evaluation import naive_predictions, score_client, score_predictions, stacked_rows
 from barid.federated.model import (
     BYTES_PER_WEIGHT,
     MLPConfig,
@@ -139,10 +140,16 @@ def test_fedavg_records_every_round_and_is_deterministic(
     assert [r.round for r in records] == list(range(1, fed_config.rounds + 1))
     last = records[-1]
     assert last.weights_sha256 == fingerprint(model)
-    assert last.bytes_up == wire_bytes(model) * len(clients)
+    # each client uploads its weighted update and loss, one 8-byte ring element per number
+    assert last.bytes_up == (wire_bytes(model) + 8) * len(clients)
     assert {p.client for p in last.participants} == {"a", "b", "c"}
-    assert all(p.n_samples > 0 and p.update_norm > 0 for p in last.participants)
-    assert records[-1].participants[0].local_loss < records[0].participants[0].local_loss
+    # secure aggregation is on by default: the server sees no client's loss or update norm
+    assert last.secure_aggregation
+    assert all(p.n_samples > 0 and p.local_loss is None and p.update_norm is None for p in last.participants)
+    assert last.train_loss is not None
+    assert records[0].train_loss is not None
+    assert last.train_loss < records[0].train_loss
+    assert (last.epsilon, last.clip, last.noise_multiplier) == (None, None, 0.0)
 
 
 def test_cluster_salt_changes_the_run(clients: list[ClientData], fed_config: FedConfig) -> None:
@@ -174,6 +181,44 @@ def test_perfect_forecast_scores_zero(make_client: Callable[..., ClientData]) ->
     assert np.nanmax(score.daily_se) == 0
     assert score.daily_se.size == 21
     assert score.summary()["g14_pass_pct"] == 100.0
+
+
+def test_naive_forecast_repeats_the_reading_a_lag_earlier_across_the_year_boundary(
+    make_client: Callable[..., ClientData],
+) -> None:
+    base = make_client("n", seed=8, n_meters=2)
+    hours = pd.date_range("2016-12-25", periods=24 * 14, freq="h")
+    y = np.arange(hours.size * 2, dtype=np.float32).reshape(-1, 2) + 1.0
+    y[3, 1] = np.nan  # a missing reading: the forecast a week later has nothing to repeat
+    x = np.zeros((hours.size, base.train.hours.shape[1]), dtype=np.float32)
+    cut = 7 * 24  # 25 to 31 December
+    client = ClientData(
+        "n",
+        base.meters,
+        base.meter_x,
+        base.scale,
+        Split(hours[:cut], x[:cut], y[:cut]),
+        Split(hours[cut:], x[cut:], y[cut:]),
+    )
+    week = naive_predictions(client, 168)
+    assert week.shape == client.test.y.shape
+    assert np.array_equal(week[0], y[cut - 168])  # the first test hour repeats the training year's reading
+    assert np.isnan(week[3 + 168 - cut, 1])
+    assert np.array_equal(naive_predictions(client, 24)[30], y[cut + 30 - 24])
+    perfect = score_predictions(client, client.test.y.astype(float))
+    assert np.allclose(perfect.cv_rmse, 0)
+    assert score_predictions(client, week).cv_rmse.shape == (2,)
+
+
+def test_a_forecast_that_overflows_scores_an_infinite_error_not_a_partial_one(
+    make_client: Callable[..., ClientData],
+) -> None:
+    client = make_client("o", seed=9)
+    truth = client.test.y.astype(float).reshape(-1)
+    broken = truth.copy()
+    broken[: client.test.y.shape[1]] = np.inf  # the first hour, every meter
+    assert np.isinf(score_client(client, lambda rows: broken).cv_rmse).all()
+    assert np.isinf(score_client(client, lambda rows: np.full_like(truth, np.nan)).summary()["cv_rmse"])
 
 
 def test_biased_forecast_fails_nmbe(make_client: Callable[..., ClientData]) -> None:

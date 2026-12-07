@@ -5,10 +5,12 @@ The federation store holds no data and no weights, only provenance (ADR-001):
 * ``Federation``: the signature definition and the standardiser every client applies;
 * ``Client``: a participant, with its standardised signature (vector-indexed) and cluster;
 * ``FedRound``: one aggregation, ``INCLUDED`` each participating client with its sample
-  count, local loss and update norm;
+  count (and, only where secure aggregation was off, its local loss and update norm), and
+  the round's privacy: ``secagg``, ``sigma``, ``clip``, cumulative ``epsilon`` at ``delta``;
 * ``ModelVersion``: the model a round produced (``TRAINED_IN`` it, ``DERIVED_FROM`` the
-  previous version), plus personalised models derived from a final version. Metrics are
-  properties; weights stay outside the graph, identified by their SHA-256;
+  previous version), with the same privacy properties, plus personalised models derived
+  from a final version. Metrics are properties; weights stay outside the graph, identified
+  by their SHA-256;
 * ``USES_MODEL``: the model each client deploys; ``SIMILAR_TO {score}``: nearest clients by
   signature, computed in Cypher from the stored vectors.
 
@@ -28,7 +30,7 @@ import numpy.typing as npt
 import relate
 
 from barid.federated.signature import SIGNATURE_FEATURES, Standardiser
-from barid.federated.strategies import RoundRecord
+from barid.federated.strategies import Participation, RoundRecord
 from barid.schema import Label, Rel
 from barid.store import merge_nodes, merge_relationships, transaction
 
@@ -65,12 +67,29 @@ class ModelRecord:
     metrics: Mapping[str, float] = field(default_factory=dict[str, float])
 
 
-def round_scope(strategy: str, cluster: int | None) -> str:
-    return strategy if cluster is None else f"{strategy}/c{cluster}"
+def round_scope(strategy: str, cluster: int | None, variant: str | None = None) -> str:
+    scope = strategy if variant is None else f"{strategy}/{variant}"
+    return scope if cluster is None else f"{scope}/c{cluster}"
 
 
 def model_id(scope: str, rnd: int) -> str:
     return f"{scope}/v{rnd:03d}"
+
+
+def _privacy(r: RoundRecord) -> dict[str, Any]:
+    """The round's privacy, under the property names the graph type declares on ModelVersion.
+
+    ``secagg``: the server saw only the sum; ``sigma``: noise multiplier (0 without DP);
+    ``clip``: clip norm (absent without clipping); ``epsilon`` and ``delta``: the cumulative
+    guarantee after this round (absent: no differential-privacy guarantee).
+    """
+    return {
+        "secagg": r.secure_aggregation,
+        "sigma": float(r.noise_multiplier),
+        "clip": None if r.clip is None else round(r.clip, 6),
+        "epsilon": None if r.epsilon is None else round(r.epsilon, 4),
+        "delta": r.delta,
+    }
 
 
 def _round_rows(
@@ -79,19 +98,20 @@ def _round_rows(
     round_rows: list[dict[str, Any]] = []
     model_rows: list[dict[str, Any]] = []
     for r in rounds:
-        scope = round_scope(r.strategy, r.cluster)
-        samples = np.array([p.n_samples for p in r.participants], dtype=float)
-        losses = np.array([p.local_loss for p in r.participants], dtype=float)
+        scope = round_scope(r.strategy, r.cluster, r.variant)
+        privacy = _privacy(r)
         round_rows.append(
             {
                 "id": f"{scope}/round-{r.round:03d}",
                 "round": r.round,
                 "strategy": r.strategy,
+                "variant": r.variant,
                 "cluster": r.cluster,
                 "n_clients": len(r.participants),
                 "bytes_down": r.bytes_down,
                 "bytes_up": r.bytes_up,
-                "train_loss": round(float(samples @ losses / samples.sum()), 6),
+                "train_loss": None if r.train_loss is None else round(r.train_loss, 6),
+                **privacy,
             }
         )
         model_rows.append(
@@ -99,10 +119,12 @@ def _round_rows(
                 "id": model_id(scope, r.round),
                 "kind": "global" if r.cluster is None else "cluster",
                 "strategy": r.strategy,
+                "variant": r.variant,
                 "cluster": r.cluster,
                 "round": r.round,
                 "weights_sha256": r.weights_sha256,
                 "n_params": n_params,
+                **privacy,
             }
         )
     return round_rows, model_rows
@@ -221,28 +243,27 @@ def _model_row(m: ModelRecord, n_params: int) -> dict[str, Any]:
     return row
 
 
+def _participation(p: Participation) -> dict[str, Any]:
+    """What the server knows of one client in one round: under secure aggregation, its sample count."""
+    props: dict[str, Any] = {"n_samples": p.n_samples}
+    if p.local_loss is not None:
+        props["local_loss"] = round(p.local_loss, 6)
+    if p.update_norm is not None:
+        props["update_norm"] = round(p.update_norm, 6)
+    return props
+
+
 def _link_rounds(db: relate.Connection, rounds: Sequence[RoundRecord]) -> None:
     included: list[dict[str, Any]] = []
     trained: list[dict[str, Any]] = []
     derived: list[dict[str, Any]] = []
     for r in rounds:
-        scope = round_scope(r.strategy, r.cluster)
+        scope = round_scope(r.strategy, r.cluster, r.variant)
         round_id = f"{scope}/round-{r.round:03d}"
         trained.append({"src": model_id(scope, r.round), "dst": round_id})
         if r.round > 1:
             derived.append({"src": model_id(scope, r.round), "dst": model_id(scope, r.round - 1)})
-        included += [
-            {
-                "src": round_id,
-                "dst": p.client,
-                "props": {
-                    "n_samples": p.n_samples,
-                    "local_loss": round(p.local_loss, 6),
-                    "update_norm": round(p.update_norm, 6),
-                },
-            }
-            for p in r.participants
-        ]
+        included += [{"src": round_id, "dst": p.client, "props": _participation(p)} for p in r.participants]
     merge_relationships(db, Rel.INCLUDED, Label.FED_ROUND, Label.CLIENT, included)
     merge_relationships(db, Rel.TRAINED_IN, Label.MODEL_VERSION, Label.FED_ROUND, trained)
     merge_relationships(db, Rel.DERIVED_FROM, Label.MODEL_VERSION, Label.MODEL_VERSION, derived)

@@ -11,7 +11,7 @@ when the code drifts from it. Records from 0009 use MADR 4, as ADR 0025 sets out
 | [0004](0004-brick-aligned-graph-type.md) | A Brick-aligned schema, enforced by Relate's graph type | accepted | The graph type refuses invalid writes; checks hold what it cannot |
 | [0005](0005-facts-to-code-judgments-to-the-model.md) | Facts go to code, judgments go to the model | accepted | Every number in an answer comes from code, never from the model's text |
 | [0006](0006-guarded-agent.md) | A guarded agent | accepted, amended by 0015 | Read-only MCP, catalogue-only Cypher, replayable sessions |
-| [0007](0007-hand-written-federated-averaging.md) | Hand-written federated averaging in numpy | accepted | FedAvg, FedProx and clustering in numpy; data locality is the only privacy claim |
+| [0007](0007-hand-written-federated-averaging.md) | Hand-written federated averaging in numpy | accepted, amended by 0021 | FedAvg, FedProx and clustering in numpy; data locality was the only privacy claim |
 | [0008](0008-licence-clean-committed-data.md) | Committed data is licence-clean | accepted | Only redistributable data is committed, each dataset with a manifest |
 | [0009](0009-layers-imports-point-down.md) | Layers; imports point down | accepted | import-linter holds the layers and keeps analytics off the simulator |
 | [0010](0010-one-store-per-site-plus-portfolio.md) | One store per site, plus a portfolio store | accepted | Site stores hold the detail; the portfolio holds aggregates only and is the one pushed to Aura |
@@ -25,7 +25,7 @@ when the code drifts from it. Records from 0009 use MADR 4, as ADR 0025 sets out
 | [0018](0018-hash-chained-ledger.md) | A hash-chained ledger | accepted | Every event hashes the one before; `barid audit verify` names the first bad one |
 | [0019](0019-explore-guards-and-repair.md) | Explore has three guards and one repair | accepted, partly built | Text guard, Relate's plan, the safe server; rows are never a finding |
 | [0020](0020-calibrated-savings-intervals.md) | Calibrated savings intervals | accepted | `verified` needs a placebo-calibrated interval above zero and a Guideline 14 baseline |
-| [0021](0021-federated-privacy-secagg-default-dp-measured.md) | Federated privacy: secure aggregation, measured DP | proposed | Not built; the report's threat model is the claim that holds |
+| [0021](0021-federated-privacy-secagg-default-dp-measured.md) | Federated privacy: secure aggregation, measured DP | accepted | Masked updates by default, the server sees only the sum; DP-FedAvg measured with an exact accountant, not the default |
 | [0022](0022-content-fingerprints-and-make-reproduce.md) | Content fingerprints and `make reproduce` | accepted, partly built | A digest of the graph, not the file; the portfolio has no line yet |
 | [0023](0023-observability-json-logs-and-query-trace.md) | JSON logs and one trace per query | accepted, partly built | Named events and a `QueryTrace` per catalogue query, never in a digest |
 | [0024](0024-evaluation-by-code-graders-and-replays.md) | Evaluation by code graders and replays | accepted, partly built | Every session replays in CI with no key; the eval has no score gates |

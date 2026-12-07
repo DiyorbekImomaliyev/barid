@@ -5,20 +5,25 @@ Two questions, answered with the same features, model and training budget:
 1. **Temporal split** (train 2016, test 2017): how do local-only, centralised (MLP and
    LightGBM), FedAvg, FedProx and clustered FedAvg compare, with and without personalised
    fine-tuning on top?
-2. **Cold start** (leave one client out): a client with no load history joins; it gets the
-   model of the cluster whose members' graph signatures are nearest to its own, looked up
-   with vector search in a federation store. Is that better than the one global model?
+2. **Cold start** (leave one site out): a site with no load history joins; each of its
+   clients gets the model of the cluster whose members' graph signatures are nearest to its
+   own, looked up with vector search in a federation store. Is that better than the one
+   global model? Both clients of a split site (Fox, Bull) are held out together, so no
+   building at the newcomer's site, and none of its weather, helps train what it receives.
+
+A third question, what client-level differential privacy costs, is answered by
+:mod:`barid.federated.privacy` on the same clients and folds.
 
 Every MLP method runs once per seed; the reported spread is across seeds. FedProx's ``mu``
 is chosen on the last two months of 2016 (never on 2017), and the clusters come from graph
-signatures alone. Only seed 0's temporal run is written to the federation store.
+signatures alone. Only seed 0's temporal runs are written to the federation store.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import numpy.typing as npt
@@ -30,6 +35,7 @@ from barid.federated.evaluation import ClientScore, Predictor, score_client
 from barid.federated.federation import ClientRecord, ModelRecord, write_federation
 from barid.federated.gbm import GBMConfig, fit_gbm
 from barid.federated.model import BYTES_PER_WEIGHT, Params, fingerprint, n_params, predict, wire_bytes
+from barid.federated.privacy import PrivacyOutcome, PrivacyStudy, run_privacy_study, site_folds
 from barid.federated.signature import REPO_ROOT, Standardiser, cluster
 from barid.federated.strategies import (
     FedConfig,
@@ -65,12 +71,14 @@ class ExperimentConfig:
     fed: FedConfig = field(default_factory=FedConfig)
     gbm: GBMConfig = field(default_factory=GBMConfig)
     cold_start_gbm: GBMConfig = field(default_factory=lambda: GBMConfig(row_fraction=0.25))
-    """LightGBM in the 35 leave-one-out fits uses a quarter of the rows, to bound run time."""
+    """LightGBM in the leave-one-site-out fits uses a quarter of the rows, to bound run time."""
     n_clusters: int = 3
     mu_grid: tuple[float, ...] = (0.001, 0.01, 0.1, 1.0)
     validation_months: int = 2
     curve_every: int = 5
     cold_start: bool = True
+    privacy: PrivacyStudy | None = field(default_factory=PrivacyStudy)
+    """The differential-privacy study; None skips it."""
 
 
 @dataclass(slots=True)
@@ -93,6 +101,9 @@ class Outcome:
     n_params: int = 0
     data_variant: str = ""
     """BDG2 variant the experiment ran on (``zenodo-v1.0`` for anything committed)."""
+    privacy: PrivacyOutcome | None = None
+    signature_check: dict[str, object] = field(default_factory=dict)
+    """What taking CDD18 from the training year only changed (filled by ``barid federated run``)."""
 
 
 Log = Callable[[str], None]
@@ -130,21 +141,10 @@ def _select_mu(
     validation = [c.rows(c.test, c.test.cells) for c in split]
     n = sum(y.size for _, y in validation)
     for mu in config.mu_grid:
-        model = run_federated(split, _with_mu(config.fed, mu), 0, strategy="fedprox")
+        model = run_federated(split, replace(config.fed, mu=mu), 0, strategy="fedprox")
         losses[mu] = sum(float(np.sum((predict(model, x) - y) ** 2)) for x, y in validation) / n
         log(f"  fedprox mu={mu:g}: validation MSE {losses[mu]:.4f}")
     return min(losses, key=lambda m: losses[m]), losses
-
-
-def _with_mu(fed: FedConfig, mu: float) -> FedConfig:
-    return FedConfig(
-        rounds=fed.rounds,
-        local_steps=fed.local_steps,
-        mu=mu,
-        fine_tune_steps=fed.fine_tune_steps,
-        fine_tune_lr=fed.fine_tune_lr,
-        mlp=fed.mlp,
-    )
 
 
 def _clustered(
@@ -188,7 +188,7 @@ def _temporal_seed(
 
     predictors: dict[str, dict[str, Predictor]] = {}
     fedavg = run_federated(clients, fed, seed, strategy="fedavg", recorder=recorder)
-    fedprox = run_federated(clients, _with_mu(fed, outcome.mu), seed, strategy="fedprox", recorder=recorder)
+    fedprox = run_federated(clients, replace(fed, mu=outcome.mu), seed, strategy="fedprox", recorder=recorder)
     cluster_models = _clustered(clients, outcome.clusters, fed, seed, recorder)
     central = run_centralised(clients, fed, seed)
     predictors["fedavg"] = dict.fromkeys(ids, _mlp(fedavg))
@@ -228,7 +228,7 @@ def _temporal_seed(
 
 @dataclass(frozen=True, slots=True)
 class _Fold:
-    """One leave-one-client-out fold: the members, their signatures and cluster models."""
+    """One leave-one-site-out fold: the members, their signatures and cluster models."""
 
     train: list[ClientData]
     standardiser: Standardiser
@@ -238,27 +238,37 @@ class _Fold:
 
 
 def _cold_start_fold(
-    clients: Sequence[ClientData], held_out: ClientData, outcome: Outcome, config: ExperimentConfig, seed: int
+    clients: Sequence[ClientData],
+    held_out: Sequence[ClientData],
+    outcome: Outcome,
+    config: ExperimentConfig,
+    seed: int,
 ) -> None:
-    train = [c for c in clients if c.id != held_out.id]
+    """Train without ``held_out`` (one site's clients), then forecast each of them cold."""
+    held = {c.id for c in held_out}
+    train = [c for c in clients if c.id not in held]
     standardiser = Standardiser.fit([outcome.signatures[c.id] for c in train])
     standardised = {c.id: standardiser(outcome.signatures[c.id]) for c in train}
     clusters = cluster(standardised, config.n_clusters)
     fold = _Fold(
         train, standardiser, standardised, clusters, _clustered(train, clusters, config.fed, seed, None)
     )
-    match = _nearest_cluster(fold, outcome.signatures, held_out, config.n_clusters)
-    scores = {
-        "fedavg": score_client(held_out, _mlp(run_federated(train, config.fed, seed, strategy="fedavg"))),
-        "clustered_by_signature": score_client(
-            held_out, _mlp(fold.cluster_models[int(str(match["cluster"]))])
-        ),
-        "central_mlp": score_client(held_out, _mlp(run_centralised(train, config.fed, seed))),
-        "central_lgbm": score_client(held_out, fit_gbm(train, config.cold_start_gbm, seed)),
-    }
-    for method, score in scores.items():
-        outcome.cold_start.setdefault(f"{held_out.id}:{method}", {})[seed] = score
-    outcome.cold_start_matches.setdefault(held_out.id, {})[seed] = match
+    fedavg = _mlp(run_federated(train, config.fed, seed, strategy="fedavg"))
+    central = _mlp(run_centralised(train, config.fed, seed))
+    central_gbm = fit_gbm(train, config.cold_start_gbm, seed)
+    for newcomer in held_out:
+        match = _nearest_cluster(fold, outcome.signatures, newcomer, config.n_clusters)
+        scores = {
+            "fedavg": score_client(newcomer, fedavg),
+            "clustered_by_signature": score_client(
+                newcomer, _mlp(fold.cluster_models[int(str(match["cluster"]))])
+            ),
+            "central_mlp": score_client(newcomer, central),
+            "central_lgbm": score_client(newcomer, central_gbm),
+        }
+        for method, score in scores.items():
+            outcome.cold_start.setdefault(f"{newcomer.id}:{method}", {})[seed] = score
+        outcome.cold_start_matches.setdefault(newcomer.id, {})[seed] = match
 
 
 def _nearest_cluster(
@@ -337,10 +347,12 @@ def run_experiment(
         _temporal_seed(clients, config, seed, outcome=outcome, curve=curve, log=log)
         log(f"temporal split: seed {seed} done")
     if config.cold_start:
-        for held_out in clients:
+        for site, held_out in site_folds(clients):
             for seed in config.seeds:
                 _cold_start_fold(clients, held_out, outcome, config, seed)
-            log(f"cold start: {held_out.id} done")
+            log(f"cold start: site {site} done")
+    if config.privacy is not None:
+        outcome.privacy = run_privacy_study(clients, config.fed, config.privacy, log=log)
     return outcome
 
 

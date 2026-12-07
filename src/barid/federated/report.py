@@ -20,7 +20,7 @@ from barid.data.bdg2 import PROVENANCE, unit_of
 from barid.data.bdg2 import client as spec_of
 from barid.federated.dataset import HOUR_FEATURES, METER_FEATURES, ClientData
 from barid.federated.dm import diebold_mariano
-from barid.federated.evaluation import ClientScore
+from barid.federated.evaluation import ClientScore, naive_predictions, score_predictions
 from barid.federated.experiment import (
     COLD_START_METHODS,
     METHODS,
@@ -41,12 +41,16 @@ LEAVES = {
     "local_lgbm": "nothing",
     "central_mlp": "every raw reading",
     "central_lgbm": "every raw reading",
-    "fedavg": "weights, sample count, local loss",
-    "fedprox": "weights, sample count, local loss",
-    "clustered_fedavg": "weights, sample count, local loss, signature",
-    "fedavg_ft": "weights, sample count, local loss",
-    "clustered_ft": "weights, sample count, local loss, signature",
+    "fedavg": "a masked update (the server sees only the sum), sample count",
+    "fedprox": "a masked update (the server sees only the sum), sample count",
+    "clustered_fedavg": "a masked update (the server sees only the sum), sample count, signature",
+    "fedavg_ft": "a masked update (the server sees only the sum), sample count",
+    "clustered_ft": "a masked update (the server sees only the sum), sample count, signature",
+    "naive_week": "nothing (reads the building's own past load)",
+    "naive_day": "nothing (reads the building's own past load)",
 }
+NAIVE = {"naive_week": 168, "naive_day": 24}
+"""Seasonal naive forecasts and their lag in hours: no training, and no seed to vary."""
 LABELS = {
     "local_mlp": "Local MLP",
     "local_lgbm": "Local LightGBM",
@@ -58,8 +62,12 @@ LABELS = {
     "fedavg_ft": "FedAvg + fine-tune",
     "clustered_ft": "Clustered FedAvg + fine-tune",
     "clustered_by_signature": "Nearest cluster by signature",
+    "naive_week": "Naive: same hour a week earlier",
+    "naive_day": "Naive: same hour the day before",
 }
 FAMILY = {  # where the training data has to go: the colour of each method in the charts
+    "naive_week": "muted",
+    "naive_day": "muted",
     "local_mlp": "s1",
     "local_lgbm": "s1",
     "central_mlp": "s3",
@@ -160,12 +168,37 @@ def _cold_scores(outcome: Outcome, client_ids: Sequence[str]) -> dict[str, dict[
     return out
 
 
+def _naive(clients: Sequence[ClientData]) -> dict[str, Any]:
+    """Scores of the seasonal naive forecasts, and the share of the models' scored cells each covers."""
+    scores: dict[str, dict[str, ClientScore]] = {}
+    coverage: dict[str, dict[str, Any]] = {}
+    for name, lag in NAIVE.items():
+        scores[name] = {}
+        covered = scored = 0
+        for c in clients:
+            predictions = naive_predictions(c, lag)
+            scores[name][c.id] = score_predictions(c, predictions)
+            cells = np.isfinite(c.test.y) & np.isfinite(c.test.hours).all(axis=1)[:, None]
+            scored += int(cells.sum())
+            covered += int((cells & np.isfinite(predictions)).sum())
+        coverage[name] = {
+            "lag_hours": lag,
+            "coverage_pct": round(100.0 * covered / scored, 2) if scored else 0.0,
+            "note": "share of the cells the models are scored on that have a reading at the lag",
+        }
+    return {"scores": scores, "coverage": coverage}
+
+
 def results(clients: Sequence[ClientData], outcome: Outcome, config: ExperimentConfig) -> dict[str, Any]:
     """Everything the report shows, as JSON-ready data."""
     ids = [c.id for c in clients]
     fed = config.fed
     model_bytes = outcome.model_bytes
     temporal = {m: _block(outcome.scores[m], ids) for m in METHODS}
+    naive = _naive(clients)
+    for name, by_client in naive["scores"].items():
+        same = {seed: by_client for seed in config.seeds}  # noqa: C420 - fromkeys loses the value type
+        temporal[name] = _block(same, ids)
     cold_scores = _cold_scores(outcome, ids)
     cold = {m: _block(s, ids) for m, s in cold_scores.items() if len(s) == len(config.seeds)}
     standardiser = outcome.standardiser
@@ -222,6 +255,8 @@ def results(clients: Sequence[ClientData], outcome: Outcome, config: ExperimentC
             }
             for c in ids
         },
+        "signature_check": getattr(outcome, "signature_check", {}),
+        "naive": naive["coverage"],
         "temporal": temporal,
         "cold_start": cold,
         "cold_start_matches": {
@@ -287,9 +322,44 @@ def _names(clients: Sequence[str]) -> str:
     return ", ".join(clients) if clients else "none"
 
 
+def _naive_finding(summary: Mapping[str, Any], cv: Mapping[str, float]) -> list[str]:
+    """How the trained methods compare with repeating a past reading, whichever way it falls."""
+    t = summary["temporal"]
+    if not all(name in t for name in NAIVE):
+        return []
+    week, day = t["naive_week"], t["naive_day"]
+    beat_week = [m for m in cv if cv[m] < week["cv_rmse"]["mean"]]
+    beat_day = [m for m in cv if cv[m] < day["cv_rmse"]["mean"]]
+    ids = [c["id"] for c in summary["clients"]]
+    best = min(cv, key=lambda m: cv[m])
+    per_client = sum(
+        t[best]["per_client"][c]["cv_rmse"]
+        < min(week["per_client"][c]["cv_rmse"], day["per_client"][c]["cv_rmse"])
+        for c in ids
+    )
+
+    def verdict(winners: Sequence[str]) -> str:
+        if len(winners) == len(cv):
+            return "every trained method beats it"
+        if not winners:
+            return "no trained method beats it"
+        return (
+            f"{len(winners)} of {len(cv)} trained methods beat it ({', '.join(LABELS[m] for m in winners)})"
+        )
+
+    return [
+        "- **Against naive forecasts.** Repeating each meter's reading from the same hour one week earlier "
+        f"gives {week['cv_rmse']['mean']:.1f} %, and {verdict(beat_week)}; the same hour the day before "
+        f"gives {day['cv_rmse']['mean']:.1f} %, and {verdict(beat_day)}. The best trained method, "
+        f"{LABELS[best]} ({cv[best]:.1f} %), beats both naive forecasts on {per_client} of {len(ids)} "
+        "clients. The naive forecasts read the building's own load up to the day before, which the models "
+        "never do (so that they can serve a building with no meter), and they cannot serve a cold start."
+    ]
+
+
 def _findings(summary: Mapping[str, Any]) -> list[str]:
     t = summary["temporal"]
-    cv = {m: t[m]["cv_rmse"]["mean"] for m in t}
+    cv = {m: t[m]["cv_rmse"]["mean"] for m in t if m not in NAIVE}
     bias = {m: t[m]["abs_nmbe"]["mean"] for m in t}
     dm = summary["dm_tests"]["temporal"]
     n = len(summary["clients"])
@@ -340,6 +410,7 @@ def _findings(summary: Mapping[str, Any]) -> list[str]:
         f"raw reading leaving a client. Per client it beats FedAvg significantly on {len(c_wins)} of {n} and "
         f"loses on {len(f_wins)} ({_names(f_wins)}). The clusters come from store metadata only."
     )
+    lines += _naive_finding(summary, cv)
     ft_wins, loc_wins, ties = _tally(dm, "clustered_ft", "local_mlp")
     lines.append(
         f"- **Personalisation draws level with local training, no more.** Fine-tuning the cluster model on "
@@ -415,33 +486,68 @@ def _dm_table(tests: Sequence[Mapping[str, Any]]) -> list[str]:
 
 
 THREAT_MODEL = (
-    "**Threat model.** *What leaves a client:* in every round, its full model weights after local training "
-    "({n_params:,} numbers, {model:s} as float64), its training-sample count and its mean local loss, sent "
-    "to the "
-    "aggregator (the federation store records the count, the loss and the update norm per round); once, "
-    "before "
-    "training, its {n_sig}-number graph signature (shares of six building-use groups, the quartiles of log "
-    "floor "
-    "area, cooling degree-days per year and the log meter count), computed by `fl_client_signature` from "
-    "store "
-    "metadata; and, if it chooses, aggregate test metrics. *What never leaves:* meter readings at any "
-    "resolution, "
-    "the typical-day profiles, building names and ids, individual floor areas, its weather series, and any "
-    "feature-scaling statistics (features are scaled with fixed physical constants, so none are exchanged). "
-    "*What this does not claim:* there is **no differential privacy**: weights, counts and losses travel in "
-    "the "
-    "clear, and model updates are known to leak information about training data (membership inference, "
-    "gradient "
-    "inversion). There is **no secure aggregation**: the aggregator sees every client's individual update. "
-    "There "
-    "is no defence against a malicious aggregator or poisoned updates; `fl_contamination` only traces their "
-    "reach "
-    "afterwards. The signature itself discloses portfolio composition and climate, which a client may "
-    "consider "
-    "sensitive. All clients run in one process: this simulates the protocol's information flow, not a "
-    "deployed "
-    "network."
+    "**Threat model.** *What leaves a client:* in every round, its model update after local training "
+    "({n_params:,} numbers) and its mean local loss, both weighted by its share of the training samples "
+    "and masked for secure aggregation, so the aggregator learns only their sums: the next global model "
+    "and the federation's mean loss, never one client's update, loss or update norm (the federation store "
+    "records the sum's loss and each client's sample count); at enrolment, its training-sample count, "
+    "which sets its weight; once, before training, its {n_sig}-number graph signature (shares of six "
+    "building-use groups, the quartiles of log floor area, cooling degree-days of the training year and the "
+    "log meter count), computed by `fl_client_signature` from store metadata; and, if it chooses, aggregate "
+    "test metrics. *What never leaves:* meter readings at any resolution, the typical-day profiles, "
+    "building names and ids, individual floor areas, its weather series, and any feature-scaling statistics "
+    "(features are scaled with fixed physical constants, so none are exchanged). *What this does not "
+    "claim:* there is **no differential privacy by default**: the global model each round produces is exact, "
+    "and models are known to leak information about their training data (membership inference, gradient "
+    "inversion), so the federation could still learn something about one client from the sequence of "
+    "models. Client-level DP-FedAvg is offered and its accuracy cost measured in [privacy.md](privacy.md). "
+    "Secure aggregation is simulated in one process, with no key agreement, no dropout recovery and no "
+    "client colluding with the server (privacy.md lists what a deployment adds); a cluster of one client has "
+    "nobody to hide among, so its rounds run without it and the store says so. There is no defence against a "
+    "malicious aggregator or poisoned updates, and secure aggregation makes a poisoned update harder to see; "
+    "`fl_contamination` only traces its reach afterwards. The signature and the sample count are disclosed "
+    "in the clear, and a client may consider its portfolio composition and climate sensitive."
 )
+
+
+def _signature_check(check: Mapping[str, Any]) -> list[str]:
+    """What reading cooling degree-days from the training year alone changed in the signatures."""
+    if not check:
+        return []
+    after, before = check["cdd18_training_year"], check["cdd18_both_years"]
+    shifts = {c: after[c] - before[c] for c in after}
+    largest = max(shifts, key=lambda c: abs(shifts[c]))
+
+    def groups(key: str) -> str:
+        return "; ".join(", ".join(group) for group in check[key])
+
+    verdict = (
+        f"the clusters change to {groups('clusters_training_year')} "
+        f"(they were {groups('clusters_both_years')})"
+        if check["clusters_changed"]
+        else "every client stays in the same cluster"
+    )
+    return [
+        "The signature's cooling degree-days (base 18 °C) are read from 2016 weather only; they once "
+        "averaged 2016 and 2017, and 2017 is the test year. The largest shift is "
+        f"{largest}'s, {shifts[largest]:+,.0f} degree-days a year ({before[largest]:,.0f} to "
+        f"{after[largest]:,.0f}), and {verdict}.",
+        "",
+    ]
+
+
+def _naive_note(summary: Mapping[str, Any]) -> list[str]:
+    naive = summary.get("naive") or {}
+    if not naive:
+        return []
+    covered = "; ".join(
+        f"{LABELS[name].removeprefix('Naive: ')}, {n['coverage_pct']:.1f} %" for name, n in naive.items()
+    )
+    return [
+        "The naive rows repeat a past reading of the same meter: no training, so no seed spread. A naive "
+        "forecast is scored on the same test hours as the models wherever the reading it repeats exists "
+        f"(share of the models' scored cells covered: {covered}).",
+    ]
 
 
 def results_markdown(summary: Mapping[str, Any]) -> str:
@@ -476,7 +582,9 @@ def results_markdown(summary: Mapping[str, Any]) -> str:
         "",
         "Per-client median CV(RMSE) %, mean over seeds:",
         "",
-        *_per_client_table(summary["temporal"], METHODS, ids),
+        *_per_client_table(summary["temporal"], list(summary["temporal"]), ids),
+        "",
+        *_naive_note(summary),
         "",
         "![Test error of the shared models by round](fl_convergence.svg)",
         "",
@@ -492,14 +600,15 @@ def results_markdown(summary: Mapping[str, Any]) -> str:
     if cold:
         methods = list(cold)
         lines += [
-            "## Cold start (leave one client out)",
+            "## Cold start (leave one site out)",
             "",
-            "Each client in turn is held out of the federation. The remaining six are standardised and "
-            "clustered afresh; the newcomer computes its own signature, standardises it with the "
-            "federation's "
-            "published mean and scale, and asks the fold's federation store for its nearest member "
-            "(`fl_similar_clients`, vector search). It then forecasts 2017 with that member's cluster model, "
-            "having trained on nothing. Its 2016 mean is used only to express its targets on the normalised "
+            "Each site in turn is held out of the federation, with both of its clients where the site is "
+            "split by use (Fox, Bull), so no building at the newcomer's site, and none of its weather, "
+            "trains what it receives. The remaining clients are standardised and clustered afresh; each "
+            "newcomer computes its own signature, standardises it with the federation's published mean and "
+            "scale, and asks the fold's federation store for its nearest member (`fl_similar_clients`, "
+            "vector search). It then forecasts 2017 with that member's cluster model, having trained on "
+            "nothing. Its 2016 mean is used only to express its targets on the normalised "
             "scale (as a monthly bill would); the models never see its readings.",
             "",
             "| Method | CV(RMSE) % | abs NMBE % | NMAE % |",
@@ -554,6 +663,7 @@ def results_markdown(summary: Mapping[str, Any]) -> str:
             for c in summary["clients"]
         ],
         "",
+        *_signature_check(summary.get("signature_check") or {}),
         "## Threat model",
         "",
         THREAT_MODEL.format(
@@ -574,7 +684,7 @@ def results_markdown(summary: Mapping[str, Any]) -> str:
         "- Eagle's chilled-water values are not in kWh (data card); per-meter normalisation makes the "
         "metrics "
         "unit-free, but its absolute values are never interpreted.",
-        "- LightGBM uses a seeded half of each client's training rows (a quarter in the 35 cold-start fits) "
+        "- LightGBM uses a seeded half of each client's training rows (a quarter in the cold-start fits) "
         "to "
         "bound run time.",
         "- The DM tests use squared error, to match CV(RMSE). The verdicts depend on that choice: on seed 0, "
@@ -618,9 +728,10 @@ def _method_chart(summary: Mapping[str, Any]) -> str:
     )
     svg.text(16, 24, "Forecast error by method (lower is better)", cls="ink", size=15, weight="600")
     svg.text(16, 42, "Mean client CV(RMSE) %, test year 2017, mean ± sd over seeds", cls="ink2", size=12)
-    svg.legend(
-        16, 64, [("s1", "Data stays local"), ("s2", "Federated (weights leave)"), ("s3", "Raw data pooled")]
-    )
+    legend = [("s1", "Data stays local"), ("s2", "Federated (weights leave)"), ("s3", "Raw data pooled")]
+    if any(m in t for m in NAIVE):
+        legend.append(("muted", "Naive: a past reading"))
+    svg.legend(16, 64, legend)
     for tick in ticks:
         svg.line(x(tick), top - 6, x(tick), height - 30, "grid")
         svg.text(x(tick), height - 14, fmt(tick), cls="muted", size=11, anchor="middle")
