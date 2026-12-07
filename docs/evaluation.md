@@ -96,7 +96,7 @@ baseline is fitted to the year before and projected over the rest of 2025.
   the same meter role, each unit's own weather years left out (56 units).
 * **Against the truth.** The twin's counterfactual run says the true saving is 167,386
   kWh_th. The estimate is 1.8 % low and the truth lies inside the interval.
-* **What it is worth.** 42,049 kWh of plant electricity at 0.90 kW/TR (41,343 to 44,813) and
+* **What it is worth.** 42,049 kWh of plant electricity at 0.90 kW/TR (41,344 to 44,813) and
   19.4 t CO2 at 0.4606 kgCO2/kWh. These are simulated figures.
 * **How far to trust it.** The humidity candidate was added after the dry-bulb candidates
   overstated the saving, so the candidate list saw the reporting period even though the
