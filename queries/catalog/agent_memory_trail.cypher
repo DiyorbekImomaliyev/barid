@@ -45,8 +45,8 @@ WITH c, i, n, place, e,
        RETURN old {.id, .kind, .text, .by_role, recorded_at: toString(old.recorded_at),
                    closed_at: toString(old.closed_at),
                    superseded_by: head(COLLECT { MATCH (newer:Feedback)-[:SUPERSEDES]->(old) RETURN newer.id LIMIT 1 }),
-                   source: head(COLLECT { MATCH (old)-[:FROM]->(x:LedgerEvent) RETURN x.id LIMIT 1 })} AS old
-       ORDER BY old.recorded_at DESC, old.id LIMIT 20
+                   source: head(COLLECT { MATCH (old)-[:FROM]->(x:LedgerEvent) RETURN x.id LIMIT 1 })} AS earlier
+       ORDER BY earlier.recorded_at DESC, earlier.id LIMIT 20
      } AS superseded
 RETURN c.id AS card,
        c.state AS state,

@@ -43,14 +43,14 @@
 WITH datetime($at) AS at, datetime(coalesce($known_at, $at)) AS known
 MATCH (c:InboxItem)
 WHERE $subject IS NULL OR c.id = $subject
-OPTIONAL MATCH (c)-[:RAISED_FOR]->(:Finding)-[:DETECTED_BY]->(r:Rule)
-WITH at, known, c, r,
-     EXISTS { MATCH (c)-[:RAISED_FOR|COVERS]->(:Finding)-[:DETECTED_BY]->(s:Rule) WHERE s.safety_floor = true } AS safety_floor
 UNWIND [x IN [c.unit, c.zone, c.building, c.site] WHERE x IS NOT NULL] AS about
 MATCH (place:Addressable {id: about})
 MATCH (place)<-[:ABOUT]-(n:Feedback)
 WHERE n.valid_from <= at AND (n.valid_to IS NULL OR at < n.valid_to)
   AND n.recorded_at <= known AND (n.closed_at IS NULL OR known < n.closed_at)
+OPTIONAL MATCH (c)-[:RAISED_FOR]->(:Finding)-[:DETECTED_BY]->(r:Rule)
+WITH c, r, at, about, n,
+     EXISTS { MATCH (c)-[:RAISED_FOR|COVERS]->(:Finding)-[:DETECTED_BY]->(s:Rule) WHERE s.safety_floor = true } AS safety_floor
 WITH c, r, safety_floor, at, about, n,
      COLLECT { MATCH (n)-[:SILENCES]->(s:Rule) RETURN s.id AS rule ORDER BY rule LIMIT 100 } AS silences
 WHERE silences = [] OR r.id IN silences
