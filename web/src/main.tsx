@@ -11,6 +11,7 @@ import { Placeholder } from "@/app/placeholder";
 import { Shell } from "@/app/shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DataProvider } from "@/data/provider";
+import { registerOffline } from "@/offline/register";
 import { Today } from "@/views/today";
 
 /** A view loaded with its route, so three.js and the charts stay out of the first screen's code. */
@@ -59,3 +60,4 @@ createRoot(root, { onCaughtError: () => undefined }).render(
   </StrictMode>,
 );
 
+registerOffline();

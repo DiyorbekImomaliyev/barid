@@ -27,6 +27,7 @@ import { setViewTime, useNow } from "@/data/time";
 import { ScreenContext, setReady, useData, useDataHealth } from "@/data/use-data";
 import { cn } from "@/lib/cn";
 import { AskDock } from "@/views/ask-dock";
+import { OfflineNote } from "@/offline/note";
 import { day, dayYear, time } from "@/lib/format";
 import { tokenNumber } from "@/lib/tokens";
 
@@ -332,6 +333,7 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
           <Freshness />
         </Suspense>
       </ErrorBoundary>
+      <OfflineNote />
       </div>
       <RoleMenu />
     </header>

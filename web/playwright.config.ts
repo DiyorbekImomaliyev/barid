@@ -24,6 +24,9 @@ export default defineConfig({
     colorScheme: "dark",
     locale: "en-US",
     timezoneId: "UTC",
+    // The build registers a service worker; each spec tests the page itself, and the offline and same-origin specs
+    // let the worker run (`test.use({ serviceWorkers: "allow" })`).
+    serviceWorkers: "block",
     trace: "retain-on-failure",
   },
   webServer: {

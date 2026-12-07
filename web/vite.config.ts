@@ -6,6 +6,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
+import { devWithoutPolicy, offlineShell } from "./src/offline/build.ts";
+
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
   dependencies: Record<string, string>;
 };
@@ -14,7 +16,9 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
 // or `vite preview`; routes live in the URL hash, so no server rewrites are needed.
 export default defineConfig({
   base: process.env.BARID_BASE ?? "./",
-  plugins: [react(), tailwindcss()],
+  // offlineShell: the service worker, built as sw.js with the list of files the app needs offline;
+  // devWithoutPolicy: the dev server leaves out index.html's content security policy.
+  plugins: [react(), tailwindcss(), offlineShell(), devWithoutPolicy()],
   define: { __RELATE_WASM_VERSION__: JSON.stringify(pkg.dependencies["@relate/relate-wasm"]) },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
