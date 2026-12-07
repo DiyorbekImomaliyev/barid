@@ -3,7 +3,7 @@
 ## Model details
 
 - What it is: a hashing function, not a trained model. Text is lowercased and split into words and character trigrams; each feature is hashed to one of a fixed number of buckets with a sign, the counts are normalised, and two texts are compared by cosine similarity. It measures shared words and word pieces, not meaning: "chillers" finds "chiller", `1108` finds `Z1108`. It is the same kind of embedder as the `hash-384` of Relate's hybrid-recall recipe.
-- Where it is used: Ask Barid's hybrid search fuses a BM25 word list and this vector list by reciprocal rank fusion (`src/barid/agent/search.py`).
+- Where it is used: Ask Barid's hybrid search fuses a BM25 word list and this vector list by reciprocal rank fusion, in one catalogue statement that Relate runs (`queries/catalog/agent_search.cypher`). The hashing is in `src/barid/agent/search.py`.
 - Code: `src/barid/agent/search.py`.
 - Version: Barid 0.1.0 (`pyproject.toml`).
 - Data source: the text of the store's own entries (fault codes, names, notes), simulated in the twins. No external corpus, no training data.
@@ -17,19 +17,19 @@ Find a named thing from a misspelt or partial name inside one store, offline, wi
 
 ## Data
 
-None is learned from. The vector has 384<!--=src/barid/agent/search.py#DIMENSIONS:d--> dimensions (`src/barid/agent/search.py`); the fusion constant is 60<!--=src/barid/agent/search.py#RRF_CONSTANT:d--> and each list is cut at 50<!--=src/barid/agent/search.py#DEPTH:d--> (`src/barid/agent/search.py`).
+None is learned from. The vector has 384<!--=src/barid/schema/vocabulary.py#SEARCH_DIM:d--> dimensions (`src/barid/schema/vocabulary.py`). The fusion constant and the depth each list is cut at are literals of the search statement (`queries/catalog/agent_search.cypher`), so the statement is their one source.
 
 ## Method
 
-BM25 over lowercased words, and cosine over hashed word and trigram features, merged by reciprocal rank fusion as Relate defines it; equal fused scores order by id. Each entry also carries the building trade's words for its label, so "fan coil" finds a unit whose own text says only `FCU`.
+BM25 over lowercased words, and cosine over hashed word and trigram features, merged by reciprocal rank fusion inside the search statement; equal fused scores order by id. Each entry also carries the building trade's words for its label, so "fan coil" finds a unit whose own text says only `FCU`.
 
 ## Metrics
 
-None claimed. There is no labelled retrieval set, so no precision or recall figure exists, and none is stated here. The behaviour that is tested is in `tests/agent/`.
+Recall of each list and of the fusion, and the fusion's mean reciprocal rank, are measured on a labelled set of manager questions (`tests/agent/search_labelled.yaml`) and held above a floor by `tests/agent/test_search.py`. The set is small and written against the twins: it is a regression floor, not a claim about search in general, and no figure from it is stated here.
 
 ## Slices
 
-Not applicable: no metric to cut.
+By site: the labelled set holds campus questions and hotel questions, and the test reads both stores.
 
 ## Failure cases
 

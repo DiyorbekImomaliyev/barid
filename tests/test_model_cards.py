@@ -114,7 +114,7 @@ def test_the_checker_catches_a_typed_figure_a_wrong_binding_and_a_missing_source
     assert any("has no source" in p for p in cards.check(typed, REPO))
     wrong = good.replace("384<!--", "385<!--", 1)
     assert any("should be 384" in p for p in cards.check(wrong, REPO))
-    unsourced = good.replace("(`src/barid/agent/search.py`)", "(the module)")
+    unsourced = good.replace("(`src/barid/schema/vocabulary.py`)", "(the module)")
     assert any("not named on the line" in p for p in cards.check(unsourced, REPO))
     assert any(
         "missing section" in p for p in cards.check(good.replace("## Failure cases", "## Other"), REPO)

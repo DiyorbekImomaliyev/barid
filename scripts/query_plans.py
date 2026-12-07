@@ -135,7 +135,7 @@ CASES: dict[str, str | dict[str, str]] = {
     "agent_schema_examples": "RETURN {} AS p",
     "agent_search": (
         "MATCH (e:SearchEntry {kind: 'equipment'}) WITH e ORDER BY e.id LIMIT 1 "
-        "RETURN {text: e.title, vector: toFloatList(e.embedding), "
+        "RETURN {text: 'air handling unit cooling', vector: toFloatList(e.embedding), "
         "kinds: ['card', 'equipment', 'finding', 'note', 'room', 'rule'], limit: 10} AS p"
     ),
     "agent_similar_days": ("MATCH (d:DayProfile) WITH d ORDER BY d.id LIMIT 1 RETURN {day: d.id, k: 5} AS p"),
