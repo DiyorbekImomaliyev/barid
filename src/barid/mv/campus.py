@@ -933,11 +933,34 @@ def _elec_range(o: Mapping[str, Any], low: float, high: float) -> str:
     return f"{whole_kwh(a):,} to {whole_kwh(b):,}"
 
 
+def _building_elec(o: Mapping[str, Any]) -> str | None:
+    """The whole-building measurement in electricity, as the app shows it: ``web_savings_outcomes``
+    converts each whole-building figure the Outcome stores at the Outcome's own ratio
+    (``saved_kwh_elec / saved_kwh``) to 0.1 kWh, and the screen rounds that by :func:`whole_kwh`.
+    None when the Outcome holds no whole-building measurement."""
+    if o.get("whole_building_saved_kwh") is None or not o.get("saved_kwh"):
+        return None
+    ratio = o["saved_kwh_elec"] / o["saved_kwh"]
+
+    def shown(name: str) -> str:
+        return f"{whole_kwh(round(o[name] * ratio, 1)):,}"
+
+    saved = f"**{shown('whole_building_saved_kwh')} kWh**"
+    if o.get("whole_building_ci_low_cal") is None or o.get("whole_building_ci_high_cal") is None:
+        return f"{saved} (no calibrated interval)"
+    return f"{saved} ({shown('whole_building_ci_low_cal')} to {shown('whole_building_ci_high_cal')})"
+
+
 def _headline_rows(vs: Sequence[Verification], real: Bounds | None) -> list[str]:
     def row(name: str, cell: Callable[[Verification], str]) -> str:
         return f"| {name} | " + " | ".join(cell(x) for x in vs) + " |"
 
     def elec(x: Verification) -> str:
+        if x is not vs[0]:
+            return _building_elec(vs[0].outcome(simulated=True)) or own(x)
+        return own(x)
+
+    def own(x: Verification) -> str:
         o = x.outcome(simulated=True)
         per = impact(1.0, o["meter_kind"]).kwh_elec_per_kwh
         if not x.has_interval:
