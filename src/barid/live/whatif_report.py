@@ -164,25 +164,31 @@ def report_markdown(report: Mapping[str, Any]) -> str:
         "not known, so each day takes the same day a year earlier. It is set against what M&V measured",
         "on the same meter over the same reporting window. The twin on the window's own weather, known",
         "only afterwards, splits the gap into the year's weather and the twin against the M&V estimate.",
+        "M&V's interval is the calibrated one where the store holds it (`mv_outcomes`).",
         "",
-        "| Intervention | Meter | Preview kWh_th | Own weather kWh_th | Measured kWh_th (interval) | Gap |",
-        "|---|---|--:|--:|--:|--:|",
+        "| Intervention | Site | Meter | Preview kWh_th | Own weather kWh_th "
+        "| Measured kWh_th (interval) | Gap |",
+        "|---|---|---|--:|--:|--:|--:|",
     ]
     for name, v in report["interventions"].items():
         low, high = v["measured_interval_kwh_th"]
+        level = f"{100 * v['measured_confidence']:.0f} %: " if v.get("measured_confidence") else ""
         lines.append(
-            f"| {name} | {v['meter']} | {_n(v['preview_kwh_th'])} | {_n(v['own_weather_kwh_th'])} | "
-            f"{_n(v['measured_kwh_th'])} ({_n(low)} to {_n(high)}) | "
+            f"| {name} | {v['site']} | {v['meter']} | {_n(v['preview_kwh_th'])} | "
+            f"{_n(v['own_weather_kwh_th'])} | {_n(v['measured_kwh_th'])} ({level}{_n(low)} to {_n(high)}) | "
             f"{v['gap_kwh_th']:+,.0f} ({v['gap_pct']:+.1f} %) |"
         )
     lines.append("")
     for name, v in report["interventions"].items():
         inside = "inside" if v["preview_inside_interval"] else "outside"
+        low, high = v["measured_interval_kwh_th"]
+        own = "inside" if low <= v["own_weather_kwh_th"] <= high else "outside"
         lines.append(
             f"- **{name}**: the preview is {v['gap_pct']:+.1f} % from the measurement, "
             f"{inside} M&V's interval; "
             f"{v['weather_part_kwh_th']:+,.0f} kWh_th of the gap is the year's weather, "
-            f"{v['twin_vs_mv_kwh_th']:+,.0f} kWh_th is between the twin and the M&V estimate."
+            f"{v['twin_vs_mv_kwh_th']:+,.0f} kWh_th is between the twin and the M&V estimate "
+            f"(the twin on the year's own weather lies {own} the interval)."
         )
     for name, u in report["not_modelled"].items():
         lines.append(f"- **{name}** ({u['site']}): no preview. {u['reason']}")
