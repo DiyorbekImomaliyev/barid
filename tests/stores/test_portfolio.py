@@ -511,7 +511,7 @@ def test_sites_side_by_side(stores: dict[str, relate.Connection]) -> None:
             "MATCH (c:InboxItem {state: 'new'})-[:RAISED_FOR]->(f:Finding {status: 'open'})"
             "-[:DETECTED_BY]->(:Rule) RETURN count(c) AS n",
         )
-        assert row["cards_to_decide"] == need["n"] <= row["open_findings"]
+        assert row["open_cards"] == need["n"] <= row["open_findings"]
         energy = _run(
             stores[PORTFOLIO_ID],
             "portfolio_energy_by_month",

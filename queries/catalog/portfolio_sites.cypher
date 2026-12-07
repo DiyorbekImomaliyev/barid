@@ -3,8 +3,8 @@
 // title: The sites of a portfolio side by side
 // description: >
 //   On a portfolio store: one row per site with the store that holds its detail, its buildings
-//   and floor area, its open findings and the cards still to decide (two counts: one fault can
-//   be many findings, grouped onto one card), the electricity a year their priced cards add up to,
+//   and floor area, its open findings and the cards that need a person (two counts, as one fault
+//   can be many findings grouped onto one card), the electricity a year their priced cards add up to,
 //   its electricity over each building's last 12 months held (building meter plus the plant
 //   electricity its chilled water took) and per square metre, and the electricity its verified
 //   fixes saved. The first portfolio answer: which site to look at first (at most 100 sites).
@@ -18,7 +18,7 @@
 //   buildings: Its buildings.
 //   floor_area_m2: Their floor area, square metres.
 //   open_findings: Open findings over its buildings and rules, what the rules saw still running (a hotel floor's one fault is dozens of room findings).
-//   cards_to_decide: Open cards that still need a person (not decided, not put aside by a note), one card per cause, as Today and Tonight count them.
+//   open_cards: Cards that need a person, the number Today and Tonight show (open, not decided, not put aside by a note; one card per cause, so fewer than the findings), summed from FLAGGED_BY.cards_to_decide.
 //   open_kwh_per_year: Electricity a year its open findings' priced cards add up to, kWh, or null when none is priced.
 //   last_month: The last month its buildings have energy for, YYYY-MM.
 //   kwh_last_12_months: Electricity over each building's last 12 months held, kWh.
@@ -42,11 +42,11 @@ WITH s, st,
      count(b) AS buildings,
      sum(toInteger(round(coalesce(b.floor_area_m2, 0.0)))) AS floor_area_m2,
      sum(reduce(n = 0, x IN open_counts | n + x)) AS open_findings,
-     sum(reduce(n = 0, x IN to_decide | n + x)) AS cards_to_decide,
+     sum(reduce(n = 0, x IN to_decide | n + x)) AS open_cards,
      sum(size(priced)) AS priced_edges,
      sum(reduce(n = 0, x IN priced | n + x)) AS priced_tenths,
      sum(reduce(n = 0, x IN year | n + x)) AS year_tenths
-WITH s, st, buildings, floor_area_m2, open_findings, cards_to_decide, priced_edges, priced_tenths, year_tenths,
+WITH s, st, buildings, floor_area_m2, open_findings, open_cards, priced_edges, priced_tenths, year_tenths,
      reduce(n = 0, x IN COLLECT {
        MATCH (s)<-[:LOCATED_AT]-(:Building)<-[:APPLIED_TO]-(:Intervention)-[:VERIFIED_BY]->(o:MeasuredOutcome)
        WHERE o.verdict = 'verified'
@@ -59,7 +59,7 @@ RETURN s.id AS site,
        buildings,
        floor_area_m2,
        open_findings,
-       cards_to_decide,
+       open_cards,
        CASE WHEN priced_edges = 0 THEN null ELSE priced_tenths / 10.0 END AS open_kwh_per_year,
        head(COLLECT {
          MATCH (s)<-[:LOCATED_AT]-(:Building)-[:USED]->(m:Month) RETURN m.id AS month ORDER BY month DESC LIMIT 1
