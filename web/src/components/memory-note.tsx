@@ -2,6 +2,7 @@ import { BellOff, CalendarClock, MessagesSquare } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import type { MemoryActions } from "@/components/decide";
+import { WhyQuiet } from "@/components/memory-trail";
 import { Button } from "@/components/ui/button";
 import type { CardNote, InboxCard } from "@/data/contract";
 import { roleName, useAudit } from "@/data/fields/audit";
@@ -69,7 +70,10 @@ export function MemoryPanel({ card, act }: { card: InboxCard; act: MemoryActions
     return (
       <Frame icon={<BellOff aria-hidden className={ICON} />} title="Kept quiet" label="Kept quiet by a note">
         <div className="flex items-start justify-between gap-3">
-          <MemoryNote note={memory.note} />
+          <div className="flex min-w-0 flex-col gap-1">
+            <MemoryNote note={memory.note} />
+            <WhyQuiet site={act.site} card={card} />
+          </div>
           <span className="flex shrink-0 items-center gap-1.5">
             <Button size="sm" variant="ghost" disabled={busy} aria-label="Say this is a real fault" onClick={run(() => act.confirm(memory.note))}>
               Real fault

@@ -51,6 +51,8 @@ export async function expectCard(card: InboxCard, fields: ExpectFields, site: st
 
 /** What a person can do with the notes on a card; each is commands on the copy. */
 export interface MemoryActions {
+  /** The site whose copy the card and its notes are on. */
+  site: string;
   /** Retract the note that keeps the card quiet (or answers "Still true?" with no); Undo says it again. */
   reopen: (note: CardNote) => Promise<ApplyResult>;
   /** Keep one of two notes: the others are retracted; Undo says them again. */
@@ -78,6 +80,7 @@ function restore(card: InboxCard, notes: readonly CardNote[], site: string): (()
 
 export function memoryActions(card: InboxCard, site: string = SITE): MemoryActions {
   return {
+    site,
     reopen: async (note) => {
       const result = await decideOn(site).retract(note.id, "Reopened in Barid.");
       toast(result.status === "refused" ? refusedText("reopened", result) : "Reopened. It is back in Needs you.", result.status === "refused" ? undefined : restore(card, [note], site));
