@@ -7,7 +7,7 @@
 # (see the workflow), with the allow-list below for sites that refuse robots.
 
 # A link to a heading must find that heading in the file it points to.
-include_fragments = true
+include_fragments = "anchor-only"
 
 # Other sites: be patient and polite.
 max_redirects = 10
