@@ -40,6 +40,7 @@ from barid.live.whatif import (
     StorePreviewer,
     describe,
     load_twin,
+    node_properties,
     plan_targets,
     summary,
     write_previews,
@@ -246,6 +247,7 @@ def test_a_fix_already_in_force_changes_nothing_and_says_why(
     preview = run_.preview
     assert preview["verdict"] == "no_change" and "kwh" not in preview
     assert "I1 from 2025-01-12" in preview["reason"]
+    assert "I1 from 2025-01-12" in node_properties(preview, dt.date(2026, 10, 31))["in_force"]
 
 
 def test_a_hotel_fix_is_previewed_room_by_room(

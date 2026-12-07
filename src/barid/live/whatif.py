@@ -474,6 +474,7 @@ def _assemble(
         verdict = "not_modelled"
     elif not answer.changed:
         verdict = "no_change"
+        body["in_force"] = list(answer.in_force)
         parts = ["The twin holds nothing in the window that this fix would change"]
         if answer.in_force:
             parts.append(f"already in force on the scope: {', '.join(answer.in_force)}")
