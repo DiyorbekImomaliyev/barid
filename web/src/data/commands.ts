@@ -209,10 +209,11 @@ async function publish(host: Host, copy: OpenCopy) {
 }
 
 /**
- * Run each first-view answer shown on the copy, now open, and compare the digests. A difference should not happen (a
- * test runs every answer on each bundle); if it does, a warning names the query and the screens read again.
+ * Run each first-view answer shown on the copy, before it is handed out and so before any command can change it, and
+ * compare the digests: whether any differs. A difference should not happen (a test runs every answer on each bundle);
+ * if it does, a warning names the query.
  */
-async function confirm(host: Host, copy: OpenCopy) {
+async function differs(host: Host, copy: OpenCopy): Promise<boolean> {
   const shown = [...host.shown.values()];
   host.shown.clear();
   let differs = false;
@@ -223,10 +224,15 @@ async function confirm(host: Host, copy: OpenCopy) {
       console.warn(`Barid: the first view of ${answer.query} is not what your copy returns; the screens read your copy again.`);
     }
   }
+  return differs;
+}
+
+/** The copy is open and has confirmed what the screens showed; if it differed, they read it again. */
+async function confirmed(host: Host, different: boolean) {
   set(host, { confirmed: true });
   const root = document.getElementById("root");
   if (root) root.dataset.copy = "confirmed";
-  if (differs) (await import("@/data/use-data")).retryData();
+  if (different) (await import("@/data/use-data")).retryData();
 }
 
 async function connect(host: Host): Promise<OpenCopy> {
@@ -239,8 +245,9 @@ async function connect(host: Host): Promise<OpenCopy> {
   host.client = new RelateClient();
   const copy = new OpenCopy(host, host.client, await host.client.openCopy(manifest, base, () => undefined, ENGINE_TIMEOUT_MS));
   set(host, { search: copy.status.entries ? "ready" : "preparing" });
+  const different = await differs(host, copy);
   await publish(host, copy);
-  void confirm(host, copy).catch(() => undefined);
+  void confirmed(host, different);
   // The search entries load once the first screen is drawn, so they never hold it up; a search asks for them sooner.
   whenScreenReady(() => void copy.searchReady().catch(() => undefined));
   return copy;
