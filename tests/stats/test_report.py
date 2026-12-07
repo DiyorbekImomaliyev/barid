@@ -66,6 +66,7 @@ def test_the_committed_reports_are_current() -> None:
         ("slices", report.build_slices),
         ("leakage", report.build_leakage),
         ("ramadan", report.build_ramadan),
+        ("fault_cost", report.build_fault_cost),
     ):
         if name == "ramadan" and not (REPO / report.TETOUAN_FILE).exists():
             continue  # D009 is fetched on demand; the committed report needs it to be rebuilt

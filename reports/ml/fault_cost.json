@@ -1,0 +1,38 @@
+{
+  "title": "Fault-cost screening estimate: error against the twin's simulated impact",
+  "reproduce": "uv run python -m barid.stats.report",
+  "simulated": true,
+  "source": "reports/fdd/hotel_scenarios.json",
+  "n": 3,
+  "rows": [
+    {
+      "case": "H3",
+      "simulated_kwh_th": 120430.7,
+      "estimated_kwh_th": 135456.4,
+      "signed_error_pct": 12.5,
+      "absolute_error_pct": 12.5
+    },
+    {
+      "case": "H4",
+      "simulated_kwh_th": 32651.4,
+      "estimated_kwh_th": 68548.9,
+      "signed_error_pct": 109.9,
+      "absolute_error_pct": 109.9
+    },
+    {
+      "case": "H5",
+      "simulated_kwh_th": 10146.9,
+      "estimated_kwh_th": 0.0,
+      "signed_error_pct": -100.0,
+      "absolute_error_pct": 100.0
+    }
+  ],
+  "overall": {
+    "n": 3,
+    "mean_signed_error_pct": 7.5,
+    "mean_absolute_error_pct": 74.1,
+    "pooled_signed_error_pct": 25.0
+  },
+  "interval": "none: three cases are three cases, and the cases share one hotel",
+  "not_covered": "the campus has no estimates; faults without their own chilled-water meter have none"
+}

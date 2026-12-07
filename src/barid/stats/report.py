@@ -46,6 +46,7 @@ __all__ = [
     "OUT_DIR",
     "SMALL_SLICE",
     "bootstrap_interval",
+    "build_fault_cost",
     "build_leakage",
     "build_ramadan",
     "build_slices",
@@ -61,6 +62,8 @@ SMALL_SLICE = 30
 BOOTSTRAP_DRAWS = 2000
 SEED = 20250101
 LEVEL = 0.95
+STORED_ROUNDING_KWH = 0.5
+"""A stored interval is rounded to 0.1 kWh and read back through a ratio: ends within this agree."""
 OUT_DIR = Path("reports") / "ml"
 COMMAND = "uv run python -m barid.stats.report"
 
@@ -517,11 +520,21 @@ def _own_pair_sensitivity(root: Path, fix: str, units: Sequence[Mapping[str, str
         if bounds is not None
     ]
     truth = float(report["true_saved_kwh"])
+    stored = [float(report["headline"]["low_kwh"]), float(report["headline"]["high_kwh"])]
+    stored_units = int(report["outcome"]["n_calibration"])
+    without = both[1] if len(both) == 2 else None
     return {
         "intervention": fix,
         "weather_pair_of_the_fix": pair,
         "units_in_calibration": len(inside),
         "units_in_the_fix_pair": len(inside) - len(kept),
+        "units_the_stored_interval_used": stored_units,
+        "stored_interval_kwh": stored,
+        "stored_interval_is_without_own_pair": bool(
+            without is not None
+            and stored_units == len(kept)
+            and all(abs(a - b) <= STORED_ROUNDING_KWH for a, b in zip(stored, without, strict=True))
+        ),
         "interval_kwh": [_round(both[0][0], 1), _round(both[0][1], 1)] if both else None,
         "interval_without_own_pair_kwh": [_round(both[1][0], 1), _round(both[1][1], 1)]
         if len(both) == 2
@@ -597,9 +610,9 @@ def build_leakage(root: Path | None = None) -> Json:
         _check(
             "calibration-own-pair",
             "calibrated interval",
-            "leaving the fix's own weather pair out of the calibration keeps the truth inside",
-            all(s["truth_inside_without_own_pair"] for s in sensitivity),
-            "see own_pair_sensitivity",
+            "no unit of the fix's own weather pair calibrates its interval",
+            all(s["stored_interval_is_without_own_pair"] for s in sensitivity),
+            "see own_pair_sensitivity: the stored interval equals the one computed without the pair",
         )
     )
     return {
@@ -848,6 +861,78 @@ def build_ramadan(root: Path | None = None) -> Json:
     }
 
 
+_HOTEL = "reports/fdd/hotel_scenarios.json"
+
+
+def build_fault_cost(root: Path | None = None) -> Json:
+    """Error of the fault-cost screening estimate against the twin's simulated impact, per case."""
+    base = root or repo_root()
+    faults = json.loads((base / _HOTEL).read_text(encoding="utf-8"))["faults"]
+    rows: list[Json] = []
+    for f in faults:
+        simulated, estimated = f.get("simulated_impact_kwh_th"), f.get("estimated_kwh_th")
+        if simulated is None or estimated is None or simulated == 0:
+            continue
+        error = 100.0 * (estimated - simulated) / simulated
+        rows.append(
+            {
+                "case": f["id"],
+                "simulated_kwh_th": simulated,
+                "estimated_kwh_th": estimated,
+                "signed_error_pct": _round(error, 1),
+                "absolute_error_pct": _round(abs(error), 1),
+            }
+        )
+    signed = [r["signed_error_pct"] for r in rows]
+    absolute = [r["absolute_error_pct"] for r in rows]
+    total_sim = sum(r["simulated_kwh_th"] for r in rows)
+    total_est = sum(r["estimated_kwh_th"] for r in rows)
+    return {
+        "title": "Fault-cost screening estimate: error against the twin's simulated impact",
+        "reproduce": COMMAND,
+        "simulated": True,
+        "source": _HOTEL,
+        "n": len(rows),
+        "rows": rows,
+        "overall": {
+            "n": len(rows),
+            "mean_signed_error_pct": _round(sum(signed) / len(signed), 1) if rows else None,
+            "mean_absolute_error_pct": _round(sum(absolute) / len(absolute), 1) if rows else None,
+            "pooled_signed_error_pct": _round(100.0 * (total_est - total_sim) / total_sim, 1)
+            if rows
+            else None,
+        },
+        "interval": "none: three cases are three cases, and the cases share one hotel",
+        "not_covered": "the campus has no estimates; faults without their own chilled-water meter have none",
+    }
+
+
+def _fault_cost_markdown(report: Mapping[str, Any]) -> str:
+    lines = [
+        "# Fault-cost screening estimate: error",
+        "",
+        f"Simulated data, `{report['source']}`. Error is (estimate - simulated impact) / simulated impact. "
+        f"n = {report['n']}; interval: {report['interval']}.",
+        "",
+        "| case | simulated (kWh_th) | estimated (kWh_th) | signed error (%) | absolute error (%) |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    lines += [
+        f"| {r['case']} | {r['simulated_kwh_th']:.1f} | {r['estimated_kwh_th']:.1f} | "
+        f"{r['signed_error_pct']:.1f} | {r['absolute_error_pct']:.1f} |"
+        for r in report["rows"]
+    ]
+    o = report["overall"]
+    lines += [
+        "",
+        f"Overall (n = {o['n']}): mean signed {o['mean_signed_error_pct']:.1f} %, mean absolute "
+        f"{o['mean_absolute_error_pct']:.1f} %, pooled signed {o['pooled_signed_error_pct']:.1f} %.",
+        f"Not covered: {report['not_covered']}.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 # --- Markdown -----------------------------------------------------------------------------------
 
 
@@ -902,15 +987,18 @@ def _leakage_markdown(report: Mapping[str, Any]) -> str:
         "## The fix's own weather pair",
         "",
         "The twins' placebo units cover nine weather-year pairs, and the pair of each campus fix (2024 then "
-        "2025 for I1) is one of them. The table repeats each interval with that pair's units left out.",
+        "2025 for I1) is one of them. A fix's interval is calibrated without that pair's units. The table "
+        "gives the stored interval, the same interval computed with and without the pair, and the truth.",
         "",
-        "| fix | weather pair | units | in the pair | interval (kWh) | without the pair (kWh) | true (kWh) |",
-        "|---|---|---:|---:|---|---|---:|",
+        "| fix | weather pair | units | in the pair | used by the stored interval | stored (kWh) "
+        "| with the pair (kWh) | without the pair (kWh) | true (kWh) |",
+        "|---|---|---:|---:|---:|---|---|---|---:|",
     ]
     for s in report["own_pair_sensitivity"]:
         lines.append(
             f"| {s['intervention']} | {s['weather_pair_of_the_fix']} | {s['units_in_calibration']} | "
-            f"{s['units_in_the_fix_pair']} | {s['interval_kwh']} | {s['interval_without_own_pair_kwh']} | "
+            f"{s['units_in_the_fix_pair']} | {s['units_the_stored_interval_used']} | "
+            f"{s['stored_interval_kwh']} | {s['interval_kwh']} | {s['interval_without_own_pair_kwh']} | "
             f"{s['true_saved_kwh']} |"
         )
     return "\n".join(lines) + "\n"
@@ -992,6 +1080,7 @@ def write_reports(root: Path | None = None) -> list[Path]:
         ("slices", build_slices(base), _slices_markdown),
         ("leakage", build_leakage(base), _leakage_markdown),
         ("ramadan", build_ramadan(base), _ramadan_markdown),
+        ("fault_cost", build_fault_cost(base), _fault_cost_markdown),
     ):
         json_path = out / f"{name}.json"
         json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")

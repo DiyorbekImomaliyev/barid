@@ -32,7 +32,15 @@ The hotel scenario report holds the estimate beside the twin's simulated impact 
 | H4, stuck heating valve | 32,651<!--=reports/fdd/hotel_scenarios.json#faults[id=H4].simulated_impact_kwh_th:,.0f--> | 68,549<!--=reports/fdd/hotel_scenarios.json#faults[id=H4].estimated_kwh_th:,.0f--> | `reports/fdd/hotel_scenarios.json` |
 | H5, night air reduction lost | 10,147<!--=reports/fdd/hotel_scenarios.json#faults[id=H5].simulated_impact_kwh_th:,.0f--> | 0<!--=reports/fdd/hotel_scenarios.json#faults[id=H5].estimated_kwh_th:,.0f--> | `reports/fdd/hotel_scenarios.json` |
 
-No interval or error statistic is committed for this estimator, and no simpler comparator was run, so none is quoted. Three faults are too few to rank it.
+Error against the simulated impact, (estimate - impact) / impact, from `reports/ml/fault_cost.json` (n = 3<!--=reports/ml/fault_cost.json#n:d-->, one hotel):
+
+| Fault | Signed error (%) | Absolute error (%) | Source |
+|---|---:|---:|---|
+| H3 | 12.5<!--=reports/ml/fault_cost.json#rows[case=H3].signed_error_pct:.1f--> | 12.5<!--=reports/ml/fault_cost.json#rows[case=H3].absolute_error_pct:.1f--> | `reports/ml/fault_cost.json` |
+| H4 | 109.9<!--=reports/ml/fault_cost.json#rows[case=H4].signed_error_pct:.1f--> | 109.9<!--=reports/ml/fault_cost.json#rows[case=H4].absolute_error_pct:.1f--> | `reports/ml/fault_cost.json` |
+| H5 | -100.0<!--=reports/ml/fault_cost.json#rows[case=H5].signed_error_pct:.1f--> | 100.0<!--=reports/ml/fault_cost.json#rows[case=H5].absolute_error_pct:.1f--> | `reports/ml/fault_cost.json` |
+
+Overall (`reports/ml/fault_cost.json`): mean signed error 7.5<!--=reports/ml/fault_cost.json#overall.mean_signed_error_pct:.1f--> %, mean absolute error 74.1<!--=reports/ml/fault_cost.json#overall.mean_absolute_error_pct:.1f--> %. No interval is given: three cases are three cases, and they share one hotel. The campus has no estimates. No simpler comparator was run.
 
 ## Slices
 
@@ -56,5 +64,6 @@ No personal data.
 
 ```
 uv run barid fdd hotel
+uv run python -m barid.stats.report
 uv run pytest tests/test_leakage.py tests/fdd/test_estimate.py
 ```
