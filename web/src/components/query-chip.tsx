@@ -328,3 +328,74 @@ export function FileChip({ file, source, reproduce, licence, label }: { file: st
   );
 }
 
+/**
+ * A catalogue query that ran on another engine than the visitor's copy of the site (the portfolio's own copy, or a
+ * live store served over HTTP): the same chip, with the run, the statement and where it ran given by the screen.
+ */
+export function RunChip({
+  query,
+  params,
+  label,
+  title,
+  statement,
+  where,
+  run,
+  failed,
+  footer,
+  className,
+}: {
+  query: string;
+  params: Record<string, unknown>;
+  label: string;
+  title: string;
+  statement: string;
+  /** Where the query ran, after "Catalogue query · ". */
+  where: string;
+  run: RunResult | null;
+  /** Why there is no run, when it failed. */
+  failed?: string | undefined;
+  /** Added to the footer after the run's facts. */
+  footer?: ReactNode;
+  className?: string;
+}) {
+  const rows = run ? plural(run.rows.length, "row") : null;
+  return (
+    <Popover.Root>
+      <Popover.Trigger className={cn(TRIGGER, className)} aria-label={`Query behind ${label.toLowerCase()}${rows ? `: ${rows}` : ""}. Show the query, its rows and digest`}>
+        <Braces aria-hidden className="size-(--icon-sm)" />
+        <span className="type-copy-12">{label}</span>
+        {rows ? (
+          <>
+            <span className="text-text-3">·</span>
+            <span className="tabular">{rows}</span>
+          </>
+        ) : null}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content aria-label={`Query: ${label}`} align="start" sideOffset={tokenNumber("space-unit") * 2} collisionPadding={16} className={CONTENT}>
+          <ChipBody
+            title={title}
+            subtitle={`Catalogue query · ${where}`}
+            cypher={statement}
+            table={
+              run ? (
+                <RowsTable columns={run.columns} rows={run.rows} />
+              ) : (
+                <p role="status" className="p-4 type-copy-13 text-text-2">
+                  {failed ?? "Not run yet."}
+                </p>
+              )
+            }
+            code={<CypherBlock id={query} cypher={statement} params={params} />}
+            footer={
+              <>
+                {run ? <RunFacts run={run} /> : <span>Not run yet</span>}
+                {footer}
+              </>
+            }
+          />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

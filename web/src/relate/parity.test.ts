@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { READ } from "@/data/source-wasm";
-import { bundle, bundleIndex, newDb } from "@/test/relate";
+import { bundle, bundleIndex, newDb, portfolioEntry } from "@/test/relate";
 
 import { Catalogue, isQueryId, PARAMS, type QueryId } from "./catalogue";
 import { rowsDigest } from "./digest";
@@ -26,6 +26,7 @@ import { loadSteps } from "./loader";
 import type { CatalogQuery, Graph, Params, Row } from "./types";
 
 const ENV = { ...process.env, DO_NOT_TRACK: "1", RELATE_AGENT_MODE: "0" };
+const PORTFOLIO = "qa-doh-portfolio";
 
 function cliVersion(): string | null {
   try {
@@ -199,5 +200,39 @@ describe.skipIf(!version && !required).each(bundleIndex())("parity with the Rela
     expect(fromWasm.columns).toEqual(envelope.columns);
     expect(fromWasm.rows).toEqual(envelope.rows);
     expect(fromWasm.digest).toBe(await rowsDigest(wire));
+  });
+});
+
+/**
+ * The portfolio bundle answers as the committed portfolio store does: each `portfolio_*` query, run in the browser's
+ * engine on the bundle, gives the rows and the digest the CLI gives on `stores/qa-doh-portfolio.rl`, opened read-only.
+ */
+describe.skipIf((!version && !required) || !portfolioEntry())("parity of the portfolio bundle with its store", () => {
+  const { manifest, graph } = bundle(PORTFOLIO);
+  const queries = catalogueOf(PORTFOLIO);
+  const db = newDb();
+  prepareStore(db, manifest.schema, graph, manifest.types);
+  const wasm = new Catalogue(new Engine(db, "memory"), queries);
+  const store = fileURLToPath(new URL("../../../stores/qa-doh-portfolio.rl", import.meta.url));
+  const cases: [QueryId, Params][] = [
+    ["portfolio_sites", {}],
+    ["portfolio_energy_by_month", { building: null, since: "2024-01-01", until: "2026-12-31", limit: 500 }],
+    ["portfolio_outcomes", { limit: 100 }],
+    ["portfolio_rule_waste", { limit: 100 }],
+    ["portfolio_repeat_causes", { limit: 100, min_sites: 1 }],
+  ];
+
+  it("ships the five portfolio queries and no other", () => {
+    expect(queries.map((q) => q.id).sort()).toEqual(cases.map(([q]) => q).sort());
+  });
+
+  it.each(cases)("%s gives the store's rows and digest", async (query, params) => {
+    const browser = await wasm.run(query, params);
+    const wire = cli(store, queries.find((q) => q.id === query)?.statement ?? "", params, true);
+    const envelope = JSON.parse(wire) as { columns: string[]; rows: Row[] };
+    expect(browser.rows.length).toBeGreaterThan(0);
+    expect(browser.columns).toEqual(envelope.columns);
+    expect(browser.rows).toEqual(envelope.rows);
+    expect(browser.digest).toBe(await rowsDigest(wire));
   });
 });

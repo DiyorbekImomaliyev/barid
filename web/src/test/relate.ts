@@ -28,9 +28,14 @@ function read(path: string): string {
   return readFileSync(fileURLToPath(new URL(path, DATA)), "utf8");
 }
 
-/** Every bundle the explorer lists. */
+/** Every site bundle the explorer lists; the portfolio, which adds the sites up, is listed beside them (`portfolioEntry`). */
 export function bundleIndex(): DatasetEntry[] {
-  return (JSON.parse(read("index.json")) as { datasets: DatasetEntry[] }).datasets;
+  return (JSON.parse(read("index.json")) as { datasets: (DatasetEntry & { portfolio?: boolean })[] }).datasets.filter((d) => !d.portfolio);
+}
+
+/** The portfolio bundle's entry in the index, or null when none is published. */
+export function portfolioEntry(): DatasetEntry | null {
+  return (JSON.parse(read("index.json")) as { datasets: (DatasetEntry & { portfolio?: boolean })[] }).datasets.find((d) => d.portfolio) ?? null;
 }
 
 export function bundle(id: string): { manifest: Manifest; graph: Graph } {
