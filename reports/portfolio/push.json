@@ -1,0 +1,291 @@
+{
+  "store": "qa-doh-portfolio",
+  "bundle": "stores/qa-doh-portfolio.rl",
+  "bytes": 172032,
+  "fingerprint": "sha256:d7a9ed356004158ebfcb4969aac2d0e8822dde6bffb5f67864fbfc884f3bd65f",
+  "nodes": {
+    "Building": 5,
+    "Bundle": 1,
+    "Cause": 8,
+    "CoolingPlant": 2,
+    "ETS": 5,
+    "Event": 39,
+    "Intervention": 2,
+    "MeasuredOutcome": 2,
+    "Month": 34,
+    "Rule": 14,
+    "Site": 2,
+    "SiteStore": 2
+  },
+  "relationships": {
+    "ADDRESSES": 2,
+    "AFFECTS": 54,
+    "APPLIED_TO": 2,
+    "DETAILED_IN": 2,
+    "DIAGNOSES": 13,
+    "DURING": 78,
+    "FLAGGED_BY": 20,
+    "LOCATED_AT": 5,
+    "RUNS": 18,
+    "SERVES_BUILDING": 5,
+    "SUPPLIES_ETS": 5,
+    "USED": 170,
+    "VERIFIED_BY": 2
+  },
+  "when": "2026-12-06T20:41:46Z",
+  "relate_cli": "1.4.0",
+  "relate_db": "1.4.0",
+  "barid": "0.1.0",
+  "credentials": ".env.aura, passed to relate push and relate pull by path, never read",
+  "attempts": [
+    {
+      "attempt": 1,
+      "outcome": "pushed"
+    }
+  ],
+  "push": {
+    "entities": [
+      {
+        "entity": "Building",
+        "kind": "node",
+        "total": 5,
+        "created": 5,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "Bundle",
+        "kind": "node",
+        "total": 1,
+        "created": 1,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "Cause",
+        "kind": "node",
+        "total": 8,
+        "created": 8,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "CoolingPlant",
+        "kind": "node",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "ETS",
+        "kind": "node",
+        "total": 5,
+        "created": 5,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "Event",
+        "kind": "node",
+        "total": 39,
+        "created": 39,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "Intervention",
+        "kind": "node",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "MeasuredOutcome",
+        "kind": "node",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "Month",
+        "kind": "node",
+        "total": 34,
+        "created": 34,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "Rule",
+        "kind": "node",
+        "total": 14,
+        "created": 14,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "Site",
+        "kind": "node",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "SiteStore",
+        "kind": "node",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "ADDRESSES",
+        "kind": "relationship",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "AFFECTS",
+        "kind": "relationship",
+        "total": 54,
+        "created": 54,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "APPLIED_TO",
+        "kind": "relationship",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "DETAILED_IN",
+        "kind": "relationship",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "DIAGNOSES",
+        "kind": "relationship",
+        "total": 13,
+        "created": 13,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "DURING",
+        "kind": "relationship",
+        "total": 78,
+        "created": 78,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "FLAGGED_BY",
+        "kind": "relationship",
+        "total": 20,
+        "created": 20,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "LOCATED_AT",
+        "kind": "relationship",
+        "total": 5,
+        "created": 5,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "RUNS",
+        "kind": "relationship",
+        "total": 18,
+        "created": 18,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "SERVES_BUILDING",
+        "kind": "relationship",
+        "total": 5,
+        "created": 5,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "SUPPLIES_ETS",
+        "kind": "relationship",
+        "total": 5,
+        "created": 5,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "USED",
+        "kind": "relationship",
+        "total": 170,
+        "created": 170,
+        "updated": 0,
+        "skipped": 0
+      },
+      {
+        "entity": "VERIFIED_BY",
+        "kind": "relationship",
+        "total": 2,
+        "created": 2,
+        "updated": 0,
+        "skipped": 0
+      }
+    ],
+    "rows": 492,
+    "statements": 25,
+    "seconds": 21.35
+  },
+  "read_back": {
+    "how": "relate pull (read-only) of every pushed id through the same credentials",
+    "nodes": {
+      "Building": 5,
+      "Bundle": 1,
+      "Cause": 8,
+      "CoolingPlant": 2,
+      "ETS": 5,
+      "Event": 39,
+      "Intervention": 2,
+      "MeasuredOutcome": 2,
+      "Month": 34,
+      "Rule": 14,
+      "Site": 2,
+      "SiteStore": 2
+    },
+    "relationships": {
+      "ADDRESSES": 2,
+      "AFFECTS": 54,
+      "APPLIED_TO": 2,
+      "DETAILED_IN": 2,
+      "DIAGNOSES": 13,
+      "DURING": 78,
+      "FLAGGED_BY": 20,
+      "LOCATED_AT": 5,
+      "RUNS": 18,
+      "SERVES_BUILDING": 5,
+      "SUPPLIES_ETS": 5,
+      "USED": 170,
+      "VERIFIED_BY": 2
+    },
+    "fingerprint": "sha256:d7a9ed356004158ebfcb4969aac2d0e8822dde6bffb5f67864fbfc884f3bd65f",
+    "console_queries_answer_the_same": true,
+    "equal": true
+  },
+  "ran": "aura",
+  "reason": null,
+  "seconds": 24.1
+}
