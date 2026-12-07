@@ -55,6 +55,7 @@ __all__ = [
     "claim_digest",
     "judgment_for",
     "load_approvals",
+    "resolve_card",
 ]
 
 
@@ -256,6 +257,8 @@ def approval_commands(
             followed = follow.session is None or follow.session in records
             if not followed or end is None or at.date() > end:
                 continue
+            if command.kind != "retract" and (card := resolve_card(db, command.target)) is not None:
+                command = command.model_copy(update={"target": card})
             if command.kind == "retract":
                 note = command.target.removeprefix("F-")
                 present = note in kept or _exists(db, Label.FEEDBACK, command.target)
@@ -292,6 +295,24 @@ def _on_its_card(db: relate.Connection, follow: FollowUp, record: SessionRecord)
     judgment = judgment_id(record.id, follow.finding - 1, finding.claim)
     rows = db.execute(_EXPLAINED, {"judgment": judgment}).fetchall()
     return command.model_copy(update={"target": str(rows[0]["card"])}) if rows else None
+
+
+_CARD_REF = f"""
+MATCH (c:{Label.INBOX_ITEM})
+WHERE c.id = $ref OR c.id STARTS WITH $prefix
+RETURN c.id AS id
+ORDER BY c.id = $ref DESC, c.opened_at DESC, c.id DESC
+LIMIT 1
+"""
+
+
+def resolve_card(db: relate.Connection, ref: str) -> str | None:
+    """The card ``ref`` names in this store: a card id, or ``C-<rule>:<unit>`` for the latest card of
+    that rule on that unit (a plan names a card that way, so a change in how episodes are cut into
+    cards does not orphan it). None when the store holds no such card."""
+    prefix = f"{ref}:" if ref.count(":") == 1 else ref
+    rows = db.execute(_CARD_REF, {"ref": ref, "prefix": prefix}).fetchall()
+    return str(rows[0]["id"]) if rows else None
 
 
 def _exists(db: relate.Connection, label: str, node: str) -> bool:

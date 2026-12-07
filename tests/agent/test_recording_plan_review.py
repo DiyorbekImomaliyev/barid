@@ -4,6 +4,8 @@ search found, the consent block of a recording run, and the what-if tool the age
 from __future__ import annotations
 
 import datetime as dt
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -48,7 +50,7 @@ def test_the_plan_shows_connection_memory_and_the_hotels_measured_fix_and_judges
     hotel = [s for s in plan.sessions if s.site == "QA-DOH-HOTEL"]
     assert all(s.card is None or not s.card.startswith("C-guest_room") for s in hotel)
     approvals = [step for s in hotel for step in s.after if step.kind == "approve"]
-    assert [a.card for a in approvals] == ["C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800"]
+    assert [a.card for a in approvals] == ["C-function_space_unbooked_cooling:HTL-AHU-BALL"]
 
 
 def test_a_claimed_capability_needs_the_step_and_its_digest() -> None:
@@ -166,3 +168,111 @@ def test_the_agent_can_call_the_what_if_preview(bundle_db: relate.Connection) ->
             return {t.name for t in (await client.list_tools()).tools}
 
     assert WHATIF_PREVIEW.rsplit("__", 1)[-1] in asyncio.run(names())
+
+
+# --- The Haiku rehearsal of 7 December: what went stale, and the checks it showed were wrong ----
+
+
+def test_a_result_the_cli_cut_is_an_error_and_acceptance_names_it() -> None:
+    """Five sessions went stale: the CLI saved each result over its 25,000-token limit to a file
+    and handed the hooks a note, which Barid digested. A result that is not Relate's JSON is now
+    recorded as an error, and acceptance names the call."""
+    from barid.agent.acceptance import _call_problems  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0415
+    from barid.agent.guard import READ_CYPHER  # noqa: PLC0415
+    from barid.agent.session import CUT_BY_CLI, MODEL_ROWS_CHARS, load_session, result_facts  # noqa: PLC0415
+
+    assert runner.MCP_RESULT_TOKENS >= 155_000, "a hotel-wide result is up to 155,000 characters"
+    assert MODEL_ROWS_CHARS < runner.MCP_RESULT_TOKENS
+    note = "<persisted-output>Output too large (52.1KB). Full output saved to: x.txt</persisted-output>"
+    facts = result_facts(READ_CYPHER, [{"type": "text", "text": note}])
+    assert facts.error is not None and facts.error.startswith(CUT_BY_CLI)
+    record = load_session(SESSIONS / "s1.json")
+    call = record.tool_calls[0].model_copy(update={"error": facts.error})
+    cut = record.model_copy(update={"tool_calls": [call, *record.tool_calls[1:]]})
+    assert any("cut by the CLI" in p for p in _call_problems(cut))
+    assert not any("cut by the CLI" in p for p in _call_problems(record))
+
+
+def test_the_runner_lifts_the_clis_limit_on_one_result(bundle: Path, bundle_db: relate.Connection) -> None:
+    from barid.agent.guard import Guard  # noqa: PLC0415
+    from barid.agent.settings import AgentSettings  # noqa: PLC0415
+    from barid.agent.tools import Toolbox  # noqa: PLC0415
+
+    guard = Guard(Catalog.load("queries"))
+    options = runner.build_options(
+        bundle, AgentSettings(), runner.Recorder(guard, None), Toolbox(db=bundle_db, guard=guard), system=""
+    )
+    assert options.env["MAX_MCP_OUTPUT_TOKENS"] == str(runner.MCP_RESULT_TOKENS)
+
+
+def test_the_enhanced_schema_replays_by_the_twins_values_and_the_example_ids() -> None:
+    """hotel-explore went stale on the build's copy: a card's state and an intervention's status
+    had gained values there. Those, and an example's text, are left out of what replay compares."""
+    from barid.agent.guard import ENHANCED_SCHEMA  # noqa: PLC0415
+    from barid.agent.session import ResultFacts, result_facts  # noqa: PLC0415
+
+    def facts(states: list[str], statuses: list[str], statement: str, risers: list[str]) -> ResultFacts:
+        data = {
+            "values": [
+                {"label": "InboxItem", "property": "state", "values": states},
+                {"label": "Intervention", "property": "status", "values": statuses},
+                {"label": "FCU", "property": "riser", "values": risers},
+            ],
+            "examples": [{"id": "agent_equipment", "title": "t", "similarity": 0.3, "statement": statement}],
+        }
+        return result_facts(ENHANCED_SCHEMA, [{"type": "text", "text": json.dumps(data)}])
+
+    recorded = facts(["new"], ["approved"], "MATCH (n) RETURN n LIMIT 1", ["HTL-RISER-E"])
+    grown = facts(
+        ["approved", "new"], ["approved", "proposed"], "MATCH (m) RETURN m LIMIT 1", ["HTL-RISER-E"]
+    )
+    moved = facts(["new"], ["approved"], "MATCH (n) RETURN n LIMIT 1", ["HTL-RISER-W"])
+    assert recorded.digest != grown.digest and recorded.ledger_free_digest == grown.ledger_free_digest
+    assert recorded.ledger_free_digest != moved.ledger_free_digest
+
+
+def test_explore_counts_a_vetted_statement_and_a_repair_includes_one_relate_refused() -> None:
+    from barid.agent.recording import repaired  # noqa: PLC0415
+    from barid.agent.session import load_session  # noqa: PLC0415
+
+    base = load_session(SESSIONS / "s1.json")
+    ran = ToolCall(
+        n=2, tool="mcp__relate__read_cypher", input={}, decision="allow", reason="", explore=True, digest="d"
+    )
+    refused = ran.model_copy(update={"n": 1, "digest": None, "error": "SafeModeViolation: no LIMIT"})
+    assert shows(base.model_copy(update={"tool_calls": [ran]}), "explore")
+    assert not repaired(base.model_copy(update={"tool_calls": [ran]}))
+    assert repaired(base.model_copy(update={"tool_calls": [refused, ran]}))
+    blast = ran.model_copy(update={"explore": False, "query_id": "fdd_blast_radius"})
+    assert shows(base.model_copy(update={"tool_calls": [blast]}), "affected")
+
+
+def test_a_card_reference_names_the_latest_card_of_its_rule_on_its_unit() -> None:
+    from barid.agent.approvals import resolve_card  # noqa: PLC0415
+
+    db = relate.connect(":memory:")
+    for card, opened in (("C-r:U1:20250101T0000", "2025-01-01"), ("C-r:U1:20260101T0000", "2026-01-01")):
+        db.execute(
+            "CREATE (:InboxItem {id: $id, opened_at: date($at)})", {"id": card, "at": opened}
+        ).consume()
+    assert resolve_card(db, "C-r:U1") == "C-r:U1:20260101T0000"
+    assert resolve_card(db, "C-r:U1:20250101T0000") == "C-r:U1:20250101T0000"
+    assert resolve_card(db, "C-r:U2") is None
+    assert resolve_card(db, "C-r:U") is None
+
+
+def test_the_judgments_check_asks_what_a_judge_needs(bundle_db: relate.Connection) -> None:
+    """A finding about something no card shows explains no card, and that is no fault; where people
+    act on the planned card, a judgment of the session must explain it."""
+    from barid.agent.acceptance import check_judgments  # noqa: PLC0415
+    from barid.agent.session import load_session  # noqa: PLC0415
+
+    planned = {s.id: s for s in load_plan().sessions}["flagship"]
+    flagship = load_session(SESSIONS / "flagship.json")
+    problems, notes = check_judgments(flagship, bundle_db, planned)
+    assert problems == [] and "cards explained by the session's" in notes[0]
+    other = "C-ahu_cooling_ramadan_offhours:ADM-AHU-1"  # s5's card, not the flagship's
+    step = planned.after[0].model_copy(update={"card": other})
+    elsewhere = planned.model_copy(update={"card": other, "after": [step]})
+    problems, _ = check_judgments(flagship, bundle_db, elsewhere)
+    assert len(problems) == 1 and "no judgment of the session explains it" in problems[0]

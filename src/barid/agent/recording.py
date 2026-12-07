@@ -38,7 +38,7 @@ import relate
 import yaml
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from barid.agent.approvals import Approval, Approvals, FollowUp, claim_digest, load_approvals
+from barid.agent.approvals import Approval, Approvals, FollowUp, claim_digest, load_approvals, resolve_card
 from barid.agent.commands import Scope, parse
 from barid.agent.cost import PRICES_SOURCE, SIDE_CALL_USD, price_of, tokens_cost, turn_ceiling
 from barid.agent.diagnosis import output_schema
@@ -95,7 +95,7 @@ Capability = Literal[
     "estimate",
     "outcome",
     "shared_cause",
-    "explore_repair",
+    "explore",
     "connection",
     "memory",
     "whatif",
@@ -118,9 +118,17 @@ def _tool(name: str) -> Callable[[SessionRecord], bool]:
     )
 
 
-def _repaired(record: SessionRecord) -> bool:
-    """A free statement Explore refused, then a later one that ran."""
-    refused = [c.n for c in record.tool_calls if c.explore and c.decision == "deny"]
+def _explored(record: SessionRecord) -> bool:
+    """A free statement Explore vetted (Relate's EXPLAIN) ran and kept its rows' digest."""
+    return any(
+        c.explore and c.decision == "allow" and not c.error and c.digest is not None
+        for c in record.tool_calls
+    )
+
+
+def repaired(record: SessionRecord) -> bool:
+    """A free statement refused, by Explore's guards or by Relate when it ran, then a later one that ran."""
+    refused = [c.n for c in record.tool_calls if c.explore and (c.decision == "deny" or c.error)]
     return bool(refused) and any(
         c.explore and c.decision == "allow" and not c.error and c.n > refused[0] for c in record.tool_calls
     )
@@ -132,7 +140,11 @@ CAPABILITIES: dict[str, tuple[str | None, Callable[[SessionRecord], bool], str]]
         lambda r: _tool("search")(r) or _query("agent_search")(r),
         "found an id by its everyday name (search)",
     ),
-    "affected": ("agent_affected", _query("agent_affected"), "walked the supply chain (agent_affected)"),
+    "affected": (
+        "agent_affected",
+        lambda r: _query("agent_affected")(r) or _query("fdd_blast_radius")(r),
+        "walked the supply chain (agent_affected, or fdd_blast_radius upstream from faulty zones)",
+    ),
     "similar_days": (
         "agent_similar_days",
         _query("agent_similar_days"),
@@ -145,7 +157,7 @@ CAPABILITIES: dict[str, tuple[str | None, Callable[[SessionRecord], bool], str]]
         _query("fdd_shared_cause"),
         "named a shared cause (fdd_shared_cause)",
     ),
-    "explore_repair": (None, _repaired, "repaired a free statement Explore refused, and ran it"),
+    "explore": (None, _explored, "answered with a free statement Explore vetted and ran"),
     "connection": ("agent_connection", _query("agent_connection"), "connected two things (agent_connection)"),
     "memory": (
         "agent_memory_trail",
@@ -271,7 +283,7 @@ class Plan(BaseModel):
             earlier[step.id] = step
         for site in sorted({s.site for s in self.sessions}):
             shown = {c for s in self.sessions if s.site == site for c in s.shows}
-            if missing := sorted({"search", "affected", "similar_days", "explore_repair"} - shown):
+            if missing := sorted({"search", "affected", "similar_days", "explore"} - shown):
                 msg = f"no session on {site} shows {', '.join(missing)}"
                 raise ValueError(msg)
         return self
@@ -329,8 +341,14 @@ def _facts(path: Path, catalog: Catalog) -> StoreFacts:
 
 
 def card_findings(db: relate.Connection, card: str) -> tuple[str, list[str]] | None:
-    """A card's state and its findings, the one it is raised for first; None when it is absent."""
-    rows = db.execute(_CARD, {"card": card}).fetchall()
+    """A card's state and its findings, the one it is raised for first; None when it is absent.
+
+    ``card`` is an id or a ``C-<rule>:<unit>`` reference (:func:`barid.agent.approvals.resolve_card`).
+    """
+    resolved = resolve_card(db, card)
+    if resolved is None:
+        return None
+    rows = db.execute(_CARD, {"card": resolved}).fetchall()
     if not rows:
         return None
     raised = [str(f) for f in rows[0]["raised"]]

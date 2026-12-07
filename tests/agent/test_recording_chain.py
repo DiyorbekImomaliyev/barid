@@ -354,12 +354,7 @@ def test_the_stub_drives_the_whole_chain(tmp_path: Path, monkeypatch: pytest.Mon
         built={CAMPUS: campus, HOTEL: hotel},
     )
     failing = {v.session: v.problems for v in verdicts if not v.ok}
-    # Known gap, for the hotel's inbox: a guest-room card is one card per cause, and no session
-    # judgment explains it yet, so h3's finding (about levels 8-9) explains no card. Everything
-    # else in the chain holds; the paid run's acceptance check fails h3 the same way until then.
-    gap = failing.pop("h3", [])
     assert failing == {}
-    assert all("explains no open card" in problem for problem in gap)
     assert all(any("judgments checked" in n for n in v.notes) for v in verdicts)
 
 

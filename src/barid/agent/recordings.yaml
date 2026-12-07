@@ -8,12 +8,12 @@
 # campus, and the hotel's measured fix beside the twin's preview of it. Between them:
 #
 #   capability     campus                       hotel
-#   search         s1, s2, connection, quiet    h2, h5
-#   affected       s2, s4                       h2, h5
+#   search         s1, s2, connection, quiet    h2
+#   affected       s4                           h5
 #   similar_days   s5                           hotel-days
-#   explore_repair campus-explore               hotel-explore
+#   explore        campus-explore               hotel-explore
 #   estimate       flagship                     h1, h4
-#   outcome        flagship, s1                 hotel-pool
+#   outcome        flagship                     hotel-pool
 #   shared_cause   -                            h3
 #   connection     campus-connection            -
 #   memory         campus-quiet                 -
@@ -23,6 +23,11 @@
 # looks for (connected context: search, the supply chain, connections, people's notes); more
 # would add cost and nothing new. Guest-room cards group many rooms and take no judgment, so the
 # hotel's judgments and its approval land on unit cards (h2, h5, hotel-days).
+#
+# A session shows a capability only where its question needs it (the Haiku rehearsal of 7 December
+# showed which do): s1 is not asked about a measured saving, s2 and h2 not about who a unit feeds,
+# h5 names its one ETS outright. A card is named C-<rule>:<unit>, the latest card of that rule on
+# that unit in the store, so a change in how episodes are cut into cards does not orphan the plan.
 #
 # Each session:
 #   id         the session's file name and the judgments' prefix; the evaluation questions keep their ids
@@ -55,7 +60,7 @@ standing:
     kind: expect
     role: energy-manager
     at: 2026-10-20T09:00:00+03:00
-    card: C-ets_low_delta_t:ETS-LIB:20260614T0700
+    card: C-ets_low_delta_t:ETS-LIB
     scope: unit
     rule_ids: [ets_low_delta_t]
     reason: >
@@ -74,13 +79,13 @@ sessions:
     store: stores/qa-doh-campus-2025.rl
     role: facility-manager
     shows: [estimate, outcome]
-    card: C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600
+    card: C-zone_overcooled_unscheduled:LH-L1-Z1
     after:
       - id: approve-flagship-i2
         kind: approve
         role: facility-manager
         at: 2026-01-04T08:30:00+03:00
-        card: C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600
+        card: C-zone_overcooled_unscheduled:LH-L1-Z1
         work_order: I2
         applied_on: 2026-01-04
 
@@ -88,29 +93,35 @@ sessions:
     site: QA-DOH
     store: stores/qa-doh-campus.rl
     role: facility-manager
-    shows: [search, outcome]
-    card: C-zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200
+    shows: [search]
+    card: C-zone_overcooled_unscheduled:LH-L1-Z3
 
   - id: s2
     site: QA-DOH
     store: stores/qa-doh-campus.rl
     role: facility-manager
-    shows: [search, affected]
-    card: C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900
+    shows: [search]
+    card: C-ahu_sat_high_cooling_saturated:LIB-AHU-2
 
   - id: s3
     site: QA-DOH
     store: stores/qa-doh-campus.rl
     role: energy-manager
     shows: []
-    card: C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700
+    card: C-ahu_cooling_on_weekend:ENG-AHU-1
 
+  # Questions.yaml's question, with who would feel a shortfall: the supply chain from the station
+  # down to its rooms and their classes, which neither model walked when not asked.
   - id: s4
     site: QA-DOH
     store: stores/qa-doh-campus.rl
     role: energy-manager
+    question: >
+      The district cooling operator says the Administration building is a poor chilled-water
+      customer. Is something wrong at its energy transfer station, and which rooms and classes would
+      feel it if the station fell short?
     shows: [affected]
-    card: C-ets_low_delta_t:ETS-ADM:20250803T0600
+    card: C-ets_low_delta_t:ETS-ADM
 
   # Questions.yaml asks about Ramadan "this year"; on the 2026 campus this year also holds the
   # open weekend card, so the question names both and asks for the days that looked like working days.
@@ -122,13 +133,13 @@ sessions:
       Did the Administration building's cooling follow its working hours this year, in Ramadan and
       on its Saturdays? Which Saturdays looked like working days?
     shows: [similar_days]
-    card: C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700
+    card: C-ahu_cooling_on_weekend:ADM-AHU-1
     after:
       - id: expect-adm-saturday-registration
         kind: expect
         role: facility-manager
         at: 2026-10-05T09:00:00+03:00
-        card: C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700
+        card: C-ahu_cooling_on_weekend:ADM-AHU-1
         scope: unit
         rule_ids: [ahu_cooling_on_weekend]
         reason: >
@@ -139,7 +150,7 @@ sessions:
         kind: confirm
         role: energy-manager
         at: 2026-10-13T10:00:00+03:00
-        card: C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700
+        card: C-ahu_cooling_on_weekend:ADM-AHU-1
         scope: unit
         rule_ids: [ahu_cooling_on_weekend]
         reason: >
@@ -153,16 +164,17 @@ sessions:
     role: facility-manager
     explore: true
     question: >
-      Zone ENG-L1-Z2 in Engineering has been too cold since early September. Which sensors and
-      setpoints does the graph hold for it, and which VAV box and air unit feed it?
-    shows: [explore_repair]
-    card: C-zone_too_cold:ENG-L1-Z2:20260906T1600
+      Zone ENG-L1-Z2 in Engineering has been too cold since early September. Across the Engineering
+      building, which zones have a temperature sensor but no setpoint point in the graph, and does
+      ENG-L1-Z2 have both?
+    shows: [explore]
+    card: C-zone_too_cold:ENG-L1-Z2
     after:
       - id: note-eng-z2-exam-setpoint
         kind: note
         role: facility-manager
         at: 2026-09-10T08:00:00+03:00
-        card: C-zone_too_cold:ENG-L1-Z2:20260906T1600
+        card: C-zone_too_cold:ENG-L1-Z2
         scope: zone
         rule_ids: [zone_too_cold]
         reason: The department asked for 21 °C in this zone for the September exams.
@@ -171,7 +183,7 @@ sessions:
         kind: note
         role: facility-manager
         at: 2026-09-20T08:00:00+03:00
-        card: C-zone_too_cold:ENG-L1-Z2:20260906T1600
+        card: C-zone_too_cold:ENG-L1-Z2
         scope: zone
         rule_ids: [zone_too_cold]
         reason: The exams run to 15 October; the zone stays at 21 °C until then.
@@ -193,7 +205,7 @@ sessions:
       How is the Library air unit that ran short of cooling in July connected to the district
       cooling plant, and which part on that path should be checked first?
     shows: [search, connection]
-    card: C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900
+    card: C-ahu_sat_high_cooling_saturated:LIB-AHU-1
 
   # Why a card is quiet: the standing note above silences it; the answer reads the memory trail.
   - id: campus-quiet
@@ -204,7 +216,7 @@ sessions:
       The Library's energy transfer station had a low delta-T card in June, and it is not in
       today's inbox. Why is it quiet, who said so, and when does it come back?
     shows: [search, memory]
-    card: C-ets_low_delta_t:ETS-LIB:20260614T0700
+    card: C-ets_low_delta_t:ETS-LIB
 
   # --- The hotel ---------------------------------------------------------------------------------
   - id: h1
@@ -217,14 +229,14 @@ sessions:
     site: QA-DOH-HOTEL
     store: stores/qa-doh-hotel.rl
     role: chief-engineer
-    shows: [search, affected]
-    card: C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
+    shows: [search]
+    card: C-function_space_unbooked_cooling:HTL-AHU-BALL
     after:
       - id: approve-htl-ballroom-schedule
         kind: approve
         role: chief-engineer
         at: 2026-10-31T10:00:00+03:00
-        card: C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800
+        card: C-function_space_unbooked_cooling:HTL-AHU-BALL
         reason: Tie the ballroom air unit's schedule to the event bookings.
 
   - id: h3
@@ -243,8 +255,8 @@ sessions:
     site: QA-DOH-HOTEL
     store: stores/qa-doh-hotel.rl
     role: chief-engineer
-    shows: [search, affected]
-    card: C-ets_low_delta_t:HTL-ETS:20260614T0000
+    shows: [affected]
+    card: C-ets_low_delta_t:HTL-ETS
 
   - id: h6
     site: QA-DOH-HOTEL
@@ -260,7 +272,7 @@ sessions:
     question: >
       How much fan-coil cooling capacity hangs on each guest riser, and which riser serves the
       rooms on levels 8 and 9?
-    shows: [explore_repair]
+    shows: [explore]
 
   - id: hotel-days
     site: QA-DOH-HOTEL
@@ -270,7 +282,7 @@ sessions:
       The restaurants' air unit used a lot of chilled water on 18 January 2026. Which other days
       looked like that day, and was the unit heating and cooling at once?
     shows: [similar_days]
-    card: C-ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700
+    card: C-ahu_simultaneous_heating_cooling:HTL-AHU-REST
 
   # The hotel's measured fix (I3, the pool cover) beside the twin's preview of it. The building
   # meter's verdict is not in the catalogue's outcome row, so Explore is on to read it.
