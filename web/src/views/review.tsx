@@ -14,6 +14,7 @@ import { EvidencePath, ShowWhy } from "@/components/evidence-path";
 import { FaultMark, GraphChangeBlock, Standing, StoreFigure, StorePlace } from "@/components/finding-card";
 import { GraphHelped } from "@/components/graph-helped";
 import { MeasuredPanel } from "@/components/measured-result";
+import { TwinPreview } from "@/components/twin-preview";
 import { PlayCaption } from "@/components/play-caption";
 import { StoreQueryChip } from "@/components/query-chip";
 import { StaleBanner } from "@/components/stale-banner";
@@ -266,6 +267,20 @@ function Why({ items, item, detail, model = true }: { items: readonly TodayItem[
   );
 }
 
+/**
+ * The meter a fix here is measured on, as the measurement plan of this place names it: the plan frozen for the card's
+ * own work order or, before it has one, for the latest fix measured on the same place (`web_today_outcome`'s meter).
+ * A plan that names a unit's own meter is said as such; with no plan, the building meter.
+ */
+function meterWords(detail: CardDetail | null): string {
+  const unit = (meter: string) => /-(AHU|FCU|MAU|ETS)-/.test(meter);
+  const meters = (detail?.measured ?? []).filter((m) => m.outcome?.meter);
+  // Its own plan first; else the narrowest plan on the place (a unit's own meter), else the latest.
+  const meter = (meters.find((m) => m.own) ?? meters.find((m) => unit(m.outcome?.meter ?? "")) ?? meters[0])?.outcome?.meter ?? null;
+  if (!meter) return "the building meter";
+  return unit(meter) ? `the unit's own meter, ${meter}` : `the building meter, ${meter}`;
+}
+
 /** The decision record as the copy's ledger holds it. */
 function DecisionRecord({ card }: { card: InboxCard }) {
   const d = card.decision;
@@ -463,7 +478,7 @@ function Sheet({ item, detail, copy, store }: { item: TodayItem; detail: CardDet
               <p className="type-copy-13 text-text-2">
                 <span className="type-label-14 tabular text-text">{int(figure.kwh)}</span>&nbsp;kWh{figure.frame ? ` ${figure.frame}` : ""}, {figure.basis}
                 {figure.low !== null && figure.high !== null ? `, range ${int(figure.low)} to ${int(figure.high)}\u00a0kWh` : ""}.
-                {isWatched(card) ? " No meter sees this place: it is watched, not measured." : " Measured on the building meter once the site team applies it."}
+                {isWatched(card) ? " No meter sees this place: it is watched, not measured." : ` Measured on ${meterWords(detail)} once the site team applies it.`}
               </p>
             )}
           </SheetSection>
@@ -668,6 +683,11 @@ function ReviewScreen() {
                   chip={valueChip ? <StoreQueryChip query={valueChip.query} params={valueChip.params} label={FACT_LABEL.value} /> : undefined}
                 />
               </div>
+              {runningNew(card) || card.state === "suppressed" ? (
+                <div className="pl-8">
+                  <TwinPreview site={store} card={card.id} />
+                </div>
+              ) : null}
               {ready ? (
                 <div className="min-h-5 pl-8">
                   {/* Its runs are not Review's figures: they never hold the screen's readiness. */}
