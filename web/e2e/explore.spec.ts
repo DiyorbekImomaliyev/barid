@@ -66,7 +66,7 @@ test.describe("Explore on the store", () => {
   test("the year view plays from the first hour the time can stand on, and the twin follows", async ({ page, isMobile }) => {
     test.skip(isMobile, "The range menu is a desktop control.");
     await open(page, "/explore");
-    const slider = page.getByRole("slider", { name: "Time" });
+    const slider = page.getByRole("slider", { name: "Time", exact: true });
     const min = Number(await slider.getAttribute("aria-valuemin"));
     const max = Number(await slider.getAttribute("aria-valuemax"));
     // The window is the year to the store's last hour.

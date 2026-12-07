@@ -27,7 +27,7 @@ const buildingRow = (page: Page, name: string) =>
 
 /** Moves the app time from the first hour by whole days with the time bar's keys. */
 async function stepDays(page: Page, days: number) {
-  const slider = page.getByRole("slider", { name: "Time" });
+  const slider = page.getByRole("slider", { name: "Time", exact: true });
   await slider.focus();
   await page.keyboard.press("Home");
   for (let i = 0; i < days; i++) await page.keyboard.press("Shift+ArrowRight");
