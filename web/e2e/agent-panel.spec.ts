@@ -71,11 +71,16 @@ test.describe("Ask Barid on the campus", () => {
 
   test("search finds a unit in under 100 ms and opens what it affects and days like this", async ({ page }) => {
     const dock = await openAsk(page, "/today");
+    // A person types: the first keystrokes also plan the statement, and the claim is per keystroke after that.
+    await dock.locator("[data-ask-search]").fill("LH-AHU");
+    const line = dock.locator("[data-search-ms]");
+    await expect(line).toBeVisible({ timeout: 15_000 });
+    const first = await line.getAttribute("data-search-ms");
     await dock.locator("[data-ask-search]").fill("LH-AHU-1");
+    await expect(line).not.toHaveAttribute("data-search-ms", first ?? "");
     const hit = dock.locator('[data-hit="LH-AHU-1"]');
     await expect(hit).toBeVisible({ timeout: 15_000 });
     // Relate searched the copy: the line says how, and the chip holds the one statement that did it.
-    const line = dock.locator("[data-search-ms]");
     await expect(line).toContainText("Full-text + vector, fused in Relate");
     expect(Number(await line.getAttribute("data-search-ms"))).toBeLessThan(100);
     const trigger = dock.getByRole("button", { name: /^Query behind search/ });

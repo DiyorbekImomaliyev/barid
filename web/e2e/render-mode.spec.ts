@@ -124,7 +124,8 @@ test.describe("3D with a graphics card", () => {
     await expect(tower).toHaveAttribute("data-render-mode", "full");
     await expect(tower).toHaveAttribute("data-scene", "drawn", { timeout: READY_MS });
     expect(await canvasOf(tower)).toEqual({ ratio: 2, antialias: true });
-    await open(page, "/explore");
+    // Tonight sets the site to the hotel and Explore keeps it; the campus model is asked for by name.
+    await open(page, "/explore?site=campus");
     const twin = page.locator('[data-render-mode="full"]');
     await expect(twin).toHaveAttribute("data-scene", "drawn", { timeout: READY_MS });
     expect(await canvasOf(twin)).toEqual({ ratio: 2, antialias: true });
@@ -143,7 +144,7 @@ test.describe("3D turned off", () => {
     await expect(region).toHaveAttribute("data-bands", /^\d+( \d+)*$/);
     await expect(region.getByText("3D is not available on this device.")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
-    await open(page, "/explore?webgl=off");
+    await open(page, "/explore?webgl=off&site=campus");
     const strip = page.getByRole("group", { name: /^3D model of QA-DOH Campus/ });
     await expect(strip).toHaveAttribute("data-render-mode", "flat");
     await expect(page.locator("canvas")).toHaveCount(0);
