@@ -17,6 +17,7 @@ describe.each(bundleIndex())("bundle $id", (entry) => {
   it("loads completely", () => {
     expect(countGraph(db)).toEqual({ nodes: manifest.counts.nodes, relationships: manifest.counts.relationships });
     expect(manifest.subset.core.exported).toBeLessThanOrEqual(manifest.subset.core.budget);
+    expect(manifest.subset.search_entries.exported).toBe(manifest.subset.search_entries.total);
   });
 
   it.each(Object.entries(Q))("runs %s", (_, query) => {

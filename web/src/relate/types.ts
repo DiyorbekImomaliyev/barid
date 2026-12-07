@@ -61,6 +61,8 @@ export interface Manifest {
   store_counts: { labels: Record<string, number>; types: Record<string, number> };
   subset: {
     core: { exported: number; budget: number };
+    /** Exported in full, beside the budget: what the browser's search reads. */
+    search_entries: { exported: number; total: number };
     points: { exported: number; total: number };
     day_profiles: { exported: number; total: number; days_per_meter: number };
   };
