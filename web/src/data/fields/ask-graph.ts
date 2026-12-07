@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { stableStringify } from "@/data/cache";
-import { openYourCopy } from "@/data/commands";
+import { openYourCopy, useYourCopy } from "@/data/commands";
 import { bundleFile } from "@/data/fields/bundle";
 import type { Read } from "@/data/fields/today";
 import { hitOf, searchParams, type SearchHit } from "@/lib/search";
@@ -292,17 +292,24 @@ export interface Searched {
   params: ReturnType<typeof searchParams>;
 }
 
-/** The best `limit` hits for `query`, searched and ranked by Relate on the site's copy (`agent_search`). */
+/**
+ * The best `limit` hits for `query`, searched and ranked by Relate on the site's copy (`agent_search`), once the copy
+ * holds its search entries: they load after the first screen, and a search before then waits for them.
+ */
 export function searchCopy(site: string, query: string, limit: number): Promise<Searched> {
   const params = searchParams(query, null, limit);
-  return runOnCopy(site, "agent_search", params).then((run) => ({ site, hits: run.rows.map(hitOf), run, params }));
+  return openYourCopy(site)
+    .then((copy) => copy.searchReady().then(() => copy.run("agent_search", params)))
+    .then((run) => ({ site, hits: run.rows.map(hitOf), run, params }));
 }
 
 /**
  * The search of `query` on a site's copy, run again as the words change (one statement per keystroke). `latest` is
- * the last search that finished, so the hits shown stay until the next ones arrive.
+ * the last search that finished, so the hits shown stay until the next ones arrive; `preparing` is true until the
+ * copy holds its search entries.
  */
-export function useSearch(site: string, query: string, limit: number): { read: Read<Searched>; latest: Searched | null } {
+export function useSearch(site: string, query: string, limit: number): { read: Read<Searched>; latest: Searched | null; preparing: boolean } {
+  const preparing = useYourCopy(site).search !== "ready";
   const key = `${site}|${String(limit)}|${query}`;
   const [state, setState] = useState<{ key: string; read: Read<Searched>; latest: Searched | null }>({ key, read: { phase: "loading" }, latest: null });
   useEffect(() => {
@@ -319,7 +326,7 @@ export function useSearch(site: string, query: string, limit: number): { read: R
       live = false;
     };
   }, [key, site, query, limit]);
-  return { read: state.key === key ? state.read : { phase: "loading" }, latest: state.latest?.site === site ? state.latest : null };
+  return { read: state.key === key ? state.read : { phase: "loading" }, latest: state.latest?.site === site ? state.latest : null, preparing };
 }
 
 /** A promise as a read, again whenever `key` changes; null `start` stays loading. */

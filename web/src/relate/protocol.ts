@@ -17,7 +17,9 @@ export type WorkerRequest =
   /** A person's command, as data: the copy's only write, through the statement its kind names (`lib/commands.ts`). */
   | { kind: "copy-apply"; id: number; command: unknown }
   /** Delete the copy and make it again from the bundle. */
-  | { kind: "copy-reset"; id: number };
+  | { kind: "copy-reset"; id: number }
+  /** Load the copy's search entries, which it is made without; the reply comes once they are in. */
+  | { kind: "copy-later"; id: number };
 
 export interface WorkerFailure {
   message: string;
@@ -35,6 +37,7 @@ export type WorkerResponse =
   | { kind: "result"; id: number; result: QueryResult }
   | { kind: "copied"; id: number; status: CopyStatus }
   | { kind: "applied"; id: number; result: ApplyResult; status: CopyStatus }
+  | { kind: "later"; id: number }
   | { kind: "error"; id: number; error: WorkerFailure };
 
 /** Where "your copy" of a dataset lives in the origin-private file system: its Relate store and the record beside it. */

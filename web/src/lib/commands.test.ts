@@ -10,6 +10,7 @@ import { countGraph, Engine, prepareStore, ReadOnlyError } from "@/relate/engine
 import { run, runWire, type Database } from "@/relate/loader";
 import { memoryShelf, YourCopy, type CopyRecord, type CopySource, type Shelf, type Store } from "@/relate/opfs";
 import type { CatalogQuery, Manifest, Params, Row } from "@/relate/types";
+import { searchParams } from "@/lib/search";
 
 import { applyCommand, COMMAND_KINDS, commandEvent, CommandSet, genesisEvent, LEDGER_APPEND, type CommandStatement } from "./commands";
 
@@ -426,6 +427,52 @@ describe("your copy", LOADS, () => {
     expect(copy.status().applied).toEqual([]);
   });
 
+  /** The first hit for a unit's tag on the copy, or undefined when the copy holds no search entries yet. */
+  const firstHit = async (copy: YourCopy) => (await copy.run("agent_search", searchParams("LH-AHU-1", null, 10))).rows[0]?.id;
+  const now = (task: () => void) => {
+    task();
+    return Promise.resolve();
+  };
+
+  it("is made without its search entries, which load after it, one statement per turn of the queue", async () => {
+    const copy = await YourCopy.open(disk(), source());
+    expect(copy.status()).toMatchObject({ opened: "created", entries: false });
+    expect(await firstHit(copy)).toBeUndefined();
+    let turns = 0;
+    await copy.loadLater((task) => {
+      turns += 1;
+      return now(task);
+    });
+    expect(turns).toBeGreaterThan(3);
+    expect(copy.status().entries).toBe(true);
+    expect(await firstHit(copy)).toBe("LH-AHU-1");
+    await copy.reset();
+    expect(copy.status()).toMatchObject({ opened: "reset", entries: false });
+  });
+
+  it("checks a reopened copy against the manifest: one left without its entries gets them, and only them", async () => {
+    const shelf = disk();
+    const first = await YourCopy.open(shelf, source());
+    await first.apply(byId("cmd-0001"));
+    // The page closes three statements into the later load: some entries are in, none linked.
+    let turns = 0;
+    await first.loadLater((task) => {
+      if (turns++ < 3) task();
+      return Promise.resolve();
+    });
+    first.close();
+
+    const again = await YourCopy.open(shelf, source());
+    expect(again.status()).toMatchObject({ opened: "restored", applied: ["cmd-0001"], entries: false });
+    await again.loadLater(now);
+    expect(await firstHit(again)).toBe("LH-AHU-1");
+    again.close();
+
+    const whole = await YourCopy.open(shelf, source());
+    expect(whole.status()).toMatchObject({ opened: "restored", applied: ["cmd-0001"], entries: true });
+    await whole.loadLater(() => Promise.reject(new Error("a whole copy loads nothing")));
+  });
+
   it("falls back to memory and says why", async () => {
     newDb().free();
     const copy = await YourCopy.open(memoryShelf("SecurityError: no origin-private file system"), source());
@@ -441,7 +488,7 @@ describe("your copy", LOADS, () => {
 });
 
 describe("the views' API", () => {
-  const status: CopyStatus = { dataset: SITE, persistent: true, fallbackReason: null, base: "a", bundle: "a", outdated: false, applied: [], opened: "restored" };
+  const status: CopyStatus = { dataset: SITE, persistent: true, fallbackReason: null, base: "a", bundle: "a", outdated: false, applied: [], opened: "restored", entries: true };
 
   it("builds commands the contract accepts, as the role being viewed as", () => {
     const approve = newCommand("approve", "C-x:1", { reason: "Seen on site." }, "ce");

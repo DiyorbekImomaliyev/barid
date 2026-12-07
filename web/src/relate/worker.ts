@@ -15,7 +15,8 @@
  *
  * "Your copy" (`opfs.ts`) is a second, writable store of the same graph, loaded with that module
  * on the first `copy-*` request. A person's command is its only write (`lib/commands.ts`); text
- * statements never reach it.
+ * statements never reach it. It is made without its search entries; `copy-later` loads them
+ * after, one statement per turn of the copy's queue, so the screens' reads run between.
  */
 import init, { RelateDb } from "@relate/relate-wasm";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
@@ -282,6 +283,16 @@ async function handleCopy(request: Extract<WorkerRequest, { kind: `copy-${string
     }
     case "copy-reset":
       post({ kind: "copied", id, status: await serial(id, () => requireCopy().reset()) });
+      return;
+    case "copy-later":
+      // Not one task on the queue but one per statement: a read sent meanwhile waits for one statement only.
+      await requireCopy().loadLater((task) =>
+        serial(id, () => {
+          task();
+          return Promise.resolve();
+        }),
+      );
+      post({ kind: "later", id });
   }
 }
 
@@ -292,6 +303,7 @@ async function handle(request: WorkerRequest) {
       case "copy-run":
       case "copy-apply":
       case "copy-reset":
+      case "copy-later":
         await handleCopy(request);
         return;
       case "open":

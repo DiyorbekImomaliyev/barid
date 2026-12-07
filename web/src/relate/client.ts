@@ -83,6 +83,15 @@ export class RelateClient {
     return this.send({ kind: "copy-apply", command }, { timeoutMs });
   }
 
+  /**
+   * Load the copy's search entries, which it is made without so the first screen is ready sooner; resolves once they
+   * are in. No timeout: they load one statement at a time, and a hung statement stops the worker through the request
+   * waiting behind it.
+   */
+  loadLaterOnCopy(): Promise<void> {
+    return this.send({ kind: "copy-later" }, {});
+  }
+
   /** Delete the copy and make it again from the bundle. */
   resetCopy(onProgress: (progress: LoadProgress) => void, timeoutMs?: number): Promise<CopyStatus> {
     return this.send({ kind: "copy-reset" }, { onProgress, timeoutMs });
@@ -131,6 +140,9 @@ export class RelateClient {
         return;
       case "copied":
         pending.resolve(message.status as never);
+        return;
+      case "later":
+        pending.resolve(undefined as never);
         return;
       case "applied":
         pending.resolve({ result: message.result, status: message.status } as never);

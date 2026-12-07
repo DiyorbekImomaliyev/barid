@@ -9,6 +9,7 @@
  *   await copy.undo(card, "Wrong unit")           // withdraws the approval in force on the card
  *   await copy.reset()                            // back to the bundle: every decision made here is gone
  *   await copy.run("agent_inbox", { building: null, limit: 50 })   // any catalogue read, on the copy
+ *   await copy.searchReady()                      // the search entries are in: they load after the first screen is ready
  *
  * `useYourCopy()` gives a view the same as state, and opens the copy when first used. Label what is read from the
  * copy with `COPY_LABEL`. This module and the copy load only when a view asks for them.
@@ -18,6 +19,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { CardState, Command, DecisionRecord } from "@/data/contract";
 import { currentRole, type Role } from "@/data/prefs";
 import { ENGINE_TIMEOUT_MS, QUERY_TIMEOUT_MS, SITE } from "@/data/source-wasm";
+import { whenScreenReady } from "@/scene/start";
 import type { ApplyResult } from "@/lib/commands";
 import type { QueryId, QueryParams } from "@/relate/catalogue";
 import type { RelateClient } from "@/relate/client";
@@ -56,6 +58,11 @@ export interface YourCopy {
   undo(card: string, reason: string, role?: Role): Promise<ApplyResult>;
   reset(): Promise<CopyStatus>;
   run<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult>;
+  /**
+   * Resolves once the copy holds the search entries. The copy is made without them so the first screen is ready
+   * sooner; they load when the screen is ready and the page idle, or at once when a search asks first.
+   */
+  searchReady(): Promise<void>;
 }
 
 /** The contract's role for each "View as" role. */
@@ -81,6 +88,7 @@ class OpenCopy implements YourCopy {
   status: CopyStatus;
   private readonly client: RelateClient;
   private readonly host: Host;
+  private entries: Promise<void> | null = null;
 
   constructor(host: Host, client: RelateClient, status: CopyStatus) {
     this.host = host;
@@ -110,12 +118,31 @@ class OpenCopy implements YourCopy {
 
   async reset(): Promise<CopyStatus> {
     this.status = await this.client.resetCopy(() => undefined, ENGINE_TIMEOUT_MS);
+    // A copy made again loads its search entries again.
+    this.entries = null;
+    set(this.host, { search: "preparing" });
     await publish(this.host, this);
+    whenScreenReady(() => void this.searchReady().catch(() => undefined));
     return this.status;
   }
 
   run<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult> {
     return this.client.runOnCopy(id, params, QUERY_TIMEOUT_MS);
+  }
+
+  searchReady(): Promise<void> {
+    if (this.status.entries) return Promise.resolve();
+    const loading = (this.entries ??= this.client.loadLaterOnCopy().then(() => {
+      // A load that finishes after a reset made the copy again spoke for the copy that is gone: wait for the new one's.
+      if (this.entries !== loading) return this.searchReady();
+      this.status = { ...this.status, entries: true };
+      set(this.host, { search: "ready" });
+    }));
+    // A failed load is tried again by the next search.
+    loading.catch(() => {
+      if (this.entries === loading) this.entries = null;
+    });
+    return loading;
   }
 }
 
@@ -126,6 +153,8 @@ export interface CopyState {
   status: CopyStatus | null;
   decisions: readonly DecisionInForce[];
   error: Error | null;
+  /** Whether search can answer: the copy's search entries load after its first screen is ready. */
+  search: "preparing" | "ready";
 }
 
 /** What one site's copy keeps on the page: its state for the views, the opening in flight and its worker. */
@@ -142,7 +171,7 @@ const hosts = new Map<string, Host>();
 function hostOf(site: string): Host {
   let host = hosts.get(site);
   if (!host) {
-    host = { site, state: { phase: "closed", status: null, decisions: [], error: null }, listeners: new Set(), opening: null, client: null };
+    host = { site, state: { phase: "closed", status: null, decisions: [], error: null, search: "preparing" }, listeners: new Set(), opening: null, client: null };
     hosts.set(site, host);
   }
   return host;
@@ -166,7 +195,10 @@ async function connect(host: Host): Promise<OpenCopy> {
   host.client?.dispose();
   host.client = new RelateClient();
   const copy = new OpenCopy(host, host.client, await host.client.openCopy(manifest, base, () => undefined, ENGINE_TIMEOUT_MS));
+  set(host, { search: copy.status.entries ? "ready" : "preparing" });
   await publish(host, copy);
+  // The search entries load once the first screen is drawn, so they never hold it up; a search asks for them sooner.
+  whenScreenReady(() => void copy.searchReady().catch(() => undefined));
   return copy;
 }
 

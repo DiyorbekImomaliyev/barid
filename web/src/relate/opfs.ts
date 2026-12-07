@@ -12,6 +12,11 @@
  * - **Fallback:** without OPFS (a private window, an older browser, or another tab holding the copy) the copy lives
  *   in memory for this page only, and its status says so and why.
  * - **Reset** deletes the copy and makes it again from the bundle the page loaded.
+ * - **Search entries load last** (`LATER` in `loader.ts`): a copy is made from the rest of the bundle, so the page is
+ *   ready without them, and `loadLater` adds them right after, one statement at a time, so the screens' queries run
+ *   between. A reopened copy is checked against the manifest's counts of them: one that lacks them (the page closed
+ *   while they loaded) gets them again, and the rest is not made again. A copy kept on an earlier bundle keeps the
+ *   entries it has.
  *
  * The worker loads this module on the first request for the copy, so pages that never ask for it never load it.
  */
@@ -21,7 +26,7 @@ import { applyCommand, CommandSet, commandsSince, ledgerHead, siteOf, type Apply
 
 import { Catalogue } from "./catalogue";
 import { countGraph, Engine, prepareStore } from "./engine";
-import { CypherError, run, type Database } from "./loader";
+import { CypherError, LATER, loadSteps, run, splitLater, type Database } from "./loader";
 import { copyNames } from "./protocol";
 import type { CatalogQuery, Graph, Manifest, Params, RunResult } from "./types";
 
@@ -41,6 +46,8 @@ export interface CopyStatus {
   applied: string[];
   /** What the last open or reset did: reopened as left, made, made again from a new version, kept, or reset. */
   opened: "restored" | "created" | "replaced" | "kept" | "reset";
+  /** Whether the copy holds its search entries; until then search waits (`YourCopy.loadLater`). */
+  entries: boolean;
 }
 
 /** The record beside the store. */
@@ -186,6 +193,16 @@ export function memoryShelf(reason: string): Shelf {
   };
 }
 
+/** Search entries per statement when they load after the page is ready: a query waiting in the worker waits for one. */
+const LATER_BATCH = 250;
+
+/** A copy as made or reopened: its store and record, and the later part when it was split off the graph just fetched. */
+interface Made {
+  db: Store;
+  record: CopyRecord;
+  later?: Graph;
+}
+
 export class YourCopy {
   private readonly shelf: Shelf;
   private readonly source: CopySource;
@@ -194,8 +211,14 @@ export class YourCopy {
   private record: CopyRecord;
   private catalogue: Catalogue;
   private opened: CopyStatus["opened"];
+  /** The later part waiting to load (null once in, or when it must be fetched again), its load once started, and whether it is in. */
+  private later: Graph | null;
+  private loadingLater: Promise<void> | null = null;
+  private laterIn: boolean;
+  /** Counts the copies made here: a later load started for one copy stops when a reset makes another. */
+  private generation = 0;
 
-  private constructor(shelf: Shelf, source: CopySource, made: { db: Store; record: CopyRecord }, opened: CopyStatus["opened"]) {
+  private constructor(shelf: Shelf, source: CopySource, made: Made, opened: CopyStatus["opened"]) {
     this.shelf = shelf;
     this.source = source;
     this.commands = new CommandSet(source.commands);
@@ -204,6 +227,10 @@ export class YourCopy {
     // Reads are catalogue queries only, guarded as on any writable store (`Engine`'s memory mode).
     this.catalogue = new Catalogue(new Engine(made.db, "memory"), source.catalogue);
     this.opened = opened;
+    this.later = made.later ?? null;
+    // Reopened as left: only a copy of this bundle that lacks its entries loads them; a kept copy keeps its own.
+    this.laterIn = !made.later && (opened === "kept" || holdsLater(made.db, source.manifest));
+    if (this.laterIn) this.loadingLater = Promise.resolve();
   }
 
   /** Reopen the copy on `shelf`, or make it from the bundle; see the module comment for what a new version does. */
@@ -221,16 +248,45 @@ export class YourCopy {
     return new YourCopy(shelf, source, await YourCopy.make(shelf, source), "created");
   }
 
-  private static async make(shelf: Shelf, source: CopySource): Promise<{ db: Store; record: CopyRecord }> {
+  /** Make the copy from the bundle without its later part, which is returned to load after (`loadLater`). */
+  private static async make(shelf: Shelf, source: CopySource): Promise<Made> {
     const { manifest } = source;
     await shelf.clear();
     const db = await shelf.open();
     // A store the shelf could not delete is emptied instead; the schema statements apply again over it.
     if (countGraph(db).nodes > 0) run(db, "MATCH (n) DETACH DELETE n");
-    prepareStore(db, manifest.schema, await source.graph(), manifest.types);
+    const { first, later } = splitLater(await source.graph());
+    prepareStore(db, manifest.schema, first, manifest.types);
     const record: CopyRecord = { format: 1, dataset: manifest.id, base: manifest.digest, head: chainHead(db) };
     await shelf.write(record);
-    return { db, record };
+    return { db, record, later };
+  }
+
+  /**
+   * Load the later part (the search entries) into the copy if it lacks it, each statement through `turn`, the worker's
+   * queue, so the queries sent meanwhile run between them. Resolves once it is in; one load for every call.
+   */
+  loadLater(turn: (task: () => void) => Promise<void>): Promise<void> {
+    return (this.loadingLater ??= this.fillLater(turn));
+  }
+
+  private async fillLater(turn: (task: () => void) => Promise<void>): Promise<void> {
+    const generation = this.generation;
+    const later = this.later ?? splitLater(await this.source.graph()).later;
+    const steps = [
+      // Entries left by a load the page cut short go first; the load starts again from none.
+      { statement: `MATCH (e:${LATER.label}) DETACH DELETE e` },
+      ...loadSteps(later, this.source.manifest.types, { ends: LATER.ends, batch: LATER_BATCH }),
+    ];
+    for (const step of steps) {
+      await turn(() => {
+        if (generation === this.generation) run(this.db, step.statement, step.params);
+      });
+    }
+    if (generation === this.generation) {
+      this.later = null;
+      this.laterIn = true;
+    }
   }
 
   status(): CopyStatus {
@@ -244,6 +300,7 @@ export class YourCopy {
       outdated: this.record.base !== manifest.digest,
       applied: appliedHere(this.db, this.record),
       opened: this.opened,
+      entries: this.laterIn,
     };
   }
 
@@ -257,11 +314,15 @@ export class YourCopy {
     return applyCommand(this.db, this.commands, command, { schemaVersion: this.source.manifest.versions.schema, ...(inForce ? { inForce } : {}) });
   }
 
-  /** Delete the copy and make it again from the bundle the page loaded. */
+  /** Delete the copy and make it again from the bundle the page loaded; its search entries load again after. */
   async reset(): Promise<CopyStatus> {
+    this.generation += 1;
     const made = await YourCopy.make(this.shelf, this.source);
     this.db = made.db;
     this.record = made.record;
+    this.later = made.later ?? null;
+    this.loadingLater = null;
+    this.laterIn = false;
     this.catalogue = new Catalogue(new Engine(made.db, "memory"), this.source.catalogue);
     this.opened = "reset";
     return this.status();
@@ -270,6 +331,14 @@ export class YourCopy {
   close() {
     this.shelf.close();
   }
+}
+
+/** Whether the copy holds the bundle's later part whole: as many search entries and their links as the manifest counts. */
+function holdsLater(db: Database, manifest: Manifest): boolean {
+  const statement = `MATCH (e:${LATER.label}) RETURN count(e) AS entries, COUNT { MATCH (:${LATER.label})-[:${LATER.type}]->() } AS links`;
+  const row = run(db, statement).rows[0];
+  const { labels, types } = manifest.counts;
+  return Number(row?.entries) === (labels[LATER.label] ?? 0) && Number(row?.links) === (types[LATER.type] ?? 0);
 }
 
 /** The site whose chain the ledger extends, or null in a graph without exactly one (it can hold no command). */

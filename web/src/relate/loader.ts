@@ -9,7 +9,7 @@
  * Floats are rebuilt too: JavaScript numbers lose the distinction, so `5200.0` would
  * otherwise reach Relate as an INTEGER and fail a graph type that declares FLOAT.
  */
-import type { Graph, LoaderTypes, Params, Row } from "./types";
+import type { Graph, GraphNode, GraphRel, LoaderTypes, Params, Row } from "./types";
 
 /** The slice of `RelateDb` the loader and engine use; tests pass a real instance. */
 export interface Database {
@@ -51,6 +51,42 @@ export function run(db: Database, statement: string, params?: Params): Envelope 
 /** Temporary label so relationship endpoints are matched through one index. */
 const STAGING = "_BaridLoad";
 const BATCH = 2500;
+
+/**
+ * The part of a bundle no first screen reads: the search entries, 384-dimension vectors and all, and their DESCRIBES
+ * links. A copy loads the rest first, so the page is ready sooner, and this part right after (`opfs.ts`); search waits
+ * for it. Each DESCRIBES link ends at a node of the rest, which carries `Addressable` (the graph type says so).
+ */
+export const LATER = { label: "SearchEntry", type: "DESCRIBES", ends: "Addressable" } as const;
+
+/** `graph` as the part loaded first and the part loaded later (`LATER`): its nodes, and the relationships from them. */
+export function splitLater(graph: Graph): { first: Graph; later: Graph } {
+  const laterIds = new Set<string>();
+  const first: GraphNode[] = [];
+  const later: GraphNode[] = [];
+  for (const node of graph.nodes) {
+    if (node.labels.includes(LATER.label)) {
+      laterIds.add(node.id);
+      later.push(node);
+    } else first.push(node);
+  }
+  const firstRels: GraphRel[] = [];
+  const laterRels: GraphRel[] = [];
+  for (const rel of graph.rels) {
+    if (laterIds.has(rel.t)) throw new Error(`A ${rel.type} relationship ends at ${rel.t}, a node loaded later: the loader cannot defer it.`);
+    (laterIds.has(rel.s) ? laterRels : firstRels).push(rel);
+  }
+  return { first: { nodes: first, rels: firstRels }, later: { nodes: later, rels: laterRels } };
+}
+
+/**
+ * How a load runs: `ends` names the label under which its relationships find their end nodes when those were loaded
+ * before (by their key), instead of among the nodes the load itself creates; `batch` is the rows per statement.
+ */
+export interface LoadOptions {
+  ends?: string;
+  batch?: number;
+}
 
 function quote(name: string): string {
   return "`" + name.replaceAll("`", "``") + "`";
@@ -131,7 +167,7 @@ export interface LoadStep {
  * the cleanup. Any Relate surface can run them; the parity test replays the same steps through the CLI, so the
  * browser copy and the CLI copy of a bundle are built by identical statements.
  */
-export function* loadSteps(graph: Graph, types: LoaderTypes): Generator<LoadStep> {
+export function* loadSteps(graph: Graph, types: LoaderTypes, { ends = STAGING, batch = BATCH }: LoadOptions = {}): Generator<LoadStep> {
   const typed = typedKeys(types);
   yield { statement: `CREATE INDEX baridLoadId IF NOT EXISTS FOR (n:${STAGING}) ON (n.id)` };
 
@@ -139,8 +175,8 @@ export function* loadSteps(graph: Graph, types: LoaderTypes): Generator<LoadStep
 CREATE (x:${STAGING}:$(row.labels))
 SET x = row.props
 ${typedSet("x", types)}`;
-  for (let i = 0; i < graph.nodes.length; i += BATCH) {
-    const rows = graph.nodes.slice(i, i + BATCH).map((node) => {
+  for (let i = 0; i < graph.nodes.length; i += batch) {
+    const rows = graph.nodes.slice(i, i + batch).map((node) => {
       const { plain, tp } = split(node.props, typed);
       return { labels: node.labels, props: plain, tp };
     });
@@ -148,12 +184,12 @@ ${typedSet("x", types)}`;
   }
 
   const createRels = `UNWIND $rows AS row
-MATCH (a:${STAGING} {id: row.s}), (b:${STAGING} {id: row.t})
+MATCH (a:${STAGING} {id: row.s}), (b:${ends} {id: row.t})
 CREATE (a)-[r:$(row.type)]->(b)
 SET r = row.props
 ${typedSet("r", types)}`;
-  for (let i = 0; i < graph.rels.length; i += BATCH) {
-    const rows = graph.rels.slice(i, i + BATCH).map((rel) => {
+  for (let i = 0; i < graph.rels.length; i += batch) {
+    const rows = graph.rels.slice(i, i + batch).map((rel) => {
       const { plain, tp } = split(rel.props, typed);
       return { s: rel.s, t: rel.t, type: rel.type, props: plain, tp };
     });
@@ -173,12 +209,13 @@ export function loadGraph(
   graph: Graph,
   types: LoaderTypes,
   onProgress?: (done: number, total: number) => void,
+  options?: LoadOptions,
 ): LoadResult {
   const started = performance.now();
   const total = graph.nodes.length + graph.rels.length;
   let nodes = 0;
   let relationships = 0;
-  for (const step of loadSteps(graph, types)) {
+  for (const step of loadSteps(graph, types, options)) {
     const { stats } = run(db, step.statement, step.params);
     nodes += stats.nodes_created ?? 0;
     relationships += stats.relationships_created ?? 0;

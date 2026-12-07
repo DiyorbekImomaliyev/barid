@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { Catalogue } from "@/relate/catalogue";
 import { Engine, prepareStore } from "@/relate/engine";
+import { LATER, loadGraph, splitLater } from "@/relate/loader";
 import type { CatalogQuery, Row } from "@/relate/types";
 import { bundle, newDb } from "@/test/relate";
 
@@ -71,7 +72,10 @@ describe.each(Object.entries(expected.sites))("search parity on %s", (site, want
   const { manifest, graph } = bundle(site);
   const queries = (JSON.parse(readFileSync(new URL(`web/public/data/${site}/catalog.json`, REPO), "utf8")) as { queries: CatalogQuery[] }).queries;
   const db = newDb();
-  prepareStore(db, manifest.schema, graph, manifest.types);
+  // As the visitor's copy loads it: the bundle without its search entries, then the entries (`opfs.ts`).
+  const { first, later } = splitLater(graph);
+  prepareStore(db, manifest.schema, first, manifest.types);
+  loadGraph(db, later, manifest.types, undefined, { ends: LATER.ends, batch: 250 });
   const catalogue = new Catalogue(new Engine(db, "memory"), queries);
 
   it("holds the store's search entries (else the bundle is stale: run `make web-data`)", () => {
