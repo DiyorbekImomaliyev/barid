@@ -24,7 +24,8 @@ agent_expected_use = 3_000
 agent_fault_detail = 50
 agent_fault_severity = 60
 agent_faults = 3_000
-agent_feedback_in_force = 110
+# 200 measured once the campus ships a note (the Library ETS expectation): its card is matched.
+agent_feedback_in_force = 300
 agent_hourly_profile = 3_200
 agent_inbox = 630
 agent_judgment_trace = 50

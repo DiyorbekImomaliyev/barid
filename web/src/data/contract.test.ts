@@ -62,7 +62,8 @@ describe("the campus fixture holds to the contract", () => {
   it("every card, before and after the scripted commands", () => {
     const cards = [...session.cards, ...session.cards_after].map(parseCard);
     expect(cards.length).toBeGreaterThan(session.cards.length);
-    expect(new Set(cards.map((c) => c.state))).toEqual(new Set(["new", "approved", "dismissed", "withdrawn"]));
+    // "suppressed": the campus ships a quiet card (a standing note in src/barid/agent/approvals.yaml).
+    expect(new Set(cards.map((c) => c.state))).toEqual(new Set(["new", "suppressed", "approved", "dismissed", "withdrawn"]));
     expect(cards.every((c) => CARD_STATES.includes(c.state))).toBe(true);
   });
 

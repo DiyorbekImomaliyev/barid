@@ -266,8 +266,9 @@ describe("memory's verdict, parity with Python", LOADS, () => {
     const db = copy();
     const first = scenarios[0]?.commands[0];
     if (!first) throw new Error("no scenario");
+    const shipped = touched(db); // the bundle's own quiet card, from a standing note
     await applyCommand(db, commands, first, context);
-    expect(touched(db)).toEqual([]);
+    expect(touched(db)).toEqual(shipped);
   });
 });
 
