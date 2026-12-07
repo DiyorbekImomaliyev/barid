@@ -25,11 +25,11 @@ shareable
 cost and time
     every tool call carries ``ms`` and ``cost_usd``, and the session its total cost.
 judgments (after the rebuild)
-    each finding's judgment is in the store and is about something the store holds; the card the
-    plan names exists there, and where people act on it (an approval, a note) a judgment of the
-    session explains it and the card is not closed. A finding about something no card shows (a
-    meter's daily energy, a capacity, an observation) explains no card, and that is no fault: it is
-    counted in a note.
+    each finding's judgment is in the store and is about something the store holds; in the store
+    the session was recorded against, the card the plan names exists, and where people act on it
+    (an approval, a note) a judgment of the session explains it and the card is not closed. A
+    finding about something no card shows (a meter's daily energy, a capacity, an observation)
+    explains no card, and that is no fault: it is counted in a note.
 """
 
 from __future__ import annotations
@@ -323,7 +323,9 @@ def accept(
             db = relate.connect(str(store), read_only=True)
             try:
                 if int(db.execute(_CARRIES, {"session": record.id}).fetchall()[0]["n"]):
-                    problems, notes = check_judgments(record, db, planned)
+                    # The planned card is the one the answer explained where it was recorded; a later
+                    # store may have closed or dropped it once the approved fix covered its finding.
+                    problems, notes = check_judgments(record, db, planned if label == record.store else None)
                     verdict.problems += [f"{label}: {p}" for p in problems]
                     verdict.notes += [f"judgments checked in {label}: {n}" for n in notes]
             finally:
