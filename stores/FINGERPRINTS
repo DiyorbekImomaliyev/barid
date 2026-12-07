@@ -5,14 +5,14 @@
 # the stores with it and `make reproduce` rebuilds the site stores and compares them.
 #
 # store                fingerprint                                                              nodes  relationships  relate  schema
-bdg2-bull_edu.rl       sha256:60d97a5f756592ab7605e86dc28dccffe6f7d543d835e969a61f62ebfb31dc03  1488   1486           1.4.0   2.0.0
-bdg2-bull_other.rl     sha256:1d422f8e97195e3b8e7873c66af404cbc6ff6e1940d73fe9fcc6fc6d686e8558  1082   1080           1.4.0   2.0.0
-bdg2-cockatoo.rl       sha256:c6b82bc351ea5b440af1d41b92670d01ea8a95868c2c5bf96cd154d2f7058171  1696   1694           1.4.0   2.0.0
-bdg2-eagle.rl          sha256:88e91f4698f1ce15d150faa5e8984427c8c418fb6881837667207876ecdfdae6  2296   2294           1.4.0   2.0.0
-bdg2-fox_edu.rl        sha256:fa5ff94ecf0f4bc4086599c462b21b512b2dd8210bc8fb1813838ca686c71915  1377   1375           1.4.0   2.0.0
-bdg2-fox_other.rl      sha256:2bc5ad792c37d9aa42b1061dea34ba34393a85fd3a91342e1ff6780f18a58ae1  1243   1241           1.4.0   2.0.0
-bdg2-panther.rl        sha256:e7af571cb0c6f9cb89912bd8ea61648f7bae8484abc5c8ccb3c3a36fdba14b40  570    568            1.4.0   2.0.0
-federation.rl          sha256:9bc3dd1e28d80f52cb40239355a2b5239a19ce13c063cca6b64854a35a402fad  1016   3137           1.4.0   2.0.0
+bdg2-bull_edu.rl       sha256:e34b5f09d7b07bb5996624a38487fd9cf1c1ba4246895f1d6e2cf0e70b87e139  1488   1486           1.4.0   2.1.0
+bdg2-bull_other.rl     sha256:00690740f46693734feacf196d5cd416504753d233976ffb7a1893ec7b1f1756  1082   1080           1.4.0   2.1.0
+bdg2-cockatoo.rl       sha256:74d032d5b758053078a35f15b37c3b37542a7284de5b6dda6cde15751032bff4  1696   1694           1.4.0   2.1.0
+bdg2-eagle.rl          sha256:b636825074ff16f6f1405326526fa15807727ce298e4d43ba92b2dc5a60a4a51  2296   2294           1.4.0   2.1.0
+bdg2-fox_edu.rl        sha256:71e303fb3ef947d0eeb6ffaf6875562f144889d406869385b56d29b57f45c357  1377   1375           1.4.0   2.1.0
+bdg2-fox_other.rl      sha256:7390430b54bbb4588dfeeb9cf016d0a7f6381d72e7e4914e75f79a485dfca090  1243   1241           1.4.0   2.1.0
+bdg2-panther.rl        sha256:7a8855ff1398026aa6db450aa3f8da0c6c09be13667d34983e96d36e916d77ce  570    568            1.4.0   2.1.0
+federation.rl          sha256:4d5a92c20713574854a44708ce3b0c15aac4c4fc88e058ad92acb076aed15c15  1616   5834           1.4.0   2.1.0
 lbnl-ahu.rl            sha256:27e62aa8e783d710f6a8642d67f2902d6c773413220abc447ee326e11bbec3a5  245    794            1.4.0   2.0.0
 qa-doh-campus-2025.rl  sha256:5d6f03f25a2de5c3158e459da9c26a5ac1ec82ac5fdda5264b050f8c0a29defc  10288  11767          1.4.0   2.1.0
 qa-doh-campus.rl       sha256:b47a6f2cbe28d80dd42ff85e79b09446364e6d6ed415202bad18981cf7f86cf5  14225  15797          1.4.0   2.1.0

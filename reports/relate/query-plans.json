@@ -22,7 +22,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 1.8
+          "ms": 2.3
         },
         "hotel": {
           "db_hits": 5147,
@@ -30,7 +30,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 31.4
+          "ms": 35.7
         }
       }
     },
@@ -44,7 +44,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.6
+          "ms": 1.1
         },
         "hotel": {
           "db_hits": 16,
@@ -52,7 +52,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 1.0
         }
       }
     },
@@ -66,7 +66,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.6
+          "ms": 2.4
         },
         "hotel": {
           "db_hits": 7965,
@@ -74,7 +74,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 6.6
+          "ms": 10.7
         }
       }
     },
@@ -88,7 +88,7 @@
           "operators": [
             "NodeIndexSeek > NodeIndexSeek > Expand"
           ],
-          "ms": 1.1
+          "ms": 1.4
         },
         "hotel": {
           "db_hits": 2,
@@ -96,7 +96,7 @@
           "operators": [
             "NodeIndexSeek > NodeIndexSeek > Expand"
           ],
-          "ms": 1.1
+          "ms": 1.2
         }
       }
     },
@@ -110,7 +110,7 @@
           "operators": [
             "NodeIndexSeek > ProduceResults"
           ],
-          "ms": 5.4
+          "ms": 6.4
         },
         "hotel": {
           "db_hits": 2073,
@@ -118,7 +118,7 @@
           "operators": [
             "NodeIndexSeek > ProduceResults"
           ],
-          "ms": 5.2
+          "ms": 7.1
         }
       }
     },
@@ -132,7 +132,7 @@
           "operators": [
             "NodeIndexSeek > EagerAggregation > ProduceResults"
           ],
-          "ms": 3.6
+          "ms": 5.1
         },
         "hotel": {
           "db_hits": 2073,
@@ -140,7 +140,7 @@
           "operators": [
             "NodeIndexSeek > EagerAggregation > ProduceResults"
           ],
-          "ms": 3.5
+          "ms": 5.8
         }
       }
     },
@@ -154,7 +154,7 @@
           "operators": [
             "Unwind > Projection > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.4
+          "ms": 0.9
         },
         "hotel": {
           "db_hits": 5,
@@ -162,7 +162,7 @@
           "operators": [
             "Unwind > Projection > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.4
+          "ms": 0.8
         }
       }
     },
@@ -176,7 +176,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.1
+          "ms": 1.9
         },
         "hotel": {
           "db_hits": 30,
@@ -184,7 +184,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.0
+          "ms": 1.8
         }
       }
     },
@@ -198,7 +198,7 @@
           "operators": [
             "Expand > Optional(Expand) > Projection"
           ],
-          "ms": 4.0
+          "ms": 6.2
         },
         "hotel": {
           "db_hits": 2079,
@@ -206,7 +206,7 @@
           "operators": [
             "Expand > Optional(Expand) > Projection"
           ],
-          "ms": 4.0
+          "ms": 6.7
         }
       }
     },
@@ -220,7 +220,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 6.1
+          "ms": 8.2
         },
         "hotel": {
           "db_hits": 667,
@@ -228,7 +228,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 4.7
+          "ms": 6.3
         }
       }
     },
@@ -242,7 +242,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.3
+          "ms": 1.5
         },
         "hotel": {
           "db_hits": 19,
@@ -250,7 +250,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.2
+          "ms": 1.3
         }
       }
     },
@@ -264,7 +264,7 @@
           "operators": [
             "Unwind > NodeByLabelSeek > ProduceResults"
           ],
-          "ms": 0.7
+          "ms": 0.8
         },
         "hotel": {
           "db_hits": 40,
@@ -272,7 +272,7 @@
           "operators": [
             "Unwind > NodeByLabelSeek > ProduceResults"
           ],
-          "ms": 0.7
+          "ms": 0.8
         }
       }
     },
@@ -286,7 +286,7 @@
           "operators": [
             "Expand > Projection > ProduceResults"
           ],
-          "ms": 11.5
+          "ms": 20.4
         },
         "hotel": {
           "db_hits": 13502,
@@ -294,7 +294,7 @@
           "operators": [
             "Expand > Projection > ProduceResults"
           ],
-          "ms": 52.3
+          "ms": 103.5
         }
       }
     },
@@ -308,7 +308,7 @@
           "operators": [
             "Projection > NodeByLabelScan > Unwind"
           ],
-          "ms": 1.4
+          "ms": 2.5
         },
         "hotel": {
           "db_hits": 63,
@@ -316,7 +316,7 @@
           "operators": [
             "Projection > NodeByLabelScan > Unwind"
           ],
-          "ms": 1.5
+          "ms": 2.2
         }
       }
     },
@@ -330,7 +330,7 @@
           "operators": [
             "NodeIndexSeek > Unwind > EagerAggregation"
           ],
-          "ms": 28.2
+          "ms": 44.7
         },
         "hotel": {
           "db_hits": 2073,
@@ -338,7 +338,7 @@
           "operators": [
             "NodeIndexSeek > Unwind > EagerAggregation"
           ],
-          "ms": 28.2
+          "ms": 39.0
         }
       }
     },
@@ -352,7 +352,7 @@
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 4.3
+          "ms": 6.1
         },
         "hotel": {
           "db_hits": 6232,
@@ -360,7 +360,7 @@
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 11.4
+          "ms": 16.9
         }
       }
     },
@@ -374,7 +374,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 0.5
+          "ms": 0.7
         },
         "hotel": {
           "db_hits": 0,
@@ -382,7 +382,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 0.4
+          "ms": 0.5
         }
       }
     },
@@ -396,7 +396,7 @@
           "operators": [
             "NodeByLabelScan > EagerAggregation > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 0.7
         },
         "hotel": {
           "db_hits": 0,
@@ -404,7 +404,7 @@
           "operators": [
             "NodeByLabelScan > EagerAggregation > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 0.6
         }
       }
     },
@@ -418,7 +418,7 @@
           "operators": [
             "NodeIndexSeek > Unwind > NodeByLabelSeek"
           ],
-          "ms": 1.0
+          "ms": 1.4
         },
         "hotel": {
           "db_hits": 1,
@@ -426,7 +426,7 @@
           "operators": [
             "NodeIndexSeek > Unwind > NodeByLabelSeek"
           ],
-          "ms": 0.9
+          "ms": 1.2
         }
       }
     },
@@ -440,7 +440,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 0.9
+          "ms": 1.2
         },
         "hotel": {
           "db_hits": 19,
@@ -448,7 +448,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 0.8
+          "ms": 1.0
         }
       }
     },
@@ -462,7 +462,7 @@
           "operators": [
             "Unwind > Projection > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.6
+          "ms": 0.7
         },
         "hotel": {
           "db_hits": 64,
@@ -470,7 +470,7 @@
           "operators": [
             "Unwind > Projection > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.5
+          "ms": 0.6
         }
       }
     },
@@ -484,7 +484,7 @@
           "operators": [
             "Unwind > Expand > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 0.6
         },
         "hotel": {
           "db_hits": 2,
@@ -492,7 +492,7 @@
           "operators": [
             "Unwind > NodeByLabelSeek > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 0.5
         }
       }
     },
@@ -506,7 +506,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 0.7
+          "ms": 1.6
         },
         "hotel": {
           "db_hits": 8503,
@@ -514,7 +514,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 18.1
+          "ms": 29.1
         }
       }
     },
@@ -528,7 +528,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 10.0
+          "ms": 11.8
         },
         "hotel": {
           "db_hits": 1049,
@@ -536,7 +536,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 1.7
+          "ms": 1.8
         }
       }
     },
@@ -550,7 +550,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 3.0
+          "ms": 2.9
         },
         "hotel": {
           "db_hits": 1049,
@@ -558,7 +558,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 3.1
+          "ms": 3.2
         }
       }
     },
@@ -572,7 +572,7 @@
           "operators": [
             "Optional(NodeByLabelScan) > Projection > Projection"
           ],
-          "ms": 4.9
+          "ms": 4.8
         },
         "hotel": {
           "db_hits": 5096,
@@ -580,7 +580,7 @@
           "operators": [
             "Optional(NodeByLabelScan) > Projection > Projection"
           ],
-          "ms": 8.2
+          "ms": 7.9
         }
       }
     },
@@ -594,7 +594,7 @@
           "operators": [
             "Projection > Unwind > EagerAggregation"
           ],
-          "ms": 11.2
+          "ms": 11.1
         },
         "hotel": {
           "db_hits": 453,
@@ -602,7 +602,7 @@
           "operators": [
             "Projection > Unwind > EagerAggregation"
           ],
-          "ms": 22.7
+          "ms": 22.2
         }
       }
     },
@@ -638,7 +638,7 @@
           "operators": [
             "NodeByLabelScan > EagerAggregation"
           ],
-          "ms": 7.5
+          "ms": 7.2
         },
         "hotel": {
           "db_hits": 10350,
@@ -646,7 +646,7 @@
           "operators": [
             "NodeByLabelScan > EagerAggregation"
           ],
-          "ms": 6.2
+          "ms": 6.0
         }
       }
     },
@@ -660,7 +660,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > EagerAggregation"
           ],
-          "ms": 0.8
+          "ms": 0.6
         },
         "hotel": {
           "db_hits": 18,
@@ -690,7 +690,7 @@
           "operators": [
             "Optional(NodeIndexSeek) > EagerAggregation > Expand"
           ],
-          "ms": 0.5
+          "ms": 0.6
         }
       }
     },
@@ -712,7 +712,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > EagerAggregation"
           ],
-          "ms": 37.7
+          "ms": 34.9
         }
       }
     },
@@ -726,7 +726,7 @@
           "operators": [
             "NodeIndexSeek > EagerAggregation > Unwind"
           ],
-          "ms": 1.2
+          "ms": 1.1
         },
         "hotel": {
           "db_hits": 7863,
@@ -734,7 +734,7 @@
           "operators": [
             "NodeIndexSeek > EagerAggregation > Unwind"
           ],
-          "ms": 15.1
+          "ms": 14.6
         }
       }
     },
@@ -748,7 +748,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 1.8
+          "ms": 1.7
         },
         "hotel": {
           "db_hits": 401,
@@ -756,7 +756,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 2.1
+          "ms": 2.0
         }
       }
     },
@@ -770,7 +770,7 @@
           "operators": [
             "NodeByLabelScan > Expand > Projection"
           ],
-          "ms": 10.6
+          "ms": 10.2
         },
         "hotel": {
           "db_hits": 1305,
@@ -778,7 +778,7 @@
           "operators": [
             "NodeByLabelScan > Expand > Projection"
           ],
-          "ms": 48.5
+          "ms": 48.1
         }
       }
     },
@@ -800,7 +800,7 @@
           "operators": [
             "NodeIndexSeek > Projection > Projection"
           ],
-          "ms": 9.2
+          "ms": 11.2
         }
       }
     },
@@ -814,7 +814,7 @@
           "operators": [
             "Expand > Expand > Expand"
           ],
-          "ms": 0.4
+          "ms": 0.6
         },
         "hotel": {
           "db_hits": 6948,
@@ -822,7 +822,7 @@
           "operators": [
             "Expand > Expand > Expand"
           ],
-          "ms": 34.3
+          "ms": 82.7
         }
       }
     },
@@ -836,7 +836,7 @@
           "operators": [
             "Expand > Projection > Projection"
           ],
-          "ms": 3.4
+          "ms": 7.0
         },
         "hotel": {
           "db_hits": 9409,
@@ -844,7 +844,7 @@
           "operators": [
             "Expand > Projection > Projection"
           ],
-          "ms": 32.9
+          "ms": 57.3
         }
       }
     },
@@ -858,7 +858,7 @@
           "operators": [
             "Expand > EagerAggregation > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 2.3
         }
       }
     },
@@ -867,18 +867,18 @@
       "title": "Blast radius of a bad client update",
       "sites": {
         "federation": {
-          "db_hits": 1222,
-          "rows": 303,
+          "db_hits": 2428,
+          "rows": 603,
           "operators": [
             "NodeIndexSeek > Expand > Optional(Expand)"
           ],
-          "ms": 6.8
+          "ms": 48.5
         }
       }
     },
     {
       "id": "fl_model_lineage",
-      "title": "How a model version came to be",
+      "title": "How a model version came to be, and with what privacy",
       "sites": {
         "federation": {
           "db_hits": 802,
@@ -886,7 +886,7 @@
           "operators": [
             "Expand > Optional(Expand) > ProduceResults"
           ],
-          "ms": 12.3
+          "ms": 30.9
         }
       }
     },
@@ -900,7 +900,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 1.1
         }
       }
     },
@@ -914,7 +914,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 6.2
+          "ms": 13.6
         },
         "hotel": {
           "db_hits": 0,
@@ -922,7 +922,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 0.7
         }
       }
     },
@@ -936,7 +936,7 @@
           "operators": [
             "Expand > Optional(Expand) > ProduceResults"
           ],
-          "ms": 0.6
+          "ms": 0.8
         },
         "hotel": {
           "db_hits": 7,
@@ -944,7 +944,7 @@
           "operators": [
             "Expand > Optional(Expand) > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 0.7
         }
       }
     },
@@ -958,7 +958,7 @@
           "operators": [
             "NodeByLabelScan > ProduceResults"
           ],
-          "ms": 0.7
+          "ms": 1.1
         },
         "hotel": {
           "db_hits": 1,
@@ -966,7 +966,7 @@
           "operators": [
             "NodeByLabelScan > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 0.5
         }
       }
     },
@@ -980,7 +980,7 @@
           "operators": [
             "Expand > Expand > ProduceResults"
           ],
-          "ms": 8.8
+          "ms": 14.9
         }
       }
     },
@@ -994,7 +994,7 @@
           "operators": [
             "Expand > Expand > ProduceResults"
           ],
-          "ms": 0.3
+          "ms": 0.4
         }
       }
     },
@@ -1008,7 +1008,7 @@
           "operators": [
             "Expand > EagerAggregation > ProduceResults"
           ],
-          "ms": 1.4
+          "ms": 2.6
         }
       }
     },
@@ -1022,7 +1022,7 @@
           "operators": [
             "Expand > EagerAggregation > ProduceResults"
           ],
-          "ms": 0.9
+          "ms": 1.8
         }
       }
     },
@@ -1036,7 +1036,7 @@
           "operators": [
             "Expand > Expand > Projection"
           ],
-          "ms": 1.2
+          "ms": 2.2
         }
       }
     },
@@ -1050,7 +1050,7 @@
           "operators": [
             "Optional(NodeByLabelScan) > Projection > NodeByLabelScan"
           ],
-          "ms": 1.8
+          "ms": 3.0
         },
         "hotel": {
           "db_hits": 76,
@@ -1058,7 +1058,7 @@
           "operators": [
             "Optional(NodeByLabelScan) > Projection > NodeByLabelScan"
           ],
-          "ms": 1.1
+          "ms": 2.1
         }
       }
     },
@@ -1072,7 +1072,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 0.9
         },
         "hotel": {
           "db_hits": 0,
@@ -1080,7 +1080,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 0.7
         }
       }
     },
@@ -1094,7 +1094,7 @@
           "operators": [
             "Unwind > Projection > NodeByLabelSeek"
           ],
-          "ms": 1.9
+          "ms": 3.4
         },
         "hotel": {
           "db_hits": 50,
@@ -1102,7 +1102,7 @@
           "operators": [
             "Unwind > Projection > NodeByLabelSeek"
           ],
-          "ms": 2.0
+          "ms": 3.4
         }
       }
     },
@@ -1128,7 +1128,7 @@
             "NodeByLabelScan > ProduceResults > UnionAll",
             "Expand > ProduceResults > UnionAll"
           ],
-          "ms": 14.0
+          "ms": 19.1
         },
         "hotel": {
           "db_hits": 3430,
@@ -1148,7 +1148,7 @@
             "NodeByLabelScan > ProduceResults > UnionAll",
             "Expand > ProduceResults > UnionAll"
           ],
-          "ms": 17.7
+          "ms": 33.3
         }
       }
     },
@@ -1162,7 +1162,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 6.4
+          "ms": 11.7
         },
         "hotel": {
           "db_hits": 4787,
@@ -1170,7 +1170,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 31.1
+          "ms": 78.4
         }
       }
     },
@@ -1184,7 +1184,7 @@
           "operators": [
             "NodeByLabelScan > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 1.1
         },
         "hotel": {
           "db_hits": 11,
@@ -1192,7 +1192,7 @@
           "operators": [
             "NodeByLabelScan > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 1.4
         }
       }
     },
@@ -1206,7 +1206,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 1.8
         },
         "hotel": {
           "db_hits": 0,
@@ -1214,7 +1214,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 1.9
         }
       }
     },
@@ -1228,7 +1228,7 @@
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 0.5
+          "ms": 1.6
         },
         "hotel": {
           "db_hits": 8,
@@ -1236,7 +1236,7 @@
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 0.5
+          "ms": 1.3
         }
       }
     },
@@ -1250,7 +1250,7 @@
           "operators": [
             "NodeByLabelScan > Optional(NodeByLabelScan) > Optional(Expand)"
           ],
-          "ms": 0.4
+          "ms": 0.6
         },
         "hotel": {
           "db_hits": 1,
@@ -1258,7 +1258,7 @@
           "operators": [
             "NodeByLabelScan > Optional(NodeByLabelScan) > Optional(Expand)"
           ],
-          "ms": 0.4
+          "ms": 0.7
         }
       }
     },
@@ -1272,7 +1272,7 @@
           "operators": [
             "Expand > Optional(NodeByLabelSeek) > Optional(Expand)"
           ],
-          "ms": 1.6
+          "ms": 3.1
         },
         "hotel": {
           "db_hits": 1245,
@@ -1280,7 +1280,7 @@
           "operators": [
             "Expand > Optional(NodeByLabelSeek) > Optional(Expand)"
           ],
-          "ms": 5.4
+          "ms": 12.0
         }
       }
     },
@@ -1294,7 +1294,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.6
+          "ms": 1.2
         },
         "hotel": {
           "db_hits": 7,
@@ -1302,7 +1302,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.5
+          "ms": 0.8
         }
       }
     },
@@ -1316,7 +1316,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.4
+          "ms": 2.3
         },
         "hotel": {
           "db_hits": 75,
@@ -1324,7 +1324,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.7
+          "ms": 2.2
         }
       }
     }
