@@ -457,7 +457,7 @@ def calibration_for(
     plan: MVPlan, scores: Sequence[TwinScore], summary: Mapping[str, Any] | None
 ) -> tuple[Bounds | None, Calibration | None]:
     """The placebo quantiles a plan's interval uses, and the coverage evidence to quote with them."""
-    bounds = twin_bounds(scores, plan.twin, plan.role, plan.calibration_key)
+    bounds = twin_bounds(scores, plan.twin, plan.role, plan.calibration_key, leave_out=plan.weather_pair)
     if bounds is None:
         return None, None
     evidence = twin_evidence(summary, plan.twin, plan.role, plan.calibration_key) if summary else None

@@ -360,8 +360,15 @@ class MVPlan:
         return calibration_key(self.window, self.reporting)
 
     @property
+    def weather_pair(self) -> str:
+        """The weather years of the fix itself, as a placebo unit names them: ``fit-predict``."""
+        return f"{self.baseline[0].year}-{self.reporting[0].year}"
+
+    @property
     def calibration(self) -> str:
-        return f"{self.twin} {self.role} placebo units, {self.calibration_key}"
+        return (
+            f"{self.twin} {self.role} placebo units, {self.calibration_key}, its own weather years left out"
+        )
 
     @property
     def features(self) -> tuple[str, ...]:

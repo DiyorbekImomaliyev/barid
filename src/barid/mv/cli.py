@@ -321,7 +321,9 @@ def _graph_verification(
         db.close()
     scores = calibrate.read_twin_scores()
     summary = calibrate.read_twin_summary()
-    bounds = calibrate.twin_bounds(scores, plan.twin, plan.role, plan.calibration_key)
+    bounds = calibrate.twin_bounds(
+        scores, plan.twin, plan.role, plan.calibration_key, leave_out=plan.weather_pair
+    )
     plan = dataclasses.replace(plan, mds_kwh=minimum_detectable(frame, plan, raw, bounds))
     version = 0
     if store is not None:

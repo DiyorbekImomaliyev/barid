@@ -991,13 +991,23 @@ def _group(scores: Iterable[TwinScore], twin: str, role: str, window: str) -> li
 
 
 def twin_bounds(
-    scores: Iterable[TwinScore], twin: str, role: str, window: str, alpha: float = ALPHA
+    scores: Iterable[TwinScore],
+    twin: str,
+    role: str,
+    window: str,
+    alpha: float = ALPHA,
+    *,
+    leave_out: str | None = None,
 ) -> Bounds | None:
     """The interval a subject of ``twin`` and ``role`` uses on ``window``: every such unit calibrates it.
 
+    ``leave_out`` is a weather pair (``fit-predict``, as :attr:`TwinScore.pair`) whose units are
+    dropped first. A placebo unit on the fix's own weather years is the no-fix version of the same
+    years, which a real measurement can never have, so a subject passes its own pair.
+
     None when the window was never scored or has fewer than :func:`min_units` units.
     """
-    group = _group(scores, twin, role, window)
+    group = [s for s in _group(scores, twin, role, window) if s.pair != leave_out]
     return conformal_bounds([s.error for s in group], alpha) if group else None
 
 
