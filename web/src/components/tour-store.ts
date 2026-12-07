@@ -1,12 +1,17 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * The first-run tour and the one-time hints share one small store. The tour is shown once per browser
- * (`barid.tour.v1`); `?tour=1` forces it and `?tour=0` suppresses it, and hints, for this page load (stable photographs).
- * A later "what is new" tour reuses the same component with its own key (`barid.tour.v2`) and its own steps.
+ * The first-run tour and the one-time hints share one small store. The tour opens on the site's home with three ways in
+ * ("start"); each choice opens a short path of steps on the screen it lands on. It is shown once per browser
+ * (`barid.tour.v1`): Dismiss, Esc or Done ends it for good. `?tour=1` forces it, `?tour=why`, `saving` or `record` opens
+ * that path (stable photographs), and `?tour=0` suppresses it, and hints, for this page load.
  */
 export const TOUR_KEY = "barid.tour.v1";
 const HINT_KEY = (id: string) => `barid.hint.${id}.v1`;
+
+/** The start, and the three paths it offers. */
+export type TourPath = "start" | "why" | "saving" | "record";
+export const TOUR_PATHS: readonly TourPath[] = ["why", "saving", "record"];
 
 function read(key: string): string | null {
   try {
@@ -24,8 +29,11 @@ function write(key: string, value: string) {
 }
 
 interface State {
-  /** The open step, or null when the tour is closed. */
+  path: TourPath;
+  /** The open step of the path, or null when the tour is closed. */
   step: number | null;
+  /** The card the "why" path opens, as its Review route. */
+  route: string | null;
   /** Set by `?tour=0`: no tour and no hints on this page load. */
   suppressed: boolean;
   /** Hints dismissed or used on this page load (also stored). */
@@ -33,7 +41,9 @@ interface State {
   version: number;
 }
 
-let state: State = { step: null, suppressed: false, hints: new Set(), version: 0 };
+let state: State = { path: "start", step: null, route: null, suppressed: false, hints: new Set(), version: 0 };
+/** The tour is offered once per page load, on the first visit to a home. */
+let offered = false;
 const listeners = new Set<() => void>();
 const emit = (next: Partial<State>) => {
   state = { ...state, ...next, version: state.version + 1 };
@@ -50,19 +60,34 @@ export function useTourState(): State {
   return useSyncExternalStore(subscribe, () => state);
 }
 
-/**
- * Read once, on the first load: `tour=1` forces the tour (`tour=2` to `4` open that step, for photographs), `tour=0`
- * suppresses it; otherwise a browser that has not finished the tour sees it when it lands on Today.
- */
-export function initTour(flag: string | null, onHome: boolean) {
-  const n = Number(flag);
-  if (flag === "0") emit({ suppressed: true, step: null });
-  else if (Number.isInteger(n) && n >= 1 && n <= 4) emit({ suppressed: false, step: n - 1 });
-  else if (!read(TOUR_KEY) && onHome) emit({ step: 0 });
+/** Read once, on the first load: `tour=1` forces the start, a path's name opens that path, `tour=0` suppresses it. */
+export function initTour(flag: string | null) {
+  if (flag === "0") {
+    offered = true;
+    emit({ suppressed: true, step: null });
+  } else if (flag === "1") {
+    offered = true;
+    emit({ suppressed: false, path: "start", step: 0 });
+  } else if (TOUR_PATHS.includes(flag as TourPath)) {
+    offered = true;
+    emit({ suppressed: false, path: flag as TourPath, step: 0 });
+  }
+}
+
+/** A browser that has not finished the tour sees its start the first time it lands on a home in this page load. */
+export function offerTour(onHome: boolean) {
+  if (offered || !onHome || state.suppressed) return;
+  offered = true;
+  if (!tourFinished()) emit({ path: "start", step: 0 });
 }
 
 export function startTour() {
-  emit({ step: 0, suppressed: false });
+  offered = true;
+  emit({ path: "start", step: 0, suppressed: false });
+}
+/** One of the three ways in, from its first step; the "why" path names the Review it opens. */
+export function choosePath(path: Exclude<TourPath, "start">, route: string | null = null) {
+  emit({ path, step: 0, route });
 }
 export function goStep(step: number) {
   emit({ step });

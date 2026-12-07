@@ -10,7 +10,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { CountBadge } from "@/components/status";
 import { Tour } from "@/components/tour";
 import { Hint } from "@/components/hint";
-import { hintDone, initTour } from "@/components/tour-store";
+import { hintDone, initTour, offerTour } from "@/components/tour-store";
 import { Button } from "@/components/ui/button";
 import { Pop } from "@/components/ui/popover";
 import { EmptyState } from "@/components/ui/states";
@@ -492,15 +492,17 @@ function Rail({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
-/** The first-run tour reads `?tour=` once, on the first load. */
+/** The first-run tour reads `?tour=` once, on the first load, and offers its start the first time a home opens. */
 let tourRead = false;
 function TourFromUrl() {
   const [p] = useSearchParams();
   const { pathname } = useLocation();
   useEffect(() => {
-    if (tourRead) return;
-    tourRead = true;
-    initTour(p.get("tour"), pathname === "/today" || pathname === "/");
+    if (!tourRead) {
+      tourRead = true;
+      initTour(p.get("tour"));
+    }
+    offerTour(pathname === "/today" || pathname === "/tonight");
   }, [p, pathname]);
   return null;
 }

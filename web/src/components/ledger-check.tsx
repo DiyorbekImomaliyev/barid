@@ -50,6 +50,7 @@ export function LedgerCheck({ audit }: { audit: Audit }) {
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          data-tour="verify"
           variant="secondary"
           disabled={busy || audit.cut || audit.chain.length === 0}
           icon={<ShieldCheck aria-hidden className="size-(--icon-sm)" />}

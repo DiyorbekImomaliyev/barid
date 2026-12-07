@@ -151,7 +151,7 @@ export function Help() {
             icon={<CirclePlay aria-hidden className="size-(--icon-sm)" />}
             onClick={() => {
               startTour();
-              void navigate("/today");
+              void navigate(site === "hotel" ? "/tonight" : "/today");
             }}
           >
             Take the tour

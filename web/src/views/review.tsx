@@ -180,7 +180,7 @@ function WhyModel({
       followHop={play.active !== null}
       // The compact play caption sits top left: frame each step below it. While tour step 3 sits on the model, frame below it.
       insets={{
-        top: play.active !== null ? tokenNumber("control-sm") + tokenNumber("space-unit") * 8 : tour.step === 2 ? tokenNumber("space-unit") * 44 : 0,
+        top: play.active !== null ? tokenNumber("control-sm") + tokenNumber("space-unit") * 8 : tour.path === "why" && tour.step === 0 ? tokenNumber("space-unit") * 44 : 0,
         right: 0,
         bottom: 0,
         left: 0,
@@ -201,7 +201,17 @@ function Why({ items, item, detail, model = true }: { items: readonly TodayItem[
   const statements = useStatements();
   const play = usePlay(detail.path.length);
   const [hover, setHover] = useState<number | null>(null);
-  const [open, setOpen] = useState(false);
+  // `?why=1` (the tour's "see why") lands with the path open and playing.
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(params.get("why") === "1");
+  const startPlay = play.start;
+  useEffect(() => {
+    if (params.get("why") !== "1") return;
+    startPlay();
+    const n = new URLSearchParams(params);
+    n.delete("why");
+    setParams(n, { replace: true });
+  }, [params, setParams, startPlay]);
   const statement = statements.phase === "ready" ? statements.value.get(SCREEN_READS.path.query)?.statement : undefined;
   const frame = <Skeleton className="h-full min-h-(--why-model-h) w-full rounded-none" />;
   return (

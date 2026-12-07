@@ -673,6 +673,12 @@ export function useStoreHorizon(): Date | null {
   return day;
 }
 
+/** The site's cards as last read on its copy, or null before Today, Tonight or Review read them. Opens nothing. */
+export function readItems(site: string = SITE): readonly TodayItem[] | null {
+  const { read } = storeOf(site);
+  return read.phase === "ready" ? read.value.items : null;
+}
+
 /** How many cards need the visitor, once Today or Review has read them; null before. Opens nothing. */
 export function useNeedsYouCount(site: string = SITE): number | null {
   const store = storeOf(site);

@@ -1,59 +1,67 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { endTour, goStep, useTourState } from "@/components/tour-store";
+import { choosePath, endTour, goStep, useTourState, type TourPath } from "@/components/tour-store";
+import { SITE } from "@/data/fields/bundle";
+import { readItems, runningNew } from "@/data/fields/today";
+import { HOTEL_SITE } from "@/data/hotel";
+import { useSite } from "@/data/prefs";
 import { cn } from "@/lib/cn";
 import { tokenNumber } from "@/lib/tokens";
 
 type Place = "right" | "bottom-end" | "top-end" | "inside-bottom-end" | "inside-top-end";
 
 interface Step {
+  /** The route the step stands on (path and query); the "why" path's is the card it chose. */
   route: string;
-  /** `data-tour` value of the control the step rings. */
+  /** Selector of the control the step rings; the first match. */
   anchor: string;
-  /** `data-tour` value of the region the card sits on, when it is not the ringed control. */
+  /** Selector of the region the card sits on, when it is not the ringed control. */
   at?: string;
+  /** No ring: the step stands on a region, not on a control. */
+  bare?: boolean;
   title: string;
   body: string;
   place: Place;
 }
 
-/** The classroom card on the visitor's copy: the standby on first-floor Lecture Hall room groups. */
-const CLASSROOMS = `/findings/${encodeURIComponent("C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600")}/review`;
+const mark = (name: string) => `[data-tour="${name}"]`;
 
-/** Four steps, a first-time reader's first minute. Titles of five words or fewer, one sentence of fifteen or fewer. */
-const STEPS: Step[] = [
-  {
-    route: "/today",
-    anchor: "needs",
-    title: "Decide what needs you",
-    body: "Each card is cooling spent on empty rooms. Review opens its fix.",
-    place: "right",
-  },
-  {
-    route: "/explore",
-    anchor: "twin",
-    title: "See where it happens",
-    body: "Amber rooms are cooled while empty. Click one for its details.",
-    place: "inside-bottom-end",
-  },
-  {
-    route: CLASSROOMS,
-    anchor: "play",
-    // Over the model's empty upper half, never over the step list it describes.
-    at: "why-model",
-    title: "Watch why Barid thinks so",
-    body: "Press Show why to walk from the cooling plant to the empty rooms.",
-    place: "inside-top-end",
-  },
-  {
-    route: CLASSROOMS,
-    anchor: "approve",
-    title: "Approving is safe to try",
-    body: "Press Approve: the campus is simulated, and Undo works until it applies.",
-    place: "top-end",
-  },
-];
+/** The three ways in, each a short path on the screen it lands on. Titles of five words or fewer, one short sentence each. */
+function pathSteps(path: Exclude<TourPath, "start">, hotel: boolean, review: string | null): Step[] {
+  const q = hotel ? "?site=hotel" : "";
+  if (path === "saving") return [{ route: `/savings${q}`, anchor: "[data-headline]", title: "A saving, measured", body: "Metered after the fix, against a baseline model.", place: "bottom-end" }];
+  if (path === "record") return [{ route: `/audit${q}`, anchor: mark("verify"), title: "Check the record yourself", body: "Verify recomputes every hash of the chain, here.", place: "bottom-end" }];
+  const route = review ?? (hotel ? "/tonight" : "/today");
+  const why = "Each step is a hop in the graph, from the plant to the rooms.";
+  return [
+    hotel
+      ? { route, anchor: mark("play"), title: "Why Barid thinks so", body: why, place: "bottom-end" }
+      : // Over the model's empty upper half, never over the step list it describes.
+        { route, anchor: mark("play"), at: mark("why-model"), title: "Why Barid thinks so", body: why, place: "inside-top-end" },
+    { route, anchor: mark("approve"), title: "Approving is safe to try", body: "The site is simulated; Undo works until it applies.", place: "top-end" },
+  ];
+}
+
+/** The start, on the site's home: over the top right of the screen, ringing nothing. */
+const startStep = (hotel: boolean): Step => ({ route: hotel ? "/tonight" : "/today", anchor: "#main", bare: true, title: "Where to start", body: "", place: "inside-top-end" });
+
+/** The card "see why" opens on each site: a cold classroom, a humid guest room; else the first that needs you. */
+const WHY_RULE: Readonly<Record<string, RegExp>> = { [SITE]: /too_cold|overcooled/, [HOTEL_SITE]: /humidity/ };
+
+function whyRoute(site: string): string | null {
+  const items = (readItems(site) ?? []).filter((i) => runningNew(i.card));
+  const item = items.find((i) => WHY_RULE[site]?.test(i.card.finding.rule ?? "")) ?? items[0];
+  return item ? `/findings/${encodeURIComponent(item.card.id)}/review?why=1${site === HOTEL_SITE ? "&site=hotel" : ""}` : null;
+}
+
+/** "/audit?site=hotel" stands on "/audit" with `site=hotel` in the query; a step's own query must hold. */
+function onRoute(route: string, pathname: string, search: string): boolean {
+  const [path, query = ""] = route.split("?");
+  if (path !== pathname) return false;
+  const here = new URLSearchParams(search);
+  return [...new URLSearchParams(query)].every(([k, v]) => k === "why" || here.get(k) === v);
+}
 
 interface Box {
   top: number;
@@ -72,12 +80,12 @@ const same = (a: Box | null, b: Box | null) =>
     Math.abs(a.height - b.height) < 0.5);
 
 /** Where the anchor is now; polled while the tour is open, so layout changes, scrolling and late renders are followed. */
-function useAnchor(name: string | null): Box | null {
+function useAnchor(selector: string | null): Box | null {
   const [box, setBox] = useState<Box | null>(null);
   useEffect(() => {
-    if (!name) return;
+    if (!selector) return;
     const read = () => {
-      const el = document.querySelector(`[data-tour="${name}"]`);
+      const el = document.querySelector(selector);
       const r = el?.getBoundingClientRect();
       const next = r && r.width > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
       setBox((prev) => (same(prev, next) ? prev : next));
@@ -89,20 +97,26 @@ function useAnchor(name: string | null): Box | null {
       window.clearInterval(id);
       window.removeEventListener("resize", read);
     };
-  }, [name]);
-  return name ? box : null;
+  }, [selector]);
+  return selector ? box : null;
 }
 
+const CHOICE =
+  "flex h-(--control) w-full items-center rounded-(--radius-md) bg-on-solid/10 px-3 text-left type-label-13 hover:bg-on-solid/20 focus-visible:outline-on-solid";
+
 /**
- * The coach mark. Non-modal: the page behind stays usable. It points at the real control and rings it,
- * takes focus on each step, returns it at the end, and ends for good on Dismiss, Esc or Done.
+ * The coach mark. Non-modal: the page behind stays usable. It opens on the home with three ways in, then points at the
+ * real control of the chosen path and rings it, takes focus on each step, returns it at the end, and ends for good on
+ * Dismiss, Esc or Done.
  */
 export function Tour() {
-  const { step } = useTourState();
-  const { pathname } = useLocation();
+  const { path, step, route } = useTourState();
+  const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const s = step === null ? null : (STEPS[step] ?? null);
-  const here = s !== null && pathname === s.route;
+  const hotel = useSite() === "hotel";
+  const steps = path === "start" ? [startStep(hotel)] : pathSteps(path, hotel, route);
+  const s = step === null ? null : (steps[step] ?? null);
+  const here = s !== null && onRoute(s.route, pathname, search);
   const box = useAnchor(here ? s.anchor : null);
   const atBox = useAnchor(here && s.at ? s.at : null);
   const cardBox = s?.at ? atBox : box;
@@ -129,13 +143,13 @@ export function Tour() {
     if (!el) return;
     const r = el.getBoundingClientRect();
     if (Math.abs(r.width - size.w) > 0.5 || Math.abs(r.height - size.h) > 0.5) setSize({ w: r.width, h: r.height });
-  }, [step, box, cardBox, size.w, size.h]);
+  }, [path, step, box, cardBox, size.w, size.h]);
 
-  // Focus moves to Next once per step, when the card is placed and visible (a hidden card cannot take focus).
+  // Focus moves to the first action once per step, when the card is placed and visible (a hidden card cannot take focus).
   const ready = box !== null && cardBox !== null && size.w > 0;
   useEffect(() => {
-    if (ready) next.current?.focus({ preventScroll: true });
-  }, [step, ready]);
+    if (ready) (card.current?.querySelector<HTMLButtonElement>("[data-first]") ?? next.current)?.focus({ preventScroll: true });
+  }, [path, step, ready]);
 
   useEffect(() => {
     if (!open) return;
@@ -179,10 +193,10 @@ export function Tour() {
     left = box.left + box.width - size.w;
     arrow = "bottom";
   } else if (s.place === "inside-top-end") {
-    // Inside the region, top right: the model's empty upper half, beside the ringed control.
+    // Inside the region, top right: the model's empty upper half beside the ringed control, or the home's corner.
     top = cardBox.top + pad;
     left = cardBox.left + cardBox.width - pad - size.w;
-    arrow = "top";
+    arrow = s.bare ? null : "top";
   } else {
     // Inside the model, bottom right: over the plain east wing, clear of the amber rooms, the legend and the camera bar.
     top = cardBox.top + cardBox.height - pad - size.h;
@@ -193,38 +207,48 @@ export function Tour() {
 
   const go = (n: number) => {
     if (n < 0) return;
-    if (n >= STEPS.length) {
+    if (n >= steps.length) {
       endTour();
       return;
     }
-    const target = STEPS[n];
+    const target = steps[n];
     goStep(n);
-    if (target && target.route !== pathname) void navigate(target.route);
+    if (target && !onRoute(target.route, pathname, search)) void navigate(target.route);
+  };
+  /** A way in: its first step's screen, in the state the step describes. */
+  const choose = (p: Exclude<TourPath, "start">) => {
+    const review = p === "why" ? whyRoute(hotel ? HOTEL_SITE : SITE) : null;
+    choosePath(p, review);
+    const first = pathSteps(p, hotel, review)[0];
+    if (first) void navigate(first.route);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (path === "start") return;
     if (e.key === "ArrowRight") go(step + 1);
     else if (e.key === "ArrowLeft") go(step - 1);
     else return;
     e.preventDefault();
   };
-  const last = step === STEPS.length - 1;
+  const last = step === steps.length - 1;
   const ring = s.place === "inside-bottom-end" ? 0 : tokenNumber("space-unit");
 
   return (
     <>
       {/* The ring around the real control; it never blocks the page. */}
-      <div
-        aria-hidden
-        className="pointer-events-none fixed z-(--z-popover) rounded-(--radius-md) outline-2 outline-offset-2 outline-accent motion-safe:transition-[top,left,width,height] motion-safe:duration-(--dur-3)"
-        style={{ top: box.top - ring, left: box.left - ring, width: box.width + ring * 2, height: box.height + ring * 2 }}
-      />
+      {s.bare ? null : (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-(--z-popover) rounded-(--radius-md) outline-2 outline-offset-2 outline-accent motion-safe:transition-[top,left,width,height] motion-safe:duration-(--dur-3)"
+          style={{ top: box.top - ring, left: box.left - ring, width: box.width + ring * 2, height: box.height + ring * 2 }}
+        />
+      )}
       <div
         ref={card}
-        data-tour-card=""
+        data-tour-card={path}
         role="dialog"
         aria-modal="false"
         aria-labelledby={titleId}
-        aria-describedby={bodyId}
+        aria-describedby={s.body ? bodyId : undefined}
         onKeyDown={onKeyDown}
         className="fixed z-(--z-popover) flex w-(--pop-w) flex-col gap-2 rounded-(--radius-md) bg-accent-solid p-4 text-on-solid shadow-e3"
         style={{ top, left, visibility: size.w ? "visible" : "hidden" }}
@@ -243,38 +267,76 @@ export function Tour() {
         <h2 id={titleId} className="type-heading-16">
           {s.title}
         </h2>
-        <p id={bodyId} className="type-copy-14">
-          {s.body}
-        </p>
-        <div className="mt-2 flex items-center gap-1">
-          <span className="mr-auto type-label-13 tabular" aria-label={`Step ${String(step + 1)} of ${String(STEPS.length)}`}>
-            {step + 1}/{STEPS.length}
-          </span>
-          <button type="button" onClick={endTour} className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15">
-            Dismiss
-          </button>
-          {step > 0 ? (
+        {s.body ? (
+          <p id={bodyId} className="type-copy-14">
+            {s.body}
+          </p>
+        ) : null}
+        {path === "start" ? (
+          <>
+            <ul aria-label="Ways in" className="flex flex-col gap-1.5">
+              {(
+                [
+                  ["why", hotel ? "See why a room is too humid" : "See why a room is cold"],
+                  ["saving", "See the measured saving"],
+                  ["record", "Check the record"],
+                ] as const
+              ).map(([p, label], i) => (
+                <li key={p}>
+                  <button
+                    type="button"
+                    data-first={i === 0 ? "" : undefined}
+                    onClick={() => {
+                      choose(p);
+                    }}
+                    className={CHOICE}
+                  >
+                    {label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-1 flex justify-end">
+              <button type="button" onClick={endTour} className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15">
+                Dismiss
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="mt-2 flex items-center gap-1">
+            {steps.length > 1 ? (
+              <span className="mr-auto type-label-13 tabular" aria-label={`Step ${String(step + 1)} of ${String(steps.length)}`}>
+                {step + 1}/{steps.length}
+              </span>
+            ) : (
+              <span className="mr-auto" />
+            )}
+            <button type="button" onClick={endTour} className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15">
+              Dismiss
+            </button>
+            {step > 0 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  go(step - 1);
+                }}
+                className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15"
+              >
+                Back
+              </button>
+            ) : null}
             <button
+              ref={next}
               type="button"
               onClick={() => {
-                go(step - 1);
+                go(step + 1);
               }}
-              className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15"
+              className="h-(--control-sm) rounded-(--radius-md) bg-on-solid px-3 type-label-13 text-accent-solid hover:bg-on-solid/90 focus-visible:outline-on-solid"
             >
-              Back
+              {last ? "Done" : "Next"}
             </button>
-          ) : null}
-          <button
-            ref={next}
-            type="button"
-            onClick={() => {
-              go(step + 1);
-            }}
-            className="h-(--control-sm) rounded-(--radius-md) bg-on-solid px-3 type-label-13 text-accent-solid hover:bg-on-solid/90 focus-visible:outline-on-solid"
-          >
-            {last ? "Done" : "Next"}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
     </>
   );

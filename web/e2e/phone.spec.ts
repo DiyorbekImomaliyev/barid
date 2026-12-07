@@ -37,18 +37,14 @@ for (const route of ["/explore", "/charts", "/audit", "/tonight"]) {
   });
 }
 
-test("the first tour step keeps the card it points at in view", async ({ page }) => {
+test("the tour's start and its three ways in fit the phone", async ({ page }) => {
   await page.goto("/#/today?tour=1&theme=dark");
-  // The tour's first step points at a card, which is there once the store has loaded.
   await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
-  const step = page.locator("[data-tour-card]");
+  const step = page.locator('[data-tour-card="start"]');
   await expect(step).toBeVisible();
-  const target = page.locator('[data-tour="needs"]');
-  await expect(target).toBeVisible();
-  const [s, t] = [await step.boundingBox(), await target.boundingBox()];
-  if (!s || !t) throw new Error("the step and its target both need a box");
-  const overlaps = s.x < t.x + t.width && t.x < s.x + s.width && s.y < t.y + t.height && t.y < s.y + s.height;
-  expect(overlaps, `the step ${JSON.stringify(s)} covers its target ${JSON.stringify(t)}`).toBe(false);
+  await expect(step.getByRole("list", { name: "Ways in" }).getByRole("button")).toHaveCount(3);
+  const s = await step.boundingBox();
+  if (!s) throw new Error("the start needs a box");
   const view = page.viewportSize();
   expect(s.x).toBeGreaterThanOrEqual(0);
   expect(s.x + s.width).toBeLessThanOrEqual(view?.width ?? 0);
