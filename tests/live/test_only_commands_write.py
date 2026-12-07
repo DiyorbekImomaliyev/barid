@@ -3,7 +3,9 @@
 Every statement the live twin sends to its store is watched. A statement that writes a Decision, a
 piece of Feedback or an Intervention must come from ``barid.agent.commands``, called by the queue
 consumer ``barid.live.applier``; one that writes an InboxItem must come from the card builder
-(``barid.agent.inbox``), called by ``barid.live.rules`` with the batch's own code.
+(``barid.agent.inbox``), called by ``barid.live.rules`` with the batch's own code. A Notice is
+neither: it records that the facility team was told about a card and decides nothing, and only
+``barid.live.notices`` writes one.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ _DECISION = re.compile(r"\b(MERGE|CREATE)\s*\(\s*\w*\s*:\s*(Decision|Feedback|In
 """A statement that creates or merges one of those nodes. The ledger's append names Feedback only to
 link a note to the event that records it, which writes no note."""
 _CARD = re.compile(r":InboxItem\b")
+_NOTICE = re.compile(r":Notice\b")
 
 
 def _callers() -> tuple[str, ...]:
@@ -41,7 +44,7 @@ def _callers() -> tuple[str, ...]:
 
 @pytest.fixture
 def writes(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[str, tuple[str, ...]]]]:
-    """Each statement that writes a decision or a card, with the modules that sent it."""
+    """Each statement that writes a decision, a card or a notice, with the modules that sent it."""
     seen: list[tuple[str, tuple[str, ...]]] = []
     original = relate.connection.Connection.execute
 
@@ -51,6 +54,8 @@ def writes(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[str, tuple[st
                 seen.append(("decision", _callers()))
             elif _CARD.search(query) and re.search(r"(MERGE|CREATE)\s*\(\w*:InboxItem", query):
                 seen.append(("card", _callers()))
+            elif _NOTICE.search(query):
+                seen.append(("notice", _callers()))
         return original(self, query, *args, **kwargs)
 
     monkeypatch.setattr(relate.connection.Connection, "execute", watched)
@@ -81,11 +86,14 @@ def test_only_commands_write_decisions_and_only_the_card_builder_writes_cards(
     run(space, write_replay(tmp_path / "none.jsonl", []))
     assert queue.count("applied") == 2, [p.read_text() for p in sorted(queue.refused_dir.glob("*"))]
     kinds = {kind for kind, _ in writes}
-    assert kinds == {"decision", "card"}, "the run wrote both, so the check below is not empty"
+    assert kinds == {"decision", "card", "notice"}, "the run wrote all three, so no check below is empty"
     for kind, callers in writes:
         if kind == "decision":
             assert "barid.agent.commands" in callers and _live_module(callers) == "barid.live.applier", (
                 callers
             )
-        else:
+        elif kind == "card":
             assert "barid.agent.inbox" in callers and _live_module(callers) == "barid.live.rules", callers
+        else:
+            assert _live_module(callers) == "barid.live.notices", callers
+            assert "barid.agent.commands" not in callers and "barid.agent.inbox" not in callers, callers

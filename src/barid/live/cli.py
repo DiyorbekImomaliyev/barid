@@ -1,13 +1,15 @@
 """``barid live``: publish the twin as a stream, run the live twin on it, and look at its state.
 
 ``barid live demo`` is the whole story offline: it writes the 2:07 a.m. scene to a replay file,
-runs a fresh live twin on it, prints the card with the time it took, and exports the live store
-so the browser shows the same card. No key, no broker.
+runs a fresh live twin on it, prints the card with the time it took and the notice the facility
+team gets, and exports the live store so the browser shows the same card. No key, no broker, and
+no notice leaves the machine unless ``--notify-webhook`` says where.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import signal
 from pathlib import Path
 from types import FrameType
@@ -25,6 +27,7 @@ from barid.ingest.replay import ReplayFeed, ReplayWriter
 from barid.ingest.segments import Segments
 from barid.ingest.wire import Feed, Sink
 from barid.live.applier import CommandQueue
+from barid.live.notices import FILE, NOTIFY_SECRET_ENV, NOTIFY_WEBHOOK_ENV, Webhook, notice_counts, webhook
 from barid.live.service import LiveOptions, LiveRun, Summary
 from barid.live.workspace import Workspace, WorkspaceError
 from barid.obs import TIMED_OUT
@@ -48,6 +51,28 @@ _SpeedOpt = Annotated[
     float, typer.Option(help="Event seconds per wall second (3600: an hour a second); 0: no pacing.")
 ]
 _WorkOpt = Annotated[Path | None, typer.Option(help="Working folder [default: stores/work/live/<store>].")]
+_NOTIFY_HELP = (
+    "Also POST each notice (a card that needs a person) to this URL as JSON: https://, or http:// to "
+    f"this machine only. Signed with HMAC-SHA256 when {NOTIFY_SECRET_ENV} is set. Every notice is "
+    f"written to notices/{FILE} in the working folder either way."
+)
+_NotifyOpt = Annotated[
+    str | None, typer.Option("--notify-webhook", envvar=NOTIFY_WEBHOOK_ENV, help=_NOTIFY_HELP)
+]
+_DemoNotifyOpt = Annotated[
+    str | None, typer.Option("--notify-webhook", help=f"{_NOTIFY_HELP} Off unless given here.")
+]
+"""The demo reads no environment variable for it: the offline demo sends nothing unless asked."""
+
+
+def _webhook(url: str | None) -> Webhook | None:
+    """The webhook the option names (refused in three lines if unsafe), or None: notices stay local."""
+    if not url:
+        return None
+    hook = webhook(url, secret=os.environ.get(NOTIFY_SECRET_ENV) or None)
+    signed = "signed" if hook.secret else f"unsigned: set {NOTIFY_SECRET_ENV} to sign them"
+    console.print(f"notices also go to {hook.receiver} ({signed})")
+    return hook
 
 
 def _scene(name: str) -> Scene:
@@ -145,14 +170,18 @@ def run_command(
     export: Annotated[
         Path | None, typer.Option(help="Export the live store as a browser bundle here when the run ends.")
     ] = None,
+    notify_webhook: _NotifyOpt = None,
 ) -> None:
-    """Ingest a stream into the live store, derive findings and cards, and apply queued commands."""
+    """Ingest a stream into the live store, derive findings and cards, apply queued commands, notify."""
+    hook = _webhook(notify_webhook)
     space = Workspace.create(work or Workspace.default_root(store), store, fresh=fresh)
     db = open_store(space.store, read_only=True)
     site = _site(db)
     db.close()
     summary = live_run(
-        space, _feed(space, replay, mqtt, speed, site), options=LiveOptions(idle_exit_s=idle_exit)
+        space,
+        _feed(space, replay, mqtt, speed, site),
+        options=LiveOptions(idle_exit_s=idle_exit, webhook=hook),
     )
     _print_summary(space, summary)
     if export is not None:
@@ -180,6 +209,9 @@ def _print_summary(space: Workspace, summary: Summary) -> None:
     for card in summary.cards:
         latency = "" if card.latency_s is None else f", {card.latency_s:.1f} s after its first message"
         console.print(f"  card {card.card} (first seen {card.first_seen}){latency}", soft_wrap=True)
+    for notice in summary.notices:
+        channels = ", ".join(f"{channel} {state}" for channel, state in notice.channels)
+        console.print(f"  notice {notice.id} ({channels})", soft_wrap=True, markup=False)
 
 
 @app.command("command")
@@ -236,7 +268,7 @@ def status_command(
     timeout: Annotated[float, typer.Option(help="Statement timeout in seconds for each read.")] = 5.0,
     as_json: JsonOption = False,
 ) -> None:
-    """How far the live twin has got (LiveState) and how its streams are, read-only."""
+    """How far the live twin has got (LiveState), how its streams are and its notices went, read-only."""
     space = Workspace.open(work or Workspace.default_root(store))
     db = open_store(space.store, read_only=True)
     try:
@@ -244,11 +276,12 @@ def status_command(
         state = live_state(db, _site(db))
         if state is None:
             if as_json:
-                emit_json({"state": None, "streams": [], "stream_health": []})
+                emit_json({"state": None, "streams": [], "stream_health": [], "notices": []})
             else:
                 console.print("no LiveState yet: the live twin has not committed")
             return
         health = [dict(row) for row in db.execute(_STATUS).fetchall()]
+        notices = notice_counts(db)
         detail: list[dict[str, Any]] = []
         if stream is not None:
             query = Catalog.load(QUERIES).get("agent_stream_health")
@@ -257,11 +290,12 @@ def status_command(
                 for row in run(db, query, {"id": stream, "limit": 50}, surface="cli", timeout_s=timeout)
             ]
         if as_json:
-            emit_json({"state": state, "streams": health, "stream_health": detail})
+            emit_json({"state": state, "streams": health, "stream_health": detail, "notices": notices})
             return
         console.print(json.dumps(state, indent=2, sort_keys=True, default=str))
         for row in health:
             console.print(f"{row['health']:<10} {row['streams']}")
+        console.print(_notice_line(notices), soft_wrap=True)
         for row in detail:
             console.print(json.dumps(row, sort_keys=True, default=str))
     except relate.OperationalError as exc:
@@ -271,6 +305,20 @@ def status_command(
         raise
     finally:
         db.close()
+
+
+def _notice_line(counts: list[dict[str, Any]]) -> str:
+    """``notices   file: 1 sent; webhook: 1 sent, 0 failed, 0 pending``, from :func:`notice_counts`."""
+    by_channel: dict[str, dict[str, int]] = {}
+    for row in counts:
+        by_channel.setdefault(str(row["channel"]), {})[str(row["state"])] = int(row["notices"])
+    if not by_channel:
+        return "notices    none sent yet"
+    parts = [
+        f"{channel}: " + ", ".join(f"{states.get(s, 0)} {s}" for s in ("sent", "failed", "pending"))
+        for channel, states in sorted(by_channel.items())
+    ]
+    return "notices    " + "; ".join(parts)
 
 
 @app.command("demo")
@@ -283,8 +331,10 @@ def demo_command(
     export: Annotated[
         bool, typer.Option(help="Export the live store as a browser bundle afterwards.")
     ] = True,
+    notify_webhook: _DemoNotifyOpt = None,
 ) -> None:
-    """The 2:07 a.m. scene end to end, offline: replay file, live twin, card, browser bundle."""
+    """The 2:07 a.m. scene end to end, offline: replay file, live twin, card, notice, browser bundle."""
+    hook = _webhook(notify_webhook)
     scene = LECTURE_HALL_NIGHT
     root = work or repo_root() / "stores" / "work" / "live" / "demo"
     replay = root / "replay" / f"{scene.id}.jsonl"
@@ -306,7 +356,7 @@ def demo_command(
         console.print(f"[red]{exc}[/]")
         raise typer.Exit(1) from exc
     console.print(f"2. copied {scene.live_store} to a live store; replaying at {speed:g}x event time")
-    summary = live_run(space, ReplayFeed(replay, speed=speed))
+    summary = live_run(space, ReplayFeed(replay, speed=speed), options=LiveOptions(webhook=hook))
     _print_summary(space, summary)
     wanted = {f"C-{finding}" for finding in scene.expect}
     shown = [c for c in summary.cards if c.card in wanted]
@@ -316,6 +366,15 @@ def demo_command(
         console.print(f"3. [green]card {card.card}[/] posted {latency} after {first} arrived", soft_wrap=True)
     if not shown:
         console.print(f"[red]the scene's card {', '.join(sorted(wanted))} was not posted[/]")
+        raise typer.Exit(1)
+    told = [n for n in summary.notices if n.card in wanted]
+    where = (space.notices / FILE).relative_to(root.parent)
+    for notice in told:
+        sent = "" if hook is None else f"; webhook {dict(notice.channels).get('webhook', 'not sent')}"
+        console.print(f"   notice written to {where}{sent}:", soft_wrap=True)
+        console.print(f"   {notice.text}", soft_wrap=True, markup=False, highlight=False)
+    if not told:
+        console.print("[red]the scene's card needs a person, and no notice was written[/]")
         raise typer.Exit(1)
     if export:
         out = root / "bundle" / scene.live_store

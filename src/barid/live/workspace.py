@@ -7,6 +7,7 @@ Layout of ``<root>/`` (by default ``stores/work/live/<store id>/``, which git ig
     rejects/  late/              dead letters, one JSON Lines file per flush
     commands/pending|applied|refused/
                                  the command queue (barid.live.applier)
+    notices/notices.jsonl        every notice of a card that needs a person (barid.live.notices)
     workspace.json               which bundle it was made from, and that bundle's SHA-256
 
 A folder store, not a ``.rl`` file: Relate lets readers open a folder store while its one
@@ -74,6 +75,10 @@ class Workspace:
     @property
     def commands(self) -> Path:
         return self.root / "commands"
+
+    @property
+    def notices(self) -> Path:
+        return self.root / "notices"
 
     @classmethod
     def default_root(cls, store_id: str) -> Path:

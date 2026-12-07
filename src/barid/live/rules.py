@@ -13,6 +13,10 @@ again only when it changed (by its digest), with the rest of its rule and unit; 
 any finding a card, judgment or note points at (``keep_linked``). A stream silent for
 ``silent`` intervals gets a data gap from the batch gap detector, run on the live part of the
 series, so a rule that cannot see its input says so instead of clearing.
+
+The cards a derive posts for the first time go to ``on_posted`` (the live run's notices) once
+their transaction has committed and before the ledger records them: a crash between the two
+posts them again on the restart, and the hook finds what it already recorded.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -44,7 +48,10 @@ from barid.live.series import LiveSeries
 from barid.schema import Label, Rel, stamp_labels
 from barid.stores.registry import STORES
 
-__all__ = ["UNKNOWN_RULE", "Derived", "Deriver", "NewCard", "Profile"]
+__all__ = ["UNKNOWN_RULE", "CardsPosted", "Derived", "Deriver", "NewCard", "Profile"]
+
+CardsPosted = Callable[[Sequence[str], dt.datetime], object]
+"""Told the ids of the cards a derive posted for the first time, and the time it derived to."""
 
 _RECORDED_CARDS = f"""
 MATCH (e:{Label.LEDGER_EVENT} {{kind: 'card_created'}})
@@ -154,8 +161,10 @@ class Deriver:
         tz: str,
         silent_hours: float,
         live_from: dt.datetime,
+        on_posted: CardsPosted | None = None,
     ) -> None:
         self._db, self._catalog, self._profile, self._tz = db, catalog, profile, tz
+        self._on_posted = on_posted
         self._config = FddConfig(weather=WeatherThresholds(aware=profile.weather_aware))
         self._gap_config = FddConfig(stream=StreamThresholds(gap_hours=silent_hours))
         self._rules = rules_for()
@@ -303,6 +312,8 @@ class Deriver:
         self._cards |= set(cards)
         if not new:
             return ()
+        if self._on_posted is not None:
+            self._on_posted(new, until)
         record_chain(self._db, self._catalog, approvals=None)
         rows = self._db.execute(_FIRST_SEEN, {"cards": new}).fetchall()
         return tuple(

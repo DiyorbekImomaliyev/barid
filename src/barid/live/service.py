@@ -13,10 +13,15 @@ Each turn of the loop:
    detection and the inbox run through the watermark (:mod:`barid.live.rules`), and
    ``LiveState.derived_to`` moves to it.
 5. **Apply.** The command queue, in order, through :mod:`barid.agent.commands` (:mod:`barid.live.applier`).
+6. **Notify.** A card the derive posted that needs a person has its notice written to the notices
+   file and recorded before the ledger records the card; the webhook, when one is set, gets it
+   once the derive has committed, from a thread of its own, and each outcome is recorded on a
+   later turn (:mod:`barid.live.notices`). Nothing here waits on the network.
 
 Restarting reads everything back from durable state: the segments rebuild the series, the
 duplicate keys and the clock; the dead letters the counts; ``LiveState`` how far the graph was
-derived. Whatever the segments hold beyond it is derived again.
+derived; the notices still pending are sent again. Whatever the segments hold beyond it is
+derived again.
 """
 
 from __future__ import annotations
@@ -48,6 +53,7 @@ from barid.ingest.gate import Gate, GateConfig, Gated, Stream
 from barid.ingest.segments import DeadLetters, Segments, next_seq
 from barid.ingest.wire import Delivery, Feed, Reading, command_topic
 from barid.live.applier import Applier, CommandQueue
+from barid.live.notices import Notices, Posted, Webhook
 from barid.live.rules import Deriver, NewCard, Profile
 from barid.live.series import LiveSeries, instant
 from barid.live.workspace import Workspace
@@ -77,6 +83,8 @@ class LiveOptions:
     idle_exit_s: float | None = None
     """Stop after this long with no message, as at the end of a replay: every window up to the
     clock closes and is derived (a broker feed never ends by itself)."""
+    webhook: Webhook | None = None
+    """Where notices are POSTed besides the notices file; None (the default) sends nothing out."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +110,7 @@ class Summary:
     derived_to: str | None = None
     derives: int = 0
     cards: list[CardPosted] = field(default_factory=list[CardPosted])
+    notices: list[Posted] = field(default_factory=list[Posted])
     wall_s: float = 0.0
 
 
@@ -198,13 +207,25 @@ class LiveRun:
         self.queue = CommandQueue(self.space.commands)
         self.applier = Applier(self.db, catalog, self.queue)
         self.applier.last_command = None if state.get("last_command") is None else str(state["last_command"])
+        profile = Profile.of(self.space.store_id)
+        self.notices = Notices(
+            self.db,
+            self.space.notices,
+            tz=self.tz,
+            live_from=self.live_from,
+            home="tonight" if profile.by_cause else "today",
+            hook=self.options.webhook,
+            now=self._now,
+        )
+        self.notices.resume()
         self.deriver = Deriver(
             self.db,
             catalog,
-            profile=Profile.of(self.space.store_id),
+            profile=profile,
             tz=self.tz,
             silent_hours=self.options.gate.silent * interval.total_seconds() / 3600,
             live_from=self.live_from,
+            on_posted=self.notices.post,
         )
         self.deriver.seed(self.series.source(self.derived_to))
         self.position = self.segments.position(self.feed.describe()) if self.feed.ordered else None
@@ -256,18 +277,24 @@ class LiveRun:
                     self._commit()
                 self._derive_if_due()
                 self._apply()
+                self.notices.settle()
                 if ended:
                     break
             if pending:
                 self._flush(pending)
                 self._derive_if_due()
                 self._apply()
+            self.notices.close()
+        except BaseException:
+            self.notices.stop()
+            raise
         finally:
             self.summary.wall_s = round(time.monotonic() - started, 3)
             self._fill_summary()
         return self.summary
 
     def close(self) -> None:
+        self.notices.stop()
         self.feed.close()
         self.db.close()
 
@@ -356,6 +383,7 @@ class LiveRun:
         derived = self.deriver.derive(self.series, until=until, silent=silent, unknown=unknown)
         self.derived_to = until
         self._commit(derived_to=until)
+        self.notices.send()
         committed = time.monotonic()
         self.summary.derives += 1
         for card in derived.cards:
@@ -399,6 +427,7 @@ class LiveRun:
         self.summary.commands_refused = counts.commands_refused
         self.summary.watermark = self.gate.watermark.isoformat()
         self.summary.derived_to = self.derived_to.isoformat()
+        self.summary.notices = list(self.notices.posted)
 
 
 def _long(readings: Sequence[Reading], tz: str) -> pd.DataFrame:

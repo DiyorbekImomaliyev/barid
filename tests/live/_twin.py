@@ -8,8 +8,9 @@ cools, so the weekend rule finds ``SCENE_FINDING`` and the inbox gets ``SCENE_CA
 
 A fingerprint is what a run leaves that must not depend on how the readings arrived: the durable
 readings, the findings, data gaps, cards, decisions and notes, every stream's health, the
-LiveState counts that describe the data (not duplicates, revisions or wall times) and the ledger
-as a set of events.
+LiveState counts that describe the data (not duplicates, revisions or wall times), the ledger
+as a set of events, and the notices: each card's, by channel and state, and the notices file
+line by line (not what a notice says, which is the card as it stood when it was posted).
 """
 
 from __future__ import annotations
@@ -243,7 +244,17 @@ _SECTIONS = {
     "ledger": """
         MATCH (e:LedgerEvent) RETURN e.kind AS kind, e.subject AS subject, e.payload_json AS payload
         ORDER BY kind, subject, payload""",
+    "notices": """
+        MATCH (n:Notice) OPTIONAL MATCH (n)-[:NOTICE_OF]->(c)
+        RETURN n.id AS id, c.id AS card, n.channel AS channel, n.state AS state
+        ORDER BY id""",
 }
+
+
+def notices_file(space: Workspace) -> list[str]:
+    """The ids of the notices file's lines, in order."""
+    path = space.notices / "notices.jsonl"
+    return [json.loads(line)["id"] for line in path.read_text().splitlines()] if path.exists() else []
 
 
 def facts(space: Workspace, section: str) -> list[dict[str, Any]]:
@@ -278,6 +289,7 @@ def fingerprint(space: Workspace, *, leave_out: Iterable[str] = ()) -> dict[str,
             json.loads(line) for p in sorted(folder.glob("*.jsonl")) for line in p.read_text().splitlines()
         ]
         out[kind] = sorted((str(x["reason"]), str(x["payload"])) for x in letters)
+    out["notices_file"] = notices_file(space)
     for name in leave_out:
         section, _, field = name.partition(".")
         if field:
