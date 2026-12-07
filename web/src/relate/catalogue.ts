@@ -8,7 +8,7 @@
  */
 import { rowsDigest } from "./digest";
 import type { Engine } from "./engine";
-import type { CatalogQuery, Params, RunResult } from "./types";
+import type { CatalogQuery, Params, RunProfile, RunResult } from "./types";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -152,14 +152,39 @@ export class Catalogue {
     this.queries = new Map(queries.map((q) => [q.id, q]));
   }
 
-  /** Rows by column name, the digest of the columns and rows, and the time the engine took, in ms. */
-  async run(id: string, params: Params): Promise<RunResult> {
+  /**
+   * Rows by column name, the digest of the columns and rows, and the time the engine took, in ms. With `profile`, the
+   * same statement runs again under PROFILE and its plan's counts are added; the time stays the plain run's.
+   */
+  async run(id: string, params: Params, profile = false): Promise<RunResult> {
     const query = this.queries.get(id);
     if (!query) throw new CatalogueError(`"${id}" is not in this bundle's catalogue.`);
     checkParams(query, params);
     const started = performance.now();
     const { result, wire } = this.engine.read(query.statement, params);
     const ms = performance.now() - started;
-    return { id, columns: result.columns, rows: result.rows, digest: await rowsDigest(wire), ms };
+    const run: RunResult = { id, columns: result.columns, rows: result.rows, digest: await rowsDigest(wire), ms };
+    if (profile) run.profile = profileOf(this.engine.read(`PROFILE ${query.statement}`, params).result.plan);
+    return run;
   }
+}
+
+interface PlanNode {
+  actual?: { db_hits?: unknown; neighbor_walks?: unknown } | null;
+  children?: unknown;
+}
+
+/** A PROFILE plan's counts, summed over its operators (`relate.plan/v1`). */
+export function profileOf(plan: unknown): RunProfile {
+  const total: RunProfile = { dbHits: 0, walks: 0, operators: 0 };
+  const visit = (node: unknown) => {
+    if (node === null || typeof node !== "object") return;
+    const n = node as PlanNode;
+    total.operators += 1;
+    total.dbHits += Number(n.actual?.db_hits ?? 0) || 0;
+    total.walks += Number(n.actual?.neighbor_walks ?? 0) || 0;
+    if (Array.isArray(n.children)) n.children.forEach(visit);
+  };
+  visit((plan as { root?: unknown } | null)?.root);
+  return total;
 }

@@ -12,6 +12,7 @@ import { DismissDialog } from "@/components/dismiss-dialog";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EvidencePath, ShowWhy } from "@/components/evidence-path";
 import { FaultMark, GraphChangeBlock, Standing, StoreFigure, StorePlace } from "@/components/finding-card";
+import { GraphHelped } from "@/components/graph-helped";
 import { MeasuredPanel } from "@/components/measured-result";
 import { PlayCaption } from "@/components/play-caption";
 import { StoreQueryChip } from "@/components/query-chip";
@@ -667,6 +668,14 @@ function ReviewScreen() {
                   chip={valueChip ? <StoreQueryChip query={valueChip.query} params={valueChip.params} label={FACT_LABEL.value} /> : undefined}
                 />
               </div>
+              {ready ? (
+                <div className="min-h-5 pl-8">
+                  {/* Its runs are not Review's figures: they never hold the screen's readiness. */}
+                  <ScreenContext value={false}>
+                    <GraphHelped site={store} item={item} />
+                  </ScreenContext>
+                </div>
+              ) : null}
             </header>
 
             {ready ? (

@@ -12,8 +12,8 @@ export type WorkerRequest =
   | { kind: "query"; id: number; statement: string; params: Params }
   /** Open "your copy" of the bundle, or make it (`opfs.ts`). */
   | { kind: "copy-open"; id: number; manifest: Manifest; base: string }
-  /** A catalogue query by id, on the copy. */
-  | { kind: "copy-run"; id: number; query: string; params: Params }
+  /** A catalogue query by id, on the copy; `profile` adds what PROFILE counts. */
+  | { kind: "copy-run"; id: number; query: string; params: Params; profile?: boolean }
   /** A person's command, as data: the copy's only write, through the statement its kind names (`lib/commands.ts`). */
   | { kind: "copy-apply"; id: number; command: unknown }
   /** Delete the copy and make it again from the bundle. */

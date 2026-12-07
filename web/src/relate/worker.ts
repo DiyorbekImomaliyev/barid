@@ -270,7 +270,7 @@ async function handleCopy(request: Extract<WorkerRequest, { kind: `copy-${string
       post({ kind: "copied", id, status: await serial(id, () => openCopy(id, request.manifest, request.base)) });
       return;
     case "copy-run":
-      post({ kind: "ran", id, result: await serial(id, () => requireCopy().run(request.query, request.params)) });
+      post({ kind: "ran", id, result: await serial(id, () => requireCopy().run(request.query, request.params, request.profile === true)) });
       return;
     case "copy-apply": {
       const applied = await serial(id, async () => {

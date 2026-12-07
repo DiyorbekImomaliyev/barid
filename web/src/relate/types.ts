@@ -192,6 +192,18 @@ export interface QueryResult {
   rows: Row[];
   /** Engine time reported by Relate for this statement. */
   elapsedMs: number;
+  /** Relate's plan (`relate.plan/v1`) when the statement ran under PROFILE or EXPLAIN; null otherwise. */
+  plan?: unknown;
+}
+
+/** What Relate counted while it ran a statement under PROFILE: its own plan, summed over every operator. */
+export interface RunProfile {
+  /** Database hits: each node, relationship or property the engine touched. */
+  dbHits: number;
+  /** Neighbour walks: each time the engine read a node's relationships to extend a path. */
+  walks: number;
+  /** Operators in the plan. */
+  operators: number;
 }
 
 /** A catalogue query's result as the explorer uses it. */
@@ -205,6 +217,8 @@ export interface RunResult {
   digest: string;
   /** Time the engine took to run the statement and return its rows, in ms. */
   ms: number;
+  /** What PROFILE counted, when the run was profiled; the rows and digest are those of the plain run. */
+  profile?: RunProfile;
 }
 
 export type Params = Record<string, unknown>;

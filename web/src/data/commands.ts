@@ -63,6 +63,8 @@ export interface YourCopy {
    * sooner; they load when the screen is ready and the page idle, or at once when a search asks first.
    */
   searchReady(): Promise<void>;
+  /** The same run, with what Relate's PROFILE counted (db hits, relationships walked). */
+  profile<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult>;
 }
 
 /** The contract's role for each "View as" role. */
@@ -143,6 +145,10 @@ class OpenCopy implements YourCopy {
       if (this.entries === loading) this.entries = null;
     });
     return loading;
+  }
+
+  profile<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult> {
+    return this.client.runOnCopy(id, params, QUERY_TIMEOUT_MS, true);
   }
 }
 

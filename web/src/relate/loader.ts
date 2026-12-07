@@ -23,6 +23,8 @@ interface Envelope {
   elapsed_ms: number;
   stats: Record<string, number>;
   error: string | null;
+  /** The plan, under PROFILE or EXPLAIN. */
+  plan?: unknown;
 }
 
 /** An engine error, which Relate reports in the result envelope instead of throwing. */

@@ -79,7 +79,7 @@ export class Engine {
       this.restore();
       throw new ReadOnlyError("the statement changed the graph, so it was reloaded from the bundle", statement);
     }
-    const result = { columns: envelope.columns, columnTypes: envelope.columnTypes, rows: envelope.rows, elapsedMs: envelope.elapsed_ms };
+    const result = { columns: envelope.columns, columnTypes: envelope.columnTypes, rows: envelope.rows, elapsedMs: envelope.elapsed_ms, plan: envelope.plan ?? null };
     return { result, wire };
   }
 }

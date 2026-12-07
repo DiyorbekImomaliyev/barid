@@ -183,6 +183,14 @@ export function RunFacts({ run }: { run: RunResult }) {
       <span className="tabular" data-ms>
         {formatMs(run.ms)}
       </span>
+      {run.profile ? (
+        <>
+          <span>·</span>
+          <span className="tabular" data-db-hits={run.profile.dbHits}>
+            {plural(run.profile.dbHits, "db hit")}
+          </span>
+        </>
+      ) : null}
       <span>·</span>
       <span className="type-mono-12" title={run.digest}>
         {shortDigest(run.digest)}
@@ -264,6 +272,29 @@ export function StoreQueryChip({
             }
             code={<CypherBlock id={query} cypher={statement?.statement ?? ""} params={params} />}
             footer={shown.phase === "ready" ? <RunFacts run={shown.value} /> : <span>Not run yet</span>}
+          />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/** A run already made, behind a trigger of the caller's own: its title, rows, Cypher and facts, as the chip shows them. */
+export function RunPopover({ run, params, label, trigger }: { run: RunResult; params: Record<string, unknown>; label: string; trigger: ReactNode }) {
+  const statements = useStatements();
+  const statement = statements.phase === "ready" ? statements.value.get(run.id) : undefined;
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content aria-label={`Query: ${label}`} align="start" sideOffset={tokenNumber("space-unit") * 2} collisionPadding={16} className={CONTENT}>
+          <ChipBody
+            title={statement?.title ?? run.id}
+            subtitle="Catalogue query · run on your copy of the building graph"
+            cypher={statement?.statement ?? ""}
+            table={<RowsTable columns={run.columns} rows={run.rows} />}
+            code={<CypherBlock id={run.id} cypher={statement?.statement ?? ""} params={params} />}
+            footer={<RunFacts run={run} />}
           />
         </Popover.Content>
       </Popover.Portal>

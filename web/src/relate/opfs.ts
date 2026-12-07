@@ -304,9 +304,9 @@ export class YourCopy {
     };
   }
 
-  /** A catalogue query by id, on the copy. */
-  run(query: string, params: Params): Promise<RunResult> {
-    return this.catalogue.run(query, params);
+  /** A catalogue query by id, on the copy; with `profile`, with what PROFILE counted. */
+  run(query: string, params: Params, profile = false): Promise<RunResult> {
+    return this.catalogue.run(query, params, profile);
   }
 
   apply(command: unknown): Promise<ApplyResult> {

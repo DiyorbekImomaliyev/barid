@@ -73,9 +73,9 @@ export class RelateClient {
     return this.send({ kind: "copy-open", manifest, base }, { onProgress, timeoutMs });
   }
 
-  /** Run a catalogue query by id on the copy. */
-  runOnCopy(query: string, params: Params, timeoutMs?: number): Promise<RunResult> {
-    return this.send({ kind: "copy-run", query, params }, { timeoutMs });
+  /** Run a catalogue query by id on the copy; `profile` adds what PROFILE counts. */
+  runOnCopy(query: string, params: Params, timeoutMs?: number, profile = false): Promise<RunResult> {
+    return this.send({ kind: "copy-run", query, params, profile }, { timeoutMs });
   }
 
   /** Apply a person's command to the copy: the one way to write to it. */

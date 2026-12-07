@@ -50,6 +50,18 @@ describe("catalogue runs", () => {
     expect(c.digest).not.toBe(a.digest);
   });
 
+  it("profiles a run on request: the plain run's rows and digest, with Relate's own counts beside them", async () => {
+    const card = (await catalogue.run("agent_inbox", { building: null, limit: 1 })).rows[0]?.id;
+    if (typeof card !== "string") throw new Error("the campus bundle has no card");
+    const plain = await catalogue.run("web_today_path", { card });
+    const profiled = await catalogue.run("web_today_path", { card }, true);
+    expect(plain.profile).toBeUndefined();
+    expect(profiled.digest).toBe(plain.digest);
+    expect(profiled.rows).toEqual(plain.rows);
+    expect(profiled.profile?.dbHits).toBeGreaterThan(0);
+    expect(profiled.profile?.operators).toBeGreaterThan(1);
+  });
+
   it("runs only queries the bundle's catalogue holds, by id", async () => {
     await expect(catalogue.run("MATCH (n) DETACH DELETE n", {})).rejects.toThrow(CatalogueError);
     await expect(catalogue.run("web_nothing", {})).rejects.toThrow(/not in this bundle's catalogue/);
