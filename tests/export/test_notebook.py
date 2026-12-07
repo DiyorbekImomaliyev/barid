@@ -8,6 +8,7 @@ shows) and as a graph (what the codec makes of them).
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
 import re
 import shutil
@@ -263,7 +264,7 @@ Weekend schedule was overridden by hand at the panel. Reset it.
 """
 
 
-def _feedback(store: Path) -> dict[str, dict[str, Any]]:
+def _notes(store: Path) -> dict[str, dict[str, Any]]:
     db = relate.connect(str(store), read_only=True)
     try:
         rows = db.execute(
@@ -275,6 +276,17 @@ def _feedback(store: Path) -> dict[str, dict[str, Any]]:
     finally:
         db.close()
     return {r["id"]: dict(r) for r in rows}
+
+
+@functools.cache
+def _shipped() -> frozenset[str]:
+    """The notes the committed campus store already holds (its standing note): not the import's."""
+    return frozenset(_notes(CAMPUS))
+
+
+def _feedback(store: Path) -> dict[str, dict[str, Any]]:
+    """The notes an import wrote into a copy of the campus store."""
+    return {key: row for key, row in _notes(store).items() if key not in _shipped()}
 
 
 def _failed_checks(store: Path) -> dict[str, int]:
