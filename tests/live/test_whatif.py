@@ -29,10 +29,12 @@ import numpy as np
 import pytest
 import relate
 from rich.console import Console
+from typer.testing import CliRunner
 
 from barid.agent.guard import WHATIF_PREVIEW, Guard
 from barid.agent.tools import Toolbox
 from barid.catalog import Catalog
+from barid.cli import app
 from barid.export.whatif import previews_json
 from barid.live.whatif import (
     LABEL,
@@ -140,6 +142,7 @@ def test_a_hotel_window_run_holds_the_store_runs_states() -> None:
         occupants=twin.occupants,
         bookings=twin.bookings,
         active=list(hotel.scenarios),
+        fixes=list(hotel.interventions),  # as the store's run: each work order from its date
     )
     whole = hotel_run(hotel, layout, weather, twin.controls, drivers, sizing=twin.sizing)
     first, last = dt.date(2025, 11, 1), dt.date(2026, 10, 31)
@@ -265,8 +268,8 @@ def test_the_terminal_says_twin_preview_never_saving(
 ) -> None:
     run_ = _one(campus, campus_db, catalog, WEEKEND_CARD)
     console = Console(record=True, width=160)
-    console.print(describe(run_.preview, seconds=run_.seconds, cached=run_.cached))
-    console.print(summary("campus", [run_]))
+    console.print(describe(run_.preview, source="computed now"))
+    console.print(summary("campus", [(run_.preview, "computed now")]))
     text = console.export_text()
     assert text.count("Twin preview (simulated)") == 1 and "Twin previews (simulated): campus" in text
     assert "refused" in text and "Reception and lobby" in text
@@ -283,11 +286,14 @@ def test_a_work_order_resolves_to_its_cards(campus_db: relate.Connection, catalo
 # --------------------------------------------------------------------------- against measurement
 
 
-@pytest.mark.parametrize("intervention", ["I1", "I2"])
+@pytest.mark.parametrize(("site", "intervention"), [("campus", "I1"), ("campus", "I2"), ("hotel", "I3")])
 def test_the_preview_of_an_intervention_sits_beside_what_mv_measured(
-    intervention: str, campus: StorePreviewer, campus_db: relate.Connection, catalog: Catalog
+    site: str, intervention: str, request: pytest.FixtureRequest, catalog: Catalog
 ) -> None:
-    preview = _one(campus, campus_db, catalog, intervention).preview
+    previewer: StorePreviewer = request.getfixturevalue(site)
+    db: relate.Connection = request.getfixturevalue(f"{site}_db")
+    preview = _one(previewer, db, catalog, intervention).preview
+    assert preview["kind"] == "twin preview" and preview["verdict"] == "pass" and preview["kwh"] > 0
     measured = preview["measured"]
     central = preview["by_weather"][0]["meter_kwh_th"]
     assert preview["as_of"] < preview["window"]["start"]
@@ -295,6 +301,69 @@ def test_the_preview_of_an_intervention_sits_beside_what_mv_measured(
     stated = json.loads(REPORT.read_text(encoding="utf-8"))["interventions"][intervention]
     assert stated["preview_kwh_th"] == central
     assert stated["measured_kwh_th"] == measured["saved_kwh"]
+
+
+def test_the_hotel_work_order_is_the_twins_own_counterfactual(
+    hotel: StorePreviewer, hotel_db: relate.Connection, catalog: Catalog
+) -> None:
+    """I3 covers the pool overnight: the preview acts on the pool hall unit's meter alone, and on
+    the window's own weather it is the saving the twin publishes as I3's truth."""
+    (plan,) = plan_targets(hotel_db, catalog, "hotel", "I3")
+    assert plan.fix is not None and plan.fix.meter == "HTL-AHU-POOL-M-CHW"
+    hindsight = hotel.run(
+        hotel_db,
+        catalog,
+        dataclasses.replace(plan, fix=dataclasses.replace(plan.fix, as_of=plan.fix.window[1])),
+    )
+    central = hindsight.preview["by_weather"][0]
+    assert central["meter_kwh_th"] == pytest.approx(central["kwh_th"], rel=1e-3)
+    assert central["meter_kwh_th"] == pytest.approx(41_097, rel=0.02)  # reports/mv/hotel_I3.md
+    comfort = hindsight.preview["comfort"]  # the pool hall: the cover acts only while it is closed
+    assert comfort["zones"] == 1 and comfort["hours_out_after"] <= comfort["hours_out_before"]
+
+
+# --------------------------------------------------------------------------- what the store holds
+
+
+def _cli(*args: str) -> Any:
+    result = CliRunner().invoke(app, ["whatif", *args, "--json"])
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)
+
+
+def test_the_command_prints_the_preview_stored_at_build_without_the_twin() -> None:
+    (stored,) = _cli("I3", "--site", "hotel")
+    assert stored["stored"] is True and stored["source"] == "stored at build, as of 2025-10-31"
+    assert stored["kind"] == "twin preview" and stored["simulated"] is True
+    assert stored["verdict"] == "pass" and stored["kwh"] > 0
+    code = (
+        "import sys\n"
+        "from barid.live.whatif_view import read_stored\n"
+        "from pathlib import Path\n"
+        f"assert read_stored(Path({str(HOTEL)!r}), Path({str(REPO)!r}), 'I3')\n"
+        "heavy = ('barid.twin', 'barid.mv', 'barid.live.whatif_twin')\n"
+        "print(sorted(m for m in sys.modules if m.startswith(heavy)))"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert out.strip() == "[]"
+
+
+def test_the_command_finds_the_preview_behind_a_work_order_on_either_site() -> None:
+    previews = _cli("WO-6a3e723b4577")
+    assert [p["target"] for p in previews] == [WEEKEND_CARD]
+    assert previews[0]["verdict"] == "refused" and previews[0]["source"].startswith("stored at build")
+
+
+def test_recomputing_reproduces_the_preview_stored_at_build() -> None:
+    (fresh,) = _cli(TOO_COLD_CARD, "--site", "campus", "--recompute")
+    assert fresh["stored"] is False and fresh["cached"] is False
+    assert fresh["matches_stored"] == {
+        "stored_as_of": "2026-10-31",
+        "digest_matches": True,
+        "figures_match": True,
+        "differs": [],
+    }
+    assert "inputs digest matches, figures match" in fresh["source"]
 
 
 # --------------------------------------------------------------------------- the graph
