@@ -49,7 +49,7 @@
         "zone": { "description": "Set when the finding is on a zone.", "type": ["string", "null"], "minLength": 1 },
         "unit": { "description": "Set when the finding is on a unit (plant, ETS, AHU, VAV, FCU).", "type": ["string", "null"], "minLength": 1 },
         "meter": { "description": "Set when the finding is on a meter (an anomaly).", "type": ["string", "null"], "minLength": 1 },
-        "zones": { "description": "Zones that show the symptoms, at most 50.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 50 },
+        "zones": { "description": "Every zone the card's findings are on or show symptoms in (its RAISED_FOR and COVERS findings), at most 2000.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 2000 },
         "rooms": { "description": "Guest rooms on a card that groups them (a hotel's card is one per cause; its findings, all of them, are its RAISED_FOR and COVERS edges). Only on such a card, as are the keys after it.", "type": "integer", "minimum": 1 },
         "rooms_open": { "description": "Of those rooms, how many have a finding still open.", "type": "integer", "minimum": 0 },
         "floors": { "description": "Floor ids of its rooms, lowest first.", "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 200 },

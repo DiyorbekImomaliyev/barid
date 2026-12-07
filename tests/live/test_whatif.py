@@ -263,6 +263,27 @@ def test_a_hotel_fix_is_previewed_room_by_room(
     assert single["verdict"] == "no_change"
 
 
+_CARD_ZONES = """
+MATCH (c:InboxItem)
+RETURN c.id AS card,
+       COLLECT { MATCH (c)-[:RAISED_FOR|COVERS]->(:Finding)-[:ON|SYMPTOM_IN]->(z:Zone)
+                 RETURN DISTINCT z.id LIMIT 2000 } AS zones
+"""
+
+
+def test_every_cards_preview_acts_on_every_zone_the_graph_gives_it(
+    hotel_db: relate.Connection, catalog: Catalog
+) -> None:
+    """A grouped card's preview scope is every zone its findings are on or show in (its RAISED_FOR
+    and COVERS edges), never a list cut short: the 72-room card previews 72 rooms, the ETS's all."""
+    graph = {str(r["card"]): {str(z) for z in r["zones"]} for r in hotel_db.execute(_CARD_ZONES).fetchall()}
+    assert max(len(z) for z in graph.values()) > 50
+    plans = [p for p in plan_targets(hotel_db, catalog, "hotel") if p.target_label == "InboxItem"]
+    assert plans
+    for plan in plans:
+        assert plan.fix is None or graph[plan.target] <= set(plan.fix.zones), plan.target
+
+
 def test_the_terminal_says_twin_preview_never_saving(
     campus: StorePreviewer, campus_db: relate.Connection, catalog: Catalog
 ) -> None:

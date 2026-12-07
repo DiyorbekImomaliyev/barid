@@ -195,6 +195,8 @@ export const KIND_WORD: Readonly<Record<string, string>> = {
   CoolingPlant: "Cooling plant",
   ETS: "Cooling station",
   AHU: "Air unit",
+  MAU: "Fresh-air unit",
+  FCU: "Fan coil",
   VAV: "Air box",
   Zone: "Room group",
   Rooms: "Rooms",

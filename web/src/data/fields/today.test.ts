@@ -166,17 +166,21 @@ describe("Today's and Review's fields from the campus bundle", () => {
 
   it("draws the evidence path from the cooling plant to the rooms, then the rule and the finding", async () => {
     const path = pathOf(await catalogue.run("web_today_path", { card: CLASSROOMS }));
-    expect(path.map((s) => s.kind)).toEqual(["CoolingPlant", "ETS", "AHU", "VAV", "Zone", "Zone", "Rooms", "Rule", "Finding"]);
-    expect(path.map((s) => s.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(path.map((s) => s.kind)).toEqual(["CoolingPlant", "ETS", "AHU", "VAV", "Zone", "Rooms", "Rule", "Finding"]);
+    expect(path.map((s) => s.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(path[2]).toMatchObject({ ids: ["LH-AHU-2"], name: "First-floor classrooms" });
+    // The card groups the findings of several room groups: the path walks from each, so each air box is drawn once.
+    expect(path[4]?.ids).toEqual(item(CLASSROOMS).card.where.zones.toSorted());
+    expect(path[3]?.ids).toHaveLength(path[4]?.ids.length ?? 0);
     // Each step says one fact from the store, and points the model at its place.
     const facts = path.map(stepFact);
     expect(facts[0]).toBe("1,600\u00a0TR plant, supplies the site");
     expect(facts[4]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
-    expect(facts[5]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
-    expect(facts[6]).toBe("12 classrooms");
+    expect(facts[5]).toBe("12 classrooms");
+    // The finding step covers every finding the card stands for, so its dates start when the card does.
+    expect(facts[7]).toMatch(/^\d+ findings, \d[\d,]* episodes? over \d[\d,]* hours?, /);
     const hops = hopsOf(path, item(CLASSROOMS));
-    expect(hops.map((h) => h.at.kind)).toEqual(["plant", "ets", "ahu", "zones", "zones", "zones", "zones", "building", "zones"]);
+    expect(hops.map((h) => h.at.kind)).toEqual(["plant", "ets", "ahu", "zones", "zones", "zones", "building", "zones"]);
     expect(hops[1]).toMatchObject({ title: "Cooling station", ids: "ETS-LH" });
   });
 

@@ -269,9 +269,33 @@ def test_a_grouped_card_reaches_every_room_through_its_edges(
     assert where.get("rooms_open") == len({r["zone"] for r in rows if r["status"] == "open"})
     levels = {r["floor"]: r["level"] for r in rows}
     assert where.get("floors") == sorted(levels, key=lambda f: (levels[f], f))
-    assert set(where["zones"]) <= zones and len(where["zones"]) == min(len(zones), 50)
+    assert sorted(where["zones"]) == sorted(zones)
     assert set(where.get("room_names", [])) <= {r["room"] for r in rows}
     assert card["title"].startswith(f"{where['place']}: {len(zones)} rooms ")
+
+
+def test_every_grouped_card_lists_draws_and_dates_all_its_rooms(
+    shipped: relate.Connection, catalog: Catalog
+) -> None:
+    """No card is cut short: its zones, and the path Review draws for it, hold every room the graph
+    gives it (``RAISED_FOR`` and ``COVERS`` findings, then ``ON``), each room by its own fan coil, and
+    the path's finding step spans all its findings, so it starts the day the card was opened."""
+    path = catalog.get("web_today_path").statement
+    grouped = [c for c in read_cards(shipped, catalog) if (c["where"].get("rooms") or 0) > 1]
+    assert max(c["where"]["rooms"] for c in grouped) > 50, "a card larger than the old cap of 50 rooms"
+    for card in grouped:
+        rows = _rooms(shipped, catalog, card["id"])
+        zones = sorted({r["zone"] for r in rows})
+        assert sorted(card["where"]["zones"]) == zones, card["id"]
+        steps = {s["kind"]: dict(s) for s in shipped.execute(path, {"card": card["id"]}).fetchall()}
+        assert steps["Zone"]["ids"] == zones, card["id"]
+        assert sorted(steps["FCU"]["ids"]) == sorted(f"{z}-FCU" for z in zones), "each room's own fan coil"
+        assert steps["Rooms"]["detail"]["rooms"] == card["where"]["rooms"]
+        found = steps["Finding"]
+        assert sorted(found["ids"]) == sorted({r["id"] for r in rows}), "every finding the card stands for"
+        assert found["detail"]["findings"] == len(rows)
+        assert found["detail"]["first_seen"][:10] == card["opened_at"][:10], "it starts when the card does"
+        assert found["detail"]["last_seen"][:10] == card["finding"]["last_seen"][:10]
 
 
 def test_a_grouped_card_is_approved_on_every_room_then_undone(

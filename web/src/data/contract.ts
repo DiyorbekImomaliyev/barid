@@ -353,7 +353,7 @@ const CARD = obj<InboxCard>({
     zone: nul(text),
     unit: nul(text),
     meter: nul(text),
-    zones: arr(text, { maxItems: 50 }),
+    zones: arr(text, { maxItems: 2000 }),
     rooms: int(1),
     rooms_open: int(0),
     floors: arr(text, { maxItems: 200 }),

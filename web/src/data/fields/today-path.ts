@@ -39,7 +39,12 @@ export function stepFact(step: PathStep): string {
       const first = storeTime(typeof d.first_seen === "string" ? d.first_seen : null);
       const last = storeTime(typeof d.last_seen === "string" ? d.last_seen : null);
       const span = first && last ? `, ${dayYear(first)} to ${dayYear(last)}` : "";
-      return `${String(num(d.episodes) ?? 0)} episodes over ${int(num(d.active_hours) ?? 0)} hours${span}`;
+      // A card that groups findings sums them: "49 findings, 120 episodes over 853 hours".
+      const findings = num(d.findings) ?? 1;
+      const episodes = num(d.episodes) ?? 0;
+      const hours = Math.round(num(d.active_hours) ?? 0);
+      const lead = findings > 1 ? `${int(findings)} findings, ` : "";
+      return `${lead}${int(episodes)} ${episodes === 1 ? "episode" : "episodes"} over ${int(hours)} ${hours === 1 ? "hour" : "hours"}${span}`;
     }
     default:
       return "";

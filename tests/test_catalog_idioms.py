@@ -177,7 +177,6 @@ JOINS: dict[tuple[str, str], str] = {
     ("web_today_context", "c.zones"): _NO_CARD_ZONES,
     ("web_today_outcome", "c.work_order"): _NO_WORK_ORDER,
     ("web_today_outcome", "c.zones"): _NO_CARD_ZONES,
-    ("web_today_path", "c.zones"): _NO_CARD_ZONES,
     **{
         (rule, "p.part"): _NO_POINT_PART
         for rule in (

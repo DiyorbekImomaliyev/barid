@@ -100,6 +100,10 @@ SEVERITY_ORDER = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 MIN_KWH = 1.0
 """Below this much electricity a number would only look like a measured zero; the card says why instead."""
 
+MAX_ZONES = 2_000
+"""The most zones a card lists: every zone its findings are on or show in, up to a bound well above
+one building's (the hotel tower has 334), so the read stays bounded without cutting a real card."""
+
 _VALUE_QUERY: dict[str, tuple[str, list[str] | None]] = {
     "zone_standby": ("agent_saving_zone_inputs", None),
     **{measure: ("agent_saving_days", day_types) for measure, day_types in SCHEDULE_DAY_TYPES.items()},
@@ -172,7 +176,8 @@ RETURN f.id AS id,
          RETURN {{id: x.id, kind: coalesce(x.primary_label, head(labels(x))), name: x.name}}
          ORDER BY x.id LIMIT 1 }} AS metered,
        COLLECT {{
-         MATCH (f)-[:{Rel.SYMPTOM_IN}]->(z:{Label.ZONE}) RETURN z.id ORDER BY z.id LIMIT 50 }} AS zones,
+         MATCH (f)-[:{Rel.SYMPTOM_IN}]->(z:{Label.ZONE})
+         RETURN z.id ORDER BY z.id LIMIT {MAX_ZONES} }} AS zones,
        COLLECT {{ MATCH (u)<-[:{Rel.METERS}]-(seen:{Label.METER}) RETURN seen.id LIMIT 1 }}
        + COLLECT {{
          MATCH (u)<-[:{Rel.SERVES}]-()<-[:{Rel.METERS}]-(seen:{Label.METER}) RETURN seen.id LIMIT 1 }}
@@ -887,7 +892,7 @@ def _room_draft(
         zone=rooms[0].zone if len(rooms) == 1 else None,
         unit=None,
         meter=None,
-        zones=list(dict.fromkeys([f.zone for f in still] + [f.zone for f in rooms]))[:50],
+        zones=list(dict.fromkeys([f.zone for f in still] + [f.zone for f in rooms])),
         simulated=bool(place and place.simulated),
         value=value,
         card=f"C-{group.first.id}",
@@ -1139,7 +1144,7 @@ def _cause_draft(
         severity=max(severities, key=lambda s: SEVERITY_ORDER.get(s, 0)) if severities else None,
         zone=None if unit is not None else lead.zone,
         unit=unit.ids[0] if unit is not None else lead.unit,
-        zones=zones[:50],
+        zones=zones,
         value=value,
         card=f"C-{group.first.id}",
         covers=tuple(sorted(f.id for f in group.findings if f.id != group.lead.id)),
