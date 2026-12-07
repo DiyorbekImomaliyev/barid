@@ -17,7 +17,12 @@ Which entries the agent may use:
   checks, estimator inputs);
 * not reading the agent's own judgments (Judgment, QueryRun and their relationships). The
   agent judges from the twin's facts and M&V's verified Outcomes, not from earlier
-  judgments, and a session that read its own ledger could not be replayed once it grew.
+  judgments, and a session that read its own ledger could not be replayed once it grew;
+* except memory's two reads (:data:`MEMORY_DOOR`): what people said about a card and why it is
+  quiet. They share ABOUT with the judgments but read notes and the ledger events behind them,
+  never a Judgment, and replay compares their rows with the ledger events masked
+  (:func:`barid.agent.digest.ledger_free`). A note's text is a person's free text: the model
+  reads it as data, cut to :data:`barid.agent.session.FIELD_CHARS`.
 
 The explicit ``--explore`` mode also lets free statements through, under the same budget. The
 server is read-only and runs ``--safe`` (bounded results) in every mode, and every such call is
@@ -45,6 +50,7 @@ __all__ = [
     "ESTIMATE_SAVING",
     "GET_SCHEMA",
     "LIST_QUERIES",
+    "MEMORY_DOOR",
     "QUERY_TIMEOUT_S",
     "READ_CYPHER",
     "SEARCH",
@@ -91,6 +97,10 @@ JUDGMENT_NAMES = (Label.JUDGMENT, Label.QUERY_RUN, Rel.ABOUT, Rel.EVIDENCED_BY, 
 _JUDGMENTS = re.compile(r"[:|]\s*`?(" + "|".join(sorted(JUDGMENT_NAMES)) + r")`?\b")
 
 
+MEMORY_DOOR = ("agent_feedback_in_force", "agent_memory_trail")
+"""The two memory reads the agent may run although they name ABOUT (see the module docstring)."""
+
+
 def reads_judgments(statement: str) -> bool:
     """True when the statement names a Judgment or QueryRun label or their relationship types."""
     return bool(_JUDGMENTS.search(statement))
@@ -104,7 +114,7 @@ def agent_queries(catalog: Catalog) -> dict[str, Query]:
         if q.kind == "catalog"
         and q.id.startswith(AGENT_PREFIXES)
         and q.meta.get("audience") != "harness"
-        and not reads_judgments(q.statement)
+        and (q.id in MEMORY_DOOR or not reads_judgments(q.statement))
     }
 
 

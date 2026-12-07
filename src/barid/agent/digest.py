@@ -13,16 +13,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any
+import re
+from typing import Any, cast
 
 from barid.schema import Label, Rel
 
 __all__ = [
+    "LEDGER_EVENT_ID",
     "LEDGER_LABELS",
     "LEDGER_RELS",
     "PROVENANCE_LABELS",
     "canonical",
     "digest",
+    "ledger_free",
     "rows_digest",
     "schema_digest",
 ]
@@ -49,6 +52,31 @@ def digest(value: Any) -> str:
 def rows_digest(columns: list[str], rows: list[Any]) -> str:
     """Digest of a query result: its column names and rows, in order."""
     return digest({"columns": columns, "rows": rows})
+
+
+LEDGER_EVENT_ID = re.compile(r"^E-[A-Z0-9-]+-(\d+)$")
+"""A ledger event's id, ``E-<site>-<seq>`` (:class:`barid.agent.audit.LedgerEvent`)."""
+
+
+def ledger_free(value: Any) -> Any:
+    """``value`` with every reference to a ledger event's place in the chain masked.
+
+    A memory row names the ledger event a note comes from: its id, sequence number and hash.
+    Those move whenever an earlier event joins the chain (a new session's judgment, a new card),
+    though the note, its author and its effect do not. Replay compares this view of such rows, so
+    a session that read a card's memory still verifies after the ledger grows. An event id keeps
+    its site; an event given as a map keeps its kind and time.
+    """
+    if isinstance(value, str):
+        return LEDGER_EVENT_ID.sub(lambda m: m.group(0)[: m.start(1)] + "#", value)
+    if isinstance(value, list):
+        return [ledger_free(v) for v in cast("list[Any]", value)]
+    if isinstance(value, dict):
+        mapping = cast("dict[str, Any]", value)
+        if {"seq", "hash"} <= mapping.keys():
+            mapping = {k: v for k, v in mapping.items() if k not in {"seq", "hash"}}
+        return {k: ledger_free(v) for k, v in mapping.items()}
+    return value
 
 
 def schema_digest(schema: dict[str, Any]) -> str:

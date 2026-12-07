@@ -151,13 +151,21 @@ async def _check(
             expected=call.digest,
             actual=shown,
         )
-    ok = facts.digest == call.digest and facts.error is None
+    exact = facts.digest == call.digest
+    # A card's memory names the ledger events behind its notes; those move as the ledger grows.
+    moved = (
+        not exact
+        and call.ledger_free_digest is not None
+        and facts.ledger_free_digest == call.ledger_free_digest
+    )
+    ok = (exact or moved) and facts.error is None
     label = call.query_id or tool
     return CallCheck(
         call.n,
         tool,
         ok=ok,
         note=f"{label}: {'same' if ok else 'different'} result ({facts.row_count} rows)"
+        + (", its ledger events renumbered" if moved else "")
         + (", text changed" if text_changed else ""),
         expected=call.digest,
         actual=facts.digest,

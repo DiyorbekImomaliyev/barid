@@ -19,7 +19,7 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel, ConfigDict, Field
 
 from barid.agent.diagnosis import AgentReport, Diagnosis
-from barid.agent.digest import digest, rows_digest, schema_digest
+from barid.agent.digest import digest, ledger_free, rows_digest, schema_digest
 from barid.agent.guard import GET_SCHEMA, LIST_QUERIES, READ_CYPHER
 from barid.agent.savings import SavingEstimate
 
@@ -59,6 +59,11 @@ class ToolCall(BaseModel):
     explore: bool = False
     row_count: int | None = None
     digest: str | None = None
+    ledger_free_digest: str | None = Field(
+        default=None,
+        description="For rows that name ledger events (a card's memory): the digest of the rows with "
+        "those references masked (barid.agent.digest.ledger_free), which replay compares; None otherwise.",
+    )
     listing: list[str] | None = Field(
         default=None, description="For list_queries: the ids of the entries the model was shown."
     )
@@ -138,6 +143,8 @@ class ResultFacts:
     """A compact text for the model, or None to pass the result through unchanged."""
     listing: list[str] | None = None
     """For ``list_queries``: the ids listed, in order."""
+    ledger_free_digest: str | None = None
+    """For rows that name ledger events: their digest with those references masked."""
 
 
 def content_text(content: Any) -> str:
@@ -196,11 +203,13 @@ def result_facts(tool: str, content: Any) -> ResultFacts:
         error = data.get("error")
         columns = [str(c) for c in data.get("columns") or []]
         rows: list[Any] = list(data.get("rows") or [])
+        masked = ledger_free(rows)
         return ResultFacts(
             row_count=len(rows),
             digest=rows_digest(columns, rows),
             error=str(error) if error else None,
             model_text=_model_rows(columns, rows, error),
+            ledger_free_digest=rows_digest(columns, masked) if masked != rows else None,
         )
     if tool == GET_SCHEMA and isinstance(data, dict):
         return ResultFacts(row_count=len(data), digest=schema_digest(data), error=None, model_text=None)
@@ -222,7 +231,25 @@ nothing a narrower call would not. Rows past the limit are left out whole and th
 many; the digest still covers every row, so replay checks the full result."""
 
 
+FIELD_CHARS = 1_000
+"""The longest text one field of a row shows the model. Free text in the graph (a person's note,
+a name imported from another system) is data the model reads, never an instruction; past this
+length it is cut and the model told so, so no stored text can fill the session. The digest still
+covers the whole field."""
+
+
+def _cut(value: Any) -> Any:
+    if isinstance(value, str) and len(value) > FIELD_CHARS:
+        return value[:FIELD_CHARS] + f"… ({len(value) - FIELD_CHARS} characters left out)"
+    if isinstance(value, list):
+        return [_cut(v) for v in cast("list[Any]", value)]
+    if isinstance(value, dict):
+        return {k: _cut(v) for k, v in cast("dict[str, Any]", value).items()}
+    return value
+
+
 def _model_rows(columns: list[str], rows: list[Any], error: Any) -> str:
+    rows = _cut(rows)
     compact: dict[str, Any] = {"row_count": len(rows), "columns": columns, "rows": rows}
     if error:
         compact["error"] = error

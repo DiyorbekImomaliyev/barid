@@ -149,6 +149,7 @@ class Recorder:
         facts = result_facts(tool, response)
         call.row_count, call.digest, call.error = facts.row_count, facts.digest, facts.error
         call.listing = facts.listing
+        call.ledger_free_digest = facts.ledger_free_digest
         self._timed(tool_use_id, call)
         self._trace(tool_use_id, call, rows=facts.row_count or 0, error=facts.error)
         text = facts.model_text
