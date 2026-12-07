@@ -90,6 +90,7 @@ export const PARAMS = {
   portfolio_rule_waste: { limit: "int" },
   portfolio_sites: {},
   web_audit_events: { limit: "int" },
+  web_card_notices: { card: "string" },
   web_day_shapes: { days: "strings" },
   web_explore_campus: {},
   web_explore_faults: {},

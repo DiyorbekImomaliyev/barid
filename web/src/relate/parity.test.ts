@@ -138,6 +138,7 @@ function casesFrom(graph: Graph): [QueryId, Params][] {
     portfolio_rule_waste: { limit: 100 },
     portfolio_sites: {},
     web_audit_events: { limit: 500 },
+    web_card_notices: { card },
     web_day_shapes: { days: ids("DayProfile").slice(0, 50) },
     web_explore_campus: {},
     web_explore_faults: {},

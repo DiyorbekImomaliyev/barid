@@ -188,6 +188,7 @@ CASES: dict[str, str | dict[str, str]] = {
     "mv_outcomes": "RETURN {limit: 500} AS p",
     "mv_unverified_interventions": "RETURN {limit: 500} AS p",
     "web_audit_events": "RETURN {limit: 500} AS p",
+    "web_card_notices": f"{_CARD}RETURN {{card: c.id}} AS p",
     "web_day_shapes": (
         "MATCH (d:DayProfile) WITH d ORDER BY d.day DESC, d.id LIMIT 50 RETURN {days: collect(d.id)} AS p"
     ),
