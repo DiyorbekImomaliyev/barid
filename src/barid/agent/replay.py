@@ -25,7 +25,7 @@ import relate
 
 from barid.agent.diagnosis import Diagnosis
 from barid.agent.digest import canonical
-from barid.agent.explore import Explorer
+from barid.agent.explore import Explorer, planner
 from barid.agent.guard import GET_SCHEMA, READ_CYPHER, Decision, Guard, short_name
 from barid.agent.resolve import resolve
 from barid.agent.session import SessionRecord, ToolCall, result_facts, shown_listing
@@ -97,13 +97,27 @@ def resolve_store(record: SessionRecord, store: Path | None) -> Path:
 
 
 async def replay(
-    record: SessionRecord, *, db: relate.Connection, catalog: Catalog, executor: Executor
+    record: SessionRecord,
+    *,
+    db: relate.Connection,
+    catalog: Catalog,
+    executor: Executor,
+    store: Path | None = None,
 ) -> ReplayResult:
-    """Re-run every call of ``record`` and re-resolve its Diagnosis."""
+    """Re-run every call of ``record`` and re-resolve its Diagnosis.
+
+    Explore's free statements are planned on a read-only connection to ``store`` (by default the
+    store the session recorded), never on ``db``.
+    """
     guard = Guard(catalog, explore=record.explore)
     toolbox = Toolbox(db=db, guard=guard, listing=record.listing_shape or record.format)
-    explorer = Explorer(db) if record.explore else None
-    checks = [await _check(call, guard, explorer, toolbox, executor) for call in record.tool_calls]
+    planning = planner(resolve_store(record, store)) if record.explore else None
+    explorer = None if planning is None else Explorer(planning)
+    try:
+        checks = [await _check(call, guard, explorer, toolbox, executor) for call in record.tool_calls]
+    finally:
+        if planning is not None:
+            planning.close()
     diagnosis = resolve(
         record.report,
         record.tool_calls,

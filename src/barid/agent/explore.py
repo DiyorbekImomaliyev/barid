@@ -4,9 +4,11 @@ Ask (the catalogue) comes first; Explore is the text-to-Cypher fallback, on only
 ``--explore``. A free statement passes three guards before it runs, and its result is never
 mistaken for an answer:
 
-1. **Relate** (:func:`explain`): ``EXPLAIN`` on the harness's connection, which plans and never
-   runs. The statement must plan as a pure read (query type ``r``; Relate 1.4 says ``rw`` for a
-   write hidden in ``CALL {}``, ``FOREACH`` or ``LOAD CSV``, ``w`` for ``CREATE`` and ``s`` for a
+1. **Relate** (:func:`explain`): ``EXPLAIN`` on a read-only connection of Explore's own
+   (:func:`planner`), never the harness's, which may be the store's writer. ``EXPLAIN`` plans and
+   never runs, and a write that slipped past it would still be refused by the connection. The
+   statement must plan as a pure read (query type ``r``; Relate 1.4 says ``rw`` for a write
+   hidden in ``CALL {}``, ``FOREACH`` or ``LOAD CSV``, ``w`` for ``CREATE`` and ``s`` for a
    schema change), name only labels, relationship types, properties and parameters the store
    has (warnings 01N50, 01N51, 01N52, 01N60), and join its patterns (03N90, a cartesian
    product). A refusal carries Relate's own message.
@@ -36,6 +38,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any, cast
 
 import relate
@@ -160,6 +163,11 @@ class Plan:
         return f"Relate warns: {'; '.join(named)}." if named else None
 
 
+def planner(store: Path) -> relate.Connection:
+    """The read-only connection to ``store`` Explore plans on; the caller closes it."""
+    return relate.connect(str(store), read_only=True)
+
+
 def explain(db: relate.Connection, statement: str, params: dict[str, Any]) -> Plan:
     """Plan ``statement`` with ``EXPLAIN`` on ``db``; it is never run. Missing parameters are reported."""
     try:
@@ -183,7 +191,10 @@ def _notice(notification: dict[str, Any]) -> str:
 
 @dataclass(slots=True)
 class Explorer:
-    """Vets one session's free statements and keeps its repair count. ``db`` is only used to plan."""
+    """Vets one session's free statements and keeps its repair count.
+
+    ``db`` is a read-only connection (:func:`planner`), only used to plan.
+    """
 
     db: relate.Connection
     refused: int = 0

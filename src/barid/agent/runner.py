@@ -48,7 +48,7 @@ from claude_agent_sdk.types import McpServerConfig, McpStdioServerConfig
 
 from barid.agent.cost import MAX_OUTPUT_TOKENS, turn_cost
 from barid.agent.diagnosis import AgentReport, output_schema
-from barid.agent.explore import Explorer, result_text
+from barid.agent.explore import Explorer, planner, result_text
 from barid.agent.guard import (
     ALLOWED_TOOLS,
     ENHANCED_SCHEMA,
@@ -299,9 +299,13 @@ async def run_session(
     backend: Backend = live_backend,
     question_id: str | None = None,
 ) -> SessionRecord:
-    """Ask one question and return the full record; ``db`` is the harness's own connection."""
+    """Ask one question and return the full record; ``db`` is the harness's own connection.
+
+    Explore's free statements are planned on a read-only connection to ``store`` of their own.
+    """
     guard = Guard(catalog, explore=settings.explore)
-    recorder = Recorder(guard, Explorer(db) if settings.explore else None)
+    planning = planner(store) if settings.explore else None
+    recorder = Recorder(guard, None if planning is None else Explorer(planning))
     toolbox = Toolbox(db=db, guard=guard)
     created = datetime.now(UTC)
     horizon = store_horizon(db, catalog)
@@ -310,11 +314,15 @@ async def run_session(
     result: Any = None
     turns: dict[str, tuple[dict[str, Any], list[str]]] = {}
     options = build_options(store, settings, recorder, toolbox, system=system)
-    async for message in backend(question, options):
-        if isinstance(message, AssistantMessage):
-            _turn(turns, message)
-        elif isinstance(message, ResultMessage):
-            result = message
+    try:
+        async for message in backend(question, options):
+            if isinstance(message, AssistantMessage):
+                _turn(turns, message)
+            elif isinstance(message, ResultMessage):
+                result = message
+    finally:
+        if planning is not None:
+            planning.close()
     if result is None:
         msg = "the agent session ended without a result"
         raise RuntimeError(msg)

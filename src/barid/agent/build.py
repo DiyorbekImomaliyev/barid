@@ -133,7 +133,7 @@ async def _verified(
         harness = db if target == store else relate.connect(str(target), read_only=True)
         try:
             async with McpExecutor.open(target, explore=record.explore) as executor:
-                result = await replay(record, db=harness, catalog=catalog, executor=executor)
+                result = await replay(record, db=harness, catalog=catalog, executor=executor, store=target)
         finally:
             if harness is not db:
                 harness.close()

@@ -203,7 +203,7 @@ def _replay(name: str, store: Path | None, *, ledger: bool = False) -> bool:
 
     async def run() -> ReplayResult:
         async with McpExecutor.open(target, explore=record.explore) as executor:
-            return await replay(record, db=db, catalog=Catalog.load(QUERIES), executor=executor)
+            return await replay(record, db=db, catalog=Catalog.load(QUERIES), executor=executor, store=target)
 
     try:
         result = asyncio.run(run())
@@ -425,7 +425,7 @@ def _evaluate(store: Path, out: Path) -> None:
 
     async def replayer(record: SessionRecord) -> tuple[Diagnosis, bool]:
         async with McpExecutor.open(store, explore=record.explore) as executor:
-            result = await replay(record, db=db, catalog=catalog, executor=executor)
+            result = await replay(record, db=db, catalog=catalog, executor=executor, store=store)
         return result.diagnosis, result.ok
 
     try:

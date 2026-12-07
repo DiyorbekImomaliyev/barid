@@ -300,3 +300,50 @@ def test_explore_rows_get_the_same_cut_as_catalogue_rows() -> None:
     explored = json.loads(result_text("MATCH (n) RETURN n.id AS n LIMIT 100", {}, content))
     assert "rows_left_out" in explored and len(explored["rows"]) < len(big)
     assert len(json.dumps(explored)) <= MODEL_ROWS_CHARS
+
+
+def test_explore_plans_on_a_read_only_connection_never_the_harness_writer(
+    tmp_path: Path,
+    catalog: Catalog,
+    ledger_graph: str,
+    scripted: Callable[..., Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import barid.agent.runner as runner_module  # noqa: PLC0415
+    from barid.agent.explore import planner  # noqa: PLC0415
+    from barid.store import open_store  # noqa: PLC0415
+
+    store = tmp_path / "writer"
+    harness = open_store(store)
+    harness.execute(ledger_graph).consume()
+    opened: list[relate.Connection] = []
+
+    def spy(path: Path) -> relate.Connection:
+        connection = planner(path)
+        with pytest.raises(relate.Error, match="WriteOnReadOnly"):
+            connection.execute("CREATE (:Probe {id: 'p'})").consume()
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(runner_module, "planner", spy)
+    hidden = "MATCH (a:AHU) CALL (a) { SET a.flag = true } RETURN a.id AS id"
+    plain = "CREATE (a:AHU {id: 'X'}) RETURN a.id AS id"
+    steps = [(READ_CYPHER, {"statement": s, "parameters": {}}) for s in (hidden, plain)]
+    try:
+        record = asyncio.run(
+            run_session(
+                "Which AHUs are there?",
+                store=store,
+                db=harness,
+                catalog=catalog,
+                settings=AgentSettings(explore=True),
+                backend=scripted(steps, None),
+            )
+        )
+        assert len(opened) == 1 and opened[0] is not harness
+        assert [c.decision for c in record.tool_calls] == ["deny", "deny"]
+        assert all("Explore runs reads only" in c.reason for c in record.tool_calls)
+        rows = harness.execute("MATCH (a:AHU) RETURN a.id AS id, a.flag AS flag ORDER BY id").fetchall()
+        assert [dict(r) for r in rows] == [{"id": "A1", "flag": None}]
+    finally:
+        harness.close()
