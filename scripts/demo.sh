@@ -27,9 +27,10 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
-# The barid command loads every stage at start, so the demo needs all of the package's extras.
-# `uv run` installs them on a clean clone; with UV_NO_SYNC set it leaves the environment alone.
-run=(uv run --no-dev --all-extras)
+# The commands below load only their own stage, and need two of the package's extras: ml (scipy)
+# and domain (the prayer-time library). Not the agent SDK or the MQTT client: the demo replays
+# recordings. `uv run` installs them on a clean clone; with UV_NO_SYNC set it leaves the environment alone.
+run=(uv run --no-dev --extra ml --extra domain)
 
 started=$SECONDS
 step_start=$SECONDS

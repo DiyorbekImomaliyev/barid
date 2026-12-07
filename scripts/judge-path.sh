@@ -35,8 +35,8 @@ else
   bold="" dim="" green="" red="" off=""
 fi
 
-# The barid command loads every stage at start, so the demo needs all of the package's extras.
-extras=(--all-extras)
+# The demo needs two extras (ml and domain), not the agent SDK or the MQTT client: it replays recordings.
+extras=(--extra ml --extra domain)
 uvrun=(uv run --no-dev "${extras[@]}")
 names=()
 seconds=()

@@ -13,7 +13,8 @@ python3 -m pip install --quiet --user "uv==${UV_VERSION}"
 export PATH="$HOME/.local/bin:$PATH"
 
 scripts/ensure-relate.sh
-uv sync --locked --all-extras
+# `make demo` needs the ml and domain extras only; run `uv sync --all-extras` to also run the tests.
+uv sync --locked --extra ml --extra domain
 (cd web && npm ci --no-audit --no-fund)
 
 echo
