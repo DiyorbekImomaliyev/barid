@@ -84,19 +84,20 @@ baseline is fitted to the year before and projected over the rest of 2025.
 * Three candidate baselines are fitted to the baseline year, and the one with the lowest
   baseline CV(RMSE) is recorded, so the choice never sees the reporting period:
 
-  | Baseline | Baseline CV(RMSE) | Avoided energy | 90 % interval |
+  | Baseline | Baseline CV(RMSE) | Avoided energy | Guideline 14 interval (90 %) |
   |---|---:|---:|---:|
-  | Time-of-week TOWT (LBNL) | 79.2 % | 177,156 kWh_th | 123,521 to 230,792 |
-  | Calendar-aware TOWT | 37.8 % | 266,956 kWh_th | 230,128 to 303,784 |
-  | Calendar-aware TOWT + humidity (recorded) | 24.1 % | 146,843 kWh_th | 130,796 to 162,889 |
+  | Time-of-week TOWT (LBNL) | 84.0 % | 121,429 kWh_th | 84,182 to 158,676 |
+  | Calendar-aware TOWT | 38.5 % | 218,124 kWh_th | 190,511 to 245,737 |
+  | Calendar-aware TOWT + humidity (recorded) | 25.1 % | 164,310 kWh_th | 151,777 to 176,842 |
 
-* **Verdict: `verified`.** The interval excludes zero and the baseline meets Guideline 14
-  (CV(RMSE) 24.1 %, NMBE 1.61 %, fractional savings uncertainty 6.6 % at 68 %).
+* **Verdict: `verified`.** The calibrated 90 % interval, 161,554 to 175,113 kWh_th, excludes
+  zero, and the baseline meets Guideline 14 (CV(RMSE) 25.1 %, NMBE 0.59 %, fractional savings
+  uncertainty 4.6 % at 68 %). The interval is calibrated on the twin's no-fix placebo units of
+  the same meter role, each unit's own weather years left out (56 units).
 * **Against the truth.** The twin's counterfactual run says the true saving is 167,386
-  kWh_th. The estimate is 12.3 % low and the truth lies outside the interval: the interval
-  covers the baseline's scatter, not a bias between the baseline and reporting years.
-* **What it is worth.** 37,579 kWh of plant electricity at 0.90 kW/TR, 17.3 t CO2 at 0.4606
-  kgCO2/kWh, and QAR 4,885 at an illustrative 0.130 QAR/kWh. These are simulated figures.
+  kWh_th. The estimate is 1.8 % low and the truth lies inside the interval.
+* **What it is worth.** 42,049 kWh of plant electricity at 0.90 kW/TR (41,343 to 44,813) and
+  19.4 t CO2 at 0.4606 kgCO2/kWh. These are simulated figures.
 * **How far to trust it.** The humidity candidate was added after the dry-bulb candidates
   overstated the saving, so the candidate list saw the reporting period even though the
   selection rule did not. The report lists the alternatives and their errors.
