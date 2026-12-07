@@ -12,14 +12,13 @@ containers = ["barid"]
 exhaustive = true
 # Top to bottom. A layer imports only the layers below it; data flows the other way, through
 # the graph (the agent reads the Fault nodes fdd wrote, and never calls fdd). Within a layer,
-# `|` makes siblings independent, `:` lets them import each other, and `(name)` is a layer
-# that does not exist yet.
+# `|` makes siblings independent and `:` lets them import each other.
 layers = [
   "cli : cli_examples",                        # entry point
-  "stores : export : (live)",                  # composition: the only place stages are wired
+  "stores : export : live",                    # composition: the only place stages are wired
   "agent",                                     # AI
   "fdd | mv | federated",                      # analytics
-  "twin | data | (ingest)",                    # data sources
+  "twin | data | ingest",                      # data sources
   "features | stats",                          # shared libraries
   "store : schema : catalog : paths",         # graph access
   "obs : errors : consent : output",           # logs, errors, consent and JSON output: every package may use them
