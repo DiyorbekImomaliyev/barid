@@ -19,22 +19,22 @@ classifiers = [
 dependencies = [
   "relate-db==1.4.0",
   "numpy>=2.5",
-  "pandas>=3.1",
+  "pandas>=3.1.2",
   "pyarrow>=26.0",
   "pyyaml>=6.0",
   "pydantic>=2.14",
-  "typer>=0.20",
+  "typer>=0.29.3",
   "rich>=14.3",
   "rdflib>=7.6",
   "psychrolib>=2.5",
   "hijridate>=2.6",
-  "holidays>=0.109",
+  "holidays>=0.110",
 ]
 
 [project.optional-dependencies]
 domain = ["pvlib>=0.16", "adhanpy>=1.0.5"]
 ml = ["lightgbm>=4.7", "scipy>=1.18", "scikit-learn>=1.7"]
-agent = ["claude-agent-sdk>=0.2"]
+agent = ["claude-agent-sdk>=0.2.190"]
 # The live twin's MQTT client (Eclipse Paho): manual acknowledgement lets the consumer
 # acknowledge a reading only once it is durable. The replay path never imports it.
 live = ["paho-mqtt==2.2.0"]
@@ -58,7 +58,7 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
