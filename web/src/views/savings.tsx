@@ -15,6 +15,7 @@ import { coverageOf, READS, useSavings, type Fix, type SavingsData, type Waiting
 import { useScreenReady } from "@/data/fields/today";
 import { HOTEL_SITE } from "@/data/hotel";
 import { usePrices, useSite } from "@/data/prefs";
+import { dayYear } from "@/lib/format";
 
 /** The measurement report's code loads on the click that opens it. */
 const MeasurementReport = lazy(async () => ({ default: (await import("@/views/savings-report")).MeasurementReport }));
@@ -29,14 +30,12 @@ function WaitingRow({ w }: { w: Waiting }) {
       <Clock aria-hidden className="mt-0.5 size-(--icon) shrink-0 text-text-2" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="type-label-14 text-text">{w.title}</span>
-        <span className="type-copy-12 text-text-2">
-          Waiting for measurement
-          {w.appliedTo.length > 0 ? ` · on ${w.appliedTo.slice(0, 3).join(", ")}` : ""}
+        <span className="type-copy-13 text-text-2" data-measuring={plan?.start ? "since" : "waiting"}>
+          {plan?.start ? `Measuring since ${dayYear(plan.start)}, plan frozen` : "Waiting: the plan is frozen when it is applied"}
+          {plan?.version != null ? ` (version ${String(plan.version)})` : ""}
         </span>
-        <span className="type-copy-13 text-text-2">
-          {plan?.window
-            ? `Will be measured${plan.meter ? ` on ${plan.meter}` : ""} in ${plan.window}.`
-            : "Its plan is frozen when it is applied; then Barid measures the saving on the meter."}
+        <span className="type-copy-12 text-text-2">
+          {[w.appliedTo.length > 0 ? `on ${w.appliedTo.slice(0, 3).join(", ")}` : null, plan?.meter ? `meter ${plan.meter}` : null, plan?.window ?? null].filter(Boolean).join(" · ")}
         </span>
       </div>
     </li>

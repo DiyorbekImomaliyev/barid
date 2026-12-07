@@ -14,7 +14,7 @@ import { StaleBanner } from "@/components/stale-banner";
 import { StatusIcon } from "@/components/status";
 import { Tower3D } from "@/components/tower-3d";
 import { Button } from "@/components/ui/button";
-import { Disclosure } from "@/components/ui/popover";
+import { Disclosure, InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -345,15 +345,17 @@ function LimitControl({ stored, limit, over, hour, onLimit }: { stored: number; 
           >
             Use the rule&rsquo;s {stored}&nbsp;%
           </Button>
-        ) : (
-          <span className="type-copy-12 text-text-2">The rule&rsquo;s own limit</span>
-        )}
+        ) : null}
+        <InfoMark label="About the humidity limit">
+          <p className="type-copy-13 text-text">
+            The rule&rsquo;s own limit is {stored}&nbsp;%. Your limit marks rooms in the tower; it is not a finding, and findings keep the rule&rsquo;s limit.
+          </p>
+        </InfoMark>
       </div>
       <p role="status" data-over-count={over} className="flex items-center gap-1.5 type-copy-13 text-text">
         <Droplets aria-hidden className="size-(--icon-sm) text-text-2" />
         {over} {over === 1 ? "room" : "rooms"} above {limit}&nbsp;% at {hour}
       </p>
-      <p className="type-copy-12 text-text-2">Your limit marks rooms in the tower. It is not a finding: findings use the rule&rsquo;s {stored}&nbsp;%.</p>
     </div>
   );
 }
@@ -467,6 +469,7 @@ function HotelCard({
     <StoreCard
       item={item}
       selected={selected}
+      brief
       place={<span className="type-copy-13 text-text-2">{where.place}</span>}
       memory={<MemoryPanel card={card} act={memoryActions(card, HOTEL_SITE)} />}
       actions={
@@ -502,7 +505,7 @@ function HotelCard({
           </p>
         ) : null}
         {/* The store's action, quoted; its first two lines here, all of it on Review. */}
-        <p data-agent-text="" className="line-clamp-2 type-copy-13 text-pretty text-text-2" data-action>
+        <p data-agent-text="" className="line-clamp-1 type-copy-13 text-pretty text-text-2" data-action>
           {card.recommended_action}
         </p>
         <div className="flex flex-wrap items-center gap-1">

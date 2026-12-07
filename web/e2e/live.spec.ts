@@ -36,7 +36,9 @@ test.describe("recorded mode", () => {
     await open(page, "/live");
     await expect(page.getByRole("heading", { level: 1, name: "Live twin" })).toBeVisible();
     await expect(page.locator("[data-mode=recorded]")).toHaveText("Recorded run of the live twin, simulated feed");
-    await expect(page.getByText(/^Commit 2 of /)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/^Commit [5-9] of /)).toBeVisible({ timeout: 10_000 });
+    // It opens with a card already on screen.
+    await expect(page.locator("article[data-card]").first()).toBeVisible();
     await page.getByRole("button", { name: "Pause" }).click();
     const at = await page.getByText(/^Commit \d+ of /).textContent();
     await page.waitForTimeout(2_000);
@@ -61,6 +63,7 @@ test.describe("recorded mode", () => {
     await open(page, "/live?live=http://example.com:7474");
     await expect(page.getByRole("status").filter({ hasText: "Only this machine is asked" })).toBeVisible();
     await expect(page.locator("[data-mode=recorded]")).toBeVisible();
+    await page.getByRole("button", { name: "Connect a live store on this machine" }).click();
     await page.getByRole("textbox", { name: "Live store address" }).fill("http://10.0.0.8:7474");
     await page.getByRole("button", { name: "Connect" }).click();
     await expect(page.getByRole("alert")).toContainText("10.0.0.8 is not 127.0.0.1 or localhost");

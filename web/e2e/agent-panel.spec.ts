@@ -42,7 +42,7 @@ async function openAsk(page: Page, route: string) {
   await open(page, route);
   await page.getByRole("button", { name: "Ask Barid" }).click();
   const dock = dockOf(page);
-  await expect(dock.getByRole("heading", { name: "Questions", exact: true })).toBeVisible();
+  await expect(dock.getByRole("heading", { name: "Ask Barid", exact: true })).toBeVisible();
   return dock;
 }
 

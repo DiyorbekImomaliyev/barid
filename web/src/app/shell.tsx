@@ -69,6 +69,8 @@ function Freshness() {
   if (pathname === "/audit" || pathname === "/savings") return <CopyFreshness />;
   if (pathname === "/settings" || pathname === "/help") return <BundleFreshness />;
   if (pathname === "/charts") return <ChartsFreshness />;
+  // Portfolio and Live belong to no one site: no site's data line, only the demo note.
+  if (pathname === "/portfolio" || pathname === "/live") return <DayFreshness day={null} />;
   // Any other route (the not-found page) shows its site's own clock too, without opening the visitor's copy.
   return <BundleFreshness />;
 }

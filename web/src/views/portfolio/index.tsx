@@ -1,4 +1,5 @@
-import { ArrowRight, Building2, CircleAlert } from "lucide-react";
+import { ArrowRight, Building2, CircleAlert, LoaderCircle } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { CypherBlock, RunChip } from "@/components/query-chip";
@@ -16,6 +17,28 @@ const monthFmt = dateFormat({ timeZone: "UTC", month: "short", year: "numeric" }
 const monthOf = (month: string): string => monthFmt.format(new Date(`${month}-15T00:00:00Z`));
 
 const HOME: Record<Site, { to: string; name: string }> = { campus: { to: "/today", name: "Today" }, hotel: { to: "/tonight", name: "Tonight" } };
+
+/** A link into a site screen: it says it is opening the moment it is clicked, because the site's copy takes seconds to load. */
+function OpenLink({ to, className, label, onOpen, children, ...rest }: { to: string; className?: string; label: string; onOpen: (label: string) => void; children: (busy: boolean) => ReactNode; "data-site"?: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Link
+      to={to}
+      className={className}
+      aria-busy={busy}
+      onClick={() => {
+        setBusy(true);
+        onOpen(label);
+      }}
+      {...rest}
+    >
+      {children(busy)}
+    </Link>
+  );
+}
+
+const Go = ({ busy }: { busy: boolean }) =>
+  busy ? <LoaderCircle aria-hidden className="size-(--icon-sm) animate-spin" /> : <ArrowRight aria-hidden className="size-(--icon-sm)" />;
 
 /** "zone_standby" reads "Zone standby". */
 const words = (id: string) => {
@@ -40,6 +63,9 @@ function Chip({ ran, label, data }: { ran: Ran; label: string; data: PortfolioDa
   );
 }
 
+/** The rules shown before "All rules". */
+const TOP_RULES = 3;
+
 /** Twelve months of electricity as small bars, every site on the same scale. */
 function MonthBars({ site, peak }: { site: SiteCard; peak: number }) {
   const W = 120;
@@ -58,28 +84,19 @@ function MonthBars({ site, peak }: { site: SiteCard; peak: number }) {
   );
 }
 
-/** A measured fix in one line: what it was, the electricity it saved, the likely range and the verdict. */
+/** A measured fix in one line: what it was, the electricity it saved and the verdict. */
 function FixLine({ fix }: { fix: MeasuredFix }) {
   return (
     <p className="type-copy-13 text-text-2">
-      <span className="text-text">
-        {words(fix.kind)} ({fix.intervention})
-      </span>{" "}
-      saved <span className="tabular text-text">{int(fix.kwh)}</span>&nbsp;kWh
-      {fix.low !== null && fix.high !== null ? (
-        <>
-          , range <span className="tabular">{int(fix.low)}</span> to <span className="tabular">{int(fix.high)}</span>
-          {fix.includesZero ? ", which includes zero: not proven yet" : ""}
-        </>
-      ) : null}{" "}
-      · {fix.verdict.replace(/_/g, " ")}
+      <span className="text-text">{words(fix.kind)}</span> saved <span className="tabular text-text">{int(fix.kwh)}</span>&nbsp;kWh
+      {fix.includesZero ? ", range includes zero" : ""} · {fix.verdict.replace(/_/g, " ")}
     </p>
   );
 }
 
-function SiteTile({ site, peak, last }: { site: SiteCard; peak: number; last: string }) {
+function SiteTile({ site, peak, last, onOpen }: { site: SiteCard; peak: number; last: string; onOpen: (label: string) => void }) {
   const home = site.app ? HOME[site.app] : null;
-  const body = (
+  const body = (busy: boolean) => (
     <>
       <div className="flex items-start gap-2.5">
         <Building2 aria-hidden className="mt-0.5 size-(--icon) shrink-0 text-text-3" />
@@ -92,7 +109,7 @@ function SiteTile({ site, peak, last }: { site: SiteCard; peak: number; last: st
         {home ? (
           <span className="inline-flex items-center gap-1 type-label-13 text-text-2 group-hover:text-text">
             {home.name}
-            <ArrowRight aria-hidden className="size-(--icon-sm)" />
+            <Go busy={busy} />
           </span>
         ) : null}
       </div>
@@ -105,7 +122,7 @@ function SiteTile({ site, peak, last }: { site: SiteCard; peak: number; last: st
             <span className="type-copy-13 text-text-2">kWh</span>
           </span>
           <span className="type-copy-12 text-text-2">
-            Electricity, 12 months to {monthOf(last)}
+            12 months to {monthOf(last)}
             {site.kwhPerM2 === null ? "" : ` · ${one(site.kwhPerM2)} kWh/m²`}
           </span>
         </div>
@@ -113,9 +130,10 @@ function SiteTile({ site, peak, last }: { site: SiteCard; peak: number; last: st
       </div>
       <div className="flex flex-col gap-1 pl-6.5">
         {site.fix ? <FixLine fix={site.fix} /> : <p className="type-copy-13 text-text-2">No fix measured yet.</p>}
-        <p className="type-copy-12 text-text-2">
-          {pluralise(site.openFindings, "open finding")}
-          {site.openKwhPerYear === null ? "" : ` · ${int(site.openKwhPerYear)} kWh a year if they continue`}
+        <p className="type-copy-12 text-text-2" data-counts={site.site}>
+          {pluralise(site.openFindings, "finding")}
+          {site.openCards === null ? "" : ` · ${pluralise(site.openCards, "card")} need a person`}
+          {site.openKwhPerYear === null ? "" : ` · ${int(site.openKwhPerYear)} kWh a year`}
         </p>
       </div>
     </>
@@ -123,13 +141,13 @@ function SiteTile({ site, peak, last }: { site: SiteCard; peak: number; last: st
   const tile = "flex flex-col gap-3 rounded-(--radius-md) border border-border bg-surface px-4 pt-3.5 pb-3";
   return home && site.app ? (
     <li>
-      <Link to={`${home.to}?site=${site.app}`} className={cn(tile, "group h-full hover:border-border-strong")} data-site={site.site}>
+      <OpenLink to={`${home.to}?site=${site.app}`} label={`Opening ${home.name}`} onOpen={onOpen} className={cn(tile, "group h-full hover:border-border-strong")} data-site={site.site}>
         {body}
-      </Link>
+      </OpenLink>
     </li>
   ) : (
     <li className={tile} data-site={site.site}>
-      {body}
+      {body(false)}
     </li>
   );
 }
@@ -143,37 +161,40 @@ function ruleHref(rule: RuleRow, sites: readonly SiteCard[]): string | null {
   return `/explore?${p.toString()}`;
 }
 
-function RuleRowItem({ rule, sites }: { rule: RuleRow; sites: readonly SiteCard[] }) {
+function RuleRowItem({ rule, sites, onOpen }: { rule: RuleRow; sites: readonly SiteCard[]; onOpen: (label: string) => void }) {
   const names = rule.sites.map((id) => sites.find((s) => s.site === id)?.name ?? id).join(" · ");
   const href = ruleHref(rule, sites);
-  const cells = (
+  const cells = (busy: boolean) => (
     <>
       <span className="type-label-14 tabular text-text">
-        {rule.kwhPerYear === null ? <span className="type-copy-13 text-text-2">Not priced</span> : `${int(rule.kwhPerYear)} kWh`}
+        {rule.kwhPerYear === null ? <span className="type-copy-13 text-text-2">Not priced</span> : `${int(rule.kwhPerYear)} kWh a year`}
       </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="type-copy-13 text-text">{rule.title}</span>
-        <span className="type-copy-12 text-text-2">
-          {pluralise(rule.open, "open finding")} · {names}
+      <span className="flex min-w-0 items-center justify-between gap-2">
+        <span className="flex min-w-0 flex-col">
+          <span className="type-copy-13 text-text">{rule.title}</span>
+          <span className="type-copy-12 text-text-2">
+            {pluralise(rule.open, "finding")} · {names}
+          </span>
         </span>
+        {busy ? <Go busy /> : null}
       </span>
     </>
   );
-  const row = "grid grid-cols-[7rem_1fr] items-center gap-x-3 px-4 py-2.5 max-tablet:grid-cols-[5.5rem_1fr]";
+  const row = "grid grid-cols-[9rem_1fr] items-center gap-x-3 px-4 py-2.5 max-tablet:grid-cols-[6.5rem_1fr]";
   return (
     <li className="not-first:border-t not-first:border-border-subtle" data-rule={rule.rule}>
       {href ? (
-        <Link to={href} className={cn(row, "hover:bg-hover")}>
+        <OpenLink to={href} label="Opening Explore" onOpen={onOpen} className={cn(row, "hover:bg-hover")}>
           {cells}
-        </Link>
+        </OpenLink>
       ) : (
-        <div className={row}>{cells}</div>
+        <div className={row}>{cells(false)}</div>
       )}
     </li>
   );
 }
 
-function CauseItem({ cause, sites }: { cause: CauseRow; sites: readonly SiteCard[] }) {
+function CauseItem({ cause, sites, onOpen }: { cause: CauseRow; sites: readonly SiteCard[]; onOpen: (label: string) => void }) {
   const name = (id: string) => sites.find((s) => s.site === id)?.name ?? id;
   const fixed = new Set(cause.fixes.map((f) => f.site));
   const waiting = cause.places.filter((p) => !fixed.has(p.site));
@@ -189,22 +210,26 @@ function CauseItem({ cause, sites }: { cause: CauseRow; sites: readonly SiteCard
         {cause.places.map((p, i) => (
           <span key={p.site}>
             {i ? " · " : ""}
-            {name(p.site)}: <span className="tabular">{int(p.open)}</span> open of <span className="tabular">{int(p.findings)}</span>
+            {name(p.site)}: <span className="tabular">{int(p.open)}</span> open of <span className="tabular">{int(p.findings)}</span> findings
           </span>
         ))}
       </p>
       {fix ? (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
           <p className="type-copy-13 text-text-2">
-            Measured on {name(fix.site)}: {fix.intervention} saved <span className="tabular text-text">{int(fix.kwh)}</span>&nbsp;kWh
+            Measured on {name(fix.site)}: saved <span className="tabular text-text">{int(fix.kwh)}</span>&nbsp;kWh
             {cause.fixes.length > 1 ? `, and ${pluralise(cause.fixes.length - 1, "more fix", "more fixes")}` : ""}.
             {waiting.length ? ` ${waiting.map((p) => name(p.site)).join(" and ")} has the same cause with no fix measured.` : ""}
           </p>
           {fixSite?.app ? (
-            <Link to={`/savings?site=${fixSite.app}`} className="inline-flex items-center gap-1 type-label-13 text-accent hover:underline">
-              Open the measured fix
-              <ArrowRight aria-hidden className="size-(--icon-sm)" />
-            </Link>
+            <OpenLink to={`/savings?site=${fixSite.app}`} label="Opening Savings" onOpen={onOpen} className="inline-flex items-center gap-1 type-label-13 text-accent hover:underline">
+              {(busy) => (
+                <>
+                  Open the measured fix
+                  <Go busy={busy} />
+                </>
+              )}
+            </OpenLink>
           ) : null}
         </div>
       ) : (
@@ -250,7 +275,7 @@ function Header() {
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div className="flex flex-col gap-1">
         <h1 className="type-heading-24 text-text">Portfolio</h1>
-        <p className="type-copy-14 text-text-2">Both sites in one graph: what one site learned, offered to the other.</p>
+        <p className="type-copy-14 text-text-2">Two sites, one graph.</p>
       </div>
       <span data-simulated className="inline-flex h-5 items-center rounded-(--radius-full) bg-overlay px-2 type-label-12 whitespace-nowrap text-text-2">
         Simulated
@@ -259,7 +284,7 @@ function Header() {
   );
 }
 
-function Body({ data }: { data: PortfolioData }) {
+function Body({ data, onOpen }: { data: PortfolioData; onOpen: (label: string) => void }) {
   const last = data.months.at(-1) ?? data.sites[0]?.lastMonth ?? "";
   if (data.sites.length === 0) {
     return (
@@ -276,15 +301,17 @@ function Body({ data }: { data: PortfolioData }) {
       />
     );
   }
+  const top = data.rules.slice(0, TOP_RULES);
+  const rest = data.rules.slice(TOP_RULES);
   return (
     <>
       <section aria-labelledby="pf-sites" className="flex flex-col gap-2">
-        <h2 id="pf-sites" className="flex h-8 items-center type-label-14 text-text">
+        <h2 id="pf-sites" className="sr-only">
           Sites side by side
         </h2>
         <ul className="grid gap-4 desktop:grid-cols-2">
           {data.sites.map((site) => (
-            <SiteTile key={site.site} site={site} peak={data.peak} last={last} />
+            <SiteTile key={site.site} site={site} peak={data.peak} last={last} onOpen={onOpen} />
           ))}
         </ul>
         <div className="flex flex-wrap gap-2">
@@ -296,14 +323,25 @@ function Body({ data }: { data: PortfolioData }) {
 
       <section aria-labelledby="pf-rules" className="flex flex-col gap-2">
         <h2 id="pf-rules" className="flex h-8 items-center type-label-14 text-text">
-          The rule that wastes the most across the sites
+          Rules that waste the most
         </h2>
         {data.rules.length ? (
-          <ul className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
-            {data.rules.map((rule) => (
-              <RuleRowItem key={rule.rule} rule={rule} sites={data.sites} />
-            ))}
-          </ul>
+          <>
+            <ul className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+              {top.map((rule) => (
+                <RuleRowItem key={rule.rule} rule={rule} sites={data.sites} onOpen={onOpen} />
+              ))}
+            </ul>
+            {rest.length ? (
+              <Disclosure summary={`All ${String(data.rules.length)} rules`}>
+                <ul className="mt-2 overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+                  {rest.map((rule) => (
+                    <RuleRowItem key={rule.rule} rule={rule} sites={data.sites} onOpen={onOpen} />
+                  ))}
+                </ul>
+              </Disclosure>
+            ) : null}
+          </>
         ) : (
           <p className="type-copy-13 text-text-2">No rule has an open finding on either site.</p>
         )}
@@ -311,27 +349,26 @@ function Body({ data }: { data: PortfolioData }) {
       </section>
 
       <section aria-labelledby="pf-causes" className="flex flex-col gap-2">
-        <h2 id="pf-causes" className="flex h-8 items-center type-label-14 text-text">
-          Causes that repeat
-        </h2>
         {data.causes.length ? (
-          <ul className="overflow-hidden rounded-(--radius-md) border border-border bg-surface">
-            {data.causes.map((cause) => (
-              <CauseItem key={cause.cause} cause={cause} sites={data.sites} />
-            ))}
-          </ul>
+          <Disclosure summary={<span id="pf-causes">{`Causes that repeat (${String(data.causes.length)})`}</span>}>
+            <ul className="mt-2 overflow-hidden rounded-(--radius-md) border border-border bg-surface">
+              {data.causes.map((cause) => (
+                <CauseItem key={cause.cause} cause={cause} sites={data.sites} onOpen={onOpen} />
+              ))}
+            </ul>
+          </Disclosure>
         ) : (
-          <p className="type-copy-13 text-text-2">No cause shows on more than one site, and no fix is measured yet.</p>
+          <p className="type-copy-13 text-text-2">No cause shows on more than one site.</p>
         )}
         <Chip ran={data.runs.causes} label="Causes" data={data} />
       </section>
 
       <footer className="flex flex-col gap-2 border-t border-border-subtle pt-4">
         <ThreeWays data={data} />
-        <Disclosure summary="Buildings and months only: nothing below a building, no guest data" className="max-w-(--measure)">
+        <Disclosure summary="What the portfolio leaves out" className="max-w-(--measure)">
           <p className="mt-2 type-copy-13 text-text-2">
-            Three store checks hold it, on every build: <span className="type-mono-12 text-text">{CHECKS.join(", ")}</span>. The site stores keep the rooms, equipment,
-            readings, stays and the ledger.
+            Buildings and months only: nothing below a building, no guest data. Three store checks hold it on every build:{" "}
+            <span className="type-mono-12 text-text">{CHECKS.join(", ")}</span>.
           </p>
         </Disclosure>
       </footer>
@@ -351,11 +388,18 @@ function Loading() {
 /** Both sites side by side, read from the visitor's copy of the portfolio store: no site graph is loaded here. */
 export function Portfolio() {
   const { read, retry } = usePortfolio();
+  const [opening, setOpening] = useState<string | null>(null);
   useScreenReady(read.phase !== "loading");
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex max-w-(--content-max) flex-col gap-6 px-6 pt-5 pb-12 max-tablet:px-4">
         <Header />
+        {opening ? (
+          <p role="status" className="inline-flex items-center gap-2 type-copy-13 text-text-2" data-opening>
+            <LoaderCircle aria-hidden className="size-(--icon-sm) animate-spin" />
+            {opening}...
+          </p>
+        ) : null}
         {read.phase === "loading" ? <Loading /> : null}
         {read.phase === "error" ? (
           <EmptyState
@@ -371,7 +415,7 @@ export function Portfolio() {
             }
           />
         ) : null}
-        {read.phase === "ready" ? <Body data={read.value} /> : null}
+        {read.phase === "ready" ? <Body data={read.value} onOpen={setOpening} /> : null}
       </div>
     </div>
   );

@@ -82,7 +82,7 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
       marginTop: 8,
       marginBottom: 24,
       marginLeft: 52,
-      marginRight: narrow ? 72 : 132,
+      marginRight: narrow ? 104 : 132,
       style: { background: "transparent", font: "var(--type-copy-12)" },
       x: { type: "time", domain: [x0, x1], ticks: months, tickFormat: (d: Date) => fmtMonth.format(d), tickSize: 0, label: null },
       y: { domain: [0, yMax], ticks: 4, tickSize: 0, tickFormat: (d: number) => int(d), label: null },
@@ -127,14 +127,6 @@ export function SavingsChart({ fix, series }: { fix: Fix; series: FixSeries }) {
         <div ref={host} aria-hidden />
       </div>
       <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 type-copy-12 text-text-2" aria-label="Key">
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="h-0 w-4 border-t border-dashed border-text-2" />
-          Without the fix
-        </li>
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="h-0 w-4 border-t-2 border-text" />
-          Metered
-        </li>
         <li className="flex items-center gap-1.5">
           <span aria-hidden className="h-2 w-px bg-accent" />
           Days in the window

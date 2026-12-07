@@ -42,7 +42,7 @@ export function liveOrigin(text: string): URL {
   } catch {
     throw new AddressError(`"${text}" is not an address. Give it as http://127.0.0.1:7474.`);
   }
-  if (url.protocol !== "http:") throw new AddressError("A live store on this machine is served over http.");
+  if (url.protocol !== "http:") throw new AddressError("Only http on this machine is asked: remote hosts and https are refused.");
   if (!LOOPBACK_HOSTS.includes(url.hostname)) throw new AddressError(`Only this machine is asked: ${url.hostname} is not 127.0.0.1 or localhost.`);
   if (url.username || url.password) throw new AddressError("The address carries no user or password: serve the store with --no-auth.");
   return new URL(url.origin);

@@ -46,10 +46,10 @@ const range = (low: number, high: number) => `${signed(low)} to ${signed(high)}`
  * The one line a meter gets when its range calibrated on real meters includes zero, and behind it the range, what it
  * is calibrated on and where it comes from. That range is not the verdict's, which the twin's no-fix units calibrate.
  */
-function RealMeterLine({ m, units, proofs }: { m: Pick<Measure, "realIncludesZero" | "realLow" | "realHigh">; units: number | null; proofs: Proofs }) {
+function RealMeterLine({ m, units, proofs, meter }: { m: Pick<Measure, "realIncludesZero" | "realLow" | "realHigh">; units: number | null; proofs: Proofs; meter: string }) {
   if (!m.realIncludesZero || m.realLow === null || m.realHigh === null) return null;
   return (
-    <Disclosure summary={<span data-real-meters="">On real meters the range includes zero</span>} buttonClassName="type-copy-13">
+    <Disclosure summary={<span data-real-meters="">{meter}, on real meters: range includes zero</span>} buttonClassName="type-copy-13">
       <div data-real-meters-detail="" className="mt-1 flex flex-col gap-2 pl-4.5">
         <p className="type-copy-13 text-text-2">
           <span className="tabular text-text">{signed(m.realLow)}</span> to <span className="tabular text-text">{signed(m.realHigh)}</span>
@@ -77,7 +77,6 @@ function Row({ term, children }: { term: string; children: ReactNode }) {
 }
 
 const span = (s: [string, string] | null) => (s ? `${dayYear(isoDay(s[0]))} to ${dayYear(isoDay(s[1]))}` : "–");
-const short = (digest: string | null) => (digest ? digest.slice(0, 8) : "–");
 
 /** How often the range held with no change made, on the plan's own no-fix units and on real meters. */
 function CoverageWords({ fix, coverage }: { fix: Fix; coverage: Coverage }) {
@@ -112,8 +111,7 @@ function PlanDetails({ fix, coverage }: { fix: Fix; coverage: Coverage }) {
       className="flex flex-col"
       summary={
         <span data-plan-summary>
-          The plan, frozen at approval{p.version !== null ? ` · version ${String(p.version)}` : ""}
-          {p.digest ? ` · ${short(p.digest)}` : ""}
+          The plan, frozen at approval
         </span>
       }
     >
@@ -158,16 +156,14 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
           <h3 className="type-label-14 text-text">{fix.title}</h3>
           <VerdictPill verdict={fix.verdict} reason={fix.reason} />
         </div>
-        <p className="type-copy-12 text-text-2">
-          {fix.meter.words} · {span([fix.from, fix.to])}
-        </p>
+        <p className="type-copy-12 text-text-2">{span([fix.from, fix.to])}</p>
         <p data-headline={fix.id} data-headline-fact="saved" data-headline-kwh={fix.kwh} className="flex flex-wrap items-baseline gap-x-2 gap-y-0">
           <span data-headline-value className="type-heading-24 text-text tabular">
             {int(fix.kwh)}
             {NBSP}kWh
           </span>
           <span data-headline-frame className="type-copy-14 text-text-2">
-            of electricity saved{series ? ` over ${String(series.days.length)} measured days` : ""}
+            electricity saved{series ? ` over ${String(series.days.length)} measured days` : ""}
           </span>
         </p>
         <p data-range className="type-copy-13 text-text-2">
@@ -180,7 +176,7 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
             </>
           )}
         </p>
-        <RealMeterLine m={fix} units={coverage.realRangeUnits} proofs={data.proofsFigures} />
+        <RealMeterLine m={fix} units={coverage.realRangeUnits} proofs={data.proofsFigures} meter={fix.meter.words} />
       </div>
 
       {whole ? (
@@ -203,7 +199,7 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
               {wholeNote(fix, whole)}
             </p>
           </Disclosure>
-          <RealMeterLine m={whole} units={coverage.realRangeUnits} proofs={data.proofsFigures} />
+          <RealMeterLine m={whole} units={coverage.realRangeUnits} proofs={data.proofsFigures} meter={whole.meter.words} />
         </div>
       ) : null}
 

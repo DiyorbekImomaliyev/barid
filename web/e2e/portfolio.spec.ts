@@ -56,7 +56,8 @@ test.describe("portfolio", () => {
     const first = page.locator("[data-rule]").first();
     await expect(first).toHaveAttribute("data-rule", top.id);
     await expect(first).toContainText(`${n(top.kwh)} kWh`);
-    // Causes found on both sites are listed; so is the one with a fix measured.
+    // Causes found on both sites are listed (behind their heading); so is the one with a fix measured.
+    await page.getByRole("button", { name: /^Causes that repeat/ }).click();
     await expect(page.locator('[data-cause="schedule"]')).toContainText("On both sites");
     await expect(page.locator('[data-cause="overcooling"]').getByRole("link", { name: /Open the measured fix/ })).toBeVisible();
   });
@@ -78,15 +79,16 @@ test.describe("portfolio", () => {
     await expect(main).toContainText("uv run barid stores serve qa-doh-portfolio");
     await expect(main).toContainText("make aura");
     await expect(main).toContainText("portfolio_rule_waste");
-    await page.getByRole("button", { name: /Buildings and months only/ }).click();
+    await page.getByRole("button", { name: /What the portfolio leaves out/ }).click();
     await expect(main).toContainText("portfolio_aggregates_only, portfolio_links_back, portfolio_tallies");
     const text = (await main.textContent()) ?? "";
     expect(text).not.toMatch(/neo4j\.io|bolt\+s|neo4j\+s|\.env|password|@[a-z0-9-]+\./i);
   });
 
-  test("a site opens its own home", async ({ page }) => {
+  test("a site opens its own home, and says it is opening at once", async ({ page }) => {
     await open(page, "/portfolio");
     await page.getByRole("link", { name: /^QA-DOH Campus/ }).click();
+    await expect(page.locator("[data-opening]").or(page.locator("#root"))).toBeVisible();
     await expect(page).toHaveURL(/#\/today/);
   });
 

@@ -29,9 +29,9 @@ test.describe("Tonight on the hotel's graph", () => {
     expect(await needsCards(page).locator("h3").allTextContents()).toEqual(expected.map((c) => c.title));
     await expect(page.getByRole("radio", { name: /^Needs you/ })).toContainText(String(expected.length));
     await expect(page.locator("[data-clock]")).toHaveText("Data to 31 Oct 2026, 23:00");
-    // What approving does is said once, on each card, not again above the list.
+    // The list stays short: what approving does is on Review, not on each card.
     await expect(page.getByText(/^Approving opens a work order/)).toHaveCount(0);
-    await expect(needsCards(page).first().getByRole("list", { name: "What approving does" })).toContainText("If you approve");
+    await expect(needsCards(page).first().getByRole("list", { name: "What approving does" })).toHaveCount(0);
     await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
   });
 
@@ -116,14 +116,13 @@ test.describe("Tonight on the hotel's graph", () => {
     await expect(page.locator("button[data-lit]")).toHaveCount(0);
   });
 
-  test("approve, undo and dismiss change the visitor's copy, with the graph change shown first", async ({ page, isMobile }) => {
+  test("approve, undo and dismiss change the visitor's copy", async ({ page, isMobile }) => {
     await open(page, "/tonight?list=all");
     const total = await needsCards(page).count();
     const needs = disk().cards.filter((c) => c.state === "new" && c.open).length;
     const first = needsCards(page).first();
     const title = (await first.locator("h3").textContent()) ?? "";
-    await first.getByRole("button", { name: "Show the graph change" }).click();
-    await expect(first.getByLabel("The graph change approving makes")).toContainText("+ Decision");
+    // The graph change is shown on Review (review-graph.spec); the list stays short.
     await first.getByRole("button", { name: "Approve" }).click();
     const row = page.locator("[data-decided]").filter({ hasText: title });
     await expect(row).toContainText("Approved · work order WO-");

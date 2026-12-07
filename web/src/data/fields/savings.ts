@@ -240,7 +240,15 @@ export interface Waiting {
   title: string;
   appliedTo: string[];
   /** What will be measured, when a plan has been frozen on the work order. */
-  plan: { version: number | null; window: string | null; model: string | null; meter: string | null } | null;
+  plan: { version: number | null; window: string | null; model: string | null; meter: string | null; start: Date | null } | null;
+}
+
+/** The day a work order's measuring starts (the `start` of its plan, an ISO instant), or null. */
+function startOf(v: unknown): Date | null {
+  const t = text(v);
+  if (t === null) return null;
+  const at = new Date(t.replace(/\[.*\]$/, ""));
+  return Number.isNaN(at.getTime()) ? null : at;
 }
 
 /** `web_savings_waiting`. */
@@ -252,7 +260,7 @@ export function waitingOf({ rows }: Pick<RunResult, "rows">): Waiting[] {
       id: id(row),
       title: text(row.title) ?? id(row),
       appliedTo: strings(row.applied_to),
-      plan: frozen ? { version: num(p.version), window: text(p.window), model: text(p.model), meter: text(p.meter) } : null,
+      plan: frozen ? { version: num(p.version), window: text(p.window), model: text(p.model), meter: text(p.meter), start: startOf(p.start) } : null,
     };
   });
 }

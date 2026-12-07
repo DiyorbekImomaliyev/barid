@@ -10,6 +10,7 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { parseCard } from "@/data/contract";
 import { bundleFile } from "@/data/fields/bundle";
 import { useScreenReady, type Read } from "@/data/fields/today";
+import { useSite } from "@/data/prefs";
 import { useOnline } from "@/data/use-data";
 import { dayTime, int, time } from "@/lib/format";
 import type { CatalogQuery, Row, RunResult } from "@/relate/types";
@@ -154,6 +155,19 @@ function Cards({ rows }: { rows: readonly Row[] }) {
   );
 }
 
+/** The connect field stays out of sight until asked for: the screen plays a recording and says so. */
+function ConnectBox({ onConnect }: { onConnect: (origin: URL) => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) {
+    return (
+      <Button size="sm" variant="secondary" icon={<Plug aria-hidden className="size-(--icon-sm)" />} onClick={() => setOpen(true)} className="w-fit">
+        Connect a live store on this machine
+      </Button>
+    );
+  }
+  return <ConnectForm initial="http://127.0.0.1:7474" onConnect={onConnect} />;
+}
+
 function ConnectForm({ initial, onConnect }: { initial: string; onConnect: (origin: URL) => void }) {
   const [text, setText] = useState(initial);
   const [refused, setRefused] = useState<string | null>(null);
@@ -171,6 +185,7 @@ function ConnectForm({ initial, onConnect }: { initial: string; onConnect: (orig
       <label className="flex h-(--control) w-72 items-center gap-2 rounded-(--radius-md) border border-border bg-surface px-2.5 focus-within:border-border-strong max-tablet:w-full">
         <Plug aria-hidden className="size-(--icon) text-text-3" />
         <input
+          autoFocus
           value={text}
           onChange={(e) => setText(e.currentTarget.value)}
           aria-label="Live store address"
@@ -213,6 +228,12 @@ function MakeItLive() {
   );
 }
 
+/** The first commit that posts a card: the recording opens there, so a card is on screen at once. */
+function firstCard(rec: Recording): number {
+  const at = rec.frames.findIndex((f) => f.posted.length > 0);
+  return at < 0 ? 0 : at;
+}
+
 /** `?frame=last` (or a commit's number) opens the recording there, paused: a state to photograph or check. */
 function startFrame(param: string | null, last: number): number | null {
   if (param === "last") return last;
@@ -220,12 +241,17 @@ function startFrame(param: string | null, last: number): number | null {
   return param && Number.isInteger(n) && n >= 1 ? Math.min(n - 1, last) : null;
 }
 
+/** Whose recording it is, from the store its scene ran on: the campus's (the hotel has none). */
+const runOf = (rec: Recording): "campus" | "hotel" => (rec.scene.store.includes("hotel") ? "hotel" : "campus");
+
 function Recorded({ files, meanings }: { files: Files; meanings: Record<string, string> }) {
   const { recording } = files;
+  const site = useSite();
+  const whose = runOf(recording);
   const last = recording.frames.length - 1;
   const [params] = useSearchParams();
   const [start] = useState(() => startFrame(params.get("frame"), last));
-  const [index, setIndex] = useState(start ?? 0);
+  const [index, setIndex] = useState(start ?? firstCard(recording));
   const [playing, setPlaying] = useState(start === null);
   const [playedAt, setPlayedAt] = useState(() => Date.now());
   useEffect(() => {
@@ -247,6 +273,7 @@ function Recorded({ files, meanings }: { files: Files; meanings: Record<string, 
         <span data-mode="recorded" className="inline-flex h-5 items-center rounded-(--radius-full) bg-overlay px-2 type-label-12 text-text-2">
           Recorded run of the live twin, simulated feed
         </span>
+        {site !== whose ? <span className="type-copy-12 text-text-2">This is the {whose}&rsquo;s run: the {site} has none recorded.</span> : null}
         <InfoMark label="About this run">
           <p className="type-copy-13 text-text">{recording.scene.title}.</p>
           <p className="type-copy-12 text-text-2">{recording.scene.note}</p>
@@ -316,9 +343,11 @@ function Connected({ origin, files, meanings, onDisconnect }: { origin: URL; fil
         </span>
         {!online ? <span className="type-copy-12 text-text-2">Offline: connected mode needs this machine&rsquo;s network.</span> : null}
         <span className="flex-1" />
-        <Button size="sm" variant="ghost" icon={paused ? <Play aria-hidden className="size-(--icon-sm)" /> : <Pause aria-hidden className="size-(--icon-sm)" />} onClick={() => setPaused((p) => !p)}>
-          {paused ? "Resume" : "Pause"}
-        </Button>
+        {live.connected ? (
+          <Button size="sm" variant="ghost" icon={paused ? <Play aria-hidden className="size-(--icon-sm)" /> : <Pause aria-hidden className="size-(--icon-sm)" />} onClick={() => setPaused((p) => !p)}>
+            {paused ? "Resume" : "Pause"}
+          </Button>
+        ) : null}
         <Button size="sm" variant="ghost" onClick={onDisconnect}>
           Play the recording
         </Button>
@@ -408,14 +437,14 @@ export function Live() {
       <div className="mx-auto flex max-w-(--content-max) flex-col gap-5 px-6 pt-5 pb-12 max-tablet:px-4">
         <header className="flex flex-col gap-1">
           <h1 className="type-heading-24 text-text">Live twin</h1>
-          <p className="max-w-(--measure) type-copy-14 text-text-2">How far the live twin has got: every reading before the watermark is in the graph.</p>
+          <p className="max-w-(--measure) type-copy-14 text-text-2">Every reading before the watermark is in the graph.</p>
         </header>
         {refused ? (
           <p role="status" className="type-copy-13 text-text-2">
             {refused}
           </p>
         ) : null}
-        {servedHere() && !origin ? <ConnectForm initial="http://127.0.0.1:7474" onConnect={setOrigin} /> : null}
+        {servedHere() && !origin ? <ConnectBox onConnect={setOrigin} /> : null}
         {files.phase === "loading" ? (
           <div role="status" aria-busy="true" aria-label="Loading the live twin" className="flex flex-col gap-3">
             <Skeleton className="h-40 w-full" />

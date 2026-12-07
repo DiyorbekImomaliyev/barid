@@ -65,10 +65,10 @@ test.describe("Savings on the store", () => {
     expect(store.I1?.whole_building_real_includes_zero).toBe(true);
     await expect(i1.locator("[data-real-meters]")).toHaveCount(1);
     // One short line per meter; the range, what it is calibrated on and its source open behind it.
-    await expect(whole.locator("[data-real-meters]")).toHaveText("On real meters the range includes zero");
+    await expect(whole.locator("[data-real-meters]")).toHaveText(/, on real meters: range includes zero$/);
     const detail = whole.locator("[data-real-meters-detail]");
     await expect(detail).toBeHidden();
-    await whole.getByRole("button", { name: "On real meters the range includes zero" }).click();
+    await whole.getByRole("button", { name: /, on real meters: range includes zero$/ }).click();
     await expect(detail).toContainText(/calibrated on 93 real meters whose baseline meets Guideline 14/);
     await expect(detail).toContainText("could not be told from a normal year");
     await expect(detail.getByRole("button", { name: /^Source of real meters: proofs\.json$/ })).toBeVisible();
@@ -76,7 +76,7 @@ test.describe("Savings on the store", () => {
     expect(store.I2?.real_includes_zero).toBe(true);
     const i2 = page.locator('[data-fix="I2"]');
     await expect(i2.locator("[data-whole]")).toHaveCount(0);
-    await expect(i2.locator("[data-real-meters]")).toHaveText("On real meters the range includes zero");
+    await expect(i2.locator("[data-real-meters]")).toHaveText(/, on real meters: range includes zero$/);
   });
 
   test("the plan opens with its meter, periods, window, model, range and frozen version", async ({ page }) => {
@@ -117,7 +117,7 @@ test.describe("Savings on the store", () => {
       window.location.hash = "#/savings?tour=0&theme=dark";
     });
     await expect(page.locator("[data-waiting]")).toHaveCount(1);
-    await expect(page.locator("[data-waiting]")).toContainText("Waiting for measurement");
+    await expect(page.locator("[data-waiting]")).toContainText(/Measuring since|Waiting/);
   });
 
   test("the hotel's fix is measured on its own air unit, and its building meter is shown without a range", async ({ page }) => {
@@ -138,7 +138,7 @@ test.describe("Savings on the store", () => {
     // On real meters both of the hotel's ranges include zero: one short line for each meter, no more.
     expect(o.real_includes_zero).toBe(true);
     expect(o.whole_building_real_includes_zero).toBe(true);
-    await expect(card.locator("[data-real-meters]")).toHaveText(["On real meters the range includes zero", "On real meters the range includes zero"]);
+    await expect(card.locator("[data-real-meters]")).toHaveText([/, on real meters: range includes zero$/, /, on real meters: range includes zero$/]);
     await expect(card.locator("[data-real-meters-detail]")).toHaveCount(2);
     for (const detail of await card.locator("[data-real-meters-detail]").all()) await expect(detail).toBeHidden();
     await card.getByRole("button", { name: /^The plan, frozen at approval/ }).click();

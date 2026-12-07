@@ -46,10 +46,10 @@ export function AskDock() {
       className="flex w-(--dock-w) shrink-0 flex-col border-l border-border bg-surface max-desktop:absolute max-desktop:inset-y-0 max-desktop:right-0 max-desktop:z-(--z-dock) max-desktop:shadow-e3 max-tablet:w-full max-tablet:border-l-0"
     >
       <div className="flex h-(--dock-header-h) shrink-0 items-center border-b border-border-subtle pr-2 pl-4">
-        <h2 className="type-label-14 text-text">Questions</h2>
+        <h2 className="type-label-14 text-text">Ask Barid</h2>
         <span className="ml-2 type-copy-12 text-text-2">{hotel ? "Hotel" : "Campus"}</span>
         <IconButton
-          label="Close questions"
+          label="Close Ask Barid"
           shortcut="Esc"
           size="sm"
           className="ml-auto"

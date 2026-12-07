@@ -18,6 +18,7 @@ import { figureOf, isRunning, useInbox, type TodayItem } from "@/data/fields/tod
 import type { ExploreFinding } from "@/data/explore";
 import type { Names } from "@/data/names";
 import { dayYear, isoDay } from "@/lib/format";
+import { plain } from "@/lib/plain-text";
 
 /**
  * Ask Barid on real data, with no model in the browser: the questions the agent was asked and answered on the campus
@@ -107,7 +108,7 @@ function AnswerView({ answer, site }: { answer: RecordedAnswer; site: string }) 
           </span>
         </div>
         <p data-agent-text="" className="type-label-14 text-pretty text-text" data-lead="">
-          {leadOf(answer)}
+          {plain(leadOf(answer))}
         </p>
         {inbox.phase === "loading" ? <Skeleton className="h-20 w-full" /> : cards[0] ? <AnswerCard item={cards[0]} /> : null}
         <FullAnswer answer={answer} cards={cards} />
@@ -127,7 +128,7 @@ function FullAnswer({ answer, cards }: { answer: RecordedAnswer; cards: readonly
       <div className="mt-2 flex flex-col gap-3" data-agent-text="">
         {answer.summary.split(/\n{2,}/).map((p) => (
           <p key={p.slice(0, 40)} className="type-copy-13 text-pretty text-text">
-            {p}
+            {plain(p)}
           </p>
         ))}
         <ol className="flex flex-col gap-3">
@@ -140,8 +141,8 @@ function FullAnswer({ answer, cards }: { answer: RecordedAnswer; cards: readonly
                     {item.card.title}
                   </Link>
                 ) : null}
-                <p className="type-copy-13 text-pretty text-text">{f.claim}</p>
-                {f.action ? <p className="type-copy-12 text-pretty text-text-2">{f.action}</p> : null}
+                <p className="type-copy-13 text-pretty text-text">{plain(f.claim)}</p>
+                {f.action ? <p className="type-copy-12 text-pretty text-text-2">{plain(f.action)}</p> : null}
               </li>
             );
           })}
@@ -152,7 +153,7 @@ function FullAnswer({ answer, cards }: { answer: RecordedAnswer; cards: readonly
             <ul className="flex list-disc flex-col gap-1 pl-4">
               {answer.openQuestions.map((q) => (
                 <li key={q} className="type-copy-12 text-text-2">
-                  {q}
+                  {plain(q)}
                 </li>
               ))}
             </ul>
@@ -257,8 +258,8 @@ function Home({ site, card, answers }: { site: string; card: string | null; answ
                 }}
                 className="rounded-(--radius-md) border border-border px-3 py-1.5 text-left type-copy-13 text-text hover:border-border-strong hover:bg-hover"
               >
-                {/* `data-agent-text`: the question as it was asked, quoted; two lines here, in full in its answer. */}
-                <span data-agent-text="" className="line-clamp-2 text-pretty wrap-break-word">
+                {/* `data-agent-text`: the question as it was asked, quoted; in full. */}
+                <span data-agent-text="" className="text-pretty wrap-break-word">
                   {a.question}
                 </span>
               </button>

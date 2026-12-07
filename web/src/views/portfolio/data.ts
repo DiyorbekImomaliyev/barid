@@ -48,7 +48,10 @@ export interface SiteCard {
   app: Site | null;
   buildings: number;
   floorArea: number;
+  /** Findings the rules left open. */
   openFindings: number;
+  /** Cards that need a person (the store's `open_cards` column); null until the portfolio store carries it. */
+  openCards: number | null;
   openKwhPerYear: number | null;
   lastMonth: string;
   kwh12: number;
@@ -189,6 +192,7 @@ export function sitesOf(sites: Pick<RunResult, "rows">, energy: Pick<RunResult, 
       buildings: num(row.buildings, "a site's buildings"),
       floorArea: num(row.floor_area_m2, "a site's floor area"),
       openFindings: num(row.open_findings, "a site's open findings"),
+      openCards: row.open_cards === undefined ? null : numOrNull(row.open_cards, "a site's open cards"),
       openKwhPerYear: numOrNull(row.open_kwh_per_year, "a site's open kWh"),
       lastMonth: str(row.last_month, "a site's last month"),
       kwh12: num(row.kwh_last_12_months, "a site's kWh"),

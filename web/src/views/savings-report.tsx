@@ -282,8 +282,8 @@ function Saving({ fix, fit, coverage, runs }: { fix: Fix; fit: ReportFit | null;
 function RealMeters({ fix, coverage, proofs, runs }: { fix: Fix; coverage: Coverage; proofs: SavingsData["proofsFigures"]; runs: Runs }) {
   if (fix.realLow === null || fix.realHigh === null) return null;
   return (
-    <Part id="real" title="On real meters" sources={[{ query: READS.outcomes, run: runs.outcomes }, ...(proofs.source ? [{ file: proofs.source }] : [])]}>
-      <Row term="The same saving's range" fact="real-range">
+    <Part id="real" title={`On real meters: ${fix.meter.words}`} sources={[{ query: READS.outcomes, run: runs.outcomes }, ...(proofs.source ? [{ file: proofs.source }] : [])]}>
+      <Row term="Range" fact="real-range">
         <span className="tabular">{range(fix.realLow, fix.realHigh)}</span>
         {NBSP}kWh
       </Row>
@@ -321,7 +321,7 @@ function BuildingMeter({ fix, runs }: { fix: Fix; runs: Runs }) {
         <Verdict verdict={whole.verdict} reason={whole.reason} />
       </Row>
       {whole.realLow !== null && whole.realHigh !== null ? (
-        <Row term="On real meters" fact="whole-real">
+        <Row term={`On real meters: ${whole.meter.words}`} fact="whole-real">
           <span className="tabular">{range(whole.realLow, whole.realHigh)}</span>
           {NBSP}kWh. {realReading(whole.realIncludesZero)}
         </Row>
