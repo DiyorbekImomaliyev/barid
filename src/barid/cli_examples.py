@@ -57,6 +57,7 @@ EXAMPLES: dict[str, str] = {
     "barid federated build-stores": "barid federated build-stores",
     "barid federated run": "barid federated run",
     "barid federated report": "barid federated report",
+    "barid federated finish": "barid federated finish",
     "barid agent ask": "barid agent ask 'Which chiller wastes the most electricity?'",
     "barid agent replay": "barid agent replay s1",
     "barid agent demo": "barid agent demo",
