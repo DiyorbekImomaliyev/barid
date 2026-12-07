@@ -7,8 +7,9 @@
 //   "dampr~1" all work), best match first. Each hit is then placed in the building: the
 //   equipment it is on, the units upstream of that equipment, the buildings and zones showing
 //   its symptoms, and how many other open faults sit on the same equipment. The optional
-//   building and status filters apply after the search, to its best `limit` matches, so a
-//   narrow filter can return fewer rows than `limit`.
+//   building and status filters sit right after SCORE AS, where Relate 1.4 applies them to
+//   the matches before the search's LIMIT: `limit` matches that pass them come back, the best
+//   first, not the filtered few of the best `limit` overall.
 // params:
 //   text:
 //     type: string
@@ -23,7 +24,7 @@
 //   limit:
 //     type: int
 //     range: [1, 500]
-//     description: Number of best matches to search, and the most rows returned.
+//     description: Most matches returned, after the filters.
 // returns:
 //   fault: Fault id.
 //   score: Full-text relevance (higher is better).
