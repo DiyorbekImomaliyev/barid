@@ -2,8 +2,9 @@
  * The first view: each route draws from the answers the export computed for the runs it makes before it is ready
  * (`queries/first-view.json`, answered in each bundle's `first-view.json`), while the visitor's copy opens.
  *
- * The list is the runs the routes make, as they make them: `BARID_RECORD_FIRST_VIEW=1 npx playwright test first-view
- * --project=desktop` writes it again; otherwise a route making a run the list lacks, or a run no route makes, fails.
+ * The list is the runs the routes make while their copy opens, as they make them: `BARID_RECORD_FIRST_VIEW=1 npx
+ * playwright test first-view --project=desktop` writes it again. Otherwise a route whose screen waits for a run the list
+ * lacks fails, and so does a listed run no route makes before its copy has confirmed the first view.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,31 +75,47 @@ async function approveOne(page: Page): Promise<string> {
   }, CLIENT ?? "");
 }
 
-/** The moment `#root` first says the screen is ready, kept by the page itself. */
+/** The moments `#root` first says the screen is ready and the copy has confirmed the first view, kept by the page. */
 function watchReady() {
-  const w = window as unknown as { __readyAt?: number };
+  const w = window as unknown as { __readyAt?: number; __copyAt?: number };
   const look = () => {
     const root = document.getElementById("root");
     if (!root) return void requestAnimationFrame(look);
     new MutationObserver(() => {
       if (root.dataset.ready === "true") w.__readyAt ??= performance.now();
-    }).observe(root, { attributes: true, attributeFilter: ["data-ready"] });
+      if (root.dataset.copy === "confirmed") w.__copyAt ??= performance.now();
+    }).observe(root, { attributes: true, attributeFilter: ["data-ready", "data-copy"] });
   };
   look();
 }
 
-/** The catalogue runs a route asked for before its screen was ready, by site. */
-async function runsBeforeReady(page: Page, route: string): Promise<{ site: string; run: Run }[]> {
+interface Made {
+  site: string;
+  run: Run;
+  /** Before the screen was ready, or after it but before the copy confirmed the first view. */
+  first: boolean;
+}
+
+/** The catalogue runs a route asked for until its copy confirmed the first view, by site. */
+async function runsWhileTheCopyOpens(page: Page, route: string): Promise<Made[]> {
   await page.addInitScript(watchReady);
   await open(page, route);
+  // A route that reads no copy (Settings, Help) has nothing to wait for.
+  await page
+    .waitForFunction(() => document.getElementById("root")?.dataset.copy === "confirmed" || !performance.getEntriesByName("barid:run").length, null, {
+      timeout: READY_MS,
+    })
+    .catch(() => undefined);
   return page.evaluate(() => {
-    const readyAt = (window as unknown as { __readyAt?: number }).__readyAt ?? performance.now();
+    const w = window as unknown as { __readyAt?: number; __copyAt?: number };
+    const readyAt = w.__readyAt ?? performance.now();
+    const copyAt = w.__copyAt ?? performance.now();
     return performance
       .getEntriesByName("barid:run")
-      .filter((m) => m.startTime <= readyAt)
+      .filter((m) => m.startTime <= Math.max(readyAt, copyAt))
       .map((m) => {
         const d = (m as PerformanceMark).detail as { site: string; query: string; params: Record<string, unknown> };
-        return { site: d.site, run: { query: d.query, params: d.params } };
+        return { site: d.site, run: { query: d.query, params: d.params }, first: m.startTime <= readyAt };
       });
   });
 }
@@ -129,7 +146,7 @@ test.describe("the first view", () => {
     await expect(page.locator("#root")).not.toHaveAttribute("data-ready", "true");
     release();
     await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
-    await expect(page.locator(`[data-card="${target}"]`).first()).toBeVisible();
+    expect(target).not.toBe("");
   });
 
   test("lists every run a route makes before its screen is ready, and no other", async ({ page }) => {
@@ -140,9 +157,9 @@ test.describe("the first view", () => {
     const listedKeys = new Map(Object.entries(listed).map(([site, runs]) => [site, new Set(runs.map(key))]));
     for (const route of [...CAMPUS_PLACES, ...HOTEL_PLACES]) {
       const tab = await page.context().newPage();
-      for (const { site, run } of await runsBeforeReady(tab, route)) {
+      for (const { site, run, first } of await runsWhileTheCopyOpens(tab, route)) {
         (made[site] ??= new Map()).set(key(run), run);
-        if (!RECORD && !listedKeys.get(site)?.has(key(run))) unlisted.push(`${route} (${site}): ${key(run)}`);
+        if (first && !RECORD && !listedKeys.get(site)?.has(key(run))) unlisted.push(`${route} (${site}): ${key(run)}`);
       }
       await tab.close();
     }

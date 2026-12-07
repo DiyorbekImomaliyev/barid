@@ -54,6 +54,18 @@
         "params": {
           "limit": 500
         }
+      },
+      {
+        "query": "web_today_outcome",
+        "params": {
+          "card": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
+        }
+      },
+      {
+        "query": "web_today_path",
+        "params": {
+          "card": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
+        }
       }
     ],
     "qa-doh-hotel": [
@@ -70,28 +82,6 @@
         "query": "agent_campus_overview",
         "params": {
           "limit": 1
-        }
-      },
-      {
-        "query": "agent_entity_lookup",
-        "params": {
-          "ids": [
-            "HTL-L08",
-            "HTL-L09"
-          ]
-        }
-      },
-      {
-        "query": "agent_entity_lookup",
-        "params": {
-          "ids": [
-            "HTL-L18",
-            "HTL-L19",
-            "HTL-L20",
-            "HTL-L21",
-            "HTL-L22",
-            "HTL-L23"
-          ]
         }
       },
       {
