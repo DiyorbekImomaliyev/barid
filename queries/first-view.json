@@ -1,0 +1,164 @@
+{
+  "format": 1,
+  "sites": {
+    "qa-doh-campus": [
+      {
+        "query": "agent_inbox",
+        "params": {
+          "building": null,
+          "limit": 500
+        }
+      },
+      {
+        "query": "agent_ledger_accuracy",
+        "params": {
+          "model": null
+        }
+      },
+      {
+        "query": "agent_store_horizon",
+        "params": {}
+      },
+      {
+        "query": "web_audit_events",
+        "params": {
+          "limit": 5000
+        }
+      },
+      {
+        "query": "web_explore_campus",
+        "params": {}
+      },
+      {
+        "query": "web_explore_faults",
+        "params": {}
+      },
+      {
+        "query": "web_explore_rules",
+        "params": {}
+      },
+      {
+        "query": "web_savings_outcomes",
+        "params": {
+          "limit": 50
+        }
+      },
+      {
+        "query": "web_savings_waiting",
+        "params": {
+          "limit": 50
+        }
+      },
+      {
+        "query": "web_today_context",
+        "params": {
+          "limit": 500
+        }
+      }
+    ],
+    "qa-doh-hotel": [
+      {
+        "query": "agent_affected",
+        "params": {
+          "id": "HTL-ETS",
+          "since": "2026-10-25",
+          "until": "2026-10-31",
+          "limit": 500
+        }
+      },
+      {
+        "query": "agent_campus_overview",
+        "params": {
+          "limit": 1
+        }
+      },
+      {
+        "query": "agent_entity_lookup",
+        "params": {
+          "ids": [
+            "HTL-L08",
+            "HTL-L09"
+          ]
+        }
+      },
+      {
+        "query": "agent_entity_lookup",
+        "params": {
+          "ids": [
+            "HTL-L18",
+            "HTL-L19",
+            "HTL-L20",
+            "HTL-L21",
+            "HTL-L22",
+            "HTL-L23"
+          ]
+        }
+      },
+      {
+        "query": "agent_expected_use",
+        "params": {
+          "space": "QA-DOH-HTL",
+          "since": "2026-10-31",
+          "until": "2026-10-31",
+          "limit": 5000
+        }
+      },
+      {
+        "query": "agent_inbox",
+        "params": {
+          "building": null,
+          "limit": 500
+        }
+      },
+      {
+        "query": "agent_ledger_accuracy",
+        "params": {
+          "model": null
+        }
+      },
+      {
+        "query": "agent_store_horizon",
+        "params": {}
+      },
+      {
+        "query": "fdd_room_findings",
+        "params": {
+          "card": null,
+          "limit": 5000
+        }
+      },
+      {
+        "query": "web_audit_events",
+        "params": {
+          "limit": 5000
+        }
+      },
+      {
+        "query": "web_explore_campus",
+        "params": {}
+      },
+      {
+        "query": "web_explore_rules",
+        "params": {}
+      },
+      {
+        "query": "web_savings_outcomes",
+        "params": {
+          "limit": 50
+        }
+      },
+      {
+        "query": "web_savings_waiting",
+        "params": {
+          "limit": 50
+        }
+      },
+      {
+        "query": "web_today_context",
+        "params": {
+          "limit": 500
+        }
+      }
+    ]
+  }
+}

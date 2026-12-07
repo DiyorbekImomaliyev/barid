@@ -46,6 +46,8 @@ from barid import __version__
 from barid.agent.pack import PackError, build_pack, pack_name
 from barid.agent.settings import SESSIONS
 from barid.catalog import Catalog, Query
+from barid.export.first_view import FILENAME as FIRST_VIEW
+from barid.export.first_view import first_view_json
 from barid.export.graph import Budget, select_graph
 from barid.export.hourly import HOURLY_DAYS, ROOM_DAYS, hourly_readings, room_readings
 from barid.export.live import FILENAME as LIVE_RUN
@@ -237,6 +239,30 @@ def _update_index(folder: Path, entry: dict[str, JsonValue]) -> None:
     path.write_text(json.dumps({"datasets": datasets}, indent=2, ensure_ascii=False) + "\n", "utf-8")
 
 
+def _first_view(
+    dataset_id: str,
+    options: ExportOptions,
+    *,
+    nodes: bytes,
+    rels: bytes,
+    types: Mapping[str, Any],
+    catalog: Sequence[Mapping[str, Any]],
+    digest: str,
+) -> dict[str, tuple[str, bytes]]:
+    """The bundle's first-view answers (:mod:`barid.export.first_view`), when its site lists runs."""
+    answers = first_view_json(
+        dataset_id,
+        queries=options.queries,
+        nodes=nodes,
+        rels=rels,
+        schema=_schema_statements(),
+        types=types,
+        catalog=catalog,
+        digest=f"sha256:{digest}",
+    )
+    return {} if answers is None else {"first_view": (FIRST_VIEW, answers)}
+
+
 def export_connection(
     db: relate.Connection,
     out: Path,
@@ -294,10 +320,15 @@ def export_connection(
         files["hourly"] = ("hourly.json", (_dump(hourly) + "\n").encode())
         if (rooms := room_readings(db, options.timeseries, last_day, options.room_days)) is not None:
             files["rooms"] = ("rooms.json", (_dump(rooms) + "\n").encode())
+    digest = hashlib.sha256(nodes + b"\0" + rels).hexdigest()
+    if portfolio is None:
+        types = selection.types.to_manifest()
+        files |= _first_view(
+            dataset_id, options, nodes=nodes, rels=rels, types=types, catalog=catalog, digest=digest
+        )
     for name, data in files.values():
         (out / name).write_bytes(data)
 
-    digest = hashlib.sha256(nodes + b"\0" + rels).hexdigest()
     manifest: dict[str, Any] = {
         "format": FORMAT,
         "id": dataset_id,
