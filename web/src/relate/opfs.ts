@@ -335,7 +335,8 @@ export class YourCopy {
 
 /** Whether the copy holds the bundle's later part whole: as many search entries and their links as the manifest counts. */
 function holdsLater(db: Database, manifest: Manifest): boolean {
-  const statement = `MATCH (e:${LATER.label}) RETURN count(e) AS entries, COUNT { MATCH (:${LATER.label})-[:${LATER.type}]->() } AS links`;
+  // One pass over the entries; a COUNT {} beside count(e) would be a grouping key, run again for every entry.
+  const statement = `MATCH (e:${LATER.label}) OPTIONAL MATCH (e)-[l:${LATER.type}]->() RETURN count(DISTINCT e) AS entries, count(l) AS links`;
   const row = run(db, statement).rows[0];
   const { labels, types } = manifest.counts;
   return Number(row?.entries) === (labels[LATER.label] ?? 0) && Number(row?.links) === (types[LATER.type] ?? 0);
