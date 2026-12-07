@@ -352,9 +352,12 @@ Every figure below is produced by a command and committed under [`reports/`](rep
   leak information about training data. Local LightGBM beats every federated model; what
   federation buys is that readings never leave a client, and a newcomer with no history gets
   a forecast on a par with pooling.
-* **M&V intervals cover model scatter, not bias.** The I1 interval misses the true saving
-  although the baseline meets Guideline 14, and the humidity covariate was added after the
-  dry-bulb baselines overstated the saving ([campus_I1.md](reports/mv/campus_I1.md)).
+* **The narrow savings ranges are calibrated on the twin.** Each verdict's interval is
+  calibrated on the twin's own no-fix units, and the true saving lies inside it. Calibrated on
+  93 real chilled-water meters instead, the same savings are far less certain: 43,601 to
+  320,847 kWh_th for I1, and a range that includes zero for the hotel's I3
+  ([campus_I1.md](reports/mv/campus_I1.md), [hotel_I3.md](reports/mv/hotel_I3.md)). The
+  humidity covariate was added after the dry-bulb baselines overstated the I1 saving.
 * **Some faults are invisible in a Gulf summer.** On LBNL's data, a supply-air sensor bias and
   a leaking valve are found on 1 % of summer days, because both need a closed cooling coil.
 * **The agent trusts the rules.** The flagship session ranks the Lecture Hall's December
@@ -392,6 +395,12 @@ Every figure below is produced by a command and committed under [`reports/`](rep
   [relate-ideas](https://github.com/jexp/relate-ideas) list (CC BY 4.0): *Buildings are
   Graphs* and *The Judgment Ledger*. The fault rules follow the public-domain NIST APAR rule
   set.
+* Four Relate issues found while building were filed upstream, each with a minimal
+  reproduction: [#1368](https://github.com/relatedb/relate/issues/1368) (Markdown codec body
+  property), [#1369](https://github.com/relatedb/relate/issues/1369) (push with declared
+  relationship ends), [#1370](https://github.com/relatedb/relate/issues/1370) (a quantified
+  path planned from its unbound end) and [#1371](https://github.com/relatedb/relate/issues/1371)
+  (a read-only `CALL {}` subquery reported as a write).
 
 ## Licence
 
