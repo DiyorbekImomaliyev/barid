@@ -72,8 +72,8 @@ def _state(db: relate.Connection) -> tuple[list[dict[str, Any]], int, int]:
 
 
 def _rerun(store_id: str, tmp_path: Path, *, strip: bool) -> tuple[list[dict[str, Any]], int, int]:
-    """Copy the bundle, optionally drop its cards, run the hook and the one the build runs after it (the search
-    entries, which describe the cards), and return what they leave."""
+    """Copy the bundle, optionally drop its cards, run the hook and the one the build runs after it
+    (the search entries, which describe the cards), and return what they leave."""
     work = tmp_path / f"{store_id}.rl"
     shutil.copyfile(_bundle(store_id), work)
     if strip:
