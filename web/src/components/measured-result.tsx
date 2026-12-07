@@ -57,7 +57,7 @@ function OutcomeBlock({ m, o, run, card }: { m: Measured; o: Outcome; run: RunRe
       </p>
       <RangeBar o={o} />
       <p className="type-copy-12 text-text-2">
-        {o.calibrated ? "Range calibrated on real meters." : "Guideline 14's own range, not yet calibrated on real meters."}
+        {o.calibrated ? "Range calibrated on the twin's no-fix units." : "Guideline 14's own range, not yet calibrated."}
         {o.simulated && o.trueInInterval !== null
           ? o.trueInInterval
             ? " Simulated: the true saving lies inside this range."

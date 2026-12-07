@@ -47,6 +47,8 @@ test.describe("Today and Review on the store", () => {
     await expect(measured).toContainText("Not measured yet");
     await expect(measured).toContainText(/I1-outcome|Stop cooling classrooms that have no class/);
     await expect(measured).toContainText(/real chilled-water meters/);
+    // The verdict's range is calibrated on the twin's no-fix units; the real-meter range is a separate line.
+    await expect(measured).not.toContainText("Range calibrated on real meters");
 
     // The approval is on the copy: Today lists it under "To apply", with Undo.
     await page.getByRole("link", { name: "Today", exact: true }).first().click();
