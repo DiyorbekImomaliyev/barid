@@ -38,6 +38,7 @@ from barid.agent.ledger import approve, grade, write_judgments
 from barid.agent.pack import PackError, build_pack, pack_name, verify_pack
 from barid.agent.recording import (
     PLAN,
+    Plan,
     PlanError,
     Run,
     load_plan,
@@ -45,6 +46,8 @@ from barid.agent.recording import (
     report_markdown,
     write_follow_ups,
 )
+from barid.agent.rehearsal import REHEARSAL_MODEL, promote, rehearse
+from barid.agent.rehearsal import render as render_rehearsal
 from barid.agent.render import (
     render_diagnosis,
     render_inbox,
@@ -90,6 +93,9 @@ def _harness(store: Path, *, write: bool) -> relate.Connection:
     return relate.connect(str(store), read_only=True)
 
 
+NO_CREDENTIALS = "No Claude credentials: run `claude auth login` or set ANTHROPIC_API_KEY."
+
+
 @app.command("ask")
 def ask_command(
     question: Annotated[str, typer.Argument(help="The question, as a facility manager would ask it.")],
@@ -105,16 +111,16 @@ def ask_command(
     budget: Annotated[float, typer.Option(help="Spend cap per session, USD.")] = 3.0,
 ) -> None:
     """Ask the guarded agent a question (calls the model; the model comes from BARID_AGENT_MODEL)."""
-    from barid.agent.runner import auth_status, run_session  # noqa: PLC0415 - the SDK is slow to import
+    from barid.agent.runner import run_session, sign_in  # noqa: PLC0415 - the SDK is slow to import
 
     settings = AgentSettings(
         model=model_from_env(), explore=explore, max_turns=max_turns, max_budget_usd=budget
     )
-    if not auth_status():
-        console.print(
-            "[red]Claude Code is not logged in: run `claude auth login` or set ANTHROPIC_API_KEY.[/red]"
-        )
+    how = sign_in()
+    if how is None:
+        console.print(f"[red]{NO_CREDENTIALS}[/red]", highlight=False)
         raise typer.Exit(2)
+    console.print(f"Signed in with {how}; model {settings.model}.", highlight=False)
     if explore:
         console.print(
             "[bold yellow]EXPLORE MODE[/]: free read-only Cypher is allowed; the server runs with --safe."
@@ -402,17 +408,12 @@ REBUILD = (
 )
 
 
-NO_CREDENTIALS = (
-    "No Claude credentials: run `claude auth login` or set ANTHROPIC_API_KEY. Nothing was recorded."
-)
-
-
 def _consent(run: Run, *, model: str, yes: bool) -> bool:
     from barid.agent.runner import sign_in  # noqa: PLC0415 - the SDK is slow to import
 
     how = sign_in()
     if how is None:
-        console.print(f"[red]{NO_CREDENTIALS}[/red]", highlight=False)
+        console.print(f"[red]{NO_CREDENTIALS} Nothing was recorded.[/red]", highlight=False)
         raise typer.Exit(2)
     console.print(f"Signed in with {how}; model {model}.", highlight=False)
     if "login" in how:
@@ -448,6 +449,10 @@ def _show_verdicts(verdicts: list[Verdict]) -> list[str]:
     return failed
 
 
+REHEARSAL_OUT = Path("build/rehearsal")
+"""Where a rehearsal records and builds by default (``build/`` is git-ignored)."""
+
+
 @app.command("record")
 def record_command(
     *,
@@ -466,15 +471,56 @@ def record_command(
     yes: Annotated[
         bool, typer.Option(help="Answer the spend question with yes (it is still printed).")
     ] = False,
+    rehearsal: Annotated[
+        bool,
+        typer.Option(
+            help="Rehearse: record the plan on --model into --out, never the committed sessions, then run "
+            "the follow-ups, store builds and acceptance on copies there and print the verdicts."
+        ),
+    ] = False,
+    model: Annotated[
+        str | None,
+        typer.Option(
+            help=f"With --rehearsal: the model to record on (default {REHEARSAL_MODEL}); "
+            "a run uses the plan's."
+        ),
+    ] = None,
+    out: Annotated[Path, typer.Option(help="The rehearsal's scratch folder (git-ignored).")] = REHEARSAL_OUT,
+    promote: Annotated[
+        Path | None,
+        typer.Option(
+            help="Copy sessions recorded by a rehearsal in this folder into the committed sessions, as "
+            "recorded (each keeps its model); use --only to choose them."
+        ),
+    ] = None,
+    force: Annotated[
+        bool, typer.Option(help="With --promote: copy a session that fails acceptance.")
+    ] = False,
 ) -> None:
     """Record the plan's sessions with the model (costs money), within a per-session and a total cap.
 
     Prints every session with its expected cost, then the expected total, the caps and the hard
     maximum, and asks once before the first call. Sessions already recorded under today's prompt
-    are skipped, so a stopped run resumes where it stopped. After recording it writes the people's
-    approvals and commands into approvals.yaml (the store build applies and grades them), runs the
-    acceptance checks, and prints the rebuild steps.
+    (on any allowed model) are skipped, so a stopped run resumes where it stopped. After recording
+    it writes the people's approvals and commands into approvals.yaml (the store build applies and
+    grades them), runs the acceptance checks, and prints the rebuild steps.
+
+    ``--rehearsal`` records the same plan on a cheaper model into a scratch folder first and checks
+    the whole chain there; ``--promote`` then copies the sessions worth keeping, and a normal run
+    records only the rest.
     """
+    if promote is not None:
+        _promote(plan, promote, only=only, force=force)
+        return
+    if rehearsal:
+        _rehearse(plan, model=model or REHEARSAL_MODEL, out=out, only=only, dry_run=dry_run, yes=yes)
+        return
+    if model is not None:
+        _fail(
+            "record",
+            "--model is for a rehearsal",
+            "a run records on the plan's model: set it in recordings.yaml",
+        )
     try:
         loaded = load_plan(plan)
         run = record_plan(
@@ -499,8 +545,64 @@ def record_command(
     console.print(f"Recorded {len(run.recorded)} sessions for ${run.spent:.2f}.", highlight=False)
     if run.not_started:
         console.print(f"Not started (total cap): {', '.join(run.not_started)}", highlight=False)
-    recorded = {p.stem for p in SESSIONS.glob("*.json")}
-    if all(s.id in recorded for s in loaded.sessions if any(step.graded for step in s.after)):
+    _after_recording(loaded, run.recorded)
+
+
+def _say(line: str) -> None:
+    console.print(line, highlight=False, markup=False, soft_wrap=True)
+
+
+def _rehearse(plan: Path, *, model: str, out: Path, only: list[str] | None, dry_run: bool, yes: bool) -> None:
+    try:
+        rehearsed = rehearse(
+            load_plan(plan),
+            out=out,
+            model=model,
+            root=REPO_ROOT,
+            catalog=Catalog.load(QUERIES),
+            say=_say,
+            consent=lambda r: _consent(r, model=model, yes=yes),
+            only=only,
+            dry_run=dry_run,
+            campus=load_scenario(),
+        )
+    except PlanError as exc:
+        _fail("rehearsal", str(exc), "choose another --out, or remove the sessions recorded on another model")
+    if not rehearsed.chained:
+        return
+    for line in render_rehearsal(rehearsed):
+        _say(line)
+    if not rehearsed.pipeline_ok:
+        raise typer.Exit(1)
+
+
+def _promote(plan: Path, source: Path, *, only: list[str] | None, force: bool) -> None:
+    loaded = load_plan(plan)
+    try:
+        lines = promote(
+            loaded,
+            source=source,
+            sessions=SESSIONS,
+            only=only,
+            force=force,
+            root=REPO_ROOT,
+            catalog=Catalog.load(QUERIES),
+        )
+    except PlanError as exc:
+        _fail("promote", str(exc), "rehearse first: barid agent record --rehearsal")
+    for line in lines:
+        _say(line)
+    promoted = [line.split()[1] for line in lines if line.startswith("promoted ")]
+    if promoted:
+        _after_recording(loaded, promoted)
+    if any(line.startswith("refused ") for line in lines):
+        raise typer.Exit(1)
+
+
+def _after_recording(loaded: Plan, recorded: list[str]) -> None:
+    """Write the follow-ups once every graded session is in, check the new sessions, print the rebuild."""
+    have = {p.stem for p in SESSIONS.glob("*.json")}
+    if all(s.id in have for s in loaded.sessions if any(step.graded for step in s.after)):
         try:
             approvals = write_follow_ups(loaded, SESSIONS, APPROVALS, root=REPO_ROOT)
         except PlanError as exc:
@@ -510,7 +612,7 @@ def record_command(
             highlight=False,
         )
     failed = _show_verdicts(
-        accept(loaded, sessions=SESSIONS, root=REPO_ROOT, catalog=Catalog.load(QUERIES), only=run.recorded)
+        accept(loaded, sessions=SESSIONS, root=REPO_ROOT, catalog=Catalog.load(QUERIES), only=recorded)
     )
     console.print("Then rebuild:\n  " + "\n  ".join(REBUILD), highlight=False, markup=False)
     if failed:

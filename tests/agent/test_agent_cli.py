@@ -60,10 +60,15 @@ def test_replay_of_a_missing_session_says_how_to_make_it(
     assert result.exit_code == 1 and "barid agent record" in result.output
 
 
-def test_ask_stops_when_not_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(runner, "auth_status", lambda: False)
+def test_ask_stops_without_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(runner, "sign_in", lambda: None)
     result = invoke(cli.app, ["ask", "Is anything wrong?"])
-    assert result.exit_code == 2 and "not logged in" in result.output
+    assert result.exit_code == 2 and "No Claude credentials: run `claude auth login`" in result.output
+
+
+def test_record_takes_another_model_only_for_a_rehearsal() -> None:
+    result = invoke(cli.app, ["record", "--model", "claude-haiku-5-5", "--dry-run"])
+    assert result.exit_code == 1 and "--model is for a rehearsal" in result.output
 
 
 def test_ask_renders_and_writes_the_ledger_of_a_folder_store(

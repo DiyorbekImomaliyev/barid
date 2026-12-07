@@ -673,7 +673,7 @@ def record_plan(
         if run.spent + session_cap > total_cap:
             run.not_started = [r.session.id for r in todo if r.session.id not in run.recorded]
             say(
-                f"Stopped before {row.session.id}: ${run.spent:.2f} spent; "
+                f"Stopped before {row.session.id}: {usd(run.spent)} spent; "
                 "one more session could pass the total cap."
             )
             break
@@ -684,7 +684,7 @@ def record_plan(
         run.recorded.append(row.session.id)
         say(
             f"{row.session.id}: {len(record.diagnosis.findings)} findings, {len(record.tool_calls)} calls, "
-            f"{record.stop_reason}, ${row.cost:.3f} (run ${run.spent:.2f})"
+            f"{record.stop_reason}, ${row.cost:.4f} (run {usd(run.spent)})"
         )
     return run
 
@@ -711,6 +711,11 @@ def _record_one(
     return cast("SessionRecord", record).model_copy(update={"store": row.session.store})
 
 
+def usd(amount: float) -> str:
+    """Dollars to the cent, or to a hundredth of a cent under ten cents (a cheap model's figures)."""
+    return f"${amount:.2f}" if amount >= 0.1 else f"${amount:.4f}"
+
+
 def render(run: Run, model: str) -> list[str]:
     """The plan as the person running it reads it before anything is spent, in the order it runs."""
     head = (
@@ -720,7 +725,7 @@ def render(run: Run, model: str) -> list[str]:
     lines = [head]
     for row in run.rows:
         s = row.session
-        cost = f"${row.expected:.2f}"
+        cost = usd(row.expected)
         status = (
             "done"
             if row.done
@@ -736,10 +741,10 @@ def render(run: Run, model: str) -> list[str]:
         "",
         f"Model: {model} for the sessions to record. To record: {todo} of {len(run.rows)}."
         + (f" Recorded on: {', '.join(models)}." if len(models) > 1 else ""),
-        f"Expected: ${run.expected:.2f}. Per-session cap: ${run.session_cap:.2f}. "
-        f"Total cap: ${run.total_cap:.2f}.",
-        f"Hard maximum: ${run.hard_maximum:.2f} (the total cap plus one turn past it, at most "
-        f"${run.hard_maximum - run.total_cap:.2f}).",
+        f"Expected: {usd(run.expected)}. Per-session cap: {usd(run.session_cap)}. "
+        f"Total cap: {usd(run.total_cap)}.",
+        f"Hard maximum: {usd(run.hard_maximum)} (the total cap plus one turn past it, at most "
+        f"{usd(run.hard_maximum - run.total_cap)}).",
     ]
     return lines
 
