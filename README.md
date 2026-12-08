@@ -297,6 +297,12 @@ session   model               evidence                          fix  measured  j
 flagship  claude-sonnet-5-5   [agent_calendar, agent_faults]    I2   verified  verified  21572         [17669, 25813]   true
 ```
 
+<p align="center">
+  <img src="docs/assets/relationships.gif" alt="A mug printed with a Cypher pattern: a node, an arrow labelled VALUE, and a relationship" width="480">
+  <br>
+  <sub><i>(node)-[:VALUE]->(relationship): the value is in the relationships. Clip from the NODES 2026 Live Q&amp;A (Neo4j).</i></sub>
+</p>
+
 ## Setup and run
 
 **Prerequisites:** macOS or Linux, `git`, `curl`, [uv](https://docs.astral.sh/uv/) (it installs
