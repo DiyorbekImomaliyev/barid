@@ -322,7 +322,8 @@ def test_a_withdrawn_approval_is_decided_again_with_one_decision_in_force(
         ("D-cmd-approve-2", "D-cmd-approve-1-undo"),
     ], "each decision supersedes the one before it"
     shown = [c for c in _cards(campus, catalog) if c["id"] == card]
-    assert len(shown) == 1 and shown[0]["decision"]["id"] == "D-cmd-approve-2"
+    decision = shown[0]["decision"] if len(shown) == 1 else None
+    assert decision is not None and decision["id"] == "D-cmd-approve-2", "one row, its approval in force"
 
     # A replay of the older commands changes nothing: the card stays approved by the newest.
     size, ledger = _size(campus), events(campus)
