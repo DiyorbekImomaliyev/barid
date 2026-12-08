@@ -275,7 +275,7 @@ def approval_commands(
             if present and command is not None:
                 kept.add(command.id)
                 commands.append((at, len(commands), command))
-            elif waiting is not None:
+            elif waiting is not None and _waits(db, follow.command, waiting):
                 waiting.append(follow.command.id)
     return [c for _, _, c in sorted(commands, key=lambda c: (c[0], c[1]))]
 
@@ -320,6 +320,26 @@ def resolve_card(db: relate.Connection, ref: str) -> str | None:
     prefix = f"{ref}:" if ref.count(":") == 1 else ref
     rows = db.execute(_CARD_REF, {"ref": ref, "prefix": prefix}).fetchall()
     return str(rows[0]["id"]) if rows else None
+
+
+_FINDING_OF = f"""
+MATCH (f:{Label.FINDING} {{rule_id: $rule}})-[:ON]->(:{Label.ADDRESSABLE} {{id: $unit}})
+RETURN count(f) AS n
+LIMIT 1
+"""
+
+
+def _waits(db: relate.Connection, command: Command, waiting: list[str]) -> bool:
+    """Whether a command left out here waits for its card: the store holds a finding of the card's
+    rule on its unit (a retract: its note's command waits). A command about another site's card
+    does not wait in this store."""
+    if command.kind == "retract":
+        return command.target.removeprefix("F-") in waiting
+    parts = command.target.removeprefix("C-").split(":")
+    if len(parts) not in (2, 3):
+        return False
+    rows = db.execute(_FINDING_OF, {"rule": parts[0], "unit": parts[1]}).fetchall()
+    return bool(int(rows[0]["n"]))
 
 
 def _exists(db: relate.Connection, label: str, node: str) -> bool:
