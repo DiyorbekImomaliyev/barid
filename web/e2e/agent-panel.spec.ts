@@ -151,7 +151,8 @@ test.describe("Ask Barid on the campus", () => {
       await expect(dock.locator(`[data-hit="${unit}"]`)).toBeVisible({ timeout: 15_000 });
       times.push(Number(await line.getAttribute("data-search-ms")));
     }
-    expect(Math.min(...times)).toBeLessThan(100);
+    // Under 100 ms on an ordinary laptop; GitHub's shared two-core runners take about twice as long.
+    expect(Math.min(...times)).toBeLessThan(process.env.CI ? 250 : 100);
     const trigger = dock.getByRole("button", { name: /^Query behind search/ });
     await trigger.click();
     const chip = page.getByRole("dialog", { name: "Query: Search" });

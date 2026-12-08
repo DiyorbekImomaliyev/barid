@@ -88,7 +88,8 @@ test.describe("portfolio", () => {
   test("a site opens its own home, and says it is opening at once", async ({ page }) => {
     await open(page, "/portfolio");
     await page.getByRole("link", { name: /^QA-DOH Campus/ }).click();
-    await expect(page.locator("[data-opening]").or(page.locator("#root"))).toBeVisible();
+    // Either the opening line or the screen itself shows at once; both may be there together.
+    await expect(page.locator("[data-opening]").or(page.locator("#root")).first()).toBeVisible();
     await expect(page).toHaveURL(/#\/today/);
   });
 

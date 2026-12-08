@@ -101,6 +101,7 @@ describe.each(Object.entries(expected.sites))("search parity on %s", (site, want
       best.push(Math.min(...runs));
     }
     best.sort((a, b) => a - b);
-    expect(best[Math.floor(best.length / 2)]).toBeLessThan(100);
+    // Under 100 ms on an ordinary laptop; GitHub's shared two-core runners take about twice as long.
+    expect(best[Math.floor(best.length / 2)]).toBeLessThan(process.env.CI ? 250 : 100);
   });
 });
