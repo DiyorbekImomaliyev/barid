@@ -17,7 +17,7 @@ test.describe("search entries load after the first screen", () => {
     });
     await open(page, "/tonight");
 
-    await page.getByRole("button", { name: "Ask Barid" }).click();
+    await page.getByRole("button", { name: "Ask Barid", exact: true }).click();
     const dock = page.locator('aside[aria-label="Ask Barid"]');
     await dock.locator("[data-ask-search]").fill("pool");
     await expect(dock.locator('[data-search-state="preparing"]')).toHaveText("Preparing search…");
