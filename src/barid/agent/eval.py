@@ -272,11 +272,15 @@ async def evaluate(
     sessions: Path,
     *,
     campus: CampusScenario,
-    db: relate.Connection,
+    db: relate.Connection | Callable[[SessionRecord], relate.Connection],
     catalog: Catalog,
     replayer: Replayer,
 ) -> list[Score]:
-    """Score every question that has a recorded session in ``sessions``."""
+    """Score every question that has a recorded session in ``sessions``.
+
+    ``db`` is the store the scores read, or a function that gives each session its own: the one it
+    was recorded on, which is the store its replay runs against.
+    """
     scores: list[Score] = []
     for question in questions:
         path = sessions / f"{question.id}.json"
@@ -285,9 +289,10 @@ async def evaluate(
         record = load_session(path)
         diagnosis, ok = await replayer(record)
         expected = truth(question, campus)
+        on = db(record) if callable(db) else db
         scores.append(
             score(
-                question, record, diagnosis=diagnosis, expected=expected, db=db, catalog=catalog, replay_ok=ok
+                question, record, diagnosis=diagnosis, expected=expected, db=on, catalog=catalog, replay_ok=ok
             )
         )
     return scores

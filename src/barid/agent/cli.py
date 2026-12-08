@@ -415,33 +415,51 @@ def _ship_all(stores: list[Path]) -> None:
             )
 
 
-def _evaluate(store: Path, out: Path) -> None:
+def _evaluate(store: Path | None, out: Path) -> None:
     from barid.agent.mcp import McpExecutor  # noqa: PLC0415 - the MCP client is slow to import
 
     catalog = Catalog.load(QUERIES)
-    db = _harness(store, write=False)
+    opened: dict[Path, relate.Connection] = {}
+
+    def own(record: SessionRecord) -> Path:
+        """The store a session is replayed and scored on: the one it was recorded on, unless told."""
+        return store if store is not None else REPO_ROOT / record.store
+
+    def db_of(record: SessionRecord) -> relate.Connection:
+        path = own(record)
+        if path not in opened:
+            opened[path] = _harness(path, write=False)
+        return opened[path]
 
     async def replayer(record: SessionRecord) -> tuple[Diagnosis, bool]:
-        async with McpExecutor.open(store) as executor:
-            result = await replay(record, db=db, catalog=catalog, executor=executor, store=store)
+        path = own(record)
+        async with McpExecutor.open(path) as executor:
+            result = await replay(record, db=db_of(record), catalog=catalog, executor=executor, store=path)
         return result.diagnosis, result.ok
 
     try:
         scores = asyncio.run(
             evaluate(
-                load_questions(), SESSIONS, campus=load_scenario(), db=db, catalog=catalog, replayer=replayer
+                load_questions(),
+                SESSIONS,
+                campus=load_scenario(),
+                db=db_of,
+                catalog=catalog,
+                replayer=replayer,
             )
         )
     finally:
-        db.close()
+        for db in opened.values():
+            db.close()
     if not scores:
         console.print("[red]no recorded sessions to evaluate; run `barid agent record` first[/red]")
         raise typer.Exit(1)
     records = [load_session(SESSIONS / f"{s.id}.json") for s in scores]
     models = sorted({r.model for r in records})
     days = sorted({r.as_of for r in records if r.as_of is not None})
+    stores = sorted({store_label(store) if store is not None else r.store for r in records})
     summary = summarise(
-        scores, model=", ".join(models), store=store_label(store), as_of=", ".join(days) or None
+        scores, model=", ".join(models), store=", ".join(stores), as_of=", ".join(days) or None
     )
     paths = write_report(summary, out)
     head = summary["headline"]
@@ -756,7 +774,10 @@ def ship_ledger_command(
 @app.command("eval")
 def eval_command(
     *,
-    store: StoreOption = SNAPSHOT,
+    store: Annotated[
+        Path | None,
+        typer.Option(help="Replay every session on this store instead of the one it was recorded on."),
+    ] = None,
     out: Annotated[Path, typer.Option(help="Report folder.")] = REPORTS,
 ) -> None:
     """Score the recorded sessions against the planted scenarios by replay; writes eval.{json,md}.
