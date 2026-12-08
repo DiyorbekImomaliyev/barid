@@ -10,7 +10,7 @@
 //   equipment and zones and the cards raised for them are walked too, so two places can also be
 //   linked by a fault seen in both. Relationships are walked either way, except HAS_PART, which
 //   is walked downward only, from a whole to its parts: a riser is never the way between two of
-//   its fan coils. It returns every path of the shortest length and, with two groups, every path
+//   its fan coils, nor a timetable the way between two units that follow it. It returns every path of the shortest length and, with two groups, every path
 //   of the next length too; a path has at most eight hops. The ledger, the calendar, the rules
 //   and the daily profiles are left out, so a path reads as the building and not as the
 //   paperwork about it.
@@ -57,11 +57,14 @@ OPTIONAL MATCH p = SHORTEST 2 GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS
   WHERE $through = 'findings'
 WITH built, collect(p) AS more
 UNWIND built + more AS p
-// HAS_PART downward only: a path that climbs from a part to its whole and straight down to another part is dropped.
+// A whole or a timetable is never the way between two of its own: a path that climbs from a part to its whole and
+// straight down to another part (HAS_PART downward only), or goes from a unit to its timetable and on to another
+// unit that follows it, is dropped.
 WITH p, nodes(p) AS ns, relationships(p) AS rs
 WHERE NONE(i IN range(1, size(rs) - 1)
-           WHERE type(rs[i - 1]) = 'HAS_PART' AND type(rs[i]) = 'HAS_PART'
-             AND startNode(rs[i - 1]) = ns[i] AND startNode(rs[i]) = ns[i])
+           WHERE type(rs[i - 1]) = type(rs[i])
+             AND ((type(rs[i]) = 'HAS_PART' AND startNode(rs[i - 1]) = ns[i] AND startNode(rs[i]) = ns[i])
+               OR (type(rs[i]) = 'FOLLOWS_SCHEDULE' AND endNode(rs[i - 1]) = ns[i] AND endNode(rs[i]) = ns[i])))
 WITH collect({ns: ns, rs: rs}) AS paths
 WITH paths, COLLECT { UNWIND paths AS q RETURN DISTINCT size(q.rs) AS hops ORDER BY hops LIMIT 2 } AS lengths
 UNWIND paths AS q

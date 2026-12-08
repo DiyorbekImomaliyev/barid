@@ -75,6 +75,10 @@ def test_a_unit_is_one_hop_from_the_timetable_it_follows(
     assert [(p["hops"], [r["type"] for r in p["relationships"]]) for p in found] == [
         (1, ["FOLLOWS_SCHEDULE"])
     ]
+    # A timetable is not the way between two units that follow it: the Library's air units share one.
+    to_plant = paths(guard, dbs["campus"], "LIB-AHU-1", "DCP-1")
+    assert to_plant and all(n["label"] != "OperatingSchedule" for p in to_plant for n in p["nodes"])
+    assert [ids(p) for p in to_plant if p["group"] == 1] == [["LIB-AHU-1", "ETS-LIB", "DCP-1"]]
 
 
 def _through_a_riser(path: dict[str, Any]) -> bool:
