@@ -60,6 +60,7 @@ STATIC: dict[str, Any] = {
     "min_sites": 1,
     "from": "LH-L1-Z1",
     "to": "DCP-1",
+    "through": "findings",
     "groups": 2,
 }
 LOOKUP = {

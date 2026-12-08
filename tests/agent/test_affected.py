@@ -74,7 +74,7 @@ def _tree(rows: list[dict[str, Any]]) -> None:
 def test_a_timetable_reaches_the_units_that_follow_it_in_the_window(
     guard: Guard, dbs: dict[str, relate.Connection]
 ) -> None:
-    """The Lecture Hall's units run to the teaching timetable until 3 Jan 2026 and to the break setback after."""
+    """The Lecture Hall's units run to the teaching timetable until 3 Jan 2026, to the break setback after."""
     term = affected(guard, dbs["campus-2026"], "QA-DOH-LH:SCHEDULE:teaching", "2025-03-01", "2025-03-07")
     _tree(term)
     units = [r["id"] for r in term if r["depth"] == 1]
