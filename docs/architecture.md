@@ -205,7 +205,7 @@ measured ([ADR 0020](decisions.md#adr-0020-calibrated-savings-intervals)). The m
 | [`live.yml`](../.github/workflows/live.yml) | Push to `main`; pull requests that touch the live path | `tests/live` with no broker; `make live` against Mosquitto |
 | [`web.yml`](../.github/workflows/web.yml) | Changes to `web/` | Type check, lint, unit tests with the browser engine checked against the Relate CLI, build, size budget; Playwright on desktop, phone and software WebGL in 3 shards; Lighthouse |
 | [`judge-path.yml`](../.github/workflows/judge-path.yml) | Push and pull requests; Linux and macOS | The visitor path from a clean clone over its time budget |
-| [`reproduce.yml`](../.github/workflows/reproduce.yml) | Changes to source, stores or the lock file | `barid stores fingerprint --check`, then `make reproduce` |
+| [`reproduce.yml`](../.github/workflows/reproduce.yml) | On request | `barid stores fingerprint --check`, then `make reproduce` |
 | [`pages.yml`](../.github/workflows/pages.yml) | Push to `main` that changes `web/` | The app build for GitHub Pages |
 
 No workflow reads a secret. Every workflow reads the repository only; the Pages deploy job alone
