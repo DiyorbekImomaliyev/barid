@@ -415,6 +415,8 @@ def check_plan(plan: Plan, catalog: Catalog, *, root: Path) -> tuple[list[str], 
         for card in dict.fromkeys(targets):
             problems += _card_problems(session, card, stores, root)
     for step in plan.standing:
+        if step.card is None:
+            continue  # a retract: the plan checks it follows its note
         if not any(_reaches(facts, str(step.card), step.at.date()) for facts in stores.values()):
             problems.append(
                 f"standing note {step.id}: no store holds {step.card} with data to {step.at.date()}"
