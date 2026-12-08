@@ -142,8 +142,8 @@ relate --load stores/qa-doh-campus.rl -c "MATCH (b:Bundle) RETURN b.title, b.lic
 
 | | |
 |---|---|
-| **What it is** | QA-DOH Campus, a fictional four-building campus in Doha on a district cooling loop, with two years (2024 and 2025) of simulated hourly cooling and occupancy and five planted faults |
-| **Holds** | 4,459 nodes and 5,917 relationships: one plant, thermal storage, 4 ETS, 7 AHUs, 6 FCUs, 26 VAV boxes, 32 zones, 82 rooms, 110 points, 10 meters, 8 operating schedules, 234 courses with 1,122 weekly meetings, 28 calendar events, 3,655 daily load profiles, 6 rules with 149 faults, intervention I1 and its Outcome, and the ledger of the six recorded agent sessions (21 judgments, 40 query runs, 21 proposed interventions) |
+| **What it is** | QA-DOH Campus, a fictional four-building campus in Doha on a district cooling loop, with simulated hourly cooling and occupancy from January 2024 to October 2026 and nine planted faults |
+| **Holds** | 14,271 nodes and 15,898 relationships: one plant, thermal storage, 4 ETS, 7 AHUs, 6 FCUs, 26 VAV boxes, 32 zones, 82 rooms, 110 points, 17 meters, 9 operating schedules, 234 courses, 39 calendar events, 12,420 daily load profiles, 179 faults and 545 anomalies, 8 interventions with 2 measured outcomes (I1, I2), 16 cards, 7 notes and 3 decisions, the judgments of nine recorded agent sessions (34 judgments, 57 query runs), 329 search entries and a ledger of 66 events ([`stores/FINGERPRINTS`](../stores/FINGERPRINTS)) |
 | **Time series** | `stores/timeseries/qa-doh-campus/`: hourly `points.parquet`, `meters.parquet`, `weather.parquet` and the stream index `streams.csv` |
 | **Source** | Authored by Barid ([`doha_campus.yaml`](../src/barid/twin/scenarios/doha_campus.yaml)); simulated by `barid.twin.simulate` from ERA5 weather (D005) |
 | **Licence** | CC BY 4.0. Weather data by Open-Meteo.com; contains modified Copernicus Climate Change Service information |

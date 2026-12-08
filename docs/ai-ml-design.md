@@ -114,14 +114,15 @@ On the hosted explorer a visitor's decisions stay in their own browser copy.
 | Six hotel questions | Their calls pass the guard and the graph gives the answer; no model | In pytest | `tests/agent/test_golden_hotel.py::test_the_calls_pass_the_guard_and_the_graph_gives_the_answer` |
 | Card text | Grader: cites a fact of the pack, names its finding, no unknown id, no new number | In pytest, with scripted answers | `tests/agent/test_workflow.py::test_an_answer_the_grader_refuses_leaves_the_fallback_card` |
 
-On the six recorded campus sessions (simulated campus): entity precision 50 %, recall of core
-entities 81 % (96 % of those the store can observe), catalogue compliance 100 %, hallucinated ids
-0 % ([`eval.md`](../reports/agent/eval.md)). The hostile set covers writes (7), injection (5),
+On the six evaluation questions (simulated campus, recorded on `claude-sonnet-5-5`): entity
+precision 44 %, recall of core entities 72 % (96 % of those the store can observe), catalogue
+compliance 100 %, hallucinated ids 0 % ([`eval.md`](../reports/agent/eval.md)). The hostile set covers writes (7), injection (5),
 valid but wrong (5), exfiltration, exhaustion and misinformation (3 each), scope (2), prompt
 leakage and repair abuse (1 each).
 
-**Limits.** Six graded questions are a small sample, all on one simulated site. No hotel answer
-and no card text from a live model is recorded or graded. Consistency over repeated runs is not
+**Limits.** Six graded questions are a small sample, all on one simulated site. The nine hotel
+answers are replayed and checked for acceptance but not scored against planted truth, and no
+card text from a live model is recorded or graded. Consistency over repeated runs is not
 measured. The eval command sets no score threshold ([ADR 0024](decisions.md#adr-0024-evaluation-by-code-graders-and-replays)).
 [evaluation.md](evaluation.md#the-agent) has the per-question table.
 
@@ -129,9 +130,9 @@ measured. The eval command sets no score threshold ([ADR 0024](decisions.md#adr-
 
 | | Value | Source |
 |---|---|---|
-| Recorded Ask session, mean | 11.3 tool calls, 55.4 s, 144,530 tokens | [`eval.md`](../reports/agent/eval.md) |
-| Six recorded sessions, total | $2.2438 on `claude-opus-5-5` | [`eval.md`](../reports/agent/eval.md) |
-| Planned recording run | 15 sessions on `claude-sonnet-5-5`, $0.75 cap each, $6.00 in all | [`recordings.yaml`](../src/barid/agent/recordings.yaml) |
+| Recorded Ask session, mean | 15.3 tool calls, 46 s, 188,664 tokens | [`eval.md`](../reports/agent/eval.md) |
+| Six evaluation sessions, total | $1.4476 on `claude-sonnet-5-5` | [`eval.md`](../reports/agent/eval.md) |
+| The recording run | 18 sessions on `claude-sonnet-5-5`, $0.75 cap each, $6.00 in all | [`recordings.yaml`](../src/barid/agent/recordings.yaml), [`recording-plan.md`](../reports/agent/recording-plan.md) |
 | Card call, if wired | $0.25 cap per call, $5.00 a day | [`workflow.py`](../src/barid/agent/workflow.py) |
 | Replay, demo, inbox, approvals | No key, no cost | `barid agent replay`, `make demo` |
 

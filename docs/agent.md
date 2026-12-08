@@ -137,9 +137,11 @@ The ledger closes the loop:
    query); `barid agent ledger --judgment <id>` shows one judgment's trail from claim to
    evidence, intervention and outcome.
 
-In the committed campus bundle the ledger holds the judgments of the six recorded sessions,
-all `proposed`. Intervention I1 was approved before the sessions were recorded, so the
-judgments cite it (`ABOUT`) rather than recommend it, and none is graded yet.
+The committed stores hold the judgments of the 18 recorded sessions, nine on each site. On the
+campus, the flagship answer recommended the Lecture Hall's break standby; a person approved it
+as work order I2, measurement verified its saving on the building meter, and `barid agent grade`
+copied that verdict onto the judgment (`verified`). Intervention I1 was approved before any
+session was recorded, so the judgments cite it (`ABOUT`) rather than recommend it.
 
 ## Recording and replay
 

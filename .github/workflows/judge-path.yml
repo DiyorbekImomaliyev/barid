@@ -51,7 +51,7 @@ jobs:
         run: scripts/judge-path.sh
 
       - name: The README commands, in a fresh clone
-        run: python3 scripts/readme-runner.py --fresh
+        run: PATH="$HOME/.local/bin:$PATH" python3 scripts/readme-runner.py --fresh --strict
 
       - name: Keep the timing table and the logs
         if: always()

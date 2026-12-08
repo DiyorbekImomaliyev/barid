@@ -188,36 +188,35 @@ The questions are in [`src/barid/agent/questions.yaml`](../src/barid/agent/quest
 They are phrased as a facility manager would ask them, without naming the equipment or the
 fault.
 
-Results for the six sessions recorded with `claude-opus-5-5`
-([reports/agent/eval.md](../reports/agent/eval.md)):
+Results for the six questions, recorded with `claude-sonnet-5-5` on 8 December 2026 and
+replayed each on the store it was recorded on ([reports/agent/eval.md](../reports/agent/eval.md)):
 
 * All six sessions replay with every digest matching.
 * Catalogue compliance and first-try compliance are both 100 %: the model never had a call
   denied.
-* Evidence completeness is 100 % of 21 findings, and the hallucinated-entity rate is 0 %.
-* Entity precision is 49 % and recall of core entities 85 %.
+* Evidence completeness is 100 % of 25 findings, and the hallucinated-entity rate is 0 %.
+* Entity precision is 44 % and recall of core entities 72 % (96 % of the planted entities the
+  store can observe through a point, a meter or a measured outcome).
 
 | Question | Findings | Precision | Recall | Tool calls |
 |---|---:|---:|---:|---:|
-| s1 (S1, overcooled unscheduled classrooms) | 3 | 58 % | 100 % | 11 |
-| s2 (S2, fouled coil) | 3 | 67 % | 100 % | 11 |
-| s3 (S3, weekend operation) | 3 | 78 % | 100 % | 9 |
-| s4 (S4, low delta-T at an ETS) | 4 | 9 % | 100 % | 11 |
-| s5 (S5, Ramadan schedule) | 3 | 33 % | 25 % | 8 |
-| flagship (all five, and I1) | 5 | 50 % | 83 % | 13 |
+| s1 (S1, overcooled unscheduled classrooms) | 4 | 64 % | 60 % | 15 |
+| s2 (S2, fouled coil) | 5 | 57 % | 100 % | 15 |
+| s3 (S3, weekend operation) | 3 | 50 % | 100 % | 14 |
+| s4 (S4, low delta-T at an ETS) | 5 | 12 % | 100 % | 15 |
+| s5 (S5, Ramadan schedule) | 3 | 33 % | 25 % | 18 |
+| flagship (the planted faults, and what to fix first) | 5 | 47 % | 50 % | 15 |
 
 How to read it:
 
 * **Precision is strict.** Any entity outside the question's scenarios counts against it, even
-  one with a real, rule-detected fault. In s4 the answer names the faulty ETS, the three other
-  ETSs it was compared with, and the air handler and six zones downstream of it. Only the ETS
-  is planted, so precision is 9 %.
-* **s5 recall** is low because the answer names the air handler but not the three fan-coil
-  units the scenario also covers.
-* **The agent trusts the rules.** The flagship answer ranks the Lecture Hall's December zone
-  alarms first. The campus fault report attributes most December zone alarms to mild winter
-  days, including those on the S1 zones after I1 ended S1, and the agent takes them at face
-  value. Its saving estimate for them comes from Barid's estimator and is labelled as an
-  estimate on simulated data.
-* The six recorded sessions averaged 10.5 tool calls and 50 seconds each, and cost USD 2.05
-  in total.
+  one with a real, rule-detected fault. In s4 the answer names the faulty ETS and the air
+  handler and zones downstream of it; only the ETS is planted, so precision is 12 %.
+* **s5 recall** is low because the answer names the air handler but not the fan-coil units the
+  scenario also covers.
+* **Unobservable entities lower recall.** A VAV box that no point measures cannot be named from
+  the graph; the observable recall column leaves those out.
+* The six sessions averaged 15.3 tool calls and 46 seconds each, and cost USD 1.45 in total.
+  The 12 other recorded sessions (three more on the campus, nine on the hotel) are checked by
+  replay and by the acceptance checks of `barid agent accept`, not scored against planted
+  truth.

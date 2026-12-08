@@ -72,7 +72,7 @@ with the rows they return. The demo and the browser never call Aura.
 
 Sizes are those of the committed files.
 
-### `qa-doh-campus.rl` (1.87 MB) and `qa-doh-campus-2025.rl` (1.40 MB)
+### `qa-doh-campus.rl` (3.84 MB) and `qa-doh-campus-2025.rl` (2.86 MB)
 
 QA-DOH Campus is a fictional campus in Doha (Education City coordinates, no real
 university). It has 4 buildings, **simulated** cooling and occupancy from 2024-01-01 to
@@ -88,23 +88,47 @@ university). It has 4 buildings, **simulated** cooling and occupancy from 2024-0
 * **Source:** authored by Barid (`src/barid/twin/scenarios/doha_campus.yaml`). Weather is
   ERA5 reanalysis through Open-Meteo (D005).
 * **Licence:** CC BY 4.0. Barid authored the campus; ERA5 via Open-Meteo is CC BY 4.0.
-* **Contents** (full store; the snapshot in brackets): 5,950 nodes and 7,284
-  relationships (4,377 and 5,621):
+* **Contents** (full store; the snapshot in brackets): 14,271 nodes and 15,898
+  relationships (10,175 and 11,485):
   * the plant to zone topology: CoolingPlant, ThermalStorage, 4 ETS, 7 AHU, 26 VAV, 6 FCU,
     32 zones and 82 rooms
-  * 110 points and 10 meters, with their `stream_id`s
+  * 110 points and 17 meters, with their `stream_id`s
   * 9 operating schedules (8)
-  * the timetable: 234 courses and 1,122 weekly meetings
+  * the timetable: 234 courses and their weekly meetings
   * 39 calendar events (28): Ramadan, Eid, holidays, the summer work ban
-  * 5,175 daily load-shape vectors (3,655)
-  * 6 rules and 188 faults, all resolved by 2026-10-31 (149 faults, 15 still open)
-  * the interventions and their verified Outcomes
-* **Time series:** `timeseries/qa-doh-campus/` (8.6 MB) and
-  `timeseries/qa-doh-campus-2025/` (6.1 MB): `points.parquet`, `meters.parquet`,
+  * 12,420 daily load-shape vectors (8,772)
+  * 7 rules, 179 faults (5 still open on 2026-10-31) and 545 anomalies (149 faults, 340 anomalies)
+  * 8 interventions (4) and their measured Outcomes: I1 and I2 (I1)
+  * the agent's ledger: 34 judgments with 57 query runs from nine recorded sessions (5 and 7,
+    from the flagship), 16 cards (7), 7 notes and 3 decisions, 329 search entries (290), and a
+    hash chain of 66 events (13)
+* **Time series:** `timeseries/qa-doh-campus/` (9.7 MB) and
+  `timeseries/qa-doh-campus-2025/` (6.3 MB): `points.parquet`, `meters.parquet`,
   `weather.parquet`, and `streams.csv` (the stream index).
 * **Build:** `barid stores build qa-doh-campus` and `barid stores build qa-doh-campus-2025`.
 
-### `bdg2-<client>.rl` (seven bundles, 0.40 to 1.05 MB)
+### `qa-doh-hotel.rl` (5.82 MB)
+
+QA-DOH Hotel, a fictional 300-room tower in Doha on its own energy transfer station, with
+simulated hourly cooling, room states and guest stays to 31 October 2026. Its rooms are cooled
+by fan coils on two risers; its public spaces (ballroom, restaurants, pool hall) by air units.
+
+* **Source:** authored by Barid (`src/barid/twin/scenarios/doha_hotel.yaml`). Weather is ERA5
+  reanalysis through Open-Meteo (D005).
+* **Licence:** CC BY 4.0, as the campus.
+* **Contents:** 23,232 nodes and 27,795 relationships:
+  * the tower: 28 floors, 334 zones, 338 rooms, 328 fan coils, 5 air units and 2 make-up air units
+  * 2,282 points and 11 meters; 6,763 room stays and 350 events
+  * 10,350 daily load-shape vectors
+  * 11 rules and 761 faults (100 still open on 2026-10-31), grouped into 18 cards by cause
+  * 6 interventions; the pool cover I3 and its measured Outcome
+  * the agent's ledger: 29 judgments with 55 query runs from nine recorded sessions, 2 decisions,
+    1 note, 1,473 search entries, and a hash chain of 51 events
+* **Time series:** `timeseries/qa-doh-hotel/` (10 MB): `points.parquet`, `meters.parquet`,
+  `weather.parquet`, `rooms.parquet`, `room_events.parquet` and `streams.csv`.
+* **Build:** `barid stores build qa-doh-hotel`.
+
+### `bdg2-<client>.rl` (seven bundles, 0.64 to 1.27 MB)
 
 There is one store per federation client: `bull_edu`, `bull_other`, `cockatoo`, `eagle`,
 `fox_edu`, `fox_other` and `panther`. Each is a Site with its buildings, the
@@ -122,15 +146,15 @@ store is the privacy boundary of one client: no store holds another client's dat
 
 | Bundle | Size | Buildings | Day profiles |
 |---|---|---|---|
-| `bdg2-bull_edu.rl` | 0.78 MB | 55 | 1,320 |
-| `bdg2-bull_other.rl` | 0.62 MB | 40 | 959 |
-| `bdg2-cockatoo.rl` | 0.84 MB | 63 | 1,504 |
-| `bdg2-eagle.rl` | 1.05 MB | 85 | 2,038 |
-| `bdg2-fox_edu.rl` | 0.72 MB | 51 | 1,221 |
-| `bdg2-fox_other.rl` | 0.69 MB | 46 | 1,102 |
-| `bdg2-panther.rl` | 0.40 MB | 21 | 504 |
+| `bdg2-bull_edu.rl` | 1.00 MB | 55 | 1,320 |
+| `bdg2-bull_other.rl` | 0.85 MB | 40 | 959 |
+| `bdg2-cockatoo.rl` | 1.06 MB | 63 | 1,504 |
+| `bdg2-eagle.rl` | 1.27 MB | 85 | 2,038 |
+| `bdg2-fox_edu.rl` | 0.95 MB | 51 | 1,221 |
+| `bdg2-fox_other.rl` | 0.92 MB | 46 | 1,102 |
+| `bdg2-panther.rl` | 0.64 MB | 21 | 504 |
 
-### `federation.rl` (0.35 MB)
+### `federation.rl` (0.62 MB)
 
 This store records how the federation ran, with no client data and no model weights:
 * the 7 clients and the federation they are members of
@@ -167,7 +191,7 @@ the measured fixes, energy by month with its calendar, the sites side by side.
 * **Licence:** CC BY 4.0, as the campus.
 * **Build:** `barid stores build qa-doh-portfolio`, after both site stores.
 
-### `lbnl-ahu.rl` (0.21 MB)
+### `lbnl-ahu.rl` (0.39 MB)
 
 This is the single-duct AHU of LBNL's fault-detection data sets: its Brick topology and
 30 points (one AHU, five VAVs and zones, the chiller), plus the 189 fault cases the rules
