@@ -137,6 +137,7 @@ class OpenCopy implements YourCopy {
   }
 
   async reset(): Promise<CopyStatus> {
+    await this.afterEntries();
     this.status = await this.client.resetCopy(() => undefined, ENGINE_TIMEOUT_MS);
     // A copy made again loads its search entries again.
     this.entries = null;
