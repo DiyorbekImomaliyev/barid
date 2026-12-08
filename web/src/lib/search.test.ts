@@ -89,7 +89,9 @@ describe.each(Object.entries(expected.sites))("search parity on %s", (site, want
     }
   });
 
-  it("answers a query in under 100 ms on the copy", async () => {
+  // A timing is measured alone: `npm test` runs this one by itself after the suite, where the other test files'
+  // engines do not share the processor with it.
+  it.runIf(process.env.BARID_TIMING === "1")("answers a query in under 100 ms on the copy", async () => {
     // The engine's own time, the best of three runs of each query, so a busy machine does not decide it.
     const best: number[] = [];
     for (const q of want.queries) {
