@@ -285,10 +285,42 @@ def test_the_judgments_check_asks_what_a_judge_needs(bundle: Path, tmp_path: Pat
     problems, notes = check_judgments(flagship, bundle_db, planned)
     assert problems == [] and "cards explained by the session's" in notes[0]
     assert check_judgments(flagship, bundle_db, None)[0] == []
-    other = "C-ahu_cooling_ramadan_offhours:ADM-AHU-1"  # s5's card: no judgment of the flagship is about it
+    other = "C-zone_too_cold:ENG-L1-Z2"  # a 2026 card: the end-2025 snapshot cannot hold it
     step = planned.after[0].model_copy(update={"card": other})
     elsewhere = planned.model_copy(update={"card": other, "after": [step]})
     problems, _ = check_judgments(flagship, bundle_db, elsewhere)
     # Acted on, the card must exist after the rebuild and a judgment of the session must explain it.
     assert len(problems) == 1, problems
     assert "no judgment of the session explains it" in problems[0] or "is not in the store" in problems[0]
+
+
+def test_replay_leaves_out_only_the_notes_people_gave_after_the_recorded_answers() -> None:
+    """s2 and s5 read the notes in force; s5's own follow-ups (an expectation and a confirmation)
+    are in the store now. Replay leaves out exactly those notes, never a standing one or a change."""
+    from barid.agent.digest import rows_digest  # noqa: PLC0415
+    from barid.agent.replay import follow_up_notes, without_later_notes  # noqa: PLC0415
+
+    later = follow_up_notes()
+    assert "F-expect-adm-saturday-registration" in later
+    assert "F-expect-ets-lib-cleaning" not in later, "a standing note was there when the session ran"
+    columns = ["card", "feedback", "kind"]
+    seen = [{"card": "C-x", "feedback": "F-expect-ets-lib-cleaning", "kind": "expected"}]
+    call = ToolCall(
+        n=1,
+        tool="mcp__relate__read_cypher",
+        input={},
+        decision="allow",
+        reason="",
+        query_id="agent_feedback_in_force",
+        digest=rows_digest(columns, seen),
+    )
+
+    def content(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+        return [{"type": "text", "text": json.dumps({"columns": columns, "rows": rows})}]
+
+    follow = {"card": "C-y", "feedback": "F-expect-adm-saturday-registration", "kind": "expected"}
+    assert without_later_notes(content([*seen, follow]), call, later) == 1
+    standing = {"card": "C-z", "feedback": "F-other-standing", "kind": "note"}
+    assert without_later_notes(content([*seen, standing]), call, later) is None
+    changed = [{**seen[0], "kind": "false_alarm"}, follow]
+    assert without_later_notes(content(changed), call, later) is None

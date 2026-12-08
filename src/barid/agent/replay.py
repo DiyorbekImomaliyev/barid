@@ -17,19 +17,29 @@ Barid's code changed since the recording, and replay says which call broke.
 
 from __future__ import annotations
 
+import functools
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import relate
 
+from barid.agent.approvals import load_approvals
 from barid.agent.diagnosis import Diagnosis
-from barid.agent.digest import canonical
+from barid.agent.digest import canonical, ledger_free, rows_digest
 from barid.agent.explore import Explorer, planner
 from barid.agent.guard import GET_SCHEMA, READ_CYPHER, Decision, Guard, short_name
 from barid.agent.resolve import resolve
-from barid.agent.session import SessionRecord, ToolCall, result_facts, search_view, shown_listing
-from barid.agent.settings import REPO_ROOT, SESSIONS
+from barid.agent.session import (
+    SessionRecord,
+    ToolCall,
+    content_text,
+    result_facts,
+    search_view,
+    shown_listing,
+)
+from barid.agent.settings import APPROVALS, REPO_ROOT, SESSIONS
 from barid.agent.tools import Toolbox
 from barid.catalog import Catalog
 
@@ -173,7 +183,10 @@ async def _check(
         if call.hits is not None
         else call.ledger_free_digest is not None and facts.ledger_free_digest == call.ledger_free_digest
     )
-    ok = (exact or moved) and facts.error is None
+    later = None
+    if not (exact or moved) and call.query_id == NOTES_QUERY and facts.error is None:
+        later = without_later_notes(content, call, follow_up_notes())
+    ok = (exact or moved or later is not None) and facts.error is None
     label = call.query_id or tool
     return CallCheck(
         call.n,
@@ -181,11 +194,53 @@ async def _check(
         ok=ok,
         note=f"{label}: {'same' if ok else 'different'} result ({facts.row_count} rows)"
         + (", its ledger events renumbered" if moved else "")
+        + (f", {later} notes people gave after the recorded answers left out" if later else "")
         + (", text changed" if text_changed else ""),
         expected=call.digest,
         actual=facts.digest,
         text_changed=text_changed and ok,
     )
+
+
+NOTES_QUERY = "agent_feedback_in_force"
+"""The notes in force on a card: the one read whose rows people's follow-ups to the recorded
+answers add to (an expectation, a confirmation on the card an answer explained)."""
+
+
+@functools.cache
+def follow_up_notes(path: Path = APPROVALS) -> frozenset[str]:
+    """The ids of the notes the follow-up commands of recorded sessions write (``F-<command id>``).
+
+    A standing command is not one: it was in the store before any answer, so a session saw it.
+    """
+    return frozenset(
+        f"F-{f.command.id}"
+        for f in load_approvals(path).commands
+        if f.session is not None and f.command.kind != "retract"
+    )
+
+
+def without_later_notes(content: Any, call: ToolCall, later: frozenset[str]) -> int | None:
+    """How many notes from follow-ups to the recorded answers ``content`` holds, when leaving them
+    out gives the recorded rows (or their ledger-free view); None otherwise.
+
+    A session was recorded on the store before any answer and before what people did in response;
+    replay checks the read against that view. Only those notes are left out, never another row.
+    """
+    data: Any = json.loads(content_text(content))
+    if not isinstance(data, dict):
+        return None
+    columns = [str(c) for c in data.get("columns") or []]
+    rows = [r for r in data.get("rows") or [] if isinstance(r, dict)]
+    kept = [r for r in rows if r.get("feedback") not in later]
+    if len(kept) == len(rows):
+        return None
+    same = rows_digest(columns, kept) == call.digest
+    masked = (
+        call.ledger_free_digest is not None
+        and rows_digest(columns, ledger_free(kept)) == call.ledger_free_digest
+    )
+    return len(rows) - len(kept) if same or masked else None
 
 
 FOUND_LIMIT = 50
