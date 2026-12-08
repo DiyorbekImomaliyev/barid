@@ -83,3 +83,15 @@ describe("the recorded answers and the command", () => {
     expect(askCommand(about)).toBe('uv run barid agent ask --store stores/qa-doh-hotel.rl "Is \\"room 12\\" cold?"');
   });
 });
+
+describe("the factor sentence's sources", () => {
+  it("keeps the brackets inside a source whole", () => {
+    const f = factorsFromSentence(
+      "Thermal saving (kWh_th) to plant electricity at 0.90 kW/TR, COP 3.9 (KAHRAMAA planning figure (DC workshop, 2014)); " +
+        "electricity to CO2 at 0.4606 kg/kWh (IEA (2025), Qatar); electricity to money at an illustrative 0.130 QAR/kWh (a price, 2026).",
+    );
+    expect(f?.plantKwPerTr?.source).toBe("KAHRAMAA planning figure (DC workshop, 2014)");
+    expect(f?.grid.source).toBe("IEA (2025), Qatar");
+    expect(f?.tariff).toEqual({ value: 0.13, source: "a price, 2026" });
+  });
+});

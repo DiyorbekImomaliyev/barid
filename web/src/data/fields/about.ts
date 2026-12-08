@@ -48,15 +48,29 @@ export interface Factors {
  * Null when the sentence does not have this shape, so a changed sentence shows nothing rather than a wrong figure.
  */
 export function factorsFromSentence(sentence: string): Factors | null {
-  const plant = /plant electricity at ([\d.]+) kW\/TR[^(]*\(([^)]*)\)/.exec(sentence);
-  const grid = /electricity to CO2 at ([\d.]+) kg\/kWh \(([^)]*)\)/.exec(sentence);
-  const tariff = /electricity to money at an? (?:\w+ )?([\d.]+) QAR\/kWh \(([^)]*)\)/.exec(sentence);
+  const plant = /plant electricity at ([\d.]+) kW\/TR[^(]*/.exec(sentence);
+  const grid = /electricity to CO2 at ([\d.]+) kg\/kWh /.exec(sentence);
+  const tariff = /electricity to money at an? (?:\w+ )?([\d.]+) QAR\/kWh /.exec(sentence);
   if (!grid?.[1] || !tariff?.[1]) return null;
   return {
-    plantKwPerTr: plant?.[1] ? { value: Number(plant[1]), source: plant[2] ?? null } : null,
-    grid: { value: Number(grid[1]), source: grid[2] ?? null },
-    tariff: { value: Number(tariff[1]), source: tariff[2] ?? null },
+    plantKwPerTr: plant?.[1] ? { value: Number(plant[1]), source: bracketed(sentence, plant.index + plant[0].length) } : null,
+    grid: { value: Number(grid[1]), source: bracketed(sentence, grid.index + grid[0].length) },
+    tariff: { value: Number(tariff[1]), source: bracketed(sentence, tariff.index + tariff[0].length) },
   };
+}
+
+/**
+ * The words in the brackets that open at `at`, brackets inside them kept whole: a source often names its own year,
+ * "(IEA (2025), Qatar, ...)". Null when no bracket opens there or it never closes.
+ */
+function bracketed(sentence: string, at: number): string | null {
+  if (sentence[at] !== "(") return null;
+  let depth = 0;
+  for (let i = at; i < sentence.length; i++) {
+    if (sentence[i] === "(") depth += 1;
+    else if (sentence[i] === ")" && --depth === 0) return sentence.slice(at + 1, i);
+  }
+  return null;
 }
 
 /** The factors the site's manifest states: one sentence, the same on a site with no saving measured yet. */

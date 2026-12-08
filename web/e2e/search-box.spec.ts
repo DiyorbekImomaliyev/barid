@@ -33,16 +33,25 @@ test("arrows choose a hit, Enter opens it, Escape closes then clears", async ({ 
   await open(page, "/today");
   const box = page.getByRole("combobox", { name: "Search rooms, equipment, findings" });
   await box.fill("too cold");
-  const cards = page.getByRole("listbox", { name: "Search results" }).getByRole("group", { name: "Cards" });
-  await expect(cards.getByRole("option").first()).toBeVisible({ timeout: READY_MS });
+  const results = page.getByRole("listbox", { name: "Search results" });
+  const options = results.getByRole("option");
+  await expect(options.first()).toBeVisible({ timeout: READY_MS });
+  // The groups follow Relate's ranking: the group of the best hit leads. Search ranks a name or tag that matches the
+  // words first, so for "too cold" the rule named for it leads and the cards follow; Arrow down reaches the first card.
+  const hits = await options.evaluateAll((els) => els.map((e) => e.getAttribute("data-hit") ?? ""));
+  const card = hits.findIndex((h) => h.startsWith("C-"));
+  expect(card).toBeGreaterThanOrEqual(0);
   await box.press("Escape");
-  await expect(page.getByRole("listbox", { name: "Search results" })).toHaveCount(0);
-  await box.press("ArrowDown");
-  await expect(cards.getByRole("option").first()).toHaveAttribute("aria-selected", "true");
-  const id = await cards.getByRole("option").first().getAttribute("data-hit");
+  await expect(results).toHaveCount(0);
+  for (let i = 0; i <= card; i++) await box.press("ArrowDown");
+  await expect(options.nth(card)).toHaveAttribute("aria-selected", "true");
+  const id = hits[card];
   await box.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/findings/${encodeURIComponent(id ?? "").replace(/[()]/g, "\\$&")}/review`));
 
+  // Words no entry holds give a plain "No match".
+  await box.fill("zzzz");
+  await expect(results).toContainText("No match for “zzzz”", { timeout: READY_MS });
   await box.fill("pump");
   await box.press("Escape");
   await box.press("Escape");

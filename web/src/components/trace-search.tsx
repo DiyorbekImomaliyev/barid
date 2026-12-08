@@ -140,7 +140,7 @@ export function SearchResults({ site, query, answers }: { site: string; query: s
 // --- The top bar's search: it answers while you type ---------------------------------------------------------------
 
 const BOX_RESULTS = 8;
-/** The groups the box lists, in this order, each ranked as Relate ranked it. */
+/** The kinds the box groups its hits by, and each group's title. */
 const GROUPS: readonly (readonly [string, string])[] = [
   ["card", "Cards"],
   ["finding", "Findings"],
@@ -150,8 +150,19 @@ const GROUPS: readonly (readonly [string, string])[] = [
   ["note", "Notes"],
 ];
 
-const grouped = (hits: readonly SearchHit[]) =>
-  GROUPS.map(([kind, title]) => ({ kind, title, hits: hits.filter((h) => h.kind === kind) })).filter((g) => g.hits.length);
+/**
+ * The hits by kind, each group as Relate ranked it, the groups in the order of their best hit: a room typed by name
+ * leads with Rooms, a rule's phrase with Rules.
+ */
+const grouped = (hits: readonly SearchHit[]) => {
+  const best = (kind: string) => {
+    const at = hits.findIndex((h) => h.kind === kind);
+    return at < 0 ? Number.POSITIVE_INFINITY : at;
+  };
+  return GROUPS.map(([kind, title]) => ({ kind, title, hits: hits.filter((h) => h.kind === kind) }))
+    .filter((g) => g.hits.length)
+    .sort((a, b) => best(a.kind) - best(b.kind));
+};
 
 /**
  * The top bar's search. Each keystroke runs `agent_search` on the copy of the site on screen (nothing opens before the
@@ -284,7 +295,7 @@ export function SearchBox() {
               </li>
             ) : !flat.length ? (
               <li role="presentation" className="p-2 type-copy-13 text-text-2">
-                Nothing matches &ldquo;{query}&rdquo;
+                No match for &ldquo;{query}&rdquo;
               </li>
             ) : (
               groups.map((g) => (

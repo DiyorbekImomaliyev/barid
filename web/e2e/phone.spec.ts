@@ -30,6 +30,21 @@ test("the campus path at 390 px: Today, a Review, Savings, without sideways scro
   await noSidewaysScroll(page, "Savings");
 });
 
+test("on a phone, Review's Show why and the message after Approve stay inside the screen", async ({ page }) => {
+  await open(page, `/findings/${encodeURIComponent("C-zone_too_cold:ENG-L1-Z2:20260906T1600")}/review`);
+  const inside = (what: string, box: { x: number; width: number } | null) => {
+    const width = page.viewportSize()?.width ?? 0;
+    expect(box, what).not.toBeNull();
+    expect((box?.x ?? 0) + (box?.width ?? 0), `${what} reaches past the right edge`).toBeLessThanOrEqual(width);
+    expect(box?.x ?? -1, `${what} starts left of the screen`).toBeGreaterThanOrEqual(0);
+  };
+  inside("Show why", await page.getByRole("button", { name: "Show why" }).boundingBox());
+  await page.getByRole("button", { name: /^Approve/ }).click();
+  const message = page.locator("[role=status][aria-live=polite] > div").first();
+  await expect(message).toContainText("Approved");
+  inside("The message", await message.boundingBox());
+});
+
 for (const route of ["/explore", "/charts", "/audit", "/tonight"]) {
   test(`${route} fits the phone width`, async ({ page }) => {
     await open(page, route);
