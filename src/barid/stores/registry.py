@@ -89,7 +89,7 @@ _CAMPUS_HOOKS = (
     "barid.fdd.hooks:detect_campus_faults",
     "barid.mv.hooks:verify_campus_interventions",
     "barid.mv.hooks:detect_unexplained_energy",
-    "barid.live.whatif:write_campus_agent_ledger",
+    "barid.live.agent_ledger:write_campus_ledger",
     "barid.agent.build:write_inbox_cards",
     "barid.live.whatif:write_campus_previews",
     "barid.agent.build:write_search_entries",
@@ -137,7 +137,7 @@ STORES: dict[str, StoreSpec] = {
             post_build=(
                 "barid.fdd.hooks:detect_hotel_faults",
                 "barid.mv.hooks:verify_hotel_interventions",
-                "barid.live.whatif:write_hotel_agent_ledger",
+                "barid.live.agent_ledger:write_hotel_ledger",
                 "barid.agent.build:write_hotel_inbox_cards",
                 "barid.live.whatif:write_hotel_previews",
                 "barid.agent.build:write_search_entries",

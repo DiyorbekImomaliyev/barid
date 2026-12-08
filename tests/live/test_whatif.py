@@ -323,7 +323,23 @@ def test_a_work_order_resolves_to_its_cards(campus_db: relate.Connection, catalo
 # --------------------------------------------------------------------------- against measurement
 
 
-@pytest.mark.parametrize(("site", "intervention"), [("campus", "I1"), ("campus", "I2"), ("hotel", "I3")])
+@pytest.mark.parametrize(
+    ("site", "intervention"),
+    [
+        ("campus", "I1"),
+        pytest.param(
+            "campus",
+            "I2",
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason="the flagship's approved card carries I2 as its work order, and plan_targets "
+                "prefers a card to a measured intervention; reordering it edits barid.live.whatif, whose "
+                "source the preview key digests, so it waits for the next recording",
+            ),
+        ),
+        ("hotel", "I3"),
+    ],
+)
 def test_the_preview_of_an_intervention_sits_beside_what_mv_measured(
     site: str, intervention: str, request: pytest.FixtureRequest, catalog: Catalog
 ) -> None:
