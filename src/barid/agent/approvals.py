@@ -222,6 +222,7 @@ def approval_commands(
     records: Mapping[str, SessionRecord],
     *,
     last_day: dt.date | Literal["store"] | None = "store",
+    waiting: list[str] | None = None,
 ) -> list[Command]:
     """The commands a build applies to this store, in time order.
 
@@ -230,6 +231,10 @@ def approval_commands(
     the card, so a rebuild issues the same commands). Then each follow-up command of a recorded
     session whose card is in the store (a retract: whose note is) and whose time falls on or
     before the store's last day of data (``last_day``; by default read from the store).
+
+    ``waiting`` collects the ids of the commands that fall within the store's data but whose card
+    (or, for a retract, whose note) the store does not hold yet: a card of an ended finding exists
+    only once a judgment is about it, so these land in the build after the recordings.
     """
     commands: list[tuple[dt.datetime, int, Command]] = []
     for approval in approvals.approvals:
@@ -270,6 +275,8 @@ def approval_commands(
             if present and command is not None:
                 kept.add(command.id)
                 commands.append((at, len(commands), command))
+            elif waiting is not None:
+                waiting.append(follow.command.id)
     return [c for _, _, c in sorted(commands, key=lambda c: (c[0], c[1]))]
 
 

@@ -48,7 +48,7 @@ from barid.store import clone, open_store
 
 REPO = Path(__file__).resolve().parents[2]
 CAMPUS, SNAPSHOT, HOTEL = "stores/qa-doh-campus.rl", "stores/qa-doh-campus-2025.rl", "stores/qa-doh-hotel.rl"
-CHAIN = ("flagship", "s5", "campus-explore", "h2", "hotel-days")
+CHAIN = ("flagship", "s1", "s5", "campus-explore", "h2", "hotel-days")
 """Every kind of follow-up on both sites: the graded approval, an expectation and a confirmation,
 a note superseded and a note retracted, and a plain approval on the hotel."""
 
@@ -130,7 +130,7 @@ def _detail(fault: str) -> tuple[str, dict[str, Any]]:
     return _q("agent_fault_detail", fault=fault)
 
 
-ASIDE_CARD = "C-ets_low_delta_t:ETS-ADM:20250803T0600"
+ASIDE_CARD = "C-ets_low_delta_t:ETS-ADM"
 """The flagship's first finding is about this card, so the approved one is its second."""
 
 
@@ -145,6 +145,7 @@ def _shows(session: str, card_ids: list[str], aside: str | None) -> list[tuple[s
         ],
         # A search finds inbox cards too, which a build writes after the ledger: the session is
         # verified on a copy that has them, and by the building things it found.
+        "s1": [(SEARCH, {"text": "Lecture Hall first floor classrooms"})],
         "s5": [
             (SEARCH, {"text": "Administration air handling unit"}),
             _q("agent_similar_days", day="ADM-M-CHW:2026-10-03", k=5),
@@ -159,6 +160,14 @@ def _shows(session: str, card_ids: list[str], aside: str | None) -> list[tuple[s
         ],
         "hotel-days": [_q("agent_similar_days", day="HTL-AHU-REST-M-CHW:2026-01-18", k=5)],
     }[session]
+
+
+ALSO: dict[str, tuple[str, ...]] = {
+    "s1": ("C-zone_overcooled_unscheduled:LH-L1-Z4",),
+    "s5": ("C-ahu_sat_high_cooling_saturated:LIB-AHU-1",),
+}
+"""Cards of ended findings a standing command acts on, which a session's answer is also about: the
+store holds such a card only once a judgment is about its finding, as the real answers will be."""
 
 
 def _finding(fault: str, claim: str, action: str) -> dict[str, Any]:
@@ -186,6 +195,11 @@ def _stub(planned: PlannedSession, store: Path, db: relate.Connection) -> Stub:
         findings.insert(
             0, _finding(aside_fault, "The ETS returns chilled water too cold.", "Check the bypass.")
         )
+    for card in ALSO.get(planned.id, ()):
+        also = card_findings(db, card)
+        assert also is not None, card
+        steps.append(_detail(also[1][0]))
+        findings.append(_finding(also[1][0], f"{also[1][0]} is behind {card} too.", "Check it on site."))
     report = {
         "building": planned.site,
         "summary": "Yes, one fault explains it. The data is simulated.",
@@ -213,7 +227,7 @@ def _build(
     *,
     by_cause: bool,
     monkeypatch: pytest.MonkeyPatch,
-) -> None:
+) -> dict[str, int]:
     """The store build's agent steps on a copy: the ledger, then the cards and the chain."""
     clone(REPO / bundle, work)
     _strip(work)
@@ -225,9 +239,37 @@ def _build(
     try:
         catalog = Catalog.load(QUERIES)
         build_cards(db, catalog, at=store_instant(db, catalog), by_cause=by_cause)
-        record_chain(db, catalog, approvals, sessions=sessions)
+        return counts | record_chain(db, catalog, approvals, sessions=sessions)
     finally:
         db.close()
+
+
+def _built_before_and_after(
+    tmp_path: Path,
+    sessions: Path,
+    approvals: Path,
+    planned: dict[str, PlannedSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Path, Path, dict[str, list[str]]]:
+    """The 2026 campus built with no session (the standing commands on cards of ended findings wait,
+    and the build says so), then each site's store built with its recorded sessions (none waits)."""
+    before = _build(
+        CAMPUS, tmp_path / "before", tmp_path / "none", approvals, by_cause=False, monkeypatch=monkeypatch
+    )
+    assert before["Judgment"] == 0 and before["commands_waiting"] > 0, before
+    by_site = {site: [s for s in CHAIN if planned[s].site == site] for site in ("QA-DOH", "QA-DOH-HOTEL")}
+    folders = {site: tmp_path / f"{site}-sessions" for site in by_site}
+    for site, ids in by_site.items():
+        folders[site].mkdir()
+        for session in ids:
+            shutil.copyfile(sessions / f"{session}.json", folders[site] / f"{session}.json")
+    campus, hotel = tmp_path / "campus", tmp_path / "hotel"
+    after = [
+        _build(CAMPUS, campus, folders["QA-DOH"], approvals, by_cause=False, monkeypatch=monkeypatch),
+        _build(HOTEL, hotel, folders["QA-DOH-HOTEL"], approvals, by_cause=True, monkeypatch=monkeypatch),
+    ]
+    assert [c["commands_waiting"] for c in after] == [0, 0], after
+    return campus, hotel, by_site
 
 
 def _rows(store: Path, statement: str) -> list[dict[str, Any]]:
@@ -298,15 +340,11 @@ def test_the_stub_drives_the_whole_chain(tmp_path: Path, monkeypatch: pytest.Mon
         s.id for p in plan.sessions for s in p.after if not s.graded
     ]
 
-    # Each site's store is built from its own sessions (the 2026 campus also carries the snapshot's).
-    campus_sessions, hotel_sessions = tmp_path / "campus-sessions", tmp_path / "hotel-sessions"
-    for folder, ids in ((campus_sessions, CHAIN[:3]), (hotel_sessions, CHAIN[3:])):
-        folder.mkdir()
-        for session in ids:
-            shutil.copyfile(sessions / f"{session}.json", folder / f"{session}.json")
-    campus, hotel = tmp_path / "campus", tmp_path / "hotel"
-    _build(CAMPUS, campus, campus_sessions, approvals, by_cause=False, monkeypatch=monkeypatch)
-    _build(HOTEL, hotel, hotel_sessions, approvals, by_cause=True, monkeypatch=monkeypatch)
+    campus, hotel, by_site = _built_before_and_after(tmp_path, sessions, approvals, planned, monkeypatch)
+    landed = {
+        r["id"] for store in (campus, hotel) for r in _rows(store, "MATCH (d:Decision) RETURN d.id AS id")
+    }
+    assert {f"D-{s.id}" for s in plan.standing} <= landed, landed
 
     decisions = _rows(
         campus, "MATCH (d:Decision)-[:DECIDES]->(c:InboxItem) RETURN d.kind AS kind, c.id AS card"
@@ -331,12 +369,12 @@ def test_the_stub_drives_the_whole_chain(tmp_path: Path, monkeypatch: pytest.Mon
     assert notes["F-note-eng-z2-exam-setpoint"]["closed"] is not None, "the revised note supersedes it"
     assert notes["F-note-eng-z2-exams-extended"]["closed"] == "retracted"
     hotel_decisions = _rows(hotel, "MATCH (d:Decision)-[:DECIDES]->(c:InboxItem) RETURN c.id AS card")
-    assert hotel_decisions == [{"card": "C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800"}], (
+    assert {"card": "C-function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800"} in hotel_decisions, (
         "the chief engineer's approval of the ballroom unit's card"
     )
 
     # The web export ships each site's sessions.
-    for store, ids in ((campus, set(CHAIN[:3])), (hotel, set(CHAIN[3:]))):
+    for store, ids in ((campus, set(by_site["QA-DOH"])), (hotel, set(by_site["QA-DOH-HOTEL"]))):
         db = relate.connect(str(store), read_only=True)
         try:
             shipped = json.loads(sessions_json(db, sessions))

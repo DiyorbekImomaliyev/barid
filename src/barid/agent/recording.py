@@ -266,8 +266,8 @@ class Plan(BaseModel):
     def _whole(self) -> Plan:
         ids = [s.id for s in self.sessions]
         steps = [*self.standing, *(step for s in self.sessions for step in s.after)]
-        if any(step.graded or step.card is None for step in self.standing):
-            msg = "a standing note names a card and is no graded approval"
+        if any(step.graded for step in self.standing):
+            msg = "a standing command is no graded approval: no session's finding backs it"
             raise ValueError(msg)
         if len(set(ids)) != len(ids) or len({s.id for s in steps}) != len(steps):
             msg = "session ids and step ids must be unique"
@@ -340,14 +340,30 @@ def _facts(path: Path, catalog: Catalog) -> StoreFacts:
         db.close()
 
 
+_FINDINGS = """
+MATCH (f:Finding {rule_id: $rule})-[:ON]->(:Addressable {id: $unit})
+RETURN f.id AS id
+ORDER BY id DESC
+LIMIT 1000
+"""
+
+
 def card_findings(db: relate.Connection, card: str) -> tuple[str, list[str]] | None:
     """A card's state and its findings, the one it is raised for first; None when it is absent.
 
     ``card`` is an id or a ``C-<rule>:<unit>`` reference (:func:`barid.agent.approvals.resolve_card`).
+    A store with no judgments yet has no card for a finding that has ended (the inbox cards an
+    ended finding once a judgment is about it), so a reference with no card gives the state
+    ``"none"`` and the findings of that rule on that unit, newest first: what a recording is
+    checked against before it exists, and the card it will be raised for after the rebuild.
     """
     resolved = resolve_card(db, card)
     if resolved is None:
-        return None
+        if card.count(":") != 1:
+            return None
+        rule, unit = card.removeprefix("C-").split(":")
+        found = [str(r["id"]) for r in db.execute(_FINDINGS, {"rule": rule, "unit": unit}).fetchall()]
+        return ("none", found) if found else None
     rows = db.execute(_CARD, {"card": resolved}).fetchall()
     if not rows:
         return None

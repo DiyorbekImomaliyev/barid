@@ -25,7 +25,7 @@ commands:
 - command:
     id: approve-lh-z3-standby
     kind: approve
-    target: C-zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200
+    target: C-zone_overcooled_unscheduled:LH-L1-Z3
     role: facility-manager
     at: '2025-01-08T10:00:00+03:00'
     reason: Hold the zone at standby while its rooms have no class, under work order I1 from 12 January.
@@ -33,7 +33,7 @@ commands:
 - command:
     id: approve-lh-z4-standby
     kind: approve
-    target: C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200
+    target: C-zone_overcooled_unscheduled:LH-L1-Z4
     role: facility-manager
     at: '2025-01-08T10:00:00+03:00'
     reason: Hold the zone at standby while its rooms have no class, under work order I1 from 12 January.
@@ -41,7 +41,7 @@ commands:
 - command:
     id: note-lib-ahu1-coil-cleaning
     kind: note
-    target: C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900
+    target: C-ahu_sat_high_cooling_saturated:LIB-AHU-1
     role: energy-manager
     at: '2026-09-01T09:00:00+03:00'
     reason: The cooling coil is booked for cleaning in the October mid-term break.
@@ -52,7 +52,7 @@ commands:
 - command:
     id: note-lib-ahu1-cleaning-moved
     kind: note
-    target: C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900
+    target: C-ahu_sat_high_cooling_saturated:LIB-AHU-1
     role: energy-manager
     at: '2026-10-14T09:00:00+03:00'
     reason: The coil cleaning moved to the November shutdown; the contractor is not free at mid-term.
@@ -61,34 +61,9 @@ commands:
     rule_ids:
     - ahu_sat_high_cooling_saturated
 - command:
-    id: retract-lib-ahu1-cleaning
-    kind: retract
-    target: F-note-lib-ahu1-cleaning-moved
-    role: energy-manager
-    at: '2026-10-28T09:00:00+03:00'
-    reason: The contractor cancelled and no new date is booked, so no cleaning is planned for the coil.
-- command:
-    id: confirm-htl-humid-levels-8-9
-    kind: confirm
-    target: C-guest_room_humidity_high:HTL-Z906:20260925T0200
-    role: chief-engineer
-    at: '2026-10-27T08:30:00+03:00'
-    reason: Housekeeping found damp air in rooms on levels 8 and 9; the humidity is real.
-    scope: building
-    review_at: '2026-11-30'
-    rule_ids:
-    - guest_room_humidity_high
-- command:
-    id: approve-htl-upper-setback
-    kind: approve
-    target: C-guest_room_rented_setback:HTL-Z2301:20260809T0900
-    role: chief-engineer
-    at: '2026-10-28T10:00:00+03:00'
-    reason: Reset the rented-room setback delay on levels 18 to 23 after the firmware update.
-- command:
     id: expect-ets-lib-cleaning
     kind: expect
-    target: C-ets_low_delta_t:ETS-LIB:20260614T0700
+    target: C-ets_low_delta_t:ETS-LIB
     role: energy-manager
     at: '2026-10-20T09:00:00+03:00'
     reason: The Library heat exchanger is fouled; its cleaning is booked for the November shutdown, so
@@ -97,3 +72,28 @@ commands:
     review_at: '2026-11-15'
     rule_ids:
     - ets_low_delta_t
+- command:
+    id: confirm-htl-humid-levels-8-9
+    kind: confirm
+    target: C-guest_room_humidity_high:HTL-Z906
+    role: chief-engineer
+    at: '2026-10-27T08:30:00+03:00'
+    reason: Housekeeping found damp air in rooms on levels 8 and 9; the humidity is real.
+    scope: building
+    review_at: '2026-11-30'
+    rule_ids:
+    - guest_room_humidity_high
+- command:
+    id: retract-lib-ahu1-cleaning
+    kind: retract
+    target: F-note-lib-ahu1-cleaning-moved
+    role: energy-manager
+    at: '2026-10-28T09:00:00+03:00'
+    reason: The contractor cancelled and no new date is booked, so no cleaning is planned for the coil.
+- command:
+    id: approve-htl-upper-setback
+    kind: approve
+    target: C-guest_room_rented_setback:HTL-Z2301
+    role: chief-engineer
+    at: '2026-10-28T10:00:00+03:00'
+    reason: Reset the rented-room setback delay on levels 18 to 23 after the firmware update.

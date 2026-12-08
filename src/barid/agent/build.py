@@ -55,6 +55,7 @@ from barid.agent.search import write_entries
 from barid.agent.session import SessionRecord, carried_by, load_session
 from barid.agent.settings import APPROVALS, QUERIES, REPO_ROOT, SESSIONS
 from barid.catalog import Catalog
+from barid.obs import log
 from barid.paths import BuildContext, bundle_path
 from barid.schema import Label, Rel
 from barid.store import clone, open_store, transaction
@@ -348,12 +349,13 @@ def record_chain(
         for at, kind, subject, payload in sorted(found, key=lambda e: (e[0], e[1], e[2])):
             append(db, catalog, kind, subject, at=at, payload=payload)
     decided = verified = 0
+    waiting: list[str] = []
     plan = None if approvals is None else load_approvals(approvals)
     if plan is not None:
         if records is None:
             records = {r.id: r for r in carried(db, catalog, _records(sessions or SESSIONS))}
         verify_card = catalog.get("card_verify").statement
-        for command in approval_commands(db, plan, records):
+        for command in approval_commands(db, plan, records, waiting=waiting):
             apply(db, catalog, command)
             decided += 1
             with transaction(db):
@@ -377,10 +379,13 @@ def record_chain(
             payload = {"judgment": str(r["id"]), "outcome": str(r["outcome"]), "verdict": str(r["verdict"])}
             append(db, catalog, "graded", str(r["id"]), at=_instant(r["at"]), payload=payload)
     chain = head(db)
+    if waiting:
+        log("agent.commands_waiting", commands=waiting, why="their card is not in this store yet")
     return {
         "LedgerEvent": 0 if chain is None else chain.seq + 1,
         "Decision": decided,
         "card_verified": verified,
+        "commands_waiting": len(waiting),
     }
 
 

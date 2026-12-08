@@ -261,14 +261,24 @@ def test_a_card_reference_names_the_latest_card_of_its_rule_on_its_unit() -> Non
     assert resolve_card(db, "C-r:U") is None
 
 
-def test_the_judgments_check_asks_what_a_judge_needs(bundle_db: relate.Connection) -> None:
+def test_the_judgments_check_asks_what_a_judge_needs(bundle: Path, tmp_path: Path) -> None:
     """A finding about something no card shows explains no card, and that is no fault; where people
     act on the planned card, a judgment of the session must explain it."""
+    import shutil  # noqa: PLC0415
+
     from barid.agent.acceptance import check_judgments  # noqa: PLC0415
+    from barid.agent.inbox import build_cards  # noqa: PLC0415
+    from barid.agent.ledger import write_judgments  # noqa: PLC0415
     from barid.agent.session import load_session  # noqa: PLC0415
 
     planned = {s.id: s for s in load_plan().sessions}["flagship"]
     flagship = load_session(SESSIONS / "flagship.json")
+    copy = tmp_path / "snapshot.rl"  # the store as the rebuild after the recording leaves it
+    shutil.copyfile(bundle, copy)
+    bundle_db = relate.connect(str(copy))
+    catalog = Catalog.load("queries")
+    write_judgments(bundle_db, flagship)
+    build_cards(bundle_db, catalog, at=store_instant(bundle_db, catalog))
     problems, notes = check_judgments(flagship, bundle_db, planned)
     assert problems == [] and "cards explained by the session's" in notes[0]
     other = "C-ahu_cooling_ramadan_offhours:ADM-AHU-1"  # s5's card, not the flagship's
