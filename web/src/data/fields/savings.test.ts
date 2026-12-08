@@ -108,7 +108,8 @@ describe("waitingOf", () => {
       ],
     });
     expect(open?.plan).toBeNull();
-    expect(frozen?.plan).toEqual({ version: 1, window: "break 07:00-15:00", model: "TOWT", meter: "LH-M-CHW" });
+    // A plan with no start given reads its start as unknown.
+    expect(frozen?.plan).toEqual({ version: 1, window: "break 07:00-15:00", model: "TOWT", meter: "LH-M-CHW", start: null });
   });
 });
 

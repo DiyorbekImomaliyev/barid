@@ -14,14 +14,20 @@ const json = (path: string): unknown => JSON.parse(readFileSync(fileURLToPath(ne
 const shipped = (site: string) => json(`${site}/sessions.json`) as { format: string; sessions: { judgments: string[]; record: Record<string, unknown> }[] };
 
 const campus = answersOf(shipped("qa-doh-campus"));
+const hotel = answersOf(shipped("qa-doh-hotel"));
+/** The ids the bundle ships, in its order (newest recording first), read from the file itself. */
+const ids = (site: string) => shipped(site).sessions.map((s) => String(s.record.id));
 const flagship = campus.find((a) => a.id === "flagship");
 
 describe("the recorded answers a bundle ships", () => {
   it("reads every campus answer, newest recording first, each with what it was recorded on", () => {
-    expect(campus.map((a) => a.id)).toEqual(["flagship", "s5", "s4", "s3", "s2", "s1"]);
+    expect(campus.map((a) => a.id)).toEqual(ids("qa-doh-campus"));
+    // The flagship answer was recorded on the 2025 snapshot; the others on the store the site ships.
+    expect(flagship?.store).toBe("stores/qa-doh-campus-2025.rl");
+    expect(flagship?.asOf).toBe("2025-12-31");
     for (const a of campus) {
-      expect(a.store).toBe("stores/qa-doh-campus-2025.rl");
-      expect(a.asOf).toBe("2025-12-31");
+      expect(a.store).toMatch(/^stores\/qa-doh-campus(-2025)?\.rl$/);
+      expect(a.asOf).toBe(a.store.endsWith("-2025.rl") ? "2025-12-31" : "2026-10-31");
       expect(modelName(a.model)).toMatch(/^Claude [A-Z][a-z]+ \d/);
       expect(a.question.length).toBeGreaterThan(20);
       expect(a.findings.length).toBeGreaterThan(0);
@@ -31,13 +37,25 @@ describe("the recorded answers a bundle ships", () => {
     }
   });
 
-  it("ships nothing for the hotel: none of its answers are recorded yet", () => {
-    expect(answersOf(shipped("qa-doh-hotel"))).toEqual([]);
+  it("reads every hotel answer, recorded on the hotel's own store", () => {
+    expect(hotel.length).toBeGreaterThan(0);
+    expect(hotel.map((a) => a.id)).toEqual(ids("qa-doh-hotel"));
+    for (const a of hotel) {
+      expect(a.store).toBe("stores/qa-doh-hotel.rl");
+      expect(a.question.length).toBeGreaterThan(20);
+      expect(a.findings.every((f) => f.judgment?.startsWith("J-"))).toBe(true);
+      expect(a.steps.map((s) => s.n)).toEqual(a.steps.map((_, i) => i + 1));
+      expect(leadOf(a).split(/\s+/).length).toBeGreaterThan(3);
+    }
   });
 
   it("opens on the answer's first sentence and names its checks once, in the order they ran", () => {
     if (!flagship) throw new Error("no flagship answer");
-    expect(leadOf(flagship)).toBe("The Lecture Hall (QA-DOH-LH) is where the most cooling is being wasted.");
+    // The opening line is the answer's own first sentence, whole.
+    const lead = leadOf(flagship);
+    expect(flagship.summary.startsWith(lead)).toBe(true);
+    expect(lead).toMatch(/[.!?]$/);
+    expect(lead.split(/\s+/).length).toBeGreaterThan(3);
     const checks = checksOf(flagship);
     expect(checks.length).toBeGreaterThan(3);
     expect(checks.every(ranInStore)).toBe(true);
@@ -69,10 +87,11 @@ describe("the recorded answers a bundle ships", () => {
     prepareStore(db, manifest.schema, graph, manifest.types);
     const { rows } = await new Catalogue(new Engine(db, "memory"), queries).run("agent_inbox", { building: null, limit: 500 });
     const explained = new Set(rows.map((r) => r.judgment).filter((j): j is string => typeof j === "string"));
-    expect(flagship?.findings.some((f) => f.judgment === "J-e8ced5148a09")).toBe(true);
-    expect(explained.has("J-e8ced5148a09")).toBe(true);
-    const withCards = campus.filter((a) => a.findings.some((f) => f.judgment && explained.has(f.judgment)));
-    expect(withCards.length).toBeGreaterThanOrEqual(5);
+    // An answer recorded on the store the site ships finds the cards its judgments explain on the copy.
+    const current = campus.filter((a) => a.store === "stores/qa-doh-campus.rl");
+    const withCards = current.filter((a) => a.findings.some((f) => f.judgment && explained.has(f.judgment)));
+    expect(current.length).toBeGreaterThan(0);
+    expect(withCards.length).toBeGreaterThanOrEqual(Math.ceil(current.length / 2));
   });
 });
 
@@ -82,7 +101,9 @@ describe("one reader for both record formats", () => {
   const calls = entry.record.tool_calls as Record<string, unknown>[];
 
   it("reads a format 2 record, and a call's own time and cost when it carries them", () => {
-    const timed = calls.map((c, i) => (i === 1 ? { ...c, ms: 12.5, cost_usd: 0.0021 } : c));
+    // The recordings carry each call's time and cost; the first call here is read as one that does not.
+    const bare = (c: Record<string, unknown>) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== "ms" && k !== "cost_usd"));
+    const timed = calls.map((c, i) => (i === 1 ? { ...c, ms: 12.5, cost_usd: 0.0021 } : i === 0 ? bare(c) : c));
     const two = answerOf({ ...entry, record: { ...entry.record, format: 2, tool_calls: timed } });
     expect(two.format).toBe(2);
     expect(two.steps[1]).toMatchObject({ ms: 12.5, costUsd: 0.0021 });

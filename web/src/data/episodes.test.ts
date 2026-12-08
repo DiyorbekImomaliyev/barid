@@ -42,7 +42,9 @@ describe("findings in time, on the store", () => {
     expect(episodes.length).toBeGreaterThan(cards.length);
     expect(episodes.filter((e) => e.card).length).toBe(cards.length);
     const classrooms = episodes.find((e) => e.id === CLASSROOMS);
-    expect(classrooms).toMatchObject({ title: "Lecture Hall air unit 2: 4 zones cooled while empty and too cold", building: "QA-DOH-LH", zones: ["LH-L1-Z1", "LH-L1-Z2", "LH-L1-Z3", "LH-L1-Z4"] });
+    const card = cards.find((c) => c.id === CLASSROOMS)?.item.card;
+    expect(card?.where.zones.length).toBeGreaterThan(1);
+    expect(classrooms).toMatchObject({ title: card?.title, building: "QA-DOH-LH", zones: card?.where.zones });
   });
 
   it("names a finding without a card by its place and its rule's phrase, never an id", () => {

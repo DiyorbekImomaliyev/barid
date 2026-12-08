@@ -64,7 +64,8 @@ describe("the campus fixture holds to the contract", () => {
     expect(cards.length).toBeGreaterThan(session.cards.length);
     // "suppressed": the campus ships a quiet card (a standing note in src/barid/agent/approvals.yaml).
     // A withdrawn approval puts its card back to new.
-    expect(new Set(cards.map((c) => c.state))).toEqual(new Set(["new", "suppressed", "approved", "dismissed"]));
+    // "verified": the store ships measured fixes, so a card whose work order M&V verified reads verified.
+    expect(new Set(cards.map((c) => c.state))).toEqual(new Set(["new", "suppressed", "approved", "dismissed", "verified"]));
     expect(cards.every((c) => CARD_STATES.includes(c.state))).toBe(true);
   });
 
@@ -91,7 +92,8 @@ describe("the campus fixture holds to the contract", () => {
 
   it("every card shows its work order with the one prefix, and its effect names that form", () => {
     for (const card of session.cards.map(parseCard)) {
-      expect(card.work_order_shown).toMatch(/^WO-/);
+      // An agent's proposal reads WO-; a card that joins one of the twin's interventions shows its id (I2).
+      expect(card.work_order_shown).toMatch(/^(WO-|I\d+$)/);
       expect(card.work_order_shown).toBe(shownWorkOrder(card.work_order));
       expect(card.effect_text).toContain(`work order ${card.work_order_shown}`);
     }

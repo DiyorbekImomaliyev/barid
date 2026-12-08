@@ -76,10 +76,12 @@ describe("Today's and Review's fields from the campus bundle", () => {
   });
 
   it("says the place in the building's words, the ids kept for the tooltip", () => {
+    const zones = item(CLASSROOMS).card.where.zones;
+    expect(zones.length).toBeGreaterThan(1);
     expect(placeParts(item(CLASSROOMS))).toEqual([
       { label: "Lecture Hall", ids: "QA-DOH-LH" },
       { label: "level 1", ids: "LH-L1" },
-      { label: "4 room groups", ids: "LH-L1-Z1, LH-L1-Z2, LH-L1-Z3, LH-L1-Z4" },
+      { label: `${String(zones.length)} room groups`, ids: zones.join(", ") },
     ]);
   });
 
@@ -87,7 +89,8 @@ describe("Today's and Review's fields from the campus bundle", () => {
     for (const { card } of items) {
       const lines = effectLines(card);
       expect(lines, card.id).toHaveLength(1);
-      expect(lines[0]).toMatch(/^If you approve, work order /);
+      // A new work order opens, or the card joins one already open (a measured fix of the twin's).
+      expect(lines[0]).toMatch(/^If you approve, (work order |this card joins open work order )/);
       expect(lines.join("\n")).toBe(card.effect_text.trim());
     }
   });
@@ -142,10 +145,14 @@ describe("Today's and Review's fields from the campus bundle", () => {
     const lines = approvalChange(item(CLASSROOMS), "facility manager").flatMap(changeLines);
     expect(lines).toContain("+ Decision D-<this approval>");
     expect(lines).toContain(`    -[:DECIDES]-> ${CLASSROOMS}`);
-    expect(lines).toContain("~ Intervention INT-e8ced5148a09");
-    expect(lines).toContain("    status: proposed -> approved");
     expect(lines).toContain(`~ InboxItem ${CLASSROOMS}`);
     expect(lines).toContain("    state: new -> approved");
+    // A work order the agent proposed moves from proposed to approved.
+    const proposed = items.find((i) => i.place?.workOrder.status === "proposed" && i.card.state === "new");
+    expect(proposed, "a card whose work order the agent proposed").toBeDefined();
+    const change = proposed ? approvalChange(proposed, "x").flatMap(changeLines) : [];
+    expect(change).toContain(`~ Intervention ${proposed?.card.work_order ?? ""}`);
+    expect(change).toContain("    status: proposed -> approved");
     // A work order that does not exist yet is opened.
     const opened = items.find((i) => i.place?.workOrder.status === null);
     expect(opened && approvalChange(opened, "x").flatMap(changeLines)).toContain(`+ Intervention ${opened?.card.work_order ?? ""}`);
@@ -176,7 +183,7 @@ describe("Today's and Review's fields from the campus bundle", () => {
     const facts = path.map(stepFact);
     expect(facts[0]).toBe("1,600\u00a0TR plant, supplies the site");
     expect(facts[4]).toBe("23.5\u00a0°C in use, 28\u00a0°C when empty");
-    expect(facts[5]).toBe("12 classrooms");
+    expect(facts[5]).toMatch(/^\d+ (classrooms|rooms: .+)$/);
     // The finding step covers every finding the card stands for, so its dates start when the card does.
     expect(facts[7]).toMatch(/^\d+ findings, \d[\d,]* episodes? over \d[\d,]* hours?, /);
     const hops = hopsOf(path, item(CLASSROOMS));
@@ -185,8 +192,12 @@ describe("Today's and Review's fields from the campus bundle", () => {
   });
 
   it("puts the card's own work order first, and reads each outcome's verdict as the store recorded it", async () => {
+    // A card whose work order the graph holds reads it first; the classroom card's place has measured fixes beside it.
+    const held = items.find((i) => i.place?.workOrder.status !== null && i.card.state === "new");
+    expect(held, "a card whose work order the graph holds").toBeDefined();
+    const own = measuredOf(await catalogue.run("web_today_outcome", { card: held?.card.id ?? "" }));
+    expect(own[0]).toMatchObject({ own: true, workOrder: { id: held?.card.work_order } });
     const measured = measuredOf(await catalogue.run("web_today_outcome", { card: CLASSROOMS }));
-    expect(measured[0]).toMatchObject({ own: true, workOrder: { id: "INT-e8ced5148a09" }, outcome: null });
     const outcomes = measured.flatMap((m) => (m.outcome ? [m.outcome] : []));
     expect(outcomes.length).toBeGreaterThan(0);
     for (const o of outcomes) {

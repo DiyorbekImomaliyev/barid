@@ -176,8 +176,8 @@ describe("Charts on the campus store", () => {
     expect(without.measures({ building: lib?.id ?? "", zone: null, range: "year" })).toEqual(["cooling"]);
     expect(without.emptyBody(lib?.id ?? "")).toBe("The exported hourly readings cover Administration, Engineering Laboratories and Lecture Hall. Library has its cooling by day.");
     expect(without.lanes({ building: lib?.id ?? "", zone: null, range: "week", measures: [], reference: true, finding: null, vs: null })).toBeNull();
-    // No outdoor-air row exists: the bundle holds no such stream.
-    expect(Object.keys(data.series.streams).some((id) => id.endsWith(".OAT"))).toBe(false);
+    // The outdoor air ships as a stream of the weather station, not of a building, so it never stands in for one.
+    expect(Object.keys(data.series.streams).some((id) => id.endsWith(".OAT"))).toBe(true);
   });
 
   it("opens on the days when the finding ended before the hours the bundle keeps", () => {

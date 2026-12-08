@@ -33,30 +33,35 @@ describe("Audit's fields from the campus copy", () => {
     expect(isQueryId("agent_ledger_accuracy")).toBe(true);
   });
 
-  it("lists the one note the store ships with and no decision on the untouched copy; the whole chain passes", async () => {
+  it("lists the decisions and notes the store ships, newest first, and none made on the untouched copy; the chain passes", async () => {
     const audit = await read();
-    // The campus store ships one standing note (an energy manager's expectation on a card, `approvals.yaml`): a
-    // record beside the decisions, not a decision.
-    expect(audit.rows.map((r) => r.verb)).toEqual(["noted"]);
-    expect(audit.rows[0]?.by).toBe("Energy manager");
+    // The campus store ships people's decisions and notes (`approvals.yaml`): one row each, from its own ledger event.
+    const kinds = new Set(["decided", "feedback_added", "feedback_retracted"]);
+    expect(audit.rows.length).toBe(audit.chain.filter((e) => kinds.has(e.kind)).length);
+    expect(new Set(audit.rows.map((r) => r.verb))).toEqual(new Set(["approved", "noted", "retracted"]));
+    expect(audit.rows.map((r) => r.seq)).toEqual([...audit.rows.map((r) => r.seq)].sort((a, b) => b - a));
+    for (const r of audit.rows) expect(r.by, r.subject).not.toBe("Not recorded");
     expect(audit.cut).toBe(false);
     expect(audit.chain[0]?.kind).toBe("genesis");
     expect(audit.published).toBe(audit.chain.at(-1)?.hash);
     expect(await verifyChain(audit.chain, audit.published)).toMatchObject({ ok: true, after: 0 });
   });
 
-  it("says the grades the store holds, none graded yet", async () => {
+  it("says the grades the store holds: an approved fix that was measured is graded", async () => {
     const grades = gradesOf(await catalogue.run("agent_ledger_accuracy", { model: null }));
     expect(grades.judgments).toBeGreaterThan(0);
-    expect(grades.graded).toBe(0);
+    expect(grades.graded).toBeGreaterThan(0);
+    expect(grades.graded).toBeLessThanOrEqual(grades.approved);
+    expect(grades.verified + grades.inconclusive + grades.refuted).toBe(grades.graded);
   });
 
   it("lists an approval, then its undo beside it, newest first, and the chain still passes", async () => {
+    const shipped = (await read()).rows.map((r) => r.verb);
     const base = { target: CARD, role: "facility-manager" };
     await applyCommand(db, commands, { ...base, id: "web-a", kind: "approve", at: "2026-12-01T10:00:00Z" }, { schemaVersion: campus.manifest.versions.schema });
     await applyCommand(db, commands, { ...base, id: "web-b", kind: "withdraw", reason: "Wrong unit", at: "2026-12-01T10:05:00Z" }, { schemaVersion: campus.manifest.versions.schema });
     const audit = await read();
-    expect(audit.rows.map((r) => r.verb)).toEqual(["withdrawn", "approved", "noted"]);
+    expect(audit.rows.map((r) => r.verb)).toEqual(["withdrawn", "approved", ...shipped]);
     const [undo, approval] = audit.rows;
     expect(undo).toMatchObject({ by: "Facility manager", reason: "Wrong unit", undoes: "D-web-a" });
     expect(undo?.card?.title).toBeTruthy();
