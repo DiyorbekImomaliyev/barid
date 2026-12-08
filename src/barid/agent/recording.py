@@ -165,7 +165,11 @@ CAPABILITIES: dict[str, tuple[str | None, Callable[[SessionRecord], bool], str]]
         lambda r: _query("agent_memory_trail")(r) or _query("agent_feedback_in_force")(r),
         "read why a card is quiet from the people's notes (agent_memory_trail)",
     ),
-    "whatif": (None, _tool("whatif_preview"), "quoted the twin's preview of a fix (whatif_preview)"),
+    "whatif": (
+        None,
+        lambda r: _tool("whatif_preview")(r) or _query("agent_whatif_preview")(r),
+        "quoted the twin's preview of a fix (whatif_preview, or the stored one by agent_whatif_preview)",
+    ),
 }
 """Each capability: the catalogue entry it needs (None: a tool), its test on a trace, and what it shows."""
 
