@@ -37,7 +37,7 @@ LIMIT 5
 |---|---|---|---|
 | ahu_cooling_on_weekend | ["QA-DOH"] | 1 | 9943.1 |
 | zone_too_cold | ["QA-DOH"] | 1 | 3732.1 |
-| guest_room_rented_setback | ["QA-DOH-HOTEL"] | 71 | 3002.8 |
+| guest_room_rented_setback | ["QA-DOH-HOTEL"] | 71 | 3003.2 |
 
 ## 3. Where the same cause repeats: causes the rules found at more than one site
 
