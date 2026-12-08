@@ -56,6 +56,9 @@ const TONE: Readonly<Record<RoomState | "unknown", string>> = {
 };
 const OVER = "fault-fill";
 
+/** From the tablet breakpoint the panel opens beside part of the tower; below it, it covers the whole screen. */
+const SHEET = `(min-width: ${getComputedStyle(document.documentElement).getPropertyValue("--breakpoint-tablet").trim()})`;
+
 /**
  * Where the walk starts unless the address names a node: the cooling station that serves the tower or, when the
  * station reaches more than one walk draws, its first riser, which reaches every fan coil, room group and guest room on
@@ -321,6 +324,7 @@ export function HotelExplore() {
   const night = useHotelNight();
   const { inbox } = useInbox(HOTEL_SITE);
   const docked = useMedia(DOCKED);
+  const sheet = useMedia(SHEET);
   const [dockOpen, setDockOpen] = useState(params.get("dock") === "open");
   const [hour, setHour] = useState(EVENING);
   useEffect(() => {
@@ -367,7 +371,8 @@ export function HotelExplore() {
   const floorId = (f: number | null) => (f === null ? "none" : (data?.tower.rooms.find((r) => r.floor === f)?.floorId ?? String(f)));
   const selectFloor = (f: number | null) => {
     update({ floor: floorId(f), room: null, zone: null, node: null });
-    if (f !== null) setDockOpen(true);
+    // On a phone the panel covers the tower, so stepping through floors leaves it shut until Details is pressed.
+    if (f !== null && sheet) setDockOpen(true);
   };
   const selectRoom = (id: string) => {
     const r = data?.tower.rooms.find((x) => x.id === id);

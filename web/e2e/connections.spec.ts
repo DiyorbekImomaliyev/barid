@@ -148,7 +148,7 @@ test.describe("The campus's Connections", () => {
     await expect(line).toHaveText(/^Affects 4 units, \d+ room groups and \d+ rooms/);
     await line.click();
     const chip = page.getByRole("dialog", { name: "Query: What it affects" });
-    await expect(chip).toContainText("agent_affected");
+    await expect(chip).toContainText("What a unit or finding affects downstream");
     await page.keyboard.press("Escape");
     // The units that follow the timetable are lit in the diagram, from the same walk.
     await expect(page.getByRole("list", { name: "Air units" }).locator("button[data-lit]").first()).toBeVisible();

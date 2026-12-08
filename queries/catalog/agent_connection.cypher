@@ -47,18 +47,16 @@
 // ---
 MATCH (a:Addressable {id: $from})
 MATCH (b:Addressable {id: $to})
-CALL (a, b) {
-  FILTER coalesce($through, 'building') = 'building'
-  MATCH p = SHORTEST 2 GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS_ROOM|SUPPLIES_ETS|SERVES_BUILDING
+OPTIONAL MATCH p = SHORTEST 2 GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS_ROOM|SUPPLIES_ETS|SERVES_BUILDING
     |CHW_SUPPLIES|BUFFERS|HAS_PART|FEEDS|SERVES|POINT_OF|METERS|FOLLOWS_SCHEDULE|SCHEDULED_IN|BOOKS|IN_ROOM]-()){1,8} (b)
-  RETURN p
-  UNION ALL
-  FILTER $through = 'findings'
-  MATCH p = SHORTEST 2 GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS_ROOM|SUPPLIES_ETS|SERVES_BUILDING
+  WHERE coalesce($through, 'building') = 'building'
+WITH a, b, collect(p) AS built
+OPTIONAL MATCH p = SHORTEST 2 GROUPS (a) (()-[:LOCATED_AT|HAS_FLOOR|HAS_ZONE|HAS_ROOM|SUPPLIES_ETS|SERVES_BUILDING
     |CHW_SUPPLIES|BUFFERS|HAS_PART|FEEDS|SERVES|POINT_OF|METERS|FOLLOWS_SCHEDULE|SCHEDULED_IN|BOOKS|IN_ROOM
     |ON|SYMPTOM_IN|RAISED_FOR|COVERS]-()){1,8} (b)
-  RETURN p
-}
+  WHERE $through = 'findings'
+WITH built, collect(p) AS more
+UNWIND built + more AS p
 // HAS_PART downward only: a path that climbs from a part to its whole and straight down to another part is dropped.
 WITH p, nodes(p) AS ns, relationships(p) AS rs
 WHERE NONE(i IN range(1, size(rs) - 1)

@@ -138,6 +138,7 @@ test.describe("The hotel's Explore, as the campus's", () => {
     await expect(page.locator("#root")).toHaveAttribute("data-ready", "true", { timeout: READY_MS });
     await page.getByRole("navigation", { name: /^Where:/ }).getByRole("link").first().click();
     await expect(page).toHaveURL(new RegExp(`#/explore\\?.*finding=${encodeURIComponent(card).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.*site=hotel`));
+    await expect(page.locator("[data-floor-shown]")).toBeVisible();
     await expect((await details(page)).locator(`[data-dock-card="${card}"]`)).toBeVisible();
     await expect(page.locator("[data-floor-shown]")).not.toHaveAttribute("data-floor-shown", "all");
   });
