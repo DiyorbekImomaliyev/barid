@@ -15,7 +15,7 @@ no server.
 ![TypeScript](https://img.shields.io/badge/TypeScript-React-3178c6)
 ![Licence Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-1fb68a)
 
-[Highlights](#highlights) · [Use case](#use-case) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [Where the data lives](#where-the-data-lives) · [Architecture](#system-architecture) · [Results](#results) · [Impact](#impact-and-what-comes-next)
+**[▶ Open the live app](https://diyorbekimomaliyev.github.io/barid/)** · [Highlights](#highlights) · [Use case](#use-case) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [Where the data lives](#where-the-data-lives) · [Architecture](#system-architecture) · [Results](#results) · [Impact](#impact-and-what-comes-next)
 
 </div>
 
@@ -304,6 +304,9 @@ flagship  claude-sonnet-5-5   [agent_calendar, agent_faults]    I2   verified  v
 </p>
 
 ## Setup and run
+
+**Try it first in the browser, with nothing to install:** [diyorbekimomaliyev.github.io/barid](https://diyorbekimomaliyev.github.io/barid/).
+The live app runs Relate's WebAssembly build on your own copy of each site's graph.
 
 **Prerequisites:** macOS or Linux, `git`, `curl`, [uv](https://docs.astral.sh/uv/) (it installs
 Python 3.12) and Node.js 22 or newer. On macOS, `brew install libomp` for LightGBM. No API
