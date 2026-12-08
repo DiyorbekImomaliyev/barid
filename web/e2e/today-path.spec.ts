@@ -29,7 +29,7 @@ test.describe("Today and Review on the store", () => {
     const first = cards.first();
     // A card in the list is its title, place, figure and actions; what approving does and the graph change are on Review.
     await expect(first.getByRole("list", { name: "What approving does" })).toHaveCount(0);
-    await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
+    await expect(page.locator("[data-copy]").first()).toContainText("Your copy");
   });
 
   test("Today → Review → Show why → Approve → Measured", async ({ page }) => {

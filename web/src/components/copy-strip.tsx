@@ -5,18 +5,26 @@ import { Button } from "@/components/ui/button";
 import { InfoMark } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast-store";
 import { COPY_LABEL, copyNote, openYourCopy, type CopyState } from "@/data/commands";
+import { forgotten } from "@/data/decisions";
+import { SITE } from "@/data/fields/bundle";
 import { cn } from "@/lib/cn";
 
+/** What "your copy" is, said once where the words first appear: the label's mark opens it. */
+export const COPY_WORDS = "Your copy of the building graph, in this browser. Approving and dismissing change it only: Barid's committed record does not move.";
+
 /**
- * "Your copy", said where decisions are made: the label, where the copy is kept, and Reset, which returns it to
- * Barid's data and forgets every decision made in this browser.
+ * "Your copy", said where decisions are made: two words, what they mean and where the copy is kept behind the mark,
+ * and Reset, which returns it to Barid's data and forgets every decision made in this browser.
  */
 export function CopyStrip({ copy, className }: { copy: CopyState; className?: string }) {
   const [resetting, setResetting] = useState(false);
   const reset = async () => {
     setResetting(true);
     try {
-      await (await openYourCopy()).reset();
+      // The copy this strip stands for: the hotel's on the hotel's screens.
+      const site = copy.status?.dataset ?? SITE;
+      await (await openYourCopy(site)).reset();
+      forgotten(site);
       toast("Your copy is back to Barid's data. The decisions made here are gone.");
     } catch (error) {
       toast(`Reset failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -27,13 +35,13 @@ export function CopyStrip({ copy, className }: { copy: CopyState; className?: st
   return (
     <div data-copy className={cn("flex min-w-0 items-center gap-1.5 type-copy-12 text-text-2", className)}>
       <HardDrive aria-hidden className="size-(--icon-sm) shrink-0 text-text-3" />
-      <span className="truncate">{COPY_LABEL}</span>
-      {copy.status ? (
-        <InfoMark label="Where your copy is kept">
-          <p className="type-copy-13 text-text">{copyNote(copy.status)}</p>
-          <p className="type-copy-12 text-text-2">Approving and dismissing change this copy only; the site&rsquo;s committed ledger does not move.</p>
-        </InfoMark>
-      ) : null}
+      <span className="truncate" title={COPY_LABEL}>
+        Your copy
+      </span>
+      <InfoMark label="What your copy is">
+        <p className="type-copy-13 text-text">{COPY_WORDS}</p>
+        {copy.status ? <p className="type-copy-12 text-text-2">{copyNote(copy.status)}</p> : null}
+      </InfoMark>
       <Button
         variant="ghost"
         size="sm"

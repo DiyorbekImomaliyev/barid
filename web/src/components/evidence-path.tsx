@@ -1,17 +1,26 @@
 import { useEffect, useRef } from "react";
 
 import { CypherBlock, RowsTable, RunFacts } from "@/components/query-chip";
-import type { PathStep } from "@/data/fields/today";
-import { stepFact, stepTitle } from "@/data/fields/today-path";
+import { KIND_WORD, type PathStep } from "@/data/fields/today";
+import { stepFact } from "@/data/fields/today-path";
 import { cn } from "@/lib/cn";
 import type { RunResult } from "@/relate/types";
+
+/** The step kinds in the words the product uses for them; any other kind reads as `KIND_WORD` has it. */
+const STEP_WORD: Readonly<Record<string, string>> = {
+  FCU: "Fan coil",
+  MAU: "Fresh-air unit",
+  Rule: "Rule",
+  Finding: "Finding",
+};
 
 /** The steps whose ids are short tags a reader uses: the plant, stations, units, air boxes, room groups and rooms. */
 const TAGGED = new Set(["CoolingPlant", "ETS", "AHU", "FCU", "MAU", "VAV", "Zone", "Rooms", "Collection"]);
 
 /**
- * "Why": the numbered steps from the cooling plant to the rooms, then the rule and what it found, each with its ids
- * and one fact from the store. Hover or focus lights the step in the model.
+ * "Why": the numbered steps from the cooling plant to the rooms, then the rule and what it found, each with one fact
+ * from the store; a step's short tags are in its tooltip and in the query's rows. Hover or focus lights the step in
+ * the model.
  */
 export function EvidencePath({
   steps,
@@ -28,9 +37,10 @@ export function EvidencePath({
   // While playing, the list follows the model.
   useEffect(() => {
     if (playing === null) return;
-    list.current
-      ?.querySelector(`[data-hop="${String(playing)}"]`)
-      ?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    list.current?.querySelector(`[data-hop="${String(playing)}"]`)?.scrollIntoView({
+      block: "nearest",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   }, [playing]);
   return (
     <ol ref={list} className="flex flex-col" aria-label="Why: the path from the cooling plant to the rooms">
@@ -59,14 +69,16 @@ export function EvidencePath({
             {s.step}
           </span>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="type-label-13 text-text">
-              {stepTitle(s)}{" "}
-              {/* Rooms, units and the plant keep their short tags; a rule's or a finding's long id stays in the query's rows. */}
-              {TAGGED.has(s.kind) ? (
-                <span className="type-copy-12 break-all text-text-3">{s.ids.length > 3 ? `${s.ids.slice(0, 3).join(", ")} +${String(s.ids.length - 3)}` : s.ids.join(", ")}</span>
-              ) : null}
+            {/* The list says the route; the step being read (hovered, focused or played) says its name and one fact from the
+                store. Rooms, units and the plant keep their short tags in the tooltip; a long id stays in the query's rows. */}
+            <p
+              className="type-label-13 text-text"
+              title={TAGGED.has(s.kind) ? (s.ids.length > 3 ? `${s.ids.slice(0, 3).join(", ")} +${String(s.ids.length - 3)}` : s.ids.join(", ")) : undefined}
+            >
+              {STEP_WORD[s.kind] ?? KIND_WORD[s.kind] ?? s.kind}
+              {s.name ? <span className={active === s.step ? "" : "sr-only"}>: {s.name}</span> : null}
             </p>
-            <p className="type-copy-12 text-text-2">{stepFact(s)}</p>
+            <p className={cn("type-copy-12 text-text-2", active === s.step ? "" : "sr-only")}>{stepFact(s)}</p>
           </div>
         </li>
       ))}

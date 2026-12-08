@@ -27,8 +27,11 @@ export function stepFact(step: PathStep): string {
     case "Zone":
       return `${deg(d.setpoint_c) ?? "–"} in use, ${deg(d.unoccupied_setpoint_c) ?? "–"} when empty`;
     case "Rooms": {
-      const uses = Array.isArray(d.uses) ? d.uses.map(String) : [];
-      return `${String(num(d.rooms) ?? step.ids.length)} ${uses.length ? uses.join(" and ") : "room"}${step.ids.length === 1 ? "" : "s"}`;
+      // The store's use names ("open_office") in words; several uses are listed after the count.
+      const uses = Array.isArray(d.uses) ? d.uses.map((u) => String(u).replace(/_/g, " ")) : [];
+      const n = num(d.rooms) ?? step.ids.length;
+      if (uses.length > 1) return `${String(n)} rooms: ${uses.join(", ")}`;
+      return `${String(n)} ${uses[0] ?? "room"}${n === 1 || uses[0]?.endsWith("s") ? "" : "s"}`;
     }
     case "Rule":
       return typeof d.symptom === "string" ? `Flags when ${d.symptom}` : "";

@@ -1,33 +1,10 @@
+import { TriangleAlert } from "lucide-react";
+
 import { StoreQueryChip } from "@/components/query-chip";
-import { usePromise } from "@/data/fields/ask-graph";
-import { bundleFile } from "@/data/fields/bundle";
-import { cn } from "@/lib/cn";
-import { int } from "@/lib/format";
-
-/** One card's twin preview as the bundle's `previews.json` carries it (`barid-previews/1`); figures absent unless run. */
-interface Preview {
-  verdict: "pass" | "refused" | "no_change" | "not_modelled";
-  reason: string;
-  window_start: string;
-  window_end: string;
-  kwh?: number;
-  kwh_low?: number;
-  kwh_high?: number;
-  comfort_hours_before?: number;
-  comfort_hours_after?: number;
-  humid_hours_before?: number;
-  humid_hours_after?: number;
-  refused_zones: string[];
-}
-
-/** The site's previews by card or intervention id, or null when its bundle carries none. */
-async function previewsOf(site: string): Promise<Record<string, Preview> | null> {
-  const manifest = (await bundleFile("manifest.json", site)) as { files?: { previews?: string } } | null;
-  const file = manifest?.files?.previews;
-  if (!file) return null;
-  const json = (await bundleFile(file, site)) as { format?: string; previews?: Record<string, Preview> } | null;
-  return json?.format === "barid-previews/1" ? (json.previews ?? null) : null;
-}
+import { InfoMark } from "@/components/ui/popover";
+import { repairOf, usePreview, type Preview } from "@/components/twin-preview-read";
+import type { InboxCard } from "@/data/contract";
+import { int, pluralise } from "@/lib/format";
 
 /** "a year" for a window of a year, else its days. */
 function windowWords(p: Preview): string {
@@ -35,55 +12,86 @@ function windowWords(p: Preview): string {
   return days >= 364 && days <= 366 ? "a year" : `over ${String(days)} days`;
 }
 
+/** The hour the guard saw most often out of band, as its reason names it ("Sun 07:00"); null when it names none. */
+function worstHour(reason: string): string | null {
+  return /most at ([^,)]+)/.exec(reason)?.[1]?.trim() ?? null;
+}
+
+/** Why the card's figure and the twin's differ, in one line. */
+const WHY_TWO = "Not the card's estimate: a whole simulated year with the fix.";
+
 /**
- * What Barid's twin said the fix would do before anyone decides, under the card's own figure: the electricity it avoids
- * over the window with its range across weathers (or how much more it uses), and the comfort check beside it. A
- * simulation, never a saving; a refused preview names the rooms in the warning colour, and approval stays possible.
+ * What Barid's twin said the fix would do before anyone decides, under the card's own figure. A refusal by the comfort
+ * guard leads: the room groups and the hour it fails, and the repair the rule allows. Then the twin's electricity over
+ * the window (or how much more the fix uses) with one line on why it is not the card's estimate; comfort hours, the
+ * range across weathers and the guard's full reason sit behind the mark. A simulation, never a saving.
  */
-export function TwinPreview({ site, card }: { site: string; card: string }) {
-  const read = usePromise(`previews|${site}`, () => previewsOf(site));
-  const p = read.phase === "ready" ? read.value?.[card] : undefined;
+export function TwinPreview({ site, card }: { site: string; card: InboxCard }) {
+  const p = usePreview(site, card.id);
   if (!p) return null;
-  const chip = <StoreQueryChip query="agent_whatif_preview" params={{ id: card, limit: 5 }} label="Twin preview" />;
-  const label = <span className="type-label-12 text-text-3">Twin preview, simulated</span>;
+  const chip = <StoreQueryChip query="agent_whatif_preview" params={{ id: card.id, limit: 5 }} label="Twin preview" />;
   if (p.verdict === "no_change" || p.verdict === "not_modelled" || p.kwh === undefined)
     return (
       <p data-preview={p.verdict} className="flex flex-wrap items-center gap-x-2 gap-y-1 type-copy-12 text-text-3">
-        {label}
-        <span className="text-pretty">{p.reason}</span>
+        <span className="type-label-12">Twin preview, simulated:</span>
+        {p.verdict === "no_change" ? "nothing left to simulate" : "not modelled"}
+        <InfoMark label="About the twin preview">
+          <p className="type-copy-13 text-pretty text-text">{p.reason}</p>
+        </InfoMark>
       </p>
     );
   const more = p.kwh < 0;
   const refused = p.verdict === "refused";
+  const repair = repairOf(card, p);
+  const hour = worstHour(p.reason);
   const humid = p.humid_hours_before !== undefined && p.humid_hours_after !== undefined;
+  const detail = (
+    <InfoMark label="About the twin preview">
+      <div className="flex flex-col gap-2">
+        {p.kwh_low !== undefined && p.kwh_high !== undefined && !more ? (
+          <p className="type-copy-13 tabular text-text">
+            {int(p.kwh_low)} to {int(p.kwh_high)}&nbsp;kWh across the year&rsquo;s weathers.
+          </p>
+        ) : null}
+        {p.comfort_hours_before !== undefined && p.comfort_hours_after !== undefined ? (
+          <p data-comfort="" className="type-copy-13 tabular text-text">
+            Comfort: {int(p.comfort_hours_before)} → {int(p.comfort_hours_after)} occupied hours out of band
+            {humid ? `; humid: ${int(p.humid_hours_before ?? 0)} → ${int(p.humid_hours_after ?? 0)} hours` : ""}
+          </p>
+        ) : null}
+        <p className="type-copy-12 text-pretty text-text-2">{p.reason}</p>
+      </div>
+    </InfoMark>
+  );
   return (
-    <div data-preview={p.verdict} className="flex flex-col gap-0.5">
+    <div data-preview={p.verdict} className="flex flex-col gap-1.5">
+      {refused ? (
+        <section aria-label="The twin refuses this fix" className="flex flex-col gap-0.5 border-l-2 border-waste-fg pl-3">
+          <p className="flex items-center gap-1.5 type-label-14 text-waste-fg">
+            <TriangleAlert aria-hidden className="size-(--icon-sm) shrink-0" />
+            The twin refuses this fix
+          </p>
+          <p className="type-copy-13 text-pretty text-text">
+            {pluralise(p.refused_zones.length || 1, "room group")} out of comfort{hour ? `, most at ${hour}` : ""}.{repair ? ` Repair: ${repair}.` : ""}
+          </p>
+        </section>
+      ) : null}
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 type-copy-13 text-text-2">
-        {label}
+        {chip}
         {more ? (
           <span>
-            uses <span className="tabular text-text">{int(-p.kwh)}</span>&nbsp;kWh more {windowWords(p)}
+            uses <span className="tabular text-text">{int(-p.kwh)}</span>
+            &nbsp;kWh more {windowWords(p)}
           </span>
         ) : (
           <span>
             <span className="tabular text-text">{int(p.kwh)}</span>&nbsp;kWh {windowWords(p)}
-            {p.kwh_low !== undefined && p.kwh_high !== undefined ? (
-              <span className="tabular text-text-3">
-                {" "}
-                ({int(p.kwh_low)} to {int(p.kwh_high)} across weathers)
-              </span>
-            ) : null}
           </span>
         )}
-        {chip}
+        {refused ? null : <span className="text-text-3">· comfort holds</span>}
+        {detail}
       </p>
-      {p.comfort_hours_before !== undefined && p.comfort_hours_after !== undefined ? (
-        <p data-comfort="" className={cn("type-copy-12 tabular", refused ? "text-waste-fg" : "text-text-2")}>
-          Comfort: {int(p.comfort_hours_before)} → {int(p.comfort_hours_after)} occupied hours out of band
-          {humid ? `; humid: ${int(p.humid_hours_before ?? 0)} → ${int(p.humid_hours_after ?? 0)} hours` : ""}
-        </p>
-      ) : null}
-      {refused ? <p className="max-w-(--measure) type-copy-12 text-pretty text-waste-fg">{p.reason}</p> : null}
+      <p className="max-w-(--measure) type-copy-12 text-pretty text-text-3">{WHY_TWO}</p>
     </div>
   );
 }

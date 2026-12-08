@@ -1,9 +1,21 @@
 import { Popover } from "radix-ui";
-import { forwardRef, type ComponentProps } from "react";
+import { forwardRef, type ComponentProps, type ReactNode } from "react";
 
 import { RunPopover } from "@/components/query-chip";
 import { openYourCopy } from "@/data/commands";
-import { AFFECTED_LIMIT, copyLastDay, dayFor, keptDays, meterFor, reachedOf, SEARCHED_DAYS, SIMILAR_DAYS, siteMeters, usePromise, weekTo } from "@/data/fields/ask-graph";
+import {
+  AFFECTED_LIMIT,
+  copyLastDay,
+  dayFor,
+  keptDays,
+  meterFor,
+  reachedOf,
+  SEARCHED_DAYS,
+  SIMILAR_DAYS,
+  siteMeters,
+  usePromise,
+  weekTo,
+} from "@/data/fields/ask-graph";
 import { whenQuiet, type TodayItem } from "@/data/fields/today";
 import { cn } from "@/lib/cn";
 import { formatMs, int, pluralise } from "@/lib/format";
@@ -45,16 +57,29 @@ async function profileCard(site: string, item: TodayItem): Promise<Helped> {
   const measured = await ran("web_today_outcome", { card });
   await whenQuiet();
   const window = weekTo((await copyLastDay(site)) ?? new Date().toISOString().slice(0, 10));
-  const affected = await ran("agent_affected", { id: item.card.finding.id, ...window, limit: AFFECTED_LIMIT });
+  const affected = await ran("agent_affected", {
+    id: item.card.finding.id,
+    ...window,
+    limit: AFFECTED_LIMIT,
+  });
   await whenQuiet();
   const [meters, kept] = await Promise.all([siteMeters(site), keptDays(site)]);
   const meter = meterFor(reachedOf(affected.run), meters);
   const day = meter ? dayFor(meter, item.card.finding.last_seen?.slice(0, 10) ?? null, kept) : null;
   if (!meter || !day) return { path, measured, affected, similar: null, days: 0 };
   const from = `${meter.id}:${day}`;
-  const similar = await ran("agent_similar_days", { day: from, k: SEARCHED_DAYS });
+  const similar = await ran("agent_similar_days", {
+    day: from,
+    k: SEARCHED_DAYS,
+  });
   const days = similar.run.rows.filter((r) => typeof r.day === "string" && r.day.startsWith(`${meter.id}:`) && r.day !== from).length;
-  return { path, measured, affected, similar, days: Math.min(days, SIMILAR_DAYS - 1) };
+  return {
+    path,
+    measured,
+    affected,
+    similar,
+    days: Math.min(days, SIMILAR_DAYS - 1),
+  };
 }
 
 const LINK = "rounded-(--radius-sm) tabular text-text-2 underline decoration-border-strong decoration-dotted underline-offset-2 hover:text-text";
@@ -69,10 +94,7 @@ function Runs({ runs }: { runs: readonly Ran[] }) {
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <Figure data-graph-queries={runs.length}>
-          {pluralise(runs.length, "query", "queries")} · {pluralise(runs.reduce((s, r) => s + (r.run.profile?.dbHits ?? 0), 0), "db hit")} ·{" "}
-          {formatMs(runs.reduce((s, r) => s + r.run.ms, 0))}
-        </Figure>
+        <Figure data-graph-queries={runs.length}>{pluralise(runs.length, "query", "queries")}</Figure>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
@@ -106,6 +128,14 @@ function Runs({ runs }: { runs: readonly Ran[] }) {
               ))}
             </tbody>
           </table>
+          <p className="px-4 py-2.5 type-copy-12 text-text-2" data-graph-totals="">
+            In all{" "}
+            {pluralise(
+              runs.reduce((s, r) => s + (r.run.profile?.dbHits ?? 0), 0),
+              "db hit",
+            )}{" "}
+            · {formatMs(runs.reduce((s, r) => s + r.run.ms, 0))}. Relate counts no db hits for a shortest-path walk or an index search.
+          </p>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
@@ -113,12 +143,12 @@ function Runs({ runs }: { runs: readonly Ran[] }) {
 }
 
 /**
- * "How the graph helped": one quiet line beside a card, every figure read from the runs behind it on the visitor's
- * copy, each opening the query it comes from. Nothing shows until the runs are back.
+ * "How the graph helped": one quiet line beside a card's path, every figure read from the runs behind it on the
+ * visitor's copy, each opening the query it comes from. Until the runs are back it shows `fallback`.
  */
-export function GraphHelped({ site, item }: { site: string; item: TodayItem }) {
+export function GraphHelped({ site, item, fallback = null }: { site: string; item: TodayItem; fallback?: ReactNode }) {
   const read = usePromise(`${site}|${item.card.id}|${item.card.state}`, () => profileCard(site, item));
-  if (read.phase !== "ready") return null;
+  if (read.phase !== "ready") return fallback;
   const { path, measured, affected, similar, days } = read.value;
   // The measured read has no figure on the line; it is one of the runs the totals count.
   const runs = [path, measured, affected, ...(similar ? [similar] : [])];
@@ -127,14 +157,23 @@ export function GraphHelped({ site, item }: { site: string; item: TodayItem }) {
   const reached = typeof first === "number" ? first : affected.run.rows.length;
   return (
     <p aria-label="How the graph helped" data-graph-helped="" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 type-copy-12 text-text-2">
-      <span className="type-label-12 text-text-3">How the graph helped</span>
       <RunPopover run={path.run} params={path.params} label="The path" trigger={<Figure data-graph-walks={walks}>{pluralise(walks, "link")} walked</Figure>} />
       <span aria-hidden>·</span>
-      <RunPopover run={affected.run} params={affected.params} label="What it reaches" trigger={<Figure data-graph-reached={reached}>{int(reached)} reached</Figure>} />
+      <RunPopover
+        run={affected.run}
+        params={affected.params}
+        label="What it reaches"
+        trigger={<Figure data-graph-reached={reached}>{int(reached)} reached</Figure>}
+      />
       {similar ? (
         <>
           <span aria-hidden>·</span>
-          <RunPopover run={similar.run} params={similar.params} label="Days like this" trigger={<Figure data-graph-days={days}>{pluralise(days, "similar day")}</Figure>} />
+          <RunPopover
+            run={similar.run}
+            params={similar.params}
+            label="Days like this"
+            trigger={<Figure data-graph-days={days}>{pluralise(days, "similar day")}</Figure>}
+          />
         </>
       ) : null}
       <span aria-hidden>·</span>

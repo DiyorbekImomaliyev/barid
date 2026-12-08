@@ -9,7 +9,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/states";
 import { toast } from "@/components/ui/toast-store";
 import { APPEARANCE, COUNT_WORDS, DECISIONS, LIVE, PRICES, SETTINGS_INTRO, SOURCES } from "@/content/settings";
-import { resetDecisions, useDecisions } from "@/data/decisions";
+import { forgetDecisions, useKeptDecisions } from "@/data/decisions";
 import { askCommand, useAbout, type About } from "@/data/fields/about";
 import { SITE } from "@/data/fields/bundle";
 import { HOTEL_SITE } from "@/data/hotel";
@@ -194,6 +194,13 @@ function SourcesRows({ a }: { a: About }) {
   );
 }
 
+/** Which copies hold decisions made in this browser, in words. */
+function keptWords(sites: readonly string[]): string {
+  if (!sites.length) return "None in this browser";
+  const names = sites.map((site) => (site === HOTEL_SITE ? "the hotel" : "the campus"));
+  return `Made here, kept for ${names.join(" and ")}`;
+}
+
 /**
  * Settings holds what this viewer can change, kept in this browser: prices and units (every money figure's detail
  * links here), how a live question is asked, what the data is, the copy of decisions made here and the appearance.
@@ -202,7 +209,8 @@ export function Settings() {
   const prices = usePrices();
   const hotel = useSite() === "hotel";
   const about = useAbout(hotel ? HOTEL_SITE : SITE);
-  const decisions = useDecisions();
+  const kept = useKeptDecisions();
+  const [forgetting, setForgetting] = useState<"ask" | "busy" | null>(null);
   const role = roleOf(useRole());
   const theme = useThemeName();
   const ready = about.phase === "ready" ? about.value : null;
@@ -213,7 +221,6 @@ export function Settings() {
   const usd = prices.currency === "USD";
   const unit = usd ? "$" : "QAR";
 
-  const mine = [...decisions.keys()].length;
   const { hash } = useLocation();
   useEffect(() => {
     if (hash && about.phase !== "loading") document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -290,19 +297,45 @@ export function Settings() {
         </Block>
 
         <Block id="copy" title={DECISIONS.title} lead={DECISIONS.lead}>
-          <Row label="Decisions" hint="Approvals and dismissals you made since this tab opened. Forgetting them puts the findings back in Needs you.">
-            <div className="flex items-center gap-3">
-              <span className="type-copy-13 text-text tabular">{mine === 0 ? "None yet" : `${String(mine)} ${mine === 1 ? "decision" : "decisions"}`}</span>
-              <Button
-                variant="secondary"
-                disabled={mine === 0}
-                onClick={() => {
-                  resetDecisions();
-                  toast("Your decisions are forgotten. Barid's data is unchanged.");
-                }}
-              >
-                Forget my decisions
-              </Button>
+          <Row label="Decisions" hint="Kept in your copy of each site, in this browser. Forgetting them puts the cards back as Barid's data has them.">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="type-copy-13 text-text" data-kept-decisions={kept?.length ?? ""}>
+                {kept === null ? "Reading…" : keptWords(kept)}
+              </span>
+              {forgetting === "ask" ? (
+                <>
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setForgetting("busy");
+                      void forgetDecisions(kept ?? []).then(() => {
+                        setForgetting(null);
+                        toast("Your decisions are forgotten. Your copy is back to Barid's data.");
+                      });
+                    }}
+                  >
+                    Forget them
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setForgetting(null);
+                    }}
+                  >
+                    Keep
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="secondary"
+                  disabled={!kept?.length || forgetting === "busy"}
+                  onClick={() => {
+                    setForgetting("ask");
+                  }}
+                >
+                  Forget my decisions
+                </Button>
+              )}
             </div>
           </Row>
           <Row

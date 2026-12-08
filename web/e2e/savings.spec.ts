@@ -47,7 +47,7 @@ test.describe("Savings on the store", () => {
     }
     // Simulated is said once; no sample data is on the screen.
     await expect(main.getByText(/simulated/i)).toHaveCount(1);
-    await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
+    await expect(page.locator("[data-copy]").first()).toContainText("Your copy");
   });
 
   test("the whole-building result sits beside I1, and the real-meter sentence shows where the store says so", async ({ page }) => {

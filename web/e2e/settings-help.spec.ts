@@ -200,3 +200,27 @@ test("Help: the shortcuts do what they say", async ({ page, isMobile }) => {
   await page.keyboard.press("h");
   await expect(page).toHaveURL(/#\/today/);
 });
+
+test("Settings: a decision made on Review is kept, and Forget my decisions puts the card back", async ({ page }) => {
+  const card = "C-zone_too_cold:ENG-L1-Z2:20260906T1600";
+  await open(page, "/today");
+  const needs = page.getByRole("radio", { name: /^Needs you/ });
+  const before = (await needs.textContent()) ?? "";
+  await open(page, `/findings/${encodeURIComponent(card)}/review`);
+  await page.getByRole("button", { name: /^Approve/ }).click();
+  await expect(page.getByRole("button", { name: "Undo" }).first()).toBeVisible();
+
+  // Settings reads which copies hold decisions without opening one, and again after a reload.
+  await open(page, "/settings#copy");
+  const kept = page.locator("[data-kept-decisions]");
+  await expect(kept).toHaveText("Made here, kept for the campus");
+  await page.reload();
+  await expect(kept).toHaveText("Made here, kept for the campus");
+  await page.getByRole("button", { name: "Forget my decisions" }).click();
+  await page.getByRole("button", { name: "Forget them" }).click();
+  await expect(kept).toHaveText("None in this browser");
+  await expect(page.getByRole("button", { name: "Forget my decisions" })).toBeDisabled();
+
+  await open(page, "/today");
+  await expect(needs).toHaveText(before);
+});

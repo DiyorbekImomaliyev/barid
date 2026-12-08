@@ -32,7 +32,7 @@ test.describe("Tonight on the hotel's graph", () => {
     // The list stays short: what approving does is on Review, not on each card.
     await expect(page.getByText(/^Approving opens a work order/)).toHaveCount(0);
     await expect(needsCards(page).first().getByRole("list", { name: "What approving does" })).toHaveCount(0);
-    await expect(page.getByText("Your copy: not the committed ledger")).toBeVisible();
+    await expect(page.locator("[data-copy]").first()).toContainText("Your copy");
   });
 
   test("each card says where, when, its figure, its safety mark and the store's action", async ({ page }) => {

@@ -8,6 +8,15 @@ export const int = (n: number): string => nf0.format(Math.round(n));
 export const one = (n: number): string => nf1.format(n);
 export const two = (n: number): string => nf2.format(n);
 
+/** A rough figure at two significant figures: 9,943 is 9,900, 24.8 is 25, 3.14 is 3.1. */
+export const roughly = (n: number): number => (n === 0 || !Number.isFinite(n) ? n : Number(n.toPrecision(2)));
+
+/** A rough figure as text, two significant figures, whole numbers grouped ("9,900", "25", "3.1"). */
+export const rough = (n: number): string => {
+  const r = roughly(n);
+  return Math.abs(r) >= 10 || Number.isInteger(r) ? int(r) : one(r);
+};
+
 /** Signed integer with a true minus sign. */
 export const signed = (n: number): string => (n < 0 ? `−${int(-n)}` : int(n));
 

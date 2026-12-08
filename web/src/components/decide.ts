@@ -9,9 +9,9 @@ import { workOrderOf } from "@/data/contract";
 /** Words for a command that did not apply: the copy's own reason. */
 const refusedText = (what: string, result: ApplyResult) => (result.status === "refused" ? `Not ${what}: ${result.reason}` : "");
 
-/** Approve on the copy; the toast names the work order and offers Undo (a withdrawal). */
-export async function approveCard(card: InboxCard, site: string = SITE): Promise<ApplyResult> {
-  const result = await decideOn(site).approve(card.id);
+/** Approve on the copy, with the reason the decision records; the toast names the work order and offers Undo. */
+export async function approveCard(card: InboxCard, site: string = SITE, reason?: string): Promise<ApplyResult> {
+  const result = await decideOn(site).approve(card.id, reason);
   if (result.status === "refused") toast(refusedText("approved", result));
   else
     toast(`Approved. Work order ${workOrderOf(card)} is open for the site team.`, () => {

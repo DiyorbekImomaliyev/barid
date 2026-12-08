@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { dateFormat, day, dayYear } from "./format";
+import { dateFormat, day, dayYear, rough, roughly } from "./format";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
 
@@ -34,5 +34,12 @@ describe("dates on screen", () => {
     const own = join(SRC, "lib", "format.ts");
     const stray = sources(SRC).filter((path) => path !== own && /Intl\.DateTimeFormat\([^)]*month:/s.test(readFileSync(path, "utf8")));
     expect(stray.map((path) => path.slice(SRC.length))).toEqual([]);
+  });
+});
+
+describe("a rough estimate", () => {
+  it("keeps two significant figures", () => {
+    expect([9_943.1, 3_732.1, 112.2, 24.8, 3.14, 0.04, 0].map(roughly)).toEqual([9_900, 3_700, 110, 25, 3.1, 0.04, 0]);
+    expect([9_943.1, 13_895, 112.2, 24.8, 3.14].map(rough)).toEqual(["9,900", "14,000", "110", "25", "3.1"]);
   });
 });

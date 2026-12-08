@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useState, useSyncE
 import { useSearchParams } from "react-router";
 
 import { newCommand, openYourCopy, readCopy, useYourCopy, type ApplyResult, type CopyReader, type CopyState } from "@/data/commands";
+import { decidedOn } from "@/data/decisions";
 import { parseCard, type CardNote, type CardValue, type InboxCard, type NoteCommand, type ReasonCode, type Scope } from "@/data/contract";
 import { SCREEN_READS } from "@/data/fields/registry";
 import type { Status, Twin } from "@/data/model";
@@ -518,10 +519,13 @@ export function twinOf(items: readonly TodayItem[], asOf: Date): Twin {
 let commanding = 0;
 const onQuiet: (() => void)[] = [];
 
-async function command(work: () => Promise<ApplyResult>): Promise<ApplyResult> {
+async function command(site: string, work: () => Promise<ApplyResult>): Promise<ApplyResult> {
   commanding += 1;
   try {
-    return await work();
+    const result = await work();
+    // Settings says which copies hold decisions made here, without opening them.
+    if (result.status === "applied") decidedOn(site);
+    return result;
   } finally {
     commanding -= 1;
     if (!commanding) for (const resume of onQuiet.splice(0)) resume();
@@ -553,16 +557,17 @@ export async function whenQuiet(): Promise<void> {
  * expected-use note can be retracted.
  */
 export const decideOn = (site: string = SITE) => ({
-  approve: (card: string): Promise<ApplyResult> => command(async () => (await openYourCopy(site)).apply(newCommand("approve", card, {}))),
-  withdraw: (card: string): Promise<ApplyResult> => command(async () => (await openYourCopy(site)).undo(card, "Approval undone in Barid.")),
+  approve: (card: string, reason?: string): Promise<ApplyResult> =>
+    command(site, async () => (await openYourCopy(site)).apply(newCommand("approve", card, reason ? { reason } : {}))),
+  withdraw: (card: string): Promise<ApplyResult> => command(site, async () => (await openYourCopy(site)).undo(card, "Approval undone in Barid.")),
   dismiss: (card: string, code: ReasonCode, note: string): Promise<ApplyResult> =>
-    command(async () => (await openYourCopy(site)).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) }))),
-  expect: (card: string, fields: ExpectFields): Promise<ApplyResult> => command(async () => (await openYourCopy(site)).apply(newCommand("expect", card, fields))),
+    command(site, async () => (await openYourCopy(site)).apply(newCommand("dismiss", card, { reason_code: code, ...(note ? { reason: note } : {}) }))),
+  expect: (card: string, fields: ExpectFields): Promise<ApplyResult> => command(site, async () => (await openYourCopy(site)).apply(newCommand("expect", card, fields))),
   retract: (note: string, reason = "Note undone in Barid."): Promise<ApplyResult> =>
-    command(async () => (await openYourCopy(site)).apply(newCommand("retract", note, { reason }))),
+    command(site, async () => (await openYourCopy(site)).apply(newCommand("retract", note, { reason }))),
   /** A note written (again) on a card: `kind` is its command's kind. */
   say: (card: string, kind: NoteCommand["kind"], fields: ReturnType<typeof sayAgain>): Promise<ApplyResult> =>
-    command(async () => (await openYourCopy(site)).apply(newCommand(kind, card, fields))),
+    command(site, async () => (await openYourCopy(site)).apply(newCommand(kind, card, fields))),
 });
 
 /** The campus's decisions, which Today and Review make. */

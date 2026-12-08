@@ -32,7 +32,8 @@ for (const [site, card, query] of CARDS) {
     await expect(runs.locator("[data-run]")).toHaveCount(count);
     const hits = (await runs.locator("td[data-db-hits]").evaluateAll((cells) => cells.map((c) => Number(c.getAttribute("data-db-hits"))))).reduce((s, n) => s + n, 0);
     expect(hits).toBeGreaterThan(0);
-    await expect(queries).toContainText(`${hits.toLocaleString("en-GB")} db hit`);
+    // The line says how many queries; their db hits and time are totalled in the list, not on the plain line.
+    await expect(runs.locator("[data-graph-totals]")).toContainText(`${hits.toLocaleString("en-GB")} db hit`);
     await expect(runs.locator("[data-run]").first()).toHaveAttribute("data-run", "web_today_path");
   });
 }
