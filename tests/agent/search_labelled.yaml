@@ -41,7 +41,6 @@ campus:
   - text: chemistry laboratory cooled while nobody is in it
     relevant:
       - C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700
-      - C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600
   - text: auditorium B
     relevant: [LH-R002]
   - text: supply air too warm with the valve wide open
@@ -98,6 +97,7 @@ hotel:
     relevant: [ets_low_delta_t, ets_low_delta_t:HTL-ETS:20260614T0000, C-ets_low_delta_t:HTL-ETS:20260614T0000]
   - text: corridor unit on full fresh air at night
     relevant:
+      - HTL-MAU-CORR
       - mau_reduction_lost
       - mau_reduction_lost:HTL-MAU-CORR:20251012T0100
       - mau_reduction_lost:HTL-MAU-CORR:20260906T0100
