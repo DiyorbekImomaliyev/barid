@@ -96,6 +96,12 @@ def hotel() -> StorePreviewer:
     return StorePreviewer("hotel", HOTEL, root=REPO)
 
 
+def _shown_order(db: relate.Connection, catalog: Catalog, card: str) -> str:
+    """The work order the inbox shows on ``card`` (it follows the judgment that explains it)."""
+    rows = run(db, catalog.get("agent_inbox"), {"building": None, "limit": 1000})
+    return str(next(r["work_order_shown"] for r in rows if r["id"] == card))
+
+
 def _one(previewer: StorePreviewer, db: relate.Connection, catalog: Catalog, target: str) -> PreviewRun:
     (plan,) = plan_targets(db, catalog, previewer.site, target)
     return previewer.run(db, catalog, plan)
@@ -297,8 +303,18 @@ def test_the_terminal_says_twin_preview_never_saving(
     assert "saving" not in text.lower()
 
 
+def _work_orders(db: relate.Connection, catalog: Catalog) -> dict[str, list[str]]:
+    """Each work order the inbox shows, with its cards (the ids follow the recorded judgments)."""
+    orders: dict[str, list[str]] = {}
+    for row in run(db, catalog.get("agent_inbox"), {"building": None, "limit": 1000}):
+        if row.get("work_order"):
+            orders.setdefault(str(row["work_order"]), []).append(str(row["id"]))
+    return orders
+
+
 def test_a_work_order_resolves_to_its_cards(campus_db: relate.Connection, catalog: Catalog) -> None:
-    plans = plan_targets(campus_db, catalog, "campus", "INT-32793b7bbe65")
+    order = next(o for o, cards in sorted(_work_orders(campus_db, catalog).items()) if len(cards) == 2)
+    plans = plan_targets(campus_db, catalog, "campus", order)
     assert len(plans) == 2 and {p.target_label for p in plans} == {"InboxItem"}
     with pytest.raises(LookupError):
         plan_targets(campus_db, catalog, "campus", "C-no-such-card")
@@ -369,8 +385,10 @@ def test_the_command_prints_the_preview_stored_at_build_without_the_twin() -> No
     assert out.strip() == "[]"
 
 
-def test_the_command_finds_the_preview_behind_a_work_order_on_either_site() -> None:
-    previews = _cli("WO-6a3e723b4577")
+def test_the_command_finds_the_preview_behind_a_work_order_on_either_site(
+    campus_db: relate.Connection, catalog: Catalog
+) -> None:
+    previews = _cli(_shown_order(campus_db, catalog, WEEKEND_CARD))
     assert [p["target"] for p in previews] == [WEEKEND_CARD]
     assert previews[0]["verdict"] == "refused" and previews[0]["source"].startswith("stored at build")
 
@@ -403,7 +421,8 @@ def test_previews_are_stored_as_twin_previews_never_outcomes(
         previews = [campus.run(db, catalog, p).preview for p in plans]
         assert write_previews(db, previews, dt.date(2026, 10, 31)) == 2
         assert db.execute("MATCH (o:Outcome) RETURN count(o) AS n").fetchall()[0]["n"] == before
-        rows = run(db, catalog.get("agent_whatif_preview"), {"id": "WO-6a3e723b4577", "limit": 20})
+        order = _shown_order(db, catalog, WEEKEND_CARD)
+        rows = run(db, catalog.get("agent_whatif_preview"), {"id": order, "limit": 20})
         assert [(r["target"], r["verdict"], r["simulated"]) for r in rows] == [
             (WEEKEND_CARD, "refused", True)
         ]

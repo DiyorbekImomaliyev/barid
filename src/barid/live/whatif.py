@@ -298,12 +298,14 @@ def plan_targets(
         return [_card_plan(db, catalog, site, c, as_of) for c in chosen] + [
             _intervention_plan(site, m) for m in sorted(measured, key=lambda m: str(m["intervention"]))
         ]
-    picked = [c for c in cards if target in {c["id"], c.get("work_order"), c.get("work_order_shown")}]
-    if picked:
-        return [_card_plan(db, catalog, site, c, as_of) for c in picked]
+    # A measured intervention first: a card approved under it carries its id as its work order, and
+    # the intervention's preview is the one that sits beside what M&V measured.
     found = [m for m in measured if m["intervention"] == target]
     if found:
         return [_intervention_plan(site, found[0])]
+    picked = [c for c in cards if target in {c["id"], c.get("work_order"), c.get("work_order_shown")}]
+    if picked:
+        return [_card_plan(db, catalog, site, c, as_of) for c in picked]
     msg = f"{target}: no card, work order or measured intervention with that id in this store"
     raise LookupError(msg)
 
