@@ -97,6 +97,8 @@ test.describe("Tonight on the hotel's graph", () => {
     await expect(panel.locator("[data-room-state]")).toHaveText("Rented");
     await expect(panel.locator("[data-temp]")).toHaveAttribute("data-temp", String(reading.temp));
     await expect(panel.locator("[data-rh]")).toHaveAttribute("data-rh", String(reading.rh));
+    // The stay is read on the copy, which opens after the first view is drawn: until then it says it is reading.
+    await expect(page.locator("#root")).toHaveAttribute("data-copy", "confirmed", { timeout: READY_MS });
     await expect(panel).toContainText(/Stay \d+ \w+ to \d+ \w+, \d+ nights?/);
     // A floor reads its rooms' states too.
     await page.getByRole("button", { name: /^Floor 12$/ }).click();

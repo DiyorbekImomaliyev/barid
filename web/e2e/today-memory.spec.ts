@@ -70,24 +70,18 @@ test.describe("Withdraw keeps the decision's history", () => {
   });
 });
 
-/** The card that shares the classrooms' zone and rule: a dismissal as expected use keeps it quiet. */
-const NEXT = "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600";
-
-/** Dismiss the classrooms as expected use and add the note. */
-async function expectUse(page: Page) {
-  await open(page, "/today?list=all");
-  await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("button", { name: /^More actions/ }).click();
-  await page.getByRole("menuitem", { name: "Dismiss…" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("radio", { name: /Expected use/ }).check();
-  await dialog.getByRole("button", { name: "Dismiss finding" }).click();
-  await dialog.getByRole("button", { name: "Add the note" }).click();
-  await expect(dialog).toBeHidden();
-}
+/**
+ * The card the campus store ships kept quiet: an energy manager's expectation on the Library cooling station (its heat
+ * exchanger is booked for cleaning). The tests act on it as a visitor does. Once a note command runs on the copy, memory
+ * reads the notes as of today: a note whose review day has passed no longer keeps its card quiet, it asks "Still true?".
+ */
+const QUIET = "C-ets_low_delta_t:ETS-LIB:20260614T0700";
+const NOTE = /“The Library heat exchanger is fouled/;
 
 const quiet = (page: Page) => page.getByRole("region", { name: "Kept quiet by a note" });
+const held = (page: Page) => page.getByRole("region", { name: /^(Kept quiet by a note|Review due)$/ });
 const disagree = (page: Page) => page.getByRole("region", { name: "Two notes disagree" });
-const nextCard = (page: Page) => page.locator(`article[data-card="${NEXT}"]`);
+const card = (page: Page) => page.locator(`article[data-card="${QUIET}"]`);
 
 async function viewAs(page: Page, role: string) {
   await page.getByRole("button", { name: /current view\. Change view$/ }).click();
@@ -96,52 +90,58 @@ async function viewAs(page: Page, role: string) {
   await open(page, "/today?list=all");
 }
 
-test.describe("A note on the copy keeps the next card quiet", () => {
-  test("dismissing as expected use keeps the next card like it quiet, with who, when, why and until; Reopen and Undo move it", async ({ page }) => {
-    await expectUse(page);
-    await expect(nextCard(page)).toHaveCount(0);
+test.describe("A note keeps a card quiet, on the visitor's copy", () => {
+  test("the quiet card says who, when, why and until; Reopen and Undo move it", async ({ page }) => {
+    await open(page, "/today?list=all");
+    await expect(card(page)).toHaveCount(0);
     await expect(quiet(page)).toHaveCount(1);
     await expect(quiet(page)).toContainText("Kept quiet");
-    await expect(quiet(page)).toContainText(/Expected · Facility manager · \d{1,2} \w{3} \d{4}/);
-    await expect(quiet(page)).toContainText(/“Expected use: .+”/);
-    await expect(quiet(page)).toContainText(/Review on \d{1,2} \w{3} \d{4}/);
-    expect(await page.locator("body").innerText()).not.toMatch(/\bF-web-|Kept quiet by note/);
+    await expect(quiet(page)).toContainText(/Expected · Energy manager · \d{1,2} \w{3} \d{4}/);
+    await expect(quiet(page)).toContainText(NOTE);
+    await expect(quiet(page)).toContainText(/(Review on|Until) \d{1,2} \w{3} \d{4}/);
+    expect(await page.locator("body").innerText()).not.toMatch(/\bF-expect-|Kept quiet by note/);
     expect(await axe(page)).toEqual([]);
 
     await quiet(page).getByRole("button", { name: "Reopen" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Reopened. It is back in Needs you." })).toBeVisible();
     await expect(quiet(page)).toHaveCount(0);
-    await expect(nextCard(page)).toBeVisible();
+    await expect(card(page)).toBeVisible();
 
-    // Undo says the note again: the card is quiet as before.
+    // Undo says the note again, as it was: its review day has passed, so it asks "Still true?" on the card.
     await page.getByRole("status").getByRole("button", { name: "Undo" }).last().click();
-    await expect(nextCard(page)).toHaveCount(0);
-    await expect(quiet(page)).toContainText(/“Expected use: .+”/);
+    await expect(held(page).filter({ hasText: NOTE })).toHaveCount(1);
   });
 
-  test("another role's real fault disagrees with the note; keeping one retracts the other", async ({ page }) => {
-    await expectUse(page);
-    await viewAs(page, "Energy manager");
+  test("another role's real fault disagrees with the note said again; keeping one retracts the other", async ({ page }) => {
+    await open(page, "/today?list=all");
+    // The facility manager says the energy manager's note is wrong: a real fault. The note's review day has passed, so
+    // memory now asks "Still true?" of both notes.
     await quiet(page).getByRole("button", { name: "Say this is a real fault" }).click();
+    const library = held(page).filter({ hasText: NOTE });
+    await expect(library).toContainText("Real fault · Facility manager");
+    // The energy manager says yes, still true: the note is said again and keeps the card quiet, against the real fault.
+    await viewAs(page, "Energy manager");
+    await library.getByRole("listitem").filter({ hasText: /Expected · Energy manager/ }).getByRole("button", { name: "Yes, keep quiet" }).click();
     await expect(disagree(page)).toHaveCount(1);
-    await expect(nextCard(page)).toBeVisible();
+    await expect(card(page)).toBeVisible();
     await expect(disagree(page).getByRole("listitem")).toHaveCount(2);
     await expect(disagree(page)).toContainText("Facility manager");
     await expect(disagree(page)).toContainText("Energy manager");
     await expect(disagree(page)).toContainText("“This is a real fault.”");
     expect(await axe(page)).toEqual([]);
 
-    await disagree(page).getByRole("button", { name: "Keep the note by Facility manager" }).click();
+    await disagree(page).getByRole("button", { name: "Keep the note by Energy manager" }).click();
     await expect(disagree(page)).toHaveCount(0);
-    await expect(quiet(page)).toContainText("Facility manager");
-    await expect(nextCard(page)).toHaveCount(0);
+    await expect(quiet(page).filter({ hasText: NOTE })).toContainText("Energy manager");
+    await expect(card(page)).toHaveCount(0);
   });
 
   test("the same role's real fault replaces the note and the card reopens", async ({ page }) => {
-    await expectUse(page);
+    await open(page, "/today?list=all");
+    await viewAs(page, "Energy manager");
     await quiet(page).getByRole("button", { name: "Say this is a real fault" }).click();
-    await expect(quiet(page)).toHaveCount(0);
+    await expect(held(page).filter({ hasText: NOTE })).toHaveCount(0);
     await expect(disagree(page)).toHaveCount(0);
-    await expect(nextCard(page)).toBeVisible();
+    await expect(card(page)).toBeVisible();
   });
 });

@@ -22,10 +22,15 @@ test("one fact shows one value on every screen", async ({ page }) => {
     await open(page, review);
     snapshots.push(await collect(page, review));
   }
-  const facts = snapshots.reduce((n, s) => n + s.facts.length, 0);
-  // The check must not pass on an empty read: with one card per cause the screens carry about thirty tagged figures.
-  expect(facts, "tagged figures read").toBeGreaterThan(25);
   expect(disagreements(snapshots)).toEqual([]);
+  // The check must not pass on an empty read: every card figure a screen shows is a tagged fact, there are many, and
+  // the screens tag more than the cards' figures (savings, readings).
+  const facts = snapshots.reduce((n, s) => n + s.facts.length, 0);
+  const tagged = new Set(snapshots.flatMap((s) => s.facts.map(([key]) => key)));
+  const shown = new Set(snapshots.flatMap((s) => s.headlines.filter((h) => h.kwh !== null && h.fact.startsWith("card.")).map((h) => h.fact)));
+  expect(shown.size, "card figures shown").toBeGreaterThan(5);
+  for (const key of shown) expect(tagged.has(key), `${key} is tagged`).toBe(true);
+  expect(facts, "tagged figures read").toBeGreaterThan(shown.size);
 });
 
 test("the check fails when one fact shows two values on two screens", async ({ page }) => {

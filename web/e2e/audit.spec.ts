@@ -20,16 +20,19 @@ const CLASSROOMS = "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600";
 
 test.describe("Audit on the store", () => {
   test("approve on the store → Audit lists it first → Verify passes → undo → both rows show", async ({ page }) => {
-    await open(page, "/today?list=all");
+    // The store ships people's decisions and notes; this test counts what it adds to them.
+    await open(page, "/audit");
+    const rows = page.locator("li[data-event]");
+    await expect(rows.first()).toBeVisible();
+    const shipped = await rows.count();
+    await goTo(page, "/today?list=all");
     await page.locator(`article[data-card="${CLASSROOMS}"]`).getByRole("link", { name: "Review" }).click();
     await page.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
 
     await goTo(page, "/audit");
-    const rows = page.locator("li[data-event]");
-    // The approval first, then the one note the campus store ships with.
-    await expect(rows).toHaveCount(2);
-    await expect(rows.nth(1)).toContainText("Added a note on");
+    // The approval first, then what the store shipped.
+    await expect(rows).toHaveCount(shipped + 1);
     await expect(rows.first()).toContainText("Approved");
     await expect(rows.first()).toContainText("Facility manager");
     await expect(rows.first().getByRole("link")).toHaveAttribute("href", new RegExp(`/findings/${encodeURIComponent(CLASSROOMS)}/review`));
@@ -47,7 +50,7 @@ test.describe("Audit on the store", () => {
     await goTo(page, "/today");
     await page.getByRole("button", { name: "Undo" }).first().click();
     await goTo(page, "/audit");
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(shipped + 2);
     await expect(rows.nth(0)).toContainText("Undid an approval of");
     await expect(rows.nth(1)).toContainText("Approved");
     await expect(rows.nth(1)).toContainText("Undone");
@@ -73,13 +76,16 @@ test.describe("Audit on the store", () => {
   test("shows what the store holds of grades, and no sample", async ({ page }) => {
     await open(page, "/audit");
     await page.getByRole("button", { name: /How the agent.s judgments held up/ }).click();
-    await expect(page.getByText(/Nothing is graded yet/)).toBeVisible();
+    // The store holds an approved fix that M&V measured, so one judgment is graded, by its outcome's verdict.
+    await expect(page.getByText(/^\d+ of \d+ judgments graded: \d+ verified, \d+ inconclusive, \d+ refuted\.$/)).toBeVisible();
   });
 
   test("the hotel's own ledger: approve on Tonight → Audit lists it → Verify passes", async ({ page }) => {
     await open(page, "/audit?site=hotel");
-    await expect(page.getByRole("heading", { name: "No decisions or notes yet" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Open Tonight" })).toBeVisible();
+    // The hotel store ships people's decisions too; this test counts what it adds to them.
+    const rows = page.locator("li[data-event]");
+    await expect(rows.first()).toBeVisible();
+    const shipped = await rows.count();
     // The hotel's record came with its data: its own chain, from its own genesis.
     await expect(page.getByText(/\d+ events? came with Barid/)).toBeVisible();
 
@@ -90,8 +96,7 @@ test.describe("Audit on the store", () => {
     await expect(page.locator("[data-decided]").filter({ hasText: title })).toContainText("Approved");
 
     await goTo(page, "/audit");
-    const rows = page.locator("li[data-event]");
-    await expect(rows).toHaveCount(1);
+    await expect(rows).toHaveCount(shipped + 1);
     await expect(rows.first()).toContainText("Approved");
     await expect(rows.first().getByRole("link")).toHaveAttribute("href", /site=hotel/);
     await page.getByRole("button", { name: "Verify" }).click();

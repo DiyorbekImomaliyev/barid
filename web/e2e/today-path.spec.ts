@@ -2,6 +2,9 @@
  * The path a visitor walks first, on the store: Today lists the cards from their copy of the graph, Review shows the
  * evidence path and the query behind it, Approve changes the copy, and the Measured stage says what the data says.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
@@ -49,7 +52,12 @@ test.describe("Today and Review on the store", () => {
 
     await page.getByRole("button", { name: /^Approve/ }).click();
     await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
-    await expect(page.getByText(/work order WO-e8ced5148a09/i).first()).toBeVisible();
+    // The card's own work order, as the inbox fixture names it.
+    const shown = (JSON.parse(readFileSync(join(process.cwd(), "..", "tests", "agent", "fixtures", "inbox_campus.json"), "utf8")) as {
+      cards: { id: string; work_order_shown: string }[];
+    }).cards.find((c) => c.id === CLASSROOMS)?.work_order_shown;
+    expect(shown).toMatch(/^WO-/);
+    await expect(page.getByText(new RegExp(`work order ${shown ?? ""}`, "i")).first()).toBeVisible();
 
     await page.getByRole("tab", { name: "Measured" }).click();
     const measured = page.getByRole("tabpanel", { name: "Measured" });

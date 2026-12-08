@@ -89,12 +89,11 @@ for (const site of SITES) {
         const source = /illustrative [\d.]+ QAR\/kWh \(([^)]*)\)/.exec(sentence)?.[1] ?? "";
         expect(source).not.toBe("");
         await expect(hint).toContainText(source);
-        expect(costs.length).toBeGreaterThan(0);
-        await expect(recorded).toContainText(`${costs.length} recordings`);
-        await expect(recorded).toContainText(`$${costs.reduce((a, b) => a + b, 0).toFixed(2)} in all`);
-      } else {
-        await expect(recorded).toContainText("No answers are recorded");
       }
+      // Both sites ship recorded answers: the line counts this site's and what they cost, from its sessions file.
+      expect(costs.length).toBeGreaterThan(0);
+      await expect(recorded).toContainText(`${String(costs.length)} recordings`);
+      await expect(recorded).toContainText(`$${costs.reduce((a, b) => a + b, 0).toFixed(2)} in all`);
 
       // US dollars by default: the rate says dollars first, and the rate box is in dollars.
       await expect(hint).toContainText("$0.036 per kWh");

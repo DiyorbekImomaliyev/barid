@@ -5,7 +5,8 @@
 import { expect, open, test } from "./fixtures";
 
 const CLASSROOMS = "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700";
-const EARLIER = "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600";
+/** Two cards with one title, the same fault on the same room group a season apart: the store ships the June one measured. */
+const SAME_TITLE = { title: /Classrooms 107–109 cooled while empty/, open: "C-zone_overcooled_unscheduled:LH-L1-Z3:20240101T0700" };
 
 test("the expected-use note names its rule in words, not by id", async ({ page }) => {
   await open(page, "/today?list=all");
@@ -21,13 +22,12 @@ test("the expected-use note names its rule in words, not by id", async ({ page }
 });
 
 test("two decided cards with one title are told apart by the day each began", async ({ page }) => {
-  for (const card of [CLASSROOMS, EARLIER]) {
-    await open(page, `/findings/${encodeURIComponent(card)}/review`);
-    await page.getByRole("button", { name: /^Approve/ }).click();
-    await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
-  }
+  await open(page, `/findings/${encodeURIComponent(SAME_TITLE.open)}/review`);
+  await page.getByRole("button", { name: /^Approve/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Approved" }).first()).toBeVisible();
   await open(page, "/today?list=all");
-  const links = page.locator("li").getByRole("link", { name: /Chemistry laboratory/ });
+  for (const more of await page.getByRole("button", { name: /^Show all \d+$/ }).all()) await more.click();
+  const links = page.locator("li").getByRole("link", { name: SAME_TITLE.title });
   await expect(links).toHaveCount(2);
   const [a, b] = await links.allInnerTexts();
   expect(a).not.toBe(b);

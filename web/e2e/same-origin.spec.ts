@@ -39,6 +39,9 @@ test("hotel: every page and a chip ask this origin only", async ({ page }) => {
   // The chip runs its query on the copy, which opens after the first view is drawn.
   await expect(page.locator("#root")).toHaveAttribute("data-copy", "confirmed", { timeout: READY_MS });
   await card.getByRole("link", { name: "Review" }).click();
+  // Review's own chip, once Review is on screen: Tonight has chips of its own.
+  await expect(page).toHaveURL(/\/review/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.getByRole("button", { name: /^Query behind / }).first().click();
   await expect(page.getByRole("dialog", { name: /^Query: / })).toContainText(/\d+ rows?/);
 });

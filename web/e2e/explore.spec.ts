@@ -1,7 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, open, test, READY_MS } from "./fixtures";
+
+/** A campus card as the inbox fixture holds it, rebuilt with the stores. */
+function inboxCard(id: string): { work_order_shown: string } {
+  const cards = (JSON.parse(readFileSync(join(process.cwd(), "..", "tests", "agent", "fixtures", "inbox_campus.json"), "utf8")) as { cards: { id: string; work_order_shown: string }[] }).cards;
+  const card = cards.find((c) => c.id === id);
+  if (!card) throw new Error(`the fixture has no card ${id}`);
+  return card;
+}
 
 const axe = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ") ?? ""}`);
@@ -37,7 +48,9 @@ test.describe("Explore on the store", () => {
     const card = await selectedCard(page, CLASSROOMS);
     await expect(card).toContainText("Lecture Hall air unit 2");
     await expect(card.getByText(/% sure$/)).toBeVisible();
-    await expect(card).toContainText(/Work order\s*WO-e8ced5148a09 · proposed/);
+    // The card's own work order, as the inbox fixture shows it: proposed by the agent, or opened when approved.
+    const shown = inboxCard(CLASSROOMS).work_order_shown;
+    await expect(card).toContainText(new RegExp(`Work order\\s*${shown} · (proposed|opens when approved)`));
     for (const chip of ["The finding", "The reasoning"]) await expect(card.getByRole("button", { name: new RegExp(`^Query behind ${chip.toLowerCase()}`) })).toBeVisible();
     await card.getByRole("link", { name: "Review" }).click();
     await expect(page).toHaveURL(new RegExp(`#/findings/${encodeURIComponent(CLASSROOMS)}/review`));
@@ -123,6 +136,8 @@ test.describe("The hotel's Explore, as the campus's", () => {
     await open(page, "/explore?site=hotel&webgl=off&room=HTL-R1203");
     const panel = (await details(page)).locator('[data-panel="room"]');
     await expect(panel.getByRole("heading", { name: "Room 1203" })).toBeVisible();
+    // The stay is read on the copy, which opens after the first view is drawn.
+    await expect(page.locator("#root")).toHaveAttribute("data-copy", "confirmed", { timeout: READY_MS });
     await expect(panel).not.toContainText("Reading the stay");
     await panel.getByRole("button", { name: "What serves it" }).click();
     await expect(page).toHaveURL(/view=connections/);

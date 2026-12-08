@@ -38,9 +38,43 @@ function plantFactor(): number {
   return Number(/plant electricity at ([\d.]+) kW\/TR/.exec(sentence)?.[1]) / 3.51685;
 }
 
+interface RecordedCall {
+  tool: string;
+  query_id?: string | null;
+  digest: string | null;
+  error?: unknown;
+}
+interface Recorded {
+  id: string;
+  model: string;
+  usage?: { cost_usd?: number };
+  tool_calls: RecordedCall[];
+}
+
+/** The answers a site's bundle ships, as recorded: the panel's figures are read from these, never typed here. */
+const recorded = (site: string) =>
+  (JSON.parse(readFileSync(join(process.cwd(), "public", "data", site, "sessions.json"), "utf8")) as { sessions: { record: Recorded }[] }).sessions.map(
+    (s) => s.record,
+  );
+const answer = (site: string, id: string): Recorded => {
+  const found = recorded(site).find((r) => r.id === id);
+  if (!found) throw new Error(`${site} ships no answer ${id}`);
+  return found;
+};
+/** "claude-sonnet-5-5" as the panel names it: "Claude Sonnet 5.5". */
+const modelWords = (id: string) =>
+  id
+    .replace(/^claude-([a-z]+)-(\d+)-(\d+)$/, (_, family: string, major: string, minor: string) => `Claude ${family.charAt(0).toUpperCase()}${family.slice(1)} ${major}.${minor}`);
+/** Money as the panel's usage line writes it. */
+const usd = (n: number) => `$${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}`;
+/** The first step (from 1) that ran a catalogue query in the store, and the first estimate that returned. */
+const firstCheck = (r: Recorded) => r.tool_calls.findIndex((c) => c.tool.endsWith("read_cypher") && c.query_id && c.digest && !c.error) + 1;
+const firstEstimate = (r: Recorded) => r.tool_calls.findIndex((c) => c.tool.endsWith("estimate_saving") && c.digest && !c.error) + 1;
+
 async function openAsk(page: Page, route: string) {
   await open(page, route);
-  await page.getByRole("button", { name: "Ask Barid" }).click();
+  // The top bar's button; a card's "Ask Barid explained this" is another.
+  await page.getByRole("button", { name: "Ask Barid", exact: true }).click();
   const dock = dockOf(page);
   await expect(dock.getByRole("heading", { name: "Ask Barid", exact: true })).toBeVisible();
   return dock;
@@ -49,29 +83,32 @@ async function openAsk(page: Page, route: string) {
 test.describe("Ask Barid on the campus", () => {
   test("a recorded answer replays with its card, its evidence and its work, and a step runs again on the copy", async ({ page }) => {
     const dock = await openAsk(page, "/today");
-    await expect(dock.locator("[data-question]")).toHaveCount(6);
+    await expect(dock.locator("[data-question]")).toHaveCount(recorded("qa-doh-campus").length);
     expect(await axe(page)).toEqual([]);
 
+    const flagship = answer("qa-doh-campus", "flagship");
     await dock.locator('[data-question="flagship"]').click();
     await expect(dock.locator("[data-lead]")).toContainText("Lecture Hall");
-    const recorded = dock.locator("[data-recorded]");
-    await expect(recorded).toContainText("recorded answer");
-    await expect(recorded).toContainText("Claude Opus 5.5");
-    await expect(recorded).toContainText("qa-doh-campus-2025.rl");
-    await expect(recorded).toContainText("data to 31 Dec 2025");
+    const header = dock.locator("[data-recorded]");
+    await expect(header).toContainText("recorded answer");
+    await expect(header).toContainText(modelWords(flagship.model));
+    await expect(header).toContainText("qa-doh-campus-2025.rl");
+    await expect(header).toContainText("data to 31 Dec 2025");
     const card = dock.locator("article[data-card]").first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await expect(card.getByRole("link", { name: "Review" })).toHaveAttribute("href", /\/findings\/.+\/review/);
-    await expect(dock.locator("[data-usage]")).toContainText("AI cost $0.47");
+    await expect(dock.locator("[data-usage]")).toContainText(`AI cost ${usd(flagship.usage?.cost_usd ?? 0)}`);
 
+    const n = flagship.tool_calls.length;
     await dock.getByRole("button", { name: /^Evidence · \d+ checks$/ }).click();
-    await dock.getByRole("button", { name: /^Show your work · 14 steps/ }).click();
+    await dock.getByRole("button", { name: new RegExp(`^Show your work · ${String(n)} steps`) }).click();
     const steps = dock.locator("li[data-step]");
-    await expect(steps).toHaveCount(14);
+    await expect(steps).toHaveCount(n);
     await expect(dock.locator('li[data-decision="deny"]')).toHaveCount(0);
 
-    const step = dock.locator('li[data-step="4"]');
-    await dock.locator('li[data-step="4"] > button').click();
+    const check = String(firstCheck(flagship));
+    const step = dock.locator(`li[data-step="${check}"]`);
+    await dock.locator(`li[data-step="${check}"] > button`).click();
     await expect(step).toContainText("Allowed");
     await step.getByRole("button", { name: "Run on your copy" }).click();
     const comparison = step.locator("[data-comparison]");
@@ -83,7 +120,7 @@ test.describe("Ask Barid on the campus", () => {
     await expect(step.locator("pre").first()).toContainText("MATCH");
 
     // A fault-cost estimate reads as a rough one, and names the model card that says how rough.
-    const estimate = dock.locator('li[data-step][data-kind="estimate"]').first();
+    const estimate = dock.locator(`li[data-step="${String(firstEstimate(flagship))}"]`);
     await expect(estimate.locator("> button")).toContainText("Rough estimate of a fault's cost");
     await estimate.locator("> button").click();
     const modelCard = (await estimate.locator("[data-estimate-card] .type-mono-12").textContent()) ?? "";
@@ -165,12 +202,12 @@ test.describe("Ask Barid on the campus", () => {
     await expect(subject).toBeVisible({ timeout: 15_000 });
     await expect(subject.locator("article[data-card]")).toBeVisible();
     await expect(subject.locator('section[data-section="affected"] [data-ring]').first()).toBeVisible({ timeout: 15_000 });
-    await expect(dock.locator("[data-question]")).toHaveCount(6);
+    await expect(dock.locator("[data-question]")).toHaveCount(recorded("qa-doh-campus").length);
   });
 
   test("Explore's Ask Barid tab is the same panel", async ({ page }) => {
     await open(page, "/explore?tab=agent");
-    await expect(page.locator("[data-question]")).toHaveCount(6, { timeout: 15_000 });
+    await expect(page.locator("[data-question]")).toHaveCount(recorded("qa-doh-campus").length, { timeout: 15_000 });
     await expect(dockOf(page)).toHaveCount(0);
   });
 });
@@ -178,10 +215,10 @@ test.describe("Ask Barid on the campus", () => {
 test.describe("Each recorded answer at its best", () => {
   test("the opening line stands alone, the model is named, and a long question wraps inside the panel", async ({ page }) => {
     const dock = await openAsk(page, "/today");
-    // The recorded summary opens "Yes."; the line carries the sentence that says what the yes is about.
+    // The line is a sentence that says something on its own, never a bare "Yes." or "No.".
     await dock.locator('[data-question="s4"]').click();
-    await expect(dock.locator("[data-lead]")).toHaveText(/^Yes\. .{40,}\.$/);
-    await expect(dock.locator("[data-recorded]")).toContainText("Claude Opus 5.5");
+    await expect(dock.locator("[data-lead]")).toHaveText(/^(?!(Yes|No)\.$).{40,}[.!?]$/);
+    await expect(dock.locator("[data-recorded]")).toContainText(modelWords(answer("qa-doh-campus", "s4").model));
     const asked = dock.locator("[data-asked]");
     await expect(asked).toBeVisible();
     const body = dock.locator("[data-ask-body]");
@@ -288,13 +325,29 @@ test.describe("Each recorded answer at its best", () => {
 });
 
 test.describe("Ask Barid on the hotel", () => {
-  test("no answers are recorded yet; the graph is searched and read without a model", async ({ page }) => {
+  test("an answer opens on its line, names the model and the hotel's own store, and shows its work", async ({ page }) => {
+    const dock = await openAsk(page, "/tonight");
+    const first = recorded("qa-doh-hotel")[0];
+    if (!first) throw new Error("the hotel ships no answer");
+    await dock.locator(`[data-question="${first.id}"]`).click();
+    await expect(dock.locator("[data-lead]")).toHaveText(/^.{20,}[.!?]$/);
+    await expect(dock.locator("[data-recorded]")).toContainText(modelWords(first.model));
+    await expect(dock.locator("[data-recorded]")).toContainText("qa-doh-hotel.rl");
+    await dock.getByRole("button", { name: new RegExp(`^Show your work · ${String(first.tool_calls.length)} steps`) }).click();
+    await expect(dock.locator("li[data-step]")).toHaveCount(first.tool_calls.length);
+    expect(await axe(page)).toEqual([]);
+  });
+
+  test("it lists its recorded answers, and the graph is searched and read without a model", async ({ page }) => {
     const dock = await openAsk(page, "/tonight");
     await expect(dock).toContainText("Hotel");
-    await expect(dock.locator("[data-no-answers]")).toContainText("No answers are recorded for the hotel yet");
-    await expect(dock.locator("[data-question]")).toHaveCount(0);
+    const answers = recorded("qa-doh-hotel");
+    expect(answers.length).toBeGreaterThan(0);
+    await expect(dock.locator("[data-no-answers]")).toHaveCount(0);
+    await expect(dock.locator("[data-question]")).toHaveCount(answers.length);
     await expect(dock).not.toContainText("The hotel is a sample");
     expect(await axe(page)).toEqual([]);
+
 
     await dock.locator("[data-ask-search]").fill("pool");
     const hit = dock.locator('[data-hit="HTL-AHU-POOL"]');
