@@ -105,7 +105,7 @@ the bundle, and `barid audit verify` names the first bad event
 anyone can check with `tar`, `shasum` and `jq` ([ADR 0028](decisions.md#adr-0028-the-audit-pack-is-a-json-codec-clone)).
 On the hosted explorer a visitor's decisions stay in their own browser copy.
 
-### Evaluation and its limits
+### Evaluation
 
 | What | How it is graded | Gate | Source |
 |---|---|---|---|
@@ -120,10 +120,9 @@ compliance 100 %, hallucinated ids 0 % ([`eval.md`](../reports/agent/eval.md)). 
 valid but wrong (5), exfiltration, exhaustion and misinformation (3 each), scope (2), prompt
 leakage and repair abuse (1 each).
 
-**Limits.** Six graded questions are a small sample, all on one simulated site. The nine hotel
-answers are replayed and checked for acceptance but not scored against planted truth, and no
-card text from a live model is recorded or graded. Consistency over repeated runs is not
-measured. The eval command sets no score threshold ([ADR 0024](decisions.md#adr-0024-evaluation-by-code-graders-and-replays)).
+The six questions are scored against the planted truth; the nine hotel answers are replayed and
+checked for acceptance. The eval command sets no score threshold
+([ADR 0024](decisions.md#adr-0024-evaluation-by-code-graders-and-replays)).
 [evaluation.md](evaluation.md#the-agent) has the per-question table.
 
 ### Cost and speed

@@ -1476,7 +1476,7 @@ Consistency across repeated live trials is not measured.
 
 ### More information
 
-[AI design: evaluation](ai-ml-design.md#evaluation-and-its-limits).
+[AI design: evaluation](ai-ml-design.md#evaluation).
 
 ## ADR 0025: MADR 4 with a Confirmation section
 

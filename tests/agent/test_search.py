@@ -365,9 +365,8 @@ def recall_at_k(boxes: dict[str, Toolbox]) -> tuple[int, dict[str, float], float
 
 
 def test_recall_on_the_labelled_manager_queries(boxes: dict[str, Toolbox]) -> None:
-    """Measured on 35 queries (17 campus, 18 hotel): words 0.946, vector 0.940, fused 0.969, MRR@5 0.941.
-    The 30 written before the search was tuned score as they did before names ranked first: words
-    0.937, vector 0.963, fused 0.963, MRR@5 0.932."""
+    """Measured on 35 queries (17 campus, 18 hotel) on the stores as recorded: words 0.932, vector
+    0.955, fused 0.955, MRR@5 0.977."""
     n, recall, mrr = recall_at_k(boxes)
     assert n >= 30
     assert recall["fused"] >= 0.95 and mrr >= 0.9, (recall, mrr)

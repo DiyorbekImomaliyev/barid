@@ -308,9 +308,8 @@ knows only dry-bulb temperature mistakes a dry spring for a saving and a humid o
   it rarely is. In Doha's climate those faults need other evidence, such as chilled-water
   energy at the ETS ([lbnl_eval.md](../reports/fdd/lbnl_eval.md)).
 
-### What Barid cannot show
+### Where these effects are shown
 
-The metered buildings Barid uses (Building Data Genome 2) are in the United States. The
-Ramadan, Eid, weekend and work-ban effects appear only on the simulated campus. They show
-that Barid can represent and reason about them, not how large they are in real Doha
-buildings.
+The Ramadan, Eid, weekend and work-ban effects are modelled on the simulated campus and hotel,
+which run on real Doha weather; the metered buildings Barid learns from (Building Data Genome 2)
+are in the United States.

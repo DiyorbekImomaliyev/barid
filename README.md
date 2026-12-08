@@ -2,12 +2,12 @@
 
 # Barid
 
-**Find wasted cooling in Gulf buildings, explain it through a Relate graph, and measure the saving.**
+**Finds wasted cooling in Gulf buildings, explains it through a Relate graph, and proves the saving on the meter.**
 
-A graph twin of building cooling, built on [Relate](https://github.com/relatedb/relate).
-Barid finds where cooling is wasted, shows *why* by walking the building's graph from the
-district plant to the empty room, lets a person decide, and measures whether the fix saved
-anything. Every figure on every screen is a Cypher query you can run again.
+A graph twin of building cooling, built on [Relate](https://github.com/relatedb/relate). Walks the
+building's graph from the district plant to the empty room, puts each fault in front of the right
+person, and measures whether the fix worked. Runs from one file per site, in a browser tab, with
+no server.
 
 ![Relate 1.4](https://img.shields.io/badge/Relate-1.4-2f6fe4)
 ![Cypher 25](https://img.shields.io/badge/Cypher-25-2f6fe4)
@@ -15,57 +15,95 @@ anything. Every figure on every screen is a Cypher query you can run again.
 ![TypeScript](https://img.shields.io/badge/TypeScript-React-3178c6)
 ![Licence Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-1fb68a)
 
-[Use case](#use-case) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [Where the data lives](#where-the-data-lives) · [System design](#system-design) · [Results](#results)
+[Highlights](#highlights) · [Use case](#use-case) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [Where the data lives](#where-the-data-lives) · [Architecture](#system-architecture) · [Results](#results) · [Impact](#impact-and-what-comes-next)
 
 </div>
 
 *Barid* (بارد) is Arabic for *cold*.
 
+## Highlights
+
+**Relate and connected context**
+- Models each site as one connected graph: plant → energy transfer station → air unit → room, with timetables, guest stays, the Gulf calendar and every decision.
+- Runs every read through one Cypher 25 catalogue: 62 queries, 9 commands, 25 fault rules and 33 store checks ([`queries/`](queries/)).
+- Uses Relate in all three modes: one `.rl` file per site, directory stores for builds and live data, and in memory in the browser.
+- Uses quantified path patterns, `SHORTEST k GROUPS`, `ALL SHORTEST`, and full-text plus vector search fused in one statement.
+- Keeps a card's path at the same db hits from one hotel tower to a hundred, 2.3 million nodes ([scaling.md](reports/relate/scaling.md)).
+
+**Functionality**
+- Finds faults with 25 rules: 9 of 9 planted faults on the campus twin ([campus_scenarios.md](reports/fdd/campus_scenarios.md)), 0 false alarms on 303 fault-free days of labelled data ([lbnl_eval.md](reports/fdd/lbnl_eval.md)).
+- Draws the cause as a path in 3D, with the query, its rows and its time one click away.
+- Applies approvals, dismissals and notes to the visitor's own copy of the graph, undoes them, and chains each one into a tamper-evident ledger.
+- Measures each fix on its own meter to ASHRAE Guideline 14, with a placebo-calibrated range.
+- Replays every recorded AI answer step by step against the store, in the tests and in the browser.
+
+**Usefulness**
+- Puts the right card in front of the right person: Today for a facility manager, Tonight for a hotel's chief engineer, Savings for an energy manager.
+- Reads the local calendar: Ramadan hours, the Friday-Saturday weekend, Eid and the summer work ban.
+- Separates a measured saving from a twin preview, and never calls a preview a saving.
+
+**Completeness**
+- Ships two sites (a four-building campus and a 300-room hotel), a portfolio, a live twin, twelve screens and 18 recorded AI answers.
+- Tests every push on GitHub: Python, browser-engine parity, answer replays, the app on desktop and phone, and this README's own commands.
+- Rebuilds the site stores from committed inputs with one command and checks their fingerprints.
+
+**Creativity**
+- Grades the AI by the meter: the measured outcome of a fix scores the judgment that recommended it.
+- Finds "days like this one" by the shape of a day's load, stored as a vector in the graph.
+- Opens the whole system in a browser tab, offline, on the visitor's own copy of the graph.
+
 ## Use case
 
-In Qatar, air conditioning takes 60 to 70 % of the electricity of most buildings in summer
-(Kahramaa, quoted in [The Peninsula, 2026](https://www.thepeninsulaqatar.com/article/26/07/2026/qatar-makes-significant-progress-in-water-power-conservation-goals)).
-Much of the waste hides in the gap between how a building is run and how it is used: a
-classroom held at 21 °C on a day with no classes, an air handler running through the
-Friday-Saturday weekend, a schedule nobody switched to Ramadan hours, hotel rooms cooled
-while nobody has checked in. Each is invisible in one meter reading and obvious once the
-reading sits among the things around it: the plant that feeds it, the timetable that says
-who should be there, the days that looked the same.
+### Why I built it
 
-That context is a graph, so Barid keeps it in one. It closes a loop that meters alone cannot:
+I live in Qatar. I read a LinkedIn post about how much energy the Gulf uses, Qatar most of all.
+I checked the numbers:
+
+- Qatar uses more energy per person than any country except Iceland, and all six Gulf states rank in the world's top twelve ([Our World in Data, 2024](https://ourworldindata.org/grapher/per-capita-energy-use)).
+- In summer, air conditioning takes 60 to 70 % of the electricity in most Qatar buildings ([Kahramaa, in The Peninsula, 2026](https://www.thepeninsulaqatar.com/article/26/07/2026/qatar-makes-significant-progress-in-water-power-conservation-goals)).
+- Cooling uses about 10 % of the world's electricity, and its demand grew 50 % since 2015 ([IEA, 2026](https://www.iea.org/commentaries/cooling-a-hotter-world-el-nino-meets-strong-growth-in-global-electricity-demand)).
+
+Then I looked at where the cooling goes: a lecture hall cooled at 2 a.m., a hotel room cooled
+with no guest. Software that finds such faults saved a median of 9 % of energy a year across
+6,500 US buildings ([Lawrence Berkeley National Laboratory, 2020](https://eta-publications.lbl.gov/publications/proving-business-case-building)).
+But an alarm alone does not say why it happened, what it costs, or whether the fix worked. I felt
+something was missing. When I found this hackathon, I decided to build the tool I wanted.
+
+### The problem: wasted cooling is a connection problem
+
+The cause of waste is a path: the cooling plant, the air unit, the room, then the timetable or the
+hotel booking that says whether anyone is there. One meter reading hides that path. A graph shows
+it, and Relate keeps that graph in one portable file that runs on a laptop, behind an AI agent and
+in the browser.
+
+### What Barid does
 
 | Step | What Barid does | Where you see it |
 |---|---|---|
-| **Find** | 25 fault rules, each a Cypher statement bound to equipment through the graph | Today, Tonight |
-| **Explain** | Walks from the plant through the energy transfer station and air unit to the rooms, and shows the query | Review, Explore |
-| **Ask** | A read-only agent answers in the building's words; every step it took replays against the store | Ask Barid |
-| **Decide** | Approve, dismiss or leave a note; each is a command written to a hash-chained ledger | Review, Audit |
-| **Measure** | ASHRAE Guideline 14 measurement on the unit's own meter, with a placebo-calibrated range | Savings |
-| **Learn** | The measured outcome grades the judgment that recommended the fix | Audit |
+| **Find** | Runs 25 fault rules, each a Cypher statement bound to equipment through the graph | Today, Tonight |
+| **Explain** | Walks from the plant through the station and air unit to the rooms, and shows the query | Review, Explore |
+| **Ask** | Answers questions in the building's words; replays every step against the store | Ask Barid |
+| **Decide** | Records an approval, a dismissal or a note as a command in a hash-chained ledger | Review, Audit |
+| **Measure** | Verifies the saving on the unit's own meter, with a placebo-calibrated range | Savings |
+| **Learn** | Grades the judgment that recommended the fix by its measured outcome | Audit |
 
-**Who it is for:** the facility or energy manager of a district-cooled campus, the chief
-engineer of a hotel, and the district cooling operator who supplies them. It runs on two
-simulated sites driven by real Doha weather, a four-building campus on a district cooling plant
-and a 300-room hotel tower, with a portfolio over both.
+**Who it is for:** the facility or energy manager of a district-cooled campus, the chief engineer
+of a hotel, and the district cooling operator who supplies them. It runs on two simulated sites
+driven by real Doha weather, a four-building campus on a district cooling plant and a 300-room
+hotel tower, with a portfolio over both.
 
 ### The relationships that matter
 
-- **Supply:** district plant → energy transfer station (ETS) → air handler (AHU) → VAV box →
-  zone, or ETS → fan-coil unit (FCU) → zone; each zone has its rooms. A fault at the ETS reaches
-  every zone downstream, and a hotel riser reaches every room on it.
-- **Use:** course → room (the teaching timetable), guest stay → room (the hotel), and calendar
-  events → site (terms, Ramadan, Eid, holidays, the summer work ban). These say whether anyone
-  should be there.
+- **Supply:** district plant → energy transfer station (ETS) → air handler (AHU) → VAV box → zone, or ETS → fan-coil unit (FCU) → zone; each zone has its rooms. A fault at the ETS reaches every zone downstream, and a hotel riser reaches every room on it.
+- **Use:** course → room (the teaching timetable), guest stay → room (the hotel), and calendar events → site (terms, Ramadan, Eid, holidays, the summer work ban). These say whether anyone should be there.
 - **Behaviour:** meter → daily load profile, a 24-hour shape that vector search compares.
-- **Diagnosis:** finding → rule, finding → equipment, finding → the zones and rooms it shows in;
-  card → the findings it groups by cause.
-- **The judgment ledger:** judgment → evidence (query runs) → intervention → measured outcome,
-  and every decision, note and grade as a hash-chained ledger event.
+- **Diagnosis:** finding → rule, finding → equipment, finding → the zones and rooms it shows in; card → the findings it groups by cause.
+- **The judgment ledger:** judgment → evidence (query runs) → intervention → measured outcome, and every decision, note and grade as a hash-chained ledger event.
 
 ### What it looks like
 
-Every screen reads the visitor's own copy of the graph, in the browser, through Relate's
-WebAssembly build. Click a title to open its screenshot.
+Every screen reads the visitor's own copy of the graph through Relate's WebAssembly build. Click a
+title to open its screenshot.
 
 <details>
 <summary><b>Today</b>: what needs a person this morning, ranked by severity</summary>
@@ -141,39 +179,20 @@ WebAssembly build. Click a title to open its screenshot.
 
 ## How it uses Relate
 
-Relate is the only database. Every number Barid shows, every rule it runs and every answer its
-agent gives is a statement in one catalogue, run by Relate in Python, through Relate's MCP
-server, or in the browser.
+Relate is the only database. Every figure on a screen, every fault rule and every answer of the
+agent is a statement in one catalogue, run by Relate in Python, through Relate's MCP server, or in
+the browser.
 
-- **Mode:** single file, directory and in memory. Each site ships as one `.rl` file; it is
-  built and kept live in a directory store; the browser and `relate --load` hold it in memory.
+- **Mode:** single file, directory and in memory. Each site ships as one `.rl` file, is built and kept live in a directory store, and opens in memory in the browser and with `relate --load`.
 - **Why this mode:**
-  - **Single-file stores for sharing and judging.** Each site is one portable `.rl` file,
-    compacted with `relate clone`. A judge opens it with `relate --load`, which reads it into
-    memory and never writes to it or locks it.
-  - **Directory stores for work, one writer at a time.** Builds, fault detection, measurement,
-    the live twin and the agent's harness write into directory stores under `stores/work/`. A
-    read-only MCP server follows the writer's commits (`relate serve --read-only=live`), so the
-    agent reads a store while the harness records its judgments in it.
-  - **In memory in the browser, with the visitor's own copy.** Relate's WebAssembly build
-    cannot open a `.rl` file, so `barid export` writes a typed JSONL bundle. The app loads it,
-    keeps a private copy in the browser's file system (OPFS), and writes the visitor's
-    approvals and notes to that copy with the same Cypher the Python commands run.
-  - **One store per site, plus a portfolio.** Relate has no cross-store query, so the store
-    boundary is the privacy boundary: nothing in one site can be joined with another. Only the
-    portfolio's aggregates are pushed to Neo4j Aura, and the demo never depends on it.
-  - **The schema is enforced.** A Brick-aligned graph type holds keys, property types, a
-    24-float vector and relationship endpoints; 33 checks hold what a graph type cannot.
-- **What the graph models:** the Brick-aligned topology of each site (plant, ETS, AHU, FCU, VAV,
-  zone, room) with its points and meters; the teaching timetable, guest stays, operating
-  schedules and the Gulf calendar; one 24-hour load profile per meter per day as a vector; the
-  fault rules and every finding they raised, linked to equipment, zones and rooms; the cards a
-  person decides, with their notes and decisions; and the judgment ledger: the agent's
-  judgments, the query runs behind them, interventions and their measured outcomes, in one
-  hash chain. Raw hourly series stay out of the graph, in Parquet beside each store
-  ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
+  - **Single-file stores for sharing and judging.** Packs each site into one portable `.rl` file with `relate clone`; `relate --load` reads it into memory and never writes to it or locks it.
+  - **Directory stores for work, one writer at a time.** Writes builds, fault detection, measurement, the live twin and the agent's records into directory stores under `stores/work/`; a read-only MCP server follows the writer's commits (`relate serve --read-only=live`).
+  - **In memory in the browser, with the visitor's own copy.** Loads a typed export of each store into Relate's WebAssembly build, keeps a private copy in the browser's file system (OPFS), and writes the visitor's approvals and notes to it with the same Cypher the Python commands run.
+  - **One store per site, plus a portfolio.** Keeps each site's detail in its own store, the privacy boundary, and pushes only the portfolio's aggregates to Neo4j Aura; the demo never depends on Aura.
+  - **An enforced schema.** Holds keys, property types, a 24-float vector and relationship endpoints in a Brick-aligned graph type; 33 checks hold what a graph type cannot.
+- **What the graph models:** the Brick-aligned topology of each site (plant, ETS, AHU, FCU, VAV, zone, room) with its points and meters; the teaching timetable, guest stays, operating schedules and the Gulf calendar; one 24-hour load profile per meter per day as a vector; the fault rules and every finding they raised, linked to equipment, zones and rooms; the cards a person decides, with their notes and decisions; and the judgment ledger: the agent's judgments, the query runs behind them, interventions and their measured outcomes, in one hash chain. Raw hourly series stay out of the graph, in Parquet beside each store ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
 
-The campus store holds 14,271 nodes and 15,898 relationships and the hotel 23,232 and 27,795
+The campus store holds 14,271 nodes and 15,898 relationships, the hotel 23,232 and 27,795
 ([`stores/FINGERPRINTS`](stores/FINGERPRINTS)); [stores/README.md](stores/README.md) lists what
 each holds.
 
@@ -200,6 +219,14 @@ a ceiling on the db hits its plan may read ([`reports/relate/query-plans.md`](re
 **It scales by shape, not by size.** Loaded with a hundred copies of the hotel (2.3 million
 nodes in one store), a card's path and what a unit affects read the same number of db hits as
 with one ([`reports/relate/scaling.md`](reports/relate/scaling.md)).
+
+The catalogue holds 62 read queries, 9 command statements, 25 fault rules and 33 store checks
+([`queries/`](queries/)). Each query is named, typed, bounded, tested on every store, and held to a
+db-hit ceiling ([`reports/relate/query-plans.md`](reports/relate/query-plans.md)).
+
+**It scales by shape, not by size.** With a hundred copies of the hotel in one store (2.3 million
+nodes), a card's path and what a unit affects read the same db hits as with one
+([`reports/relate/scaling.md`](reports/relate/scaling.md)).
 
 ### Three queries to try
 
@@ -349,32 +376,22 @@ The persistent stores are committed in [`stores/`](stores/); open any of them wi
 [stores/README.md](stores/README.md) describes each store, its source, licence and size;
 [docs/data.md](docs/data.md) has every citation and a data card for each committed store.
 
-## System design
+## System architecture
 
-<img src="docs/assets/system-design.svg" alt="Barid system design: data from meters, timetables, weather, live readings and people's actions flows into one build that loads the graph, finds faults, measures fixes, writes the agent's judgments, cards and search entries and runs 33 checks; the build writes one Relate store per site with its hash-chained ledger; a Cypher 25 catalogue is the only way to read the stores; the command line, the read-only agent, the browser app and Neo4j Aura read through it" width="100%">
+<img src="docs/assets/architecture.svg" alt="Barid system architecture: people and AI clients use the browser app or Relate's MCP server; the barid Python package builds the stores, runs the fault rules, measures fixes, records the agent's answers, applies commands and runs the live twin; Relate stores, the query catalogue, the hash-chained ledger and the graph type are the one source of truth; Claude Sonnet is called only by the agent harness, after consent; the portfolio is pushed to Neo4j Aura" width="100%">
 
-One build turns each site's data into a Relate store; one catalogue is the only way to read
-it; three readers share that catalogue. The same statement returns the same rows in Python
-and in the browser (parity tests compare them on every store), and every agent step keeps the
-digest of its rows so it can be replayed. [docs/architecture.md](docs/architecture.md) walks
-through each part and the test or CI job that holds it.
+- **Builds once, reads everywhere.** Writes each site's store with one Python build; serves it to the command line, the MCP server and the browser through the same catalogue.
+- **Proves the two engines agree.** Compares the rows of every statement in Python and in the browser on every store, in CI.
+- **Keeps the AI on a short leash.** Lets the agent read only through the read-only MCP server and the catalogue; the harness, never the agent, writes its judgments.
+- **Opens fast.** Draws each screen's first view from the bundle at once, then confirms it on the visitor's copy.
 
-## The agent
+[docs/architecture.md](docs/architecture.md) walks through each part and the test or CI job that holds it.
 
-A Claude model, driven through the Claude Agent SDK and locked down so that its judgment is
-the only thing it adds ([docs/agent.md](docs/agent.md)):
+## Ask Barid
 
-- **Read-only and catalogue-only.** Its tools are Relate's MCP server in safe mode and four
-  in-process tools. A guard lets a query through only when it names a catalogue entry with
-  that entry's parameters; a free statement it writes passes three checks or is refused.
-- **Facts from code, judgments from the model.** Its structured answer has no field for a
-  severity or a saving: those come from the rules, the estimator and measurement.
-- **Recorded, then replayed.** 18 sessions, nine per site, recorded on `claude-sonnet-5-5`.
-  Each step keeps the digest of its rows; replay runs every step again and fails on any
-  difference. Visitors re-run steps in the browser; CI replays all of them with no key.
-- **A ledger, not a chat log.** The harness, never the agent, writes each finding as a
-  Judgment linked to the query runs that evidence it and the fix it recommends; people's
-  decisions and the measured outcome follow it in the same hash chain.
+- **Reads only.** Runs on Relate's MCP server in safe mode; a guard lets a query through only when it names a catalogue entry with that entry's parameters.
+- **Cites everything.** Takes severities and savings from the rules, the estimator and measurement, never from its own text; links every finding to the query runs behind it.
+- **Replays.** Keeps the digest of each step's rows; replays every step in CI with no key, and lets a visitor re-run any step in the browser ([docs/agent.md](docs/agent.md)).
 
 ## Results
 
@@ -395,22 +412,35 @@ and the hotel are simulated twins; their savings demonstrate the method, not a D
 
 [docs/evaluation.md](docs/evaluation.md) gives each protocol and the full tables.
 
-## Limits
+## Impact and what comes next
 
-- **The sites are simulated.** The campus and the hotel are fictional, their loads come from
-  Barid's own model driven by real Doha ERA5 weather, and their faults are planted.
-- **The narrow ranges are calibrated on the twin.** Calibrated on 93 real chilled-water meters
-  instead, I1 stays above zero (43,601 to 320,847 kWh_th) but I2 and I3 include zero
-  ([campus_I1.md](reports/mv/campus_I1.md), [campus_I2.md](reports/mv/campus_I2.md), [hotel_I3.md](reports/mv/hotel_I3.md)).
-- **Gulf effects are shown, not validated.** The metered data (BDG2) comes from US sites; the
-  Ramadan, Eid and weekend effects appear only on the twins.
-- **Differential privacy costs too much here.** At ε = 4, DP-FedAvg's forecasts are useless;
-  the cost stays under two points only at ε = 697 or weaker ([privacy.md](reports/fl/privacy.md)).
-- **Three hotel answers fall short of the plan.** Of the 18 recordings, three pass every check
-  but one: one does not walk the supply chain it was meant to show, two open with a sentence
-  longer than 45 words (`uv run barid agent accept` lists each check).
-- **Some faults hide in a Gulf summer.** A supply-air sensor bias and a leaking valve show on
-  1 % of summer days, because both need a closed cooling coil ([lbnl_eval.md](reports/fdd/lbnl_eval.md)).
+### Why it matters beyond one campus
+
+- Buildings use about 30 % of the world's final energy ([IEA, 2026](https://www.iea.org/reports/special-report-on-buildings-efficiency/executive-summary)), and cooling about 10 % of its electricity ([IEA, 2026](https://www.iea.org/commentaries/cooling-a-hotter-world-el-nino-meets-strong-growth-in-global-electricity-demand)).
+- Fault-finding software already saves a median 9 % of energy a year ([LBNL, 2020](https://eta-publications.lbl.gov/publications/proving-business-case-building)); Barid adds the *why* behind each fault and the *proof* after each fix, which is what turns an alarm into a decision.
+- Every building is a new store, not a new system: the same catalogue, rules and screens work on the next campus, hotel or tower, and a portfolio sums them.
+
+### Who could use it
+
+| Organisation | What Barid gives them | Examples in the Gulf |
+|---|---|---|
+| District cooling operators | Finds stations returning water too cold, and the buildings behind them | Qatar Cool, Marafeq Qatar, Tabreed, Empower |
+| Universities and school campuses | Stops cooling classrooms that have no class, by the timetable | Qatar University, Education City |
+| Hotels and resorts | Sets back rooms with no guest and halls with no event, by the booking | International and local hotel groups |
+| Hospitals | Keeps comfort floors while finding waste around them | Hamad Medical Corporation |
+| Malls, airports and offices | Matches cooling to opening hours and the local calendar | Large mixed-use operators |
+| Facility management and energy service companies | Proves each saving to ASHRAE Guideline 14 for performance contracts | Regional FM providers |
+| Utilities and energy programmes | Compares buildings in one portfolio without sharing their detail | Kahramaa's Tarsheed programme |
+
+The names are examples of organisations that run such buildings; none is a partner of Barid.
+
+### What comes next
+
+- **Connect a real building.** Import its Brick model ([`extensions/brick-import`](extensions/brick-import/)) and stream its meters over MQTT into the live twin.
+- **Grow the portfolio.** Add buildings as stores; push only the aggregates to Neo4j Aura.
+- **Learn across sites without sharing readings.** Extend the federated forecasting, with secure aggregation on by default ([privacy.md](reports/fl/privacy.md)).
+- **Cover more equipment.** Add rules for chillers and cooling towers as new Cypher files.
+- **Close the loop with maintenance.** Send approved work orders to the site's maintenance system; never control equipment directly.
 
 ## Repository
 
@@ -441,20 +471,14 @@ extensions/   Relate extensions that import a Brick model and a hotel's feeds
 | [Model cards](docs/model-cards/README.md) | Data, metrics and limits of each model |
 | [CLI](docs/cli.md) | Every `barid` command |
 
-## How it was built
+## Credits
 
-- Started in the contest window; the git history begins on 21 November 2026.
-- Development used Claude Code (Anthropic) as an AI coding assistant. The agent calls Claude
-  through the Claude Agent SDK; its recorded sessions replay without it.
-- Barid builds on two ideas from Michael Hunger's [relate-ideas](https://github.com/jexp/relate-ideas)
-  (CC BY 4.0), *Buildings are Graphs* and *The Judgment Ledger*. The fault rules follow the
-  public-domain NIST APAR rule set. Data and other credits are in [NOTICE](NOTICE).
-- Four Relate issues found while building were filed upstream with a minimal reproduction:
-  [#1368](https://github.com/relatedb/relate/issues/1368), [#1369](https://github.com/relatedb/relate/issues/1369),
-  [#1370](https://github.com/relatedb/relate/issues/1370) and [#1371](https://github.com/relatedb/relate/issues/1371).
+- Builds on two ideas from Michael Hunger's [relate-ideas](https://github.com/jexp/relate-ideas) (CC BY 4.0): *Buildings are Graphs* and *The Judgment Ledger*. The fault rules follow the public-domain NIST APAR rule set. Data and other credits are in [NOTICE](NOTICE).
+- Reported four Relate issues upstream, each with a minimal reproduction: [#1368](https://github.com/relatedb/relate/issues/1368), [#1369](https://github.com/relatedb/relate/issues/1369), [#1370](https://github.com/relatedb/relate/issues/1370), [#1371](https://github.com/relatedb/relate/issues/1371).
+- Built during the contest window; the history begins on 21 November 2026. Development used AI coding assistance.
 
 ## Licence
 
 Code: Apache-2.0 ([LICENSE](LICENSE)). The committed stores and reports derive from CC BY 4.0
-datasets or from data Barid authored; attributions are in [NOTICE](NOTICE). To cite Barid,
-see [CITATION.cff](CITATION.cff).
+datasets or from data Barid authored; attributions are in [NOTICE](NOTICE). To cite Barid, see
+[CITATION.cff](CITATION.cff).

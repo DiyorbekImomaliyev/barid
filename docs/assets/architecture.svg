@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1060" width="1400" height="1060" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Barid: system architecture</title>
+<desc id="d">How Barid is built: data comes in, one Python build writes Relate stores, a Cypher catalogue is the only way to read them, and people, the browser app, the read-only agent and Neo4j Aura read through it.</desc>
+<defs>
+<marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f5fcc"/></marker>
+<marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1f7a4f"/></marker>
+<marker id="a-violet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b3fa8"/></marker>
+<marker id="a-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9a6514"/></marker>
+<marker id="a-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7480"/></marker>
+<marker id="a-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#15757a"/></marker>
+<marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9b3434"/></marker>
+<style>.pt{font-size:14px;font-weight:650}.bt{font-size:14px;font-weight:650;fill:#12161c}.bs{font-size:11.5px;fill:#5f6977}.al{font-size:11px;font-weight:600}.badge{font-size:9.5px;font-weight:700;letter-spacing:.04em}.lg{font-size:11.5px;fill:#4b5563}.note{font-size:11.5px;fill:#5f6977}</style>
+</defs>
+<rect width="1400" height="1060" rx="18" fill="#ffffff" stroke="#e3e6ea"/>
+<text x="40" y="52" font-size="23" font-weight="750" fill="#12161c">Barid: system architecture</text>
+<text x="40" y="76" font-size="13.5" fill="#4b5563">One Python build writes a Relate store per site; one Cypher catalogue is the only way to read it. People, the browser app and a read-only AI agent all run the same statements.</text>
+<rect x="40" y="100" width="250" height="116" rx="14" fill="#f6f7f9" stroke="#dde1e6"/>
+<g transform="translate(56,112) scale(0.6667)" fill="none" stroke="#3b4452" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></g>
+<text x="80" y="125" class="pt" fill="#3b4452">Delivery</text>
+<rect x="56" y="138" width="218" height="64" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="68" y="151" width="30" height="30" rx="7" fill="#eef0f3"/>
+<g transform="translate(74,157) scale(0.7500)" fill="none" stroke="#4b5563" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></g>
+<text x="108" y="166" class="bt">GitHub Actions CI</text>
+<text x="108" y="183" class="bs">lint · types · layers · tests</text>
+<text x="108" y="198" class="bs">parity · replays · README</text>
+<rect x="320" y="100" width="760" height="116" rx="14" fill="#f6f7f9" stroke="#dde1e6"/>
+<g transform="translate(336,112) scale(0.6667)" fill="none" stroke="#3b4452" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></g>
+<text x="360" y="125" class="pt" fill="#3b4452">People and AI clients · no login, no server</text>
+<rect x="336" y="138" width="178" height="64" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="348" y="151" width="30" height="30" rx="7" fill="#eef0f3"/>
+<g transform="translate(354,157) scale(0.7500)" fill="none" stroke="#4b5563" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></g>
+<text x="388" y="166" class="bt">Facility manager</text>
+<text x="388" y="183" class="bs">Today · Review · 3D</text>
+<text x="388" y="198" class="bs">decides each card</text>
+<rect x="526" y="138" width="178" height="64" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="538" y="151" width="30" height="30" rx="7" fill="#eef0f3"/>
+<g transform="translate(544,157) scale(0.7500)" fill="none" stroke="#4b5563" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></g>
+<text x="578" y="166" class="bt">Chief engineer</text>
+<text x="578" y="183" class="bs">Tonight · the hotel</text>
+<text x="578" y="198" class="bs">rooms, hour by hour</text>
+<rect x="716" y="138" width="168" height="64" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="728" y="151" width="30" height="30" rx="7" fill="#eef0f3"/>
+<g transform="translate(734,157) scale(0.7500)" fill="none" stroke="#4b5563" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></g>
+<text x="768" y="166" class="bt">Energy manager</text>
+<text x="768" y="183" class="bs">Savings · Audit</text>
+<text x="768" y="198" class="bs">reports · audit pack</text>
+<rect x="896" y="138" width="168" height="64" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="908" y="151" width="30" height="30" rx="7" fill="#eef0f3"/>
+<g transform="translate(914,157) scale(0.7500)" fill="none" stroke="#4b5563" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6"/></g>
+<text x="948" y="166" class="bt">Any AI assistant</text>
+<text x="948" y="183" class="bs">MCP client</text>
+<text x="948" y="198" class="bs">read-only tools</text>
+<rect x="1110" y="100" width="250" height="116" rx="14" fill="#f0f5fd" stroke="#cfdcf3"/>
+<g transform="translate(1126,112) scale(0.6667)" fill="none" stroke="#1f4f9c" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></g>
+<text x="1150" y="125" class="pt" fill="#1f4f9c">Neo4j Aura · optional</text>
+<rect x="1126" y="138" width="218" height="64" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="1138" y="151" width="30" height="30" rx="7" fill="#e1ebfb"/>
+<g transform="translate(1144,157) scale(0.7500)" fill="none" stroke="#1f5fcc" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></g>
+<text x="1178" y="166" class="bt">Portfolio graph</text>
+<text x="1178" y="183" class="bs">aggregates only, read back</text>
+<text x="1178" y="198" class="bs">the demo never needs it</text>
+<rect x="320" y="256" width="760" height="132" rx="14" fill="#f0f5fd" stroke="#cfdcf3"/>
+<g transform="translate(336,268) scale(0.6667)" fill="none" stroke="#1f4f9c" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></g>
+<text x="360" y="281" class="pt" fill="#1f4f9c">Browser app · GitHub Pages · works offline</text>
+<rect x="336" y="296" width="230" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="348" y="309" width="30" height="30" rx="7" fill="#e1ebfb"/>
+<g transform="translate(354,315) scale(0.7500)" fill="none" stroke="#1f5fcc" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></g>
+<text x="388" y="324" class="bt">Twelve screens</text>
+<text x="388" y="341" class="bs">React · TypeScript</text>
+<text x="388" y="356" class="bs">every figure is a query</text>
+<rect x="586" y="296" width="230" height="76" rx="9" fill="#ffffff" stroke="#1f5fcc" stroke-width="1.6"/>
+<rect x="598" y="309" width="30" height="30" rx="7" fill="#e1ebfb"/>
+<g transform="translate(604,315) scale(0.7500)" fill="none" stroke="#1f5fcc" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></g>
+<text x="638" y="324" class="bt">Relate WebAssembly</text>
+<text x="638" y="341" class="bs">in a web worker</text>
+<text x="638" y="356" class="bs">the same catalogue as Python</text>
+<rect x="836" y="296" width="228" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="848" y="309" width="30" height="30" rx="7" fill="#e1ebfb"/>
+<g transform="translate(854,315) scale(0.7500)" fill="none" stroke="#1f5fcc" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01M11 14h6"/></g>
+<text x="888" y="324" class="bt">The visitor's copy</text>
+<text x="888" y="341" class="bs">OPFS, private to the browser</text>
+<text x="888" y="356" class="bs">decisions write here, undoable</text>
+<rect x="1110" y="256" width="250" height="132" rx="14" fill="#f5f2fc" stroke="#ddd3f3"/>
+<g transform="translate(1126,268) scale(0.6667)" fill="none" stroke="#5b3fa8" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></g>
+<text x="1150" y="281" class="pt" fill="#5b3fa8">Model provider</text>
+<rect x="1126" y="296" width="218" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="1138" y="309" width="30" height="30" rx="7" fill="#ebe4fa"/>
+<g transform="translate(1144,315) scale(0.7500)" fill="none" stroke="#5b3fa8" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></g>
+<text x="1178" y="324" class="bt">Claude Sonnet</text>
+<text x="1178" y="341" class="bs">Claude Agent SDK</text>
+<text x="1178" y="356" class="bs">cost shown before a call</text>
+<rect x="1138" y="288" width="30" height="16" rx="8" fill="#ffffff" stroke="#5b3fa8"/>
+<text x="1153.0" y="300" class="badge" fill="#5b3fa8" text-anchor="middle">AI</text>
+<rect x="40" y="256" width="250" height="434" rx="14" fill="#fdf7ee" stroke="#efdcbc"/>
+<g transform="translate(56,268) scale(0.6667)" fill="none" stroke="#8a5a12" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>
+<text x="80" y="281" class="pt" fill="#8a5a12">Data in</text>
+<rect x="56" y="296" width="218" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="68" y="309" width="30" height="30" rx="7" fill="#fbeccf"/>
+<g transform="translate(74,315) scale(0.7500)" fill="none" stroke="#9a6514" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="1"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2"/></g>
+<text x="108" y="324" class="bt">Building twins</text>
+<text x="108" y="341" class="bs">campus and hotel, simulated</text>
+<text x="108" y="356" class="bs">driven by real ERA5 weather</text>
+<rect x="56" y="388" width="218" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="68" y="401" width="30" height="30" rx="7" fill="#fbeccf"/>
+<g transform="translate(74,407) scale(0.7500)" fill="none" stroke="#9a6514" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></g>
+<text x="108" y="416" class="bt">Public datasets</text>
+<text x="108" y="433" class="bs">BDG2 · LBNL · Brick models</text>
+<text x="108" y="448" class="bs">checksummed, licence-clean</text>
+<rect x="56" y="480" width="218" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="68" y="493" width="30" height="30" rx="7" fill="#fbeccf"/>
+<g transform="translate(74,499) scale(0.7500)" fill="none" stroke="#9a6514" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></g>
+<text x="108" y="508" class="bt">Live feed</text>
+<text x="108" y="525" class="bs">MQTT · Mosquitto</text>
+<text x="108" y="540" class="bs">one writer, event time</text>
+<rect x="56" y="572" width="218" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="68" y="585" width="30" height="30" rx="7" fill="#fbeccf"/>
+<g transform="translate(74,591) scale(0.7500)" fill="none" stroke="#9a6514" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13 6 5h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></g>
+<text x="108" y="600" class="bt">People's actions</text>
+<text x="108" y="617" class="bs">approve · dismiss · note</text>
+<text x="108" y="632" class="bs">every one a command</text>
+<rect x="320" y="428" width="760" height="262" rx="14" fill="#fbf3f3" stroke="#ecd3d3"/>
+<g transform="translate(336,440) scale(0.6667)" fill="none" stroke="#8a2e2e" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></g>
+<text x="360" y="453" class="pt" fill="#8a2e2e">barid · Python package and CLI</text>
+<rect x="336" y="468" width="230" height="72" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="348" y="481" width="30" height="30" rx="7" fill="#f7e3e3"/>
+<g transform="translate(354,487) scale(0.7500)" fill="none" stroke="#9b3434" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></g>
+<text x="388" y="496" class="bt">Store build</text>
+<text x="388" y="513" class="bs">loads the graph</text>
+<text x="388" y="528" class="bs">under the graph type</text>
+<rect x="586" y="468" width="230" height="72" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="598" y="481" width="30" height="30" rx="7" fill="#f7e3e3"/>
+<g transform="translate(604,487) scale(0.7500)" fill="none" stroke="#9b3434" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></g>
+<text x="638" y="496" class="bt">Fault rules</text>
+<text x="638" y="513" class="bs">25 rules, each a Cypher</text>
+<text x="638" y="528" class="bs">statement bound to equipment</text>
+<rect x="836" y="468" width="228" height="72" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="848" y="481" width="30" height="30" rx="7" fill="#f7e3e3"/>
+<g transform="translate(854,487) scale(0.7500)" fill="none" stroke="#9b3434" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h16"/><path d="m7 15 4-5 3 3 5-6"/></g>
+<text x="888" y="496" class="bt">Measurement</text>
+<text x="888" y="513" class="bs">ASHRAE Guideline 14</text>
+<text x="888" y="528" class="bs">placebo-calibrated ranges</text>
+<rect x="848" y="460" width="30" height="16" rx="8" fill="#ffffff" stroke="#9b3434"/>
+<text x="863.0" y="472" class="badge" fill="#9b3434" text-anchor="middle">ML</text>
+<rect x="336" y="556" width="230" height="72" rx="9" fill="#ffffff" stroke="#9b3434" stroke-width="1.6"/>
+<rect x="348" y="569" width="30" height="30" rx="7" fill="#f7e3e3"/>
+<g transform="translate(354,575) scale(0.7500)" fill="none" stroke="#9b3434" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></g>
+<text x="388" y="584" class="bt">Agent harness</text>
+<text x="388" y="601" class="bs">guard · record · replay</text>
+<text x="388" y="616" class="bs">writes judgments, never the AI</text>
+<rect x="348" y="548" width="30" height="16" rx="8" fill="#ffffff" stroke="#9b3434"/>
+<text x="363.0" y="560" class="badge" fill="#9b3434" text-anchor="middle">AI</text>
+<rect x="586" y="556" width="230" height="72" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="598" y="569" width="30" height="30" rx="7" fill="#f7e3e3"/>
+<g transform="translate(604,575) scale(0.7500)" fill="none" stroke="#9b3434" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13 6 5h12l2 8v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/></g>
+<text x="638" y="584" class="bt">Cards and commands</text>
+<text x="638" y="601" class="bs">one card per cause</text>
+<text x="638" y="616" class="bs">approve · note · undo</text>
+<rect x="836" y="556" width="228" height="72" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="848" y="569" width="30" height="30" rx="7" fill="#f7e3e3"/>
+<g transform="translate(854,575) scale(0.7500)" fill="none" stroke="#9b3434" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></g>
+<text x="888" y="584" class="bt">Live twin</text>
+<text x="888" y="601" class="bs">ingests readings</text>
+<text x="888" y="616" class="bs">raises cards as they arrive</text>
+<text x="336" y="676" class="note">Export writes the browser bundles and the audit pack · federated learning trains on seven BDG2 stores</text>
+<rect x="1110" y="428" width="250" height="262" rx="14" fill="#eff8f8" stroke="#c9e5e4"/>
+<g transform="translate(1126,440) scale(0.6667)" fill="none" stroke="#17666a" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></g>
+<text x="1150" y="453" class="pt" fill="#17666a">Relate servers</text>
+<rect x="1126" y="468" width="218" height="72" rx="9" fill="#ffffff" stroke="#15757a" stroke-width="1.6"/>
+<rect x="1138" y="481" width="30" height="30" rx="7" fill="#dbf0ef"/>
+<g transform="translate(1144,487) scale(0.7500)" fill="none" stroke="#15757a" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></g>
+<text x="1178" y="496" class="bt">MCP server</text>
+<text x="1178" y="513" class="bs">relate serve --mcp</text>
+<text x="1178" y="528" class="bs">read-only · safe mode</text>
+<rect x="1126" y="556" width="218" height="72" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="1138" y="569" width="30" height="30" rx="7" fill="#dbf0ef"/>
+<g transform="translate(1144,575) scale(0.7500)" fill="none" stroke="#15757a" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></g>
+<text x="1178" y="584" class="bt">Relate CLI</text>
+<text x="1178" y="601" class="bs">relate --load a store</text>
+<text x="1178" y="616" class="bs">any query, nothing written</text>
+<rect x="40" y="730" width="1320" height="196" rx="14" fill="#f0f7f2" stroke="#cfe4d6"/>
+<g transform="translate(56,742) scale(0.6667)" fill="none" stroke="#1d6b45" stroke-width="2.03" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g>
+<text x="80" y="755" class="pt" fill="#1d6b45">Relate 1.4 · the one source of truth</text>
+<rect x="56" y="770" width="248" height="76" rx="9" fill="#ffffff" stroke="#1f7a4f" stroke-width="1.6"/>
+<rect x="68" y="783" width="30" height="30" rx="7" fill="#dff0e5"/>
+<g transform="translate(74,789) scale(0.7500)" fill="none" stroke="#1f7a4f" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g>
+<text x="108" y="798" class="bt">Site stores</text>
+<text x="108" y="815" class="bs">one .rl file per site</text>
+<text x="108" y="830" class="bs">campus · campus 2025 · hotel</text>
+<rect x="316" y="770" width="248" height="76" rx="9" fill="#ffffff" stroke="#1f7a4f" stroke-width="1.6"/>
+<rect x="328" y="783" width="30" height="30" rx="7" fill="#dff0e5"/>
+<g transform="translate(334,789) scale(0.7500)" fill="none" stroke="#1f7a4f" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></g>
+<text x="368" y="798" class="bt">Query catalogue</text>
+<text x="368" y="815" class="bs">62 queries · 9 commands</text>
+<text x="368" y="830" class="bs">25 rules · 33 store checks</text>
+<rect x="576" y="770" width="248" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="588" y="783" width="30" height="30" rx="7" fill="#dff0e5"/>
+<g transform="translate(594,789) scale(0.7500)" fill="none" stroke="#1f7a4f" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></g>
+<text x="628" y="798" class="bt">Hash-chained ledger</text>
+<text x="628" y="815" class="bs">every decision hashes the last</text>
+<text x="628" y="830" class="bs">verify with tar, shasum, jq</text>
+<rect x="836" y="770" width="248" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="848" y="783" width="30" height="30" rx="7" fill="#dff0e5"/>
+<g transform="translate(854,789) scale(0.7500)" fill="none" stroke="#1f7a4f" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></g>
+<text x="888" y="798" class="bt">Graph type</text>
+<text x="888" y="815" class="bs">Brick-aligned · keys, types</text>
+<text x="888" y="830" class="bs">24-float vectors · endpoints</text>
+<rect x="1096" y="770" width="248" height="76" rx="9" fill="#ffffff" stroke="#d5dae1" stroke-width="1"/>
+<rect x="1108" y="783" width="30" height="30" rx="7" fill="#dff0e5"/>
+<g transform="translate(1114,789) scale(0.7500)" fill="none" stroke="#1f7a4f" stroke-width="1.80" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></g>
+<text x="1148" y="798" class="bt">Portfolio and learning</text>
+<text x="1148" y="815" class="bs">portfolio aggregates</text>
+<text x="1148" y="830" class="bs">7 BDG2 stores · federation</text>
+<text x="56" y="880" class="note">Cypher 25: quantified paths · SHORTEST k GROUPS · ALL SHORTEST · full-text and vector SEARCH fused in one statement · COLLECT, COUNT, EXISTS subqueries · zoned datetimes.</text>
+<text x="56" y="900" class="note">Every read is a named catalogue statement with a db-hit ceiling; every write is a command recorded in the ledger; hourly series sit beside each store in Parquet.</text>
+<path d="M425,202 L425,254" fill="none" stroke="#1f5fcc" stroke-width="1.6" marker-end="url(#a-blue)"/>
+<text x="434" y="236" class="al" fill="#1f5fcc" text-anchor="start">use</text>
+<path d="M615,202 L615,254" fill="none" stroke="#1f5fcc" stroke-width="1.6" marker-end="url(#a-blue)"/>
+<path d="M800,202 L800,254" fill="none" stroke="#1f5fcc" stroke-width="1.6" marker-end="url(#a-blue)"/>
+<path d="M980,202 L980,230 L1095,230 L1095,500 L1124,500" fill="none" stroke="#15757a" stroke-width="1.6" marker-end="url(#a-teal)"/>
+<text x="1046" y="224" class="al" fill="#15757a" text-anchor="middle">tool call</text>
+<path d="M566,334 L584,334" fill="none" stroke="#1f5fcc" stroke-width="1.6" marker-end="url(#a-blue)"/>
+<path d="M816,334 L834,334" fill="none" stroke="#1f7a4f" stroke-width="1.6" marker-end="url(#a-green)"/>
+<path d="M700,468 L700,374" fill="none" stroke="#1f7a4f" stroke-width="1.6" marker-end="url(#a-green)"/>
+<text x="706" y="420" class="al" fill="#1f7a4f" text-anchor="start">bundles, first view</text>
+<path d="M274,334 L305,334 L305,500 L334,500" fill="none" stroke="#9a6514" stroke-width="1.6" marker-end="url(#a-amber)"/>
+<text x="312" y="420" class="al" fill="#9a6514" text-anchor="start">load</text>
+<path d="M274,426 L305,426" fill="none" stroke="#9a6514" stroke-width="1.6" marker-end="url(#a-amber)"/>
+<path d="M274,518 L300,518 L300,642 L900,642 L900,630" fill="none" stroke="#9a6514" stroke-width="1.6" marker-end="url(#a-amber)"/>
+<text x="296" y="512" class="al" fill="#9a6514" text-anchor="end">MQTT</text>
+<path d="M274,610 L292,610 L292,652 L650,652 L650,630" fill="none" stroke="#9a6514" stroke-width="1.6" marker-end="url(#a-amber)"/>
+<path d="M450,556 L450,548 L1100,548 L1100,350 L1124,350" fill="none" stroke="#5b3fa8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a-violet)"/>
+<text x="1092" y="414" class="al" fill="#5b3fa8" text-anchor="end">model call · after consent</text>
+<path d="M1235,540 L1235,556" fill="none" stroke="#15757a" stroke-width="1.6" marker-end="url(#a-teal)"/>
+<path d="M1235,628 L1235,712 L1220,712 L1220,768" fill="none" stroke="#15757a" stroke-width="1.6" marker-end="url(#a-teal)"/>
+<text x="1250" y="704" class="al" fill="#15757a" text-anchor="start">read-only</text>
+<path d="M451,628 L451,768" fill="none" stroke="#1f7a4f" stroke-width="1.6" marker-end="url(#a-green)"/>
+<text x="458" y="712" class="al" fill="#1f7a4f" text-anchor="start">build · write</text>
+<path d="M700,628 L700,768" fill="none" stroke="#1f7a4f" stroke-width="1.6" marker-end="url(#a-green)"/>
+<text x="706" y="712" class="al" fill="#1f7a4f" text-anchor="start">commands</text>
+<path d="M950,628 L950,768" fill="none" stroke="#1f7a4f" stroke-width="1.6" marker-end="url(#a-green)"/>
+<text x="956" y="712" class="al" fill="#1f7a4f" text-anchor="start">readings</text>
+<path d="M1356,760 L1376,760 L1376,170 L1346,170" fill="none" stroke="#1f5fcc" stroke-width="1.6" marker-end="url(#a-blue)"/>
+<text x="1370" y="240" class="al" fill="#1f5fcc" text-anchor="end">relate push</text>
+<text x="40" y="964" font-size="12.5" font-weight="700" fill="#12161c">Legend</text>
+<path d="M110,960 L140,960" stroke="#1f5fcc" stroke-width="1.6" marker-end="url(#a-blue)"/>
+<text x="150" y="964" class="lg">Read by a person or the app</text>
+<path d="M350.1,960 L380.1,960" stroke="#1f7a4f" stroke-width="1.6" marker-end="url(#a-green)"/>
+<text x="390.1" y="964" class="lg">Write: build, command, reading</text>
+<path d="M609.1,960 L639.1,960" stroke="#15757a" stroke-width="1.6" marker-end="url(#a-teal)"/>
+<text x="649.1" y="964" class="lg">Read-only tool call</text>
+<path d="M798.8,960 L828.8,960" stroke="#5b3fa8" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#a-violet)"/>
+<text x="838.8" y="964" class="lg">Model call, paid, after consent</text>
+<path d="M1064.1,960 L1094.1,960" stroke="#9a6514" stroke-width="1.6" marker-end="url(#a-amber)"/>
+<text x="1104.1" y="964" class="lg">Data in</text>
+<rect x="110" y="979" width="30" height="16" rx="8" fill="#fff" stroke="#5b3fa8"/><text x="125" y="991" class="badge" fill="#5b3fa8" text-anchor="middle">AI</text><text x="150" y="991" class="lg">calls or guards the language model; its answers replay against the store</text>
+<rect x="620" y="979" width="30" height="16" rx="8" fill="#fff" stroke="#9b3434"/><text x="635" y="991" class="badge" fill="#9b3434" text-anchor="middle">ML</text><text x="660" y="991" class="lg">statistics or learning, no language model</text>
+<text x="40" y="1030" class="note">Simulated twins: every saving shown demonstrates the method; a twin preview is never called a saving.</text>
+</svg>
