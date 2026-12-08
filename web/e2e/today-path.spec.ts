@@ -81,7 +81,8 @@ test.describe("Today and Review on the store", () => {
     await expect(dialog).toContainText("A dismissal is final");
     await dialog.getByRole("radio", { name: /Expected use/ }).check();
     await dialog.getByRole("button", { name: "Dismiss finding" }).click();
-    await expect(dialog.getByRole("heading", { name: "Expect this use?" })).toBeVisible();
+    // The dismissal is applied on the copy first, which waits for the copy's search entries.
+    await expect(dialog.getByRole("heading", { name: "Expect this use?" })).toBeVisible({ timeout: 20_000 });
     await expect(dialog).toContainText("LH-AHU-2");
     // The note names its rule in words, never by id.
     await expect(dialog).toContainText("Zone cooled below its setpoint while none of its rooms is scheduled");

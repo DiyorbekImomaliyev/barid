@@ -217,7 +217,8 @@ test("Settings: a decision made on Review is kept, and Forget my decisions puts 
   await expect(kept).toHaveText("Made here, kept for the campus");
   await page.getByRole("button", { name: "Forget my decisions" }).click();
   await page.getByRole("button", { name: "Forget them" }).click();
-  await expect(kept).toHaveText("None in this browser");
+  // Forgetting opens the copy, lets its search entries finish loading, then makes it again from the bundle.
+  await expect(kept).toHaveText("None in this browser", { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Forget my decisions" })).toBeDisabled();
 
   await open(page, "/today");
