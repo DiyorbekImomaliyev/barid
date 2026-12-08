@@ -51,7 +51,10 @@ test.describe("Withdraw keeps the decision's history", () => {
 
   test("Today shows the card back to be decided, with the same history, and Audit has the same two rows", async ({ page }) => {
     await approveThenUndo(page);
-    const review = await page.getByRole("list", { name: "History" }).getByRole("listitem").allTextContents();
+    // The history is read from Audit's rows once the withdrawal is on them: wait for both rows before reading them.
+    const history = page.getByRole("list", { name: "History" }).getByRole("listitem");
+    await expect(history).toHaveCount(2);
+    const review = await history.allTextContents();
 
     await page.getByRole("link", { name: "Today", exact: true }).first().click();
     await page.getByRole("radio", { name: /^All/ }).click();
