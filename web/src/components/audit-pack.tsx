@@ -68,7 +68,7 @@ export function AuditPackLink({ site }: { site: string }) {
           className="inline-flex items-center gap-1.5 type-label-13 text-accent hover:underline"
         >
           <Download aria-hidden className="size-(--icon-sm)" />
-          Download the audit pack ({size(pack.bytes)})
+          Audit pack ({size(pack.bytes)})
         </a>
       </p>
       <Disclosure

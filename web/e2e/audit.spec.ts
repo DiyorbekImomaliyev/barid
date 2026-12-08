@@ -112,7 +112,7 @@ test.describe("The proof to take away", () => {
     test(`${site}: the audit pack downloads with its size and store fingerprint, and its own README says how to check it`, async ({ page }) => {
       const manifest = (await (await page.request.get(`/data/${site}/manifest.json`)).json()) as { audit_pack: { file: string; store_fingerprint: string } };
       await open(page, `/audit${query}`);
-      const link = page.getByRole("link", { name: /^Download the audit pack \([\d.]+ [kM]B\)$/ });
+      const link = page.getByRole("link", { name: /^Audit pack \([\d.]+ [kM]B\)$/ });
       await expect(link).toHaveAttribute("href", `data/${site}/${manifest.audit_pack.file}`);
       await expect(page.locator("[data-store-fingerprint]")).toHaveAttribute("data-store-fingerprint", manifest.audit_pack.store_fingerprint);
       await page.getByRole("button", { name: "How to check it" }).click();

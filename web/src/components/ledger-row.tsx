@@ -47,7 +47,7 @@ function CardTitle({ id }: { id: string }) {
   return <>{title ?? "a card"}</>;
 }
 
-/** One decision or note in the log: what was decided, on what, by whom, when and why; ids stay in the record. */
+/** One decision or note in the log: what was decided, on what, by whom and when; why and the ids open with the record. */
 export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean }) {
   const [open, setOpen] = useState(false);
   // A hotel card's Review carries the site: findings belong to the campus unless told otherwise.
@@ -88,7 +88,6 @@ export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean })
         ) : null}
         {row.undoneBy ? <span className="ml-2 text-text">Undone</span> : null}
       </p>
-      {row.reason ? <p className="max-w-(--measure) type-copy-13 text-text-2">{row.reason}</p> : null}
       <button
         type="button"
         aria-expanded={open}
@@ -100,6 +99,8 @@ export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean })
         {open ? <ChevronDown aria-hidden className="size-(--icon-sm)" /> : <ChevronRight aria-hidden className="size-(--icon-sm)" />}
         Show record
       </button>
+      {/* Why it was decided, in the person's words, opens with the record: the list stays one line per decision. */}
+      {open && row.reason ? <p className="max-w-(--measure) type-copy-13 text-text">{row.reason}</p> : null}
       {open ? <RawRecord row={row} /> : null}
     </li>
   );
