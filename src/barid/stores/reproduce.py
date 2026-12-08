@@ -7,8 +7,8 @@ series and reports all land in the scratch folder. The builds read only what is 
 * the package itself: the scenarios, the queries, the recorded sessions and approvals, and the
   committed calibration reports, read in place;
 * the files a build reads under its root (:data:`INPUTS`), copied into the scratch folder: the
-  campus scenario the M&V hook opens by path, and the campus weather drivers (ERA5) every site
-  store is simulated from;
+  campus scenario the M&V hook opens by path, the query catalogue the twin's preview hook opens
+  under the root, and the campus weather drivers (ERA5) every site store is simulated from;
 * no download: the data folder is the scratch folder's own, empty ``data/raw``.
 
 A store another one reads (the campus snapshot, whose recorded sessions the full campus replays)
@@ -36,6 +36,7 @@ SITE_STORES = ("qa-doh-campus-2025", "qa-doh-campus", "qa-doh-hotel")
 
 INPUTS = (
     Path("src") / "barid" / "twin" / "scenarios",
+    Path("queries"),
     Path("stores") / "timeseries" / "qa-doh-campus" / "weather.parquet",
 )
 """What a site store build reads under its root, relative to the repository."""
