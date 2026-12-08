@@ -318,6 +318,8 @@ MODEL_ROWS_CHARS = 40_000
 characters (391 guest-room findings), which would cost more than the rest of the session and add
 nothing a narrower call would not. Rows past the limit are left out whole and the model is told how
 many; the digest still covers every row, so replay checks the full result."""
+_NOTE_CHARS = 420
+"""Room kept for the note that says rows were left out."""
 
 
 FIELD_CHARS = 1_000
@@ -349,15 +351,17 @@ def fit_rows(rows: list[Any], *, beside: int) -> tuple[list[Any], str | None]:
     if size <= MODEL_ROWS_CHARS:
         return rows, None
     shown: list[Any] = []
-    size = beside + 200
+    size = beside + _NOTE_CHARS
     for row in rows:
         size += len(json.dumps(row, ensure_ascii=False, default=str)) + 2
         if size > MODEL_ROWS_CHARS:
             break
         shown.append(row)
     note = (
-        f"{len(rows) - len(shown)} of {len(rows)} rows are not shown, to keep the session small; "
-        "narrow the parameters (a building, a unit, a shorter window) to read them"
+        f"{len(rows) - len(shown)} of {len(rows)} rows are not shown, to keep the session small. "
+        "row_count counts the whole answer, and the rows shown are its first in the query's order: "
+        "answer from them and say how many more there are. The same call returns the same cut; "
+        "call again only with narrower parameters (a unit, a rule, a shorter window) for rows you need."
     )
     return shown, note
 
