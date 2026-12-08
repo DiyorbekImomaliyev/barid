@@ -29,6 +29,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -372,17 +373,32 @@ def card_findings(db: relate.Connection, card: str) -> tuple[str, list[str]] | N
 
 
 def finding_for_card(record: SessionRecord, findings: Sequence[str]) -> int | None:
-    """The number (from 1) of the session's first finding that cites the finding the card is raised
-    for (``findings[0]``, as :func:`card_findings` gives them) and recommends an action.
+    """The number (from 1) of the session's finding whose judgment the build takes for the card.
 
-    The build explains a card by the newest judgment about the finding it is raised for, preferring
-    one that recommends an action: a judgment about a finding the card only covers does not explain it.
+    ``findings`` are the card's, the one it is raised for first (:func:`card_findings`). A card of
+    one finding is explained by a judgment about that finding. A card that groups findings is
+    explained as the build does it (:func:`barid.agent.inbox._cause_draft`): by the judgment about
+    the most of them; on a tie the one about the finding the card is raised for, then the one about
+    the earliest of them. Only a finding of the session that recommends an action counts.
     """
-    wanted = set(findings[:1])
-    for n, finding in enumerate(record.diagnosis.findings, start=1):
-        if wanted & {*finding.fault_ids, *finding.entity_ids} and finding.recommended_action.strip():
-            return n
-    return None
+    acting = [
+        (n, {*f.fault_ids, *f.entity_ids})
+        for n, f in enumerate(record.diagnosis.findings, start=1)
+        if f.recommended_action.strip()
+    ]
+    told: dict[str, int] = {}
+    for fault in sorted(findings, key=lambda f: (f.rsplit(":", 1)[-1], f)):
+        cited = next((n for n, ids in acting if fault in ids), None)
+        if cited is not None:
+            told[fault] = cited
+    if not told:
+        return None
+    count = Counter(told.values())
+    most = max(count.values())
+    lead = told.get(findings[0])
+    if lead is not None and count[lead] == most:
+        return lead
+    return next(n for n in told.values() if count[n] == most)
 
 
 def check_plan(plan: Plan, catalog: Catalog, *, root: Path) -> tuple[list[str], dict[str, StoreFacts]]:
