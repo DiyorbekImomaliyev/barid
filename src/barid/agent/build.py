@@ -85,8 +85,13 @@ def ledger_from_sessions(
     approvals: Path | None = APPROVALS,
     own_only: bool = False,
     by_cause: bool = False,
+    previews: Callable[[Path], object] | None = None,
 ) -> dict[str, int]:
     """Replace the agent's ledger in the folder ``store`` with that of the sessions that verify.
+
+    ``previews`` writes the twin's previews into a folder store; the composition layer hands it in
+    (the agent never imports the simulator), so the verification copy holds the previews a session
+    read through ``whatif_preview``, as the store it was recorded on did.
 
     ``label`` is ``store`` as a session records it (``stores/<id>.rl``). The store carries the
     sessions of its site that its data reaches (:func:`carried_by`); ``own_only`` keeps only those
@@ -120,6 +125,7 @@ def ledger_from_sessions(
         approvals=approvals,
         by_cause=by_cause,
         catalog=catalog,
+        previews=previews,
     )
     verified = [r for r in records if r.id in ok]
     db = open_store(store)
@@ -173,13 +179,15 @@ def _verify_on_a_copy(
     approvals: Path | None,
     by_cause: bool,
     catalog: Catalog,
+    previews: Callable[[Path], object] | None = None,
 ) -> set[str]:
     """The ids of the ``own`` sessions that verify on a copy of ``store`` as they saw it.
 
-    The copy gets what the inbox and search hooks add after this one: every carried session's
-    judgments (``own`` and the ``others`` that verified), the approvals, the cards and the chain
-    with the people's commands, and the search entries. What the ledger grows by since a session
-    was recorded is what replay does not compare (see the module docstring).
+    The copy gets what the inbox, preview and search hooks add after this one: every carried
+    session's judgments (``own`` and the ``others`` that verified), the approvals, the cards and the
+    chain with the people's commands, the twin's previews (with ``previews``), and the search
+    entries. What the ledger grows by since a session was recorded is what replay does not compare
+    (see the module docstring).
     """
     if not own:
         return set()
@@ -196,6 +204,12 @@ def _verify_on_a_copy(
                 apply_approvals(db, plan, every, horizon=None if horizon is None else horizon.last_day)
             build_cards(db, catalog, at=store_instant(db, catalog), by_cause=by_cause)
             record_chain(db, catalog, approvals, sessions=sessions)
+        finally:
+            db.close()
+        if previews is not None:
+            previews(copy)
+        db = open_store(copy)
+        try:
             write_entries(db)
         finally:
             db.close()
@@ -222,13 +236,15 @@ async def _verified(
     return kept
 
 
-def write_agent_ledger(ctx: BuildContext) -> dict[str, int]:
+def write_agent_ledger(ctx: BuildContext, previews: Callable[[Path], object] | None = None) -> dict[str, int]:
     """Post-build hook: the packaged sessions' judgments and approvals, after fault detection and M&V."""
     label = bundle_path(ctx.root, ctx.store_id).relative_to(ctx.root).as_posix()
-    return ledger_from_sessions(ctx.work_dir, SESSIONS, label=label, root=ctx.root)
+    return ledger_from_sessions(ctx.work_dir, SESSIONS, label=label, root=ctx.root, previews=previews)
 
 
-def write_hotel_agent_ledger(ctx: BuildContext) -> dict[str, int]:
+def write_hotel_agent_ledger(
+    ctx: BuildContext, previews: Callable[[Path], object] | None = None
+) -> dict[str, int]:
     """Post-build hook on the hotel: the judgments of the sessions recorded against the hotel itself.
 
     A session recorded on the campus is about the campus, so it is left out rather than verified
@@ -237,7 +253,14 @@ def write_hotel_agent_ledger(ctx: BuildContext) -> dict[str, int]:
     """
     label = bundle_path(ctx.root, ctx.store_id).relative_to(ctx.root).as_posix()
     return ledger_from_sessions(
-        ctx.work_dir, SESSIONS, label=label, root=ctx.root, approvals=None, own_only=True, by_cause=True
+        ctx.work_dir,
+        SESSIONS,
+        label=label,
+        root=ctx.root,
+        approvals=None,
+        own_only=True,
+        by_cause=True,
+        previews=previews,
     )
 
 

@@ -33,7 +33,7 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -746,6 +746,26 @@ def _write_store_previews(ctx: BuildContext, site: Site) -> dict[str, int]:
     finally:
         db.close()
     return {Label.TWIN_PREVIEW.value: written}
+
+
+def write_campus_agent_ledger(ctx: BuildContext) -> dict[str, int]:
+    """Post-build hook: the agent's ledger (:func:`barid.agent.build.write_agent_ledger`), its sessions
+    verified on a copy that holds the twin's previews too, as the store they were recorded on did."""
+    from barid.agent.build import write_agent_ledger  # noqa: PLC0415 - the hook's own layer
+
+    return write_agent_ledger(
+        ctx, previews=lambda copy: _write_store_previews(replace(ctx, work_dir=copy), "campus")
+    )
+
+
+def write_hotel_agent_ledger(ctx: BuildContext) -> dict[str, int]:
+    """Post-build hook on the hotel: :func:`barid.agent.build.write_hotel_agent_ledger`, its sessions
+    verified on a copy that holds the twin's previews."""
+    from barid.agent.build import write_hotel_agent_ledger as hotel_ledger  # noqa: PLC0415
+
+    return hotel_ledger(
+        ctx, previews=lambda copy: _write_store_previews(replace(ctx, work_dir=copy), "hotel")
+    )
 
 
 def write_campus_previews(ctx: BuildContext) -> dict[str, int]:
