@@ -1,14 +1,16 @@
 {
- "format": 1,
+ "format": 2,
  "id": "s3",
  "question_id": "s3",
  "question": "Engineering's chilled-water use looked high in the autumn of 2024. Was anything running while the building was closed?",
- "model": "claude-opus-5-5",
- "prompt_hash": "sha256:0da781b0586ccc449e85dab1476f046846044b23ecf174d1a792fe649f11bbce",
- "store": "stores/qa-doh-campus-2025.rl",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:53e79210ccf5a9493055f517b782c70167c25a43427dc8831e6c175ef39ee531",
+ "store": "stores/qa-doh-campus.rl",
+ "site": "QA-DOH",
  "explore": false,
- "created_at": "2026-11-25T14:56:48+00:00",
- "as_of": "2025-12-31",
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:06:41+00:00",
+ "as_of": "2026-10-31",
  "sdk_version": "0.2.187",
  "tool_calls": [
   {
@@ -22,76 +24,170 @@
    "fingerprint": null,
    "statement": null,
    "explore": false,
-   "row_count": 14,
-   "digest": "sha256:e73ed6db3fa3ef508eacc8e1ff4989f951e869adbb1173f37bbb41caa2212d84",
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
    "listing": [
+    "agent_affected",
     "agent_calendar",
     "agent_campus_overview",
+    "agent_connection",
     "agent_daily_energy",
     "agent_energy_by_day_type",
     "agent_equipment",
     "agent_ets_capacity",
+    "agent_expected_use",
     "agent_fault_detail",
     "agent_faults",
+    "agent_feedback_in_force",
     "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
     "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
     "agent_zone_occupancy",
     "fdd_blast_radius",
     "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
     "mv_outcomes"
    ],
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 13.826,
+   "cost_usd": 0.007341
   },
   {
    "n": 2,
    "tool": "mcp__relate__read_cypher",
    "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "ENG",
+     "rule": null,
+     "status": null,
+     "since": "2024-09-01",
+     "until": "2024-11-30",
+     "limit": 50
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "ENG",
+    "rule": null,
+    "status": null,
+    "since": "2024-09-01",
+    "until": "2024-11-30",
+    "limit": 50
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:1a7709011cc51b0e18228c4a48206300eee3c79d3317f8545415e4f0b00590ee",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.912,
+   "cost_usd": 0.015792
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "ENG",
+     "since": "2024-09-01",
+     "until": "2024-11-30"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "ENG",
+    "since": "2024-09-01",
+    "until": "2024-11-30"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:f50bb327bb9493126f31a189cabb16f4b8aafe2acba43f563f0aaeaeeec962c1",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.398,
+   "cost_usd": 0.015792
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "ENG",
+     "since": "2025-09-01",
+     "until": "2025-11-30"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "ENG",
+    "since": "2025-09-01",
+    "until": "2025-11-30"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:f50bb327bb9493126f31a189cabb16f4b8aafe2acba43f563f0aaeaeeec962c1",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.296,
+   "cost_usd": 0.015792
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
     "statement": "agent_campus_overview",
     "parameters": {
-     "limit": 10
+     "limit": 20
     }
    },
    "decision": "allow",
    "reason": "catalogue entry agent_campus_overview",
    "query_id": "agent_campus_overview",
    "params": {
-    "limit": 10
+    "limit": 20
    },
-   "fingerprint": "c21ba473842ea696fb30baee359820e4e93cfef687636c5eb146834fff2f2018",
+   "fingerprint": "4c6a045a85a98787683b2ba66012380ef674121b70507830f01fe3a400b75bf6",
    "statement": null,
    "explore": false,
    "row_count": 4,
-   "digest": "sha256:8327da5a02256b87aa7528b9f6c446c6dd623d13bd2197321e216f039832db81",
+   "digest": "sha256:5eb97ba81f65c8c59d3d5af9ba3035e6b3bcf823987d38c6bd0569a942aee9bf",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 17.395,
+   "cost_usd": 0.00495
   },
   {
-   "n": 3,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_calendar",
-    "parameters": {
-     "since": "2024-09-01",
-     "until": "2024-12-31"
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_calendar",
-   "query_id": "agent_calendar",
-   "params": {
-    "since": "2024-09-01",
-    "until": "2024-12-31"
-   },
-   "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
-   "statement": null,
-   "explore": false,
-   "row_count": 4,
-   "digest": "sha256:e26b10dded7625d1eef4f0e85c930b8f4b39ed79da36898c1a5daf36c2b0b217",
-   "listing": null,
-   "error": null
-  },
-  {
-   "n": 4,
+   "n": 6,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_faults",
@@ -100,8 +196,8 @@
      "rule": null,
      "status": null,
      "since": "2024-09-01",
-     "until": "2024-12-31",
-     "limit": 30
+     "until": "2024-11-30",
+     "limit": 50
     }
    },
    "decision": "allow",
@@ -112,26 +208,30 @@
     "rule": null,
     "status": null,
     "since": "2024-09-01",
-    "until": "2024-12-31",
-    "limit": 30
+    "until": "2024-11-30",
+    "limit": 50
    },
-   "fingerprint": "279dddd015b028316933db38ead0bdcc87e6263439da17f4998ea4c5cdaec6c5",
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
    "statement": null,
    "explore": false,
-   "row_count": 7,
-   "digest": "sha256:9b0db0297e1351f4c0f35b93a3795248191376471fb9b471b46ed3230b4216aa",
+   "row_count": 1,
+   "digest": "sha256:c43e9a392f66693971893a0152cadacdaf3d4a4665fb305e8f929854f9f96476",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 14.827,
+   "cost_usd": 0.001759
   },
   {
-   "n": 5,
+   "n": 7,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_energy_by_day_type",
     "parameters": {
      "building": "QA-DOH-ENG",
      "since": "2024-09-01",
-     "until": "2024-12-15"
+     "until": "2024-11-30"
     }
    },
    "decision": "allow",
@@ -140,25 +240,29 @@
    "params": {
     "building": "QA-DOH-ENG",
     "since": "2024-09-01",
-    "until": "2024-12-15"
+    "until": "2024-11-30"
    },
    "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
    "statement": null,
    "explore": false,
    "row_count": 7,
-   "digest": "sha256:cfabd79aecb95117f6d7afcd7a376f96badcf66434602dae522b5b2e7b894666",
+   "digest": "sha256:2dd52afde461a12d88b548153b73be685f08d29174d454baada8e21dcab7c89f",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 10.643,
+   "cost_usd": 0.001759
   },
   {
-   "n": 6,
+   "n": 8,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_energy_by_day_type",
     "parameters": {
      "building": "QA-DOH-ENG",
      "since": "2025-09-01",
-     "until": "2025-12-15"
+     "until": "2025-11-30"
     }
    },
    "decision": "allow",
@@ -167,18 +271,22 @@
    "params": {
     "building": "QA-DOH-ENG",
     "since": "2025-09-01",
-    "until": "2025-12-15"
+    "until": "2025-11-30"
    },
    "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
    "statement": null,
    "explore": false,
    "row_count": 7,
-   "digest": "sha256:7847492dd66913c2b460ecdf74b738c452a7a195fdf62c60e3d858acd8cad0a6",
+   "digest": "sha256:640da1e8ca29e1ddfe42aa8152b418fa9dbe93385bd82251f53788e8a0023cf3",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 12.395,
+   "cost_usd": 0.001759
   },
   {
-   "n": 7,
+   "n": 9,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_fault_detail",
@@ -192,16 +300,53 @@
    "params": {
     "fault": "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
    },
-   "fingerprint": "7c5940c64166cd189005ef9bd80de521ba214d6576f10a8613bf76d3d24967be",
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
    "statement": null,
    "explore": false,
    "row_count": 1,
    "digest": "sha256:4a5a0029343e2a76ad55a4efc4d96bb8ccf21604579061b965f8a0c59525e289",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 13.819,
+   "cost_usd": 0.00265
   },
   {
-   "n": 8,
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_daily_energy",
+    "parameters": {
+     "building": "QA-DOH-ENG",
+     "since": "2024-09-01",
+     "until": "2024-11-30",
+     "limit": 100
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_daily_energy",
+   "query_id": "agent_daily_energy",
+   "params": {
+    "building": "QA-DOH-ENG",
+    "since": "2024-09-01",
+    "until": "2024-11-30",
+    "limit": 100
+   },
+   "fingerprint": "389ac445941057f9d0d4959f4b22c7e759a829525d3a81de8558de0e0c89bf98",
+   "statement": null,
+   "explore": false,
+   "row_count": 91,
+   "digest": "sha256:777c7fa083eec286acf54d802c591623655061732fd66058b555d9de94d2ccf2",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 22.058,
+   "cost_usd": 0.00265
+  },
+  {
+   "n": 11,
    "tool": "mcp__barid__estimate_saving",
    "input": {
     "fault_ids": [
@@ -216,12 +361,43 @@
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:cc9ecee7cb6b36b867554b5e070a00f8a0be62ba32286a4614231d6e4c70b2eb",
+   "digest": "sha256:55e08ad71210c5a791fc748a79d03d93e65413688dfed306af915b5439fd86f8",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 93.755,
+   "cost_usd": 0.00265
   },
   {
-   "n": 9,
+   "n": 12,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_outcomes",
+    "parameters": {
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_outcomes",
+   "query_id": "mv_outcomes",
+   "params": {
+    "limit": 20
+   },
+   "fingerprint": "2f156717df36a6927212180246fdd04da2fc6ba3d75d06490eb3190d43c604e1",
+   "statement": null,
+   "explore": false,
+   "row_count": 2,
+   "digest": "sha256:a179dbe341d1a641a62d42a12b03c1723790ef57f1a1230dcc18383c3497493c",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.856,
+   "cost_usd": 0.00265
+  },
+  {
+   "n": 13,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_hourly_profile",
@@ -246,54 +422,49 @@
    "explore": false,
    "row_count": 24,
    "digest": "sha256:7141c365f67c518fb1102768de1840966b40034f6398b518f7abda83927ed418",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 13.176,
+   "cost_usd": 0.02366
   },
   {
-   "n": 10,
+   "n": 14,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "mv_outcomes",
+    "statement": "agent_faults",
     "parameters": {
+     "building": "QA-DOH-ENG",
+     "rule": "ahu_cooling_on_weekend",
+     "status": null,
+     "since": null,
+     "until": null,
      "limit": 20
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry mv_outcomes",
-   "query_id": "mv_outcomes",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
    "params": {
+    "building": "QA-DOH-ENG",
+    "rule": "ahu_cooling_on_weekend",
+    "status": null,
+    "since": null,
+    "until": null,
     "limit": 20
    },
-   "fingerprint": "4c44b851ee43611682c6882a9804cefc32bf201670f35777ac63da9c8031eeda",
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342",
+   "digest": "sha256:c43e9a392f66693971893a0152cadacdaf3d4a4665fb305e8f929854f9f96476",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
-  },
-  {
-   "n": 11,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_fault_detail",
-    "parameters": {
-     "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_fault_detail",
-   "query_id": "agent_fault_detail",
-   "params": {
-    "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
-   },
-   "fingerprint": "7c5940c64166cd189005ef9bd80de521ba214d6576f10a8613bf76d3d24967be",
-   "statement": null,
-   "explore": false,
-   "row_count": 1,
-   "digest": "sha256:99e57d046ac7bfdc752a76359d7bf5e94bcac0aaa62f1eb03873d321580b9d1f",
-   "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 7.327,
+   "cost_usd": 0.02366
   }
  ],
  "estimates": [
@@ -305,8 +476,8 @@
    ],
    "building": "QA-DOH-ENG",
    "kwh": 138950.0,
-   "kwh_low": 138943.0,
-   "kwh_high": 138957.0,
+   "kwh_low": 138944.0,
+   "kwh_high": 138958.0,
    "unit": "kWh_th",
    "period": "the fault window 2024-09-06 to 2024-11-30 (26 closed days)",
    "method": "excess over the seasonal median of closed days outside the window",
@@ -314,20 +485,20 @@
     "meter": "ENG-M-CHW",
     "schedule": "QA-DOH-ENG:SCHEDULE:laboratory",
     "affected_days": 26,
-    "comparison_days": 207,
+    "comparison_days": 306,
     "inside_kwh": 143300,
     "baselines": {
      "shoulder": {
       "p25": 167.0,
-      "p50": 167.4,
-      "p75": 167.6,
-      "days": 62.0
+      "p50": 167.3,
+      "p75": 167.5,
+      "days": 94.0
      },
      "summer": {
-      "p25": 167.2,
+      "p25": 167.0,
       "p50": 167.3,
       "p75": 167.6,
-      "days": 70.0
+      "days": 104.0
      }
     }
    },
@@ -344,10 +515,10 @@
  ],
  "report": {
   "building": "QA-DOH-ENG",
-  "summary": "Yes. In autumn 2024, air-handling unit ENG-AHU-1, which serves the four teaching labs, provided cooling on 26 Fridays and Saturdays between 6 Sep and 30 Nov, roughly 07:00 to 20:00. Its laboratory schedule gives it no hours on those days. On the twin's simulated meter, Engineering used about 4,600–5,000 kWh_th a day on weekends that autumn, against about 167 kWh_th a day in autumn 2025. Barid estimates fixing it would have saved 138,950 kWh_th over that window (EST-1dd7523b33). The fault is now marked resolved, but no saving for it has been checked against the meter (M&V). All figures are simulated, not metered.",
+  "summary": "Yes: the teaching-lab air handler, ENG-AHU-1, cooled on all 26 Fridays and Saturdays from 6 September to 30 November 2024, when its schedule had no opening hours. Closed Fridays averaged 5,690 kWh_th and Saturdays 5,333 kWh_th of chilled water, against about 167 kWh_th on each in autumn 2025. The fault is marked resolved, and all figures are SIMULATED by Barid's twin, not metered.",
   "findings": [
    {
-    "claim": "ENG-AHU-1 (the teaching-lab unit, 100% outdoor air) cooled on 26 Fridays and Saturdays from 2024-09-06 to 2024-11-30, for 325 h in total, while no room it serves had a class. Its laboratory schedule QA-DOH-ENG:SCHEDULE:laboratory gives it no hours on closed or Saturday days. On those closed days the building's simulated hourly load jumps from about 7 to about 480 kWh_th at 07:00 and drops back at 20:00, which looks like a weekday run pattern being applied to the weekend.",
+    "claim": "ENG-AHU-1 (teaching laboratories, 100 % outdoor air) cooled on 26 closed days between 2024-09-06 and 2024-11-30, for 325 hours, with no class in the rooms it serves. Its laboratory schedule keeps no hours on Fridays or Saturdays.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
@@ -357,7 +528,10 @@
      "ENG-L0-Z2",
      "ENG-L0-Z3",
      "ENG-L1-Z1",
-     "ETS-ENG"
+     "ENG-R001",
+     "ENG-R002",
+     "ENG-R003",
+     "ENG-R101"
     ],
     "evidence": [
      {
@@ -367,8 +541,8 @@
        "rule": null,
        "status": null,
        "since": "2024-09-01",
-       "until": "2024-12-31",
-       "limit": 30
+       "until": "2024-11-30",
+       "limit": 50
       }
      },
      {
@@ -376,7 +550,22 @@
       "params": {
        "fault": "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
       }
-     },
+     }
+    ],
+    "recommended_action": "Confirm in the BMS that ENG-AHU-1's weekly schedule is off on Fridays, Saturdays and holidays, and that no manual override remains. Check the BMS change log for September to November 2024 to find what caused it.",
+    "estimate_id": "EST-1dd7523b33",
+    "confidence": 0.95
+   },
+   {
+    "claim": "The weekend running shows clearly in the building's chilled-water use. On closed Fridays it jumped at 07:00 to roughly 390–490 kWh_th an hour until 20:00, against about 7 kWh_th an hour overnight, which points to a timed schedule or standing override rather than a random fault.",
+    "fault_ids": [
+     "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
+    ],
+    "entity_ids": [
+     "ENG-AHU-1",
+     "ETS-ENG"
+    ],
+    "evidence": [
      {
       "query_id": "agent_hourly_profile",
       "params": {
@@ -385,14 +574,30 @@
        "until": "2024-11-30",
        "day_type": "closed"
       }
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "since": "2024-09-01",
+       "until": "2024-11-30"
+      }
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "since": "2025-09-01",
+       "until": "2025-11-30"
+      }
      }
     ],
-    "recommended_action": "In the BMS, check that ENG-AHU-1's weekly time program has no Friday/Saturday occupied periods, that the campus holiday calendar is loaded, and that no manual override is left on. Make this part of the start-of-term commissioning checklist so it can't come back next autumn.",
-    "estimate_id": "EST-1dd7523b33",
-    "confidence": 0.9
+    "recommended_action": "Add a monthly check of Engineering's Friday and Saturday chilled-water use, and look into any closed day well above about 167 kWh_th.",
+    "estimate_id": null,
+    "confidence": 0.8
    },
    {
-    "claim": "The weekend running explains a large part of the high autumn use. From 1 Sep to 15 Dec 2024, Engineering's Fridays averaged 4,954 kWh_th and Saturdays 4,644 kWh_th a day (simulated). In the same window of 2025 both averaged about 167 kWh_th, the building's closed-day baseline. Weekday term use was also somewhat higher in 2024 (about 8,100–8,800 against 7,300–8,400 kWh_th a day), but that difference has no fault attached.",
+    "claim": "The problem has not been flagged again: this is the only weekend or holiday cooling fault the rules have recorded for Engineering, and autumn 2025 Fridays and Saturdays stayed at about 167 kWh_th.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
@@ -401,11 +606,14 @@
     ],
     "evidence": [
      {
-      "query_id": "agent_energy_by_day_type",
+      "query_id": "agent_faults",
       "params": {
        "building": "QA-DOH-ENG",
-       "since": "2024-09-01",
-       "until": "2024-12-15"
+       "rule": "ahu_cooling_on_weekend",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 20
       }
      },
      {
@@ -413,69 +621,30 @@
       "params": {
        "building": "QA-DOH-ENG",
        "since": "2025-09-01",
-       "until": "2025-12-15"
+       "until": "2025-11-30"
       }
      }
     ],
-    "recommended_action": "Use the 2025 weekend baseline of about 167 kWh_th a day as the target. Ask Barid to run an M&V check on the weekend schedule correction so the saving can be confirmed against the meter instead of only estimated.",
-    "estimate_id": "EST-1dd7523b33",
-    "confidence": 0.85
-   },
-   {
-    "claim": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
-    "fault_ids": [
-     "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600",
-     "zone_too_cold:ENG-L1-Z2:20241219T0800",
-     "zone_overcooled_unscheduled:ENG-L1-Z4:20241216T0600",
-     "zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600"
-    ],
-    "entity_ids": [
-     "ENG-L1-Z2",
-     "ENG-AHU-2",
-     "ENG-L1-Z2-VAV",
-     "ENG-L1-Z4",
-     "ENG-L1-Z1"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
-      }
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": "QA-DOH-ENG",
-       "rule": null,
-       "status": null,
-       "since": "2024-09-01",
-       "until": "2024-12-31",
-       "limit": 30
-      }
-     }
-    ],
-    "recommended_action": "Check ENG-AHU-2's morning start time and the unoccupied setpoint on ENG-L1-Z2-VAV. Consider an optimal-start routine, or starting later than 06:00 when the first class is later in the morning.",
+    "recommended_action": "No repair is needed for this fault now. Keep the corrected schedule and recheck it when term schedules or the holiday calendar are changed.",
     "estimate_id": null,
-    "confidence": 0.6
+    "confidence": 0.85
    }
   ],
   "open_questions": [
-   "What caused ENG-AHU-1 to run at weekends: a weekly program that includes Fri/Sat, a missing holiday calendar, or a manual override? The rule lists all three. The BMS change log or the controls contractor can settle it.",
-   "Was there a deliberate reason, such as weekend lab sessions or experiments needing a stable temperature, to run the labs on weekends in autumn 2024? The timetable shows no classes then. Ask the Engineering lab manager.",
-   "The fault stops after 2024-11-30. Which work order fixed it? No M&V outcome exists for Engineering, so the saving is only an estimate and has not been checked against the meter.",
-   "Weekday term use was also higher in autumn 2024 than in 2025, with no fault explaining it. Weather and occupancy differences aren't modelled here."
+   "Teaching days also used more in autumn 2024 (daily means of about 9,000–10,000 kWh_th) than in autumn 2025 (about 7,900–9,100). The weekend fault does not explain this, no other Engineering fault was recorded for autumn 2024, and weather was not compared.",
+   "Was there unscheduled lab or research work on those weekends that needed ventilation? The rule judges against the timetable and operating schedule, so the lab manager would know.",
+   "Who or what ended the weekend running after 30 November 2024? None of the results show a work order or measured saving for it, so the BMS operator would need to say."
   ]
  },
  "report_error": null,
  "diagnosis": {
   "question": "Engineering's chilled-water use looked high in the autumn of 2024. Was anything running while the building was closed?",
-  "model": "claude-opus-5-5",
+  "model": "claude-sonnet-5-5",
   "building": "QA-DOH-ENG",
-  "summary": "Yes. In autumn 2024, air-handling unit ENG-AHU-1, which serves the four teaching labs, provided cooling on 26 Fridays and Saturdays between 6 Sep and 30 Nov, roughly 07:00 to 20:00. Its laboratory schedule gives it no hours on those days. On the twin's simulated meter, Engineering used about 4,600–5,000 kWh_th a day on weekends that autumn, against about 167 kWh_th a day in autumn 2025. Barid estimates fixing it would have saved 138,950 kWh_th over that window (EST-1dd7523b33). The fault is now marked resolved, but no saving for it has been checked against the meter (M&V). All figures are simulated, not metered.",
+  "summary": "Yes: the teaching-lab air handler, ENG-AHU-1, cooled on all 26 Fridays and Saturdays from 6 September to 30 November 2024, when its schedule had no opening hours. Closed Fridays averaged 5,690 kWh_th and Saturdays 5,333 kWh_th of chilled water, against about 167 kWh_th on each in autumn 2025. The fault is marked resolved, and all figures are SIMULATED by Barid's twin, not metered.",
   "findings": [
    {
-    "claim": "ENG-AHU-1 (the teaching-lab unit, 100% outdoor air) cooled on 26 Fridays and Saturdays from 2024-09-06 to 2024-11-30, for 325 h in total, while no room it serves had a class. Its laboratory schedule QA-DOH-ENG:SCHEDULE:laboratory gives it no hours on closed or Saturday days. On those closed days the building's simulated hourly load jumps from about 7 to about 480 kWh_th at 07:00 and drops back at 20:00, which looks like a weekday run pattern being applied to the weekend.",
+    "claim": "ENG-AHU-1 (teaching laboratories, 100 % outdoor air) cooled on 26 closed days between 2024-09-06 and 2024-11-30, for 325 hours, with no class in the rooms it serves. Its laboratory schedule keeps no hours on Fridays or Saturdays.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
@@ -485,7 +654,10 @@
      "ENG-L0-Z2",
      "ENG-L0-Z3",
      "ENG-L1-Z1",
-     "ETS-ENG"
+     "ENG-R001",
+     "ENG-R002",
+     "ENG-R003",
+     "ENG-R101"
     ],
     "evidence": [
      {
@@ -495,22 +667,90 @@
        "rule": null,
        "status": null,
        "since": "2024-09-01",
-       "until": "2024-12-31",
-       "limit": 30
+       "until": "2024-11-30",
+       "limit": 50
       },
-      "call": 4,
-      "row_count": 7,
-      "digest": "sha256:9b0db0297e1351f4c0f35b93a3795248191376471fb9b471b46ed3230b4216aa"
+      "call": 6,
+      "row_count": 1,
+      "digest": "sha256:c43e9a392f66693971893a0152cadacdaf3d4a4665fb305e8f929854f9f96476"
      },
      {
       "query_id": "agent_fault_detail",
       "params": {
        "fault": "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
       },
-      "call": 7,
+      "call": 9,
       "row_count": 1,
       "digest": "sha256:4a5a0029343e2a76ad55a4efc4d96bb8ccf21604579061b965f8a0c59525e289"
+     }
+    ],
+    "recommended_action": "Confirm in the BMS that ENG-AHU-1's weekly schedule is off on Fridays, Saturdays and holidays, and that no manual override remains. Check the BMS change log for September to November 2024 to find what caused it.",
+    "confidence": 0.95,
+    "severity": 0.7,
+    "severity_level": "high",
+    "saving": {
+     "estimate_id": "EST-1dd7523b33",
+     "measure": "weekend_schedule",
+     "fault_ids": [
+      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
+     ],
+     "building": "QA-DOH-ENG",
+     "kwh": 138950.0,
+     "kwh_low": 138944.0,
+     "kwh_high": 138958.0,
+     "unit": "kWh_th",
+     "period": "the fault window 2024-09-06 to 2024-11-30 (26 closed days)",
+     "method": "excess over the seasonal median of closed days outside the window",
+     "inputs": {
+      "meter": "ENG-M-CHW",
+      "schedule": "QA-DOH-ENG:SCHEDULE:laboratory",
+      "affected_days": 26,
+      "comparison_days": 306,
+      "inside_kwh": 143300,
+      "baselines": {
+       "shoulder": {
+        "p25": 167.0,
+        "p50": 167.3,
+        "p75": 167.5,
+        "days": 94.0
+       },
+       "summer": {
+        "p25": 167.0,
+        "p50": 167.3,
+        "p75": 167.6,
+        "days": 104.0
+       }
+      }
      },
+     "assumptions": [
+      "Closed days outside the window show what the building uses when the schedule is right.",
+      "Closed days are the day types schedule QA-DOH-ENG:SCHEDULE:laboratory keeps no hours for: closed, saturday.",
+      "Weather differences between the compared days are not modelled.",
+      "Saving counts only the observed window; a recurring fault would cost more."
+     ],
+     "label": "estimate",
+     "simulated": true,
+     "reason": null
+    },
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-ENG",
+     "ENG-AHU-1"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The weekend running shows clearly in the building's chilled-water use. On closed Fridays it jumped at 07:00 to roughly 390–490 kWh_th an hour until 20:00, against about 7 kWh_th an hour overnight, which points to a timed schedule or standing override rather than a random fault.",
+    "fault_ids": [
+     "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
+    ],
+    "entity_ids": [
+     "ENG-AHU-1",
+     "ETS-ENG"
+    ],
+    "evidence": [
      {
       "query_id": "agent_hourly_profile",
       "params": {
@@ -519,59 +759,38 @@
        "until": "2024-11-30",
        "day_type": "closed"
       },
-      "call": 9,
+      "call": 13,
       "row_count": 24,
       "digest": "sha256:7141c365f67c518fb1102768de1840966b40034f6398b518f7abda83927ed418"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "since": "2024-09-01",
+       "until": "2024-11-30"
+      },
+      "call": 7,
+      "row_count": 7,
+      "digest": "sha256:2dd52afde461a12d88b548153b73be685f08d29174d454baada8e21dcab7c89f"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "since": "2025-09-01",
+       "until": "2025-11-30"
+      },
+      "call": 8,
+      "row_count": 7,
+      "digest": "sha256:640da1e8ca29e1ddfe42aa8152b418fa9dbe93385bd82251f53788e8a0023cf3"
      }
     ],
-    "recommended_action": "In the BMS, check that ENG-AHU-1's weekly time program has no Friday/Saturday occupied periods, that the campus holiday calendar is loaded, and that no manual override is left on. Make this part of the start-of-term commissioning checklist so it can't come back next autumn.",
-    "confidence": 0.9,
+    "recommended_action": "Add a monthly check of Engineering's Friday and Saturday chilled-water use, and look into any closed day well above about 167 kWh_th.",
+    "confidence": 0.8,
     "severity": 0.7,
     "severity_level": "high",
-    "saving": {
-     "estimate_id": "EST-1dd7523b33",
-     "measure": "weekend_schedule",
-     "fault_ids": [
-      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
-     ],
-     "building": "QA-DOH-ENG",
-     "kwh": 138950.0,
-     "kwh_low": 138943.0,
-     "kwh_high": 138957.0,
-     "unit": "kWh_th",
-     "period": "the fault window 2024-09-06 to 2024-11-30 (26 closed days)",
-     "method": "excess over the seasonal median of closed days outside the window",
-     "inputs": {
-      "meter": "ENG-M-CHW",
-      "schedule": "QA-DOH-ENG:SCHEDULE:laboratory",
-      "affected_days": 26,
-      "comparison_days": 207,
-      "inside_kwh": 143300,
-      "baselines": {
-       "shoulder": {
-        "p25": 167.0,
-        "p50": 167.4,
-        "p75": 167.6,
-        "days": 62.0
-       },
-       "summer": {
-        "p25": 167.2,
-        "p50": 167.3,
-        "p75": 167.6,
-        "days": 70.0
-       }
-      }
-     },
-     "assumptions": [
-      "Closed days outside the window show what the building uses when the schedule is right.",
-      "Closed days are the day types schedule QA-DOH-ENG:SCHEDULE:laboratory keeps no hours for: closed, saturday.",
-      "Weather differences between the compared days are not modelled.",
-      "Saving counts only the observed window; a recurring fault would cost more."
-     ],
-     "label": "estimate",
-     "simulated": true,
-     "reason": null
-    },
+    "saving": null,
     "outcomes": [],
     "path": [
      "DCP-1",
@@ -582,7 +801,7 @@
     "issues": []
    },
    {
-    "claim": "The weekend running explains a large part of the high autumn use. From 1 Sep to 15 Dec 2024, Engineering's Fridays averaged 4,954 kWh_th and Saturdays 4,644 kWh_th a day (simulated). In the same window of 2025 both averaged about 167 kWh_th, the building's closed-day baseline. Weekday term use was also somewhat higher in 2024 (about 8,100–8,800 against 7,300–8,400 kWh_th a day), but that difference has no fault attached.",
+    "claim": "The problem has not been flagged again: this is the only weekend or holiday cooling fault the rules have recorded for Engineering, and autumn 2025 Fridays and Saturdays stayed at about 167 kWh_th.",
     "fault_ids": [
      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
     ],
@@ -591,76 +810,36 @@
     ],
     "evidence": [
      {
-      "query_id": "agent_energy_by_day_type",
+      "query_id": "agent_faults",
       "params": {
        "building": "QA-DOH-ENG",
-       "since": "2024-09-01",
-       "until": "2024-12-15"
+       "rule": "ahu_cooling_on_weekend",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 20
       },
-      "call": 5,
-      "row_count": 7,
-      "digest": "sha256:cfabd79aecb95117f6d7afcd7a376f96badcf66434602dae522b5b2e7b894666"
+      "call": 14,
+      "row_count": 1,
+      "digest": "sha256:c43e9a392f66693971893a0152cadacdaf3d4a4665fb305e8f929854f9f96476"
      },
      {
       "query_id": "agent_energy_by_day_type",
       "params": {
        "building": "QA-DOH-ENG",
        "since": "2025-09-01",
-       "until": "2025-12-15"
+       "until": "2025-11-30"
       },
-      "call": 6,
+      "call": 8,
       "row_count": 7,
-      "digest": "sha256:7847492dd66913c2b460ecdf74b738c452a7a195fdf62c60e3d858acd8cad0a6"
+      "digest": "sha256:640da1e8ca29e1ddfe42aa8152b418fa9dbe93385bd82251f53788e8a0023cf3"
      }
     ],
-    "recommended_action": "Use the 2025 weekend baseline of about 167 kWh_th a day as the target. Ask Barid to run an M&V check on the weekend schedule correction so the saving can be confirmed against the meter instead of only estimated.",
+    "recommended_action": "No repair is needed for this fault now. Keep the corrected schedule and recheck it when term schedules or the holiday calendar are changed.",
     "confidence": 0.85,
     "severity": 0.7,
     "severity_level": "high",
-    "saving": {
-     "estimate_id": "EST-1dd7523b33",
-     "measure": "weekend_schedule",
-     "fault_ids": [
-      "ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700"
-     ],
-     "building": "QA-DOH-ENG",
-     "kwh": 138950.0,
-     "kwh_low": 138943.0,
-     "kwh_high": 138957.0,
-     "unit": "kWh_th",
-     "period": "the fault window 2024-09-06 to 2024-11-30 (26 closed days)",
-     "method": "excess over the seasonal median of closed days outside the window",
-     "inputs": {
-      "meter": "ENG-M-CHW",
-      "schedule": "QA-DOH-ENG:SCHEDULE:laboratory",
-      "affected_days": 26,
-      "comparison_days": 207,
-      "inside_kwh": 143300,
-      "baselines": {
-       "shoulder": {
-        "p25": 167.0,
-        "p50": 167.4,
-        "p75": 167.6,
-        "days": 62.0
-       },
-       "summer": {
-        "p25": 167.2,
-        "p50": 167.3,
-        "p75": 167.6,
-        "days": 70.0
-       }
-      }
-     },
-     "assumptions": [
-      "Closed days outside the window show what the building uses when the schedule is right.",
-      "Closed days are the day types schedule QA-DOH-ENG:SCHEDULE:laboratory keeps no hours for: closed, saturday.",
-      "Weather differences between the compared days are not modelled.",
-      "Saving counts only the observed window; a recurring fault would cost more."
-     ],
-     "label": "estimate",
-     "simulated": true,
-     "reason": null
-    },
+    "saving": null,
     "outcomes": [],
     "path": [
      "DCP-1",
@@ -669,81 +848,26 @@
     ],
     "unknown_ids": [],
     "issues": []
-   },
-   {
-    "claim": "Right after autumn, zone ENG-L1-Z2 (six classrooms, served by ENG-AHU-2 through ENG-L1-Z2-VAV) was cooled below its setpoint, by 1.68 °C on average and up to 4 °C, before classes started. This happened around 06:00–07:00 on 52 days from 2024-12-01 to 2025-02-27. Smaller faults of the same kind appeared in late December on ENG-L1-Z4, ENG-L1-Z1 and ENG-L0-Z3. The teaching schedule starts the unit at 06:00 in term, which looks too early for this zone.",
-    "fault_ids": [
-     "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600",
-     "zone_too_cold:ENG-L1-Z2:20241219T0800",
-     "zone_overcooled_unscheduled:ENG-L1-Z4:20241216T0600",
-     "zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600"
-    ],
-    "entity_ids": [
-     "ENG-L1-Z2",
-     "ENG-AHU-2",
-     "ENG-L1-Z2-VAV",
-     "ENG-L1-Z4",
-     "ENG-L1-Z1"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "zone_overcooled_unscheduled:ENG-L1-Z2:20241201T0600"
-      },
-      "call": 11,
-      "row_count": 1,
-      "digest": "sha256:99e57d046ac7bfdc752a76359d7bf5e94bcac0aaa62f1eb03873d321580b9d1f"
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": "QA-DOH-ENG",
-       "rule": null,
-       "status": null,
-       "since": "2024-09-01",
-       "until": "2024-12-31",
-       "limit": 30
-      },
-      "call": 4,
-      "row_count": 7,
-      "digest": "sha256:9b0db0297e1351f4c0f35b93a3795248191376471fb9b471b46ed3230b4216aa"
-     }
-    ],
-    "recommended_action": "Check ENG-AHU-2's morning start time and the unoccupied setpoint on ENG-L1-Z2-VAV. Consider an optimal-start routine, or starting later than 06:00 when the first class is later in the morning.",
-    "confidence": 0.6,
-    "severity": 0.776,
-    "severity_level": "critical",
-    "saving": null,
-    "outcomes": [],
-    "path": [
-     "DCP-1",
-     "ETS-ENG",
-     "ENG-AHU-2",
-     "ENG-L1-Z2-VAV",
-     "ENG-L1-Z2"
-    ],
-    "unknown_ids": [],
-    "issues": []
    }
   ],
   "open_questions": [
-   "What caused ENG-AHU-1 to run at weekends: a weekly program that includes Fri/Sat, a missing holiday calendar, or a manual override? The rule lists all three. The BMS change log or the controls contractor can settle it.",
-   "Was there a deliberate reason, such as weekend lab sessions or experiments needing a stable temperature, to run the labs on weekends in autumn 2024? The timetable shows no classes then. Ask the Engineering lab manager.",
-   "The fault stops after 2024-11-30. Which work order fixed it? No M&V outcome exists for Engineering, so the saving is only an estimate and has not been checked against the meter.",
-   "Weekday term use was also higher in autumn 2024 than in 2025, with no fault explaining it. Weather and occupancy differences aren't modelled here."
+   "Teaching days also used more in autumn 2024 (daily means of about 9,000–10,000 kWh_th) than in autumn 2025 (about 7,900–9,100). The weekend fault does not explain this, no other Engineering fault was recorded for autumn 2024, and weather was not compared.",
+   "Was there unscheduled lab or research work on those weekends that needed ventilation? The rule judges against the timetable and operating schedule, so the lab manager would know.",
+   "Who or what ended the weekend running after 30 November 2024? None of the results show a work order or measured saving for it, so the BMS operator would need to say."
   ],
   "issues": []
  },
  "usage": {
   "input_tokens": 14,
-  "output_tokens": 4213,
-  "cache_read_tokens": 108254,
-  "cache_creation_tokens": 23652,
-  "cost_usd": 0.2953133,
-  "duration_ms": 44892,
-  "duration_api_ms": 45627,
-  "num_turns": 13
+  "output_tokens": 4733,
+  "cache_read_tokens": 124078,
+  "cache_creation_tokens": 30354,
+  "cost_usd": 0.1813128,
+  "duration_ms": 34943,
+  "duration_api_ms": 35812,
+  "num_turns": 16,
+  "first_turn_cache_read": 4991,
+  "first_turn_cache_write": 1647
  },
  "stop_reason": "success"
 }

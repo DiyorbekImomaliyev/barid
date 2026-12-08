@@ -1,0 +1,594 @@
+{
+ "format": 2,
+ "id": "h6",
+ "question_id": "h6",
+ "question": "How did Ramadan change energy per occupied room-night?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:f759088c709be79da66fd69fe362d8460ca4c2298b18f009c3c32a79b9f847a5",
+ "store": "stores/qa-doh-hotel.rl",
+ "site": "QA-DOH-HOTEL",
+ "explore": false,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:14:38+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 17.007,
+   "cost_usd": 0.007278
+  },
+  {
+   "n": 2,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_calendar",
+    "parameters": {
+     "since": "2024-01-01",
+     "until": "2026-10-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_calendar",
+   "query_id": "agent_calendar",
+   "params": {
+    "since": "2024-01-01",
+    "until": "2026-10-31"
+   },
+   "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
+   "statement": null,
+   "explore": false,
+   "row_count": 15,
+   "digest": "sha256:89673b9437dca44f854e37c792734dd1fac6bcf90af7b8e67b584dc54ccbecf6",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.334,
+   "cost_usd": 0.047403
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "QA-DOH-HTL",
+     "since": "2024-03-11",
+     "until": "2026-03-19",
+     "limit": 5
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "QA-DOH-HTL",
+    "since": "2024-03-11",
+    "until": "2026-03-19",
+    "limit": 5
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:94808646bb54dffebac8c59e2537f5f37e6d109eee40585391e53c3c60276d75",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 23.995,
+   "cost_usd": 0.001154
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2026-01-19",
+     "until": "2026-02-17"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2026-01-19",
+    "until": "2026-02-17"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:35a6fc56e39127361ba9013e934ac930695f256cd3141aa2c4c47cdc29c5cc41",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.787,
+   "cost_usd": 0.001154
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2026-02-18",
+     "until": "2026-03-19"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2026-02-18",
+    "until": "2026-03-19"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:2c55156343dbd160d34812547553bb8086f0412fb9ace3ee89085b645db292c3",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.237,
+   "cost_usd": 0.001154
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2026-03-23",
+     "until": "2026-04-21"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2026-03-23",
+    "until": "2026-04-21"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:e2c53bfb7c2efeced2a84dc901abf42c8a7ef7e57312c42da26f234400858a7a",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.082,
+   "cost_usd": 0.001154
+  },
+  {
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2025-01-30",
+     "until": "2025-02-28"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2025-01-30",
+    "until": "2025-02-28"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:de1db1cd73c23b4a6f75d0486bc6684d12dd66afed991fdca58ab7743c1d5867",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 9.472,
+   "cost_usd": 0.001154
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2025-03-01",
+     "until": "2025-03-29"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2025-03-01",
+    "until": "2025-03-29"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:0775467b555afc64f0ee65a0516d869b59787a00785d4bbaae4c8616c829ff49",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.795,
+   "cost_usd": 0.001154
+  },
+  {
+   "n": 9,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2025-04-02",
+     "until": "2025-05-01"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2025-04-02",
+    "until": "2025-05-01"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:e7d97beadca0f8701c043137476faef50db192a933cefc70ebaaba1c2fc54d1b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.843,
+   "cost_usd": 0.001154
+  }
+ ],
+ "estimates": [],
+ "report": {
+  "building": "QA-DOH-HTL",
+  "summary": "This can't be answered: the graph holds guest stays only from 2026-08-01, after all three Ramadans (2024, 2025 and 2026), so there are no occupied room-nights to divide by. Total chilled water per day in Ramadan (simulated) was higher than in the 30 days before and lower than in the 30 days after, in both 2025 and 2026, which doesn't show that Ramadan itself changed anything.",
+  "findings": [
+   {
+    "claim": "Energy per occupied room-night can't be calculated for any Ramadan. The stay query from 2024-03-11 to 2026-03-19, which spans all three Ramadans, returned no rows, and stay records start on 2026-08-01.",
+    "fault_ids": [],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_calendar",
+      "params": {
+       "since": "2024-01-01",
+       "until": "2026-10-31"
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "QA-DOH-HTL",
+       "since": "2024-03-11",
+       "until": "2026-03-19",
+       "limit": 5
+      }
+     }
+    ],
+    "recommended_action": "Export room-night history from the property-management system for February to April of 2025 and 2026, including the weeks either side of Ramadan, and import it before comparing intensity.",
+    "estimate_id": null,
+    "confidence": 0.97
+   },
+   {
+    "claim": "In 2026, simulated chilled water averaged about 17,800 kWh_th a day in Ramadan (18 Feb to 19 Mar). It was about 15,200 in the 30 days before (19 Jan to 17 Feb) and 21,700 in 30 days after Eid (23 Mar to 21 Apr). This is whole-building use, not per room-night, and it is not adjusted for weather.",
+    "fault_ids": [],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-01-19",
+       "until": "2026-02-17"
+      }
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-02-18",
+       "until": "2026-03-19"
+      }
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-03-23",
+       "until": "2026-04-21"
+      }
+     }
+    ],
+    "recommended_action": "Don't report the rise or fall against neighbouring weeks as a Ramadan effect. Compare against a weather- and occupancy-adjusted baseline once stay history is loaded.",
+    "estimate_id": null,
+    "confidence": 0.9
+   },
+   {
+    "claim": "2025 shows the same order: about 16,800 kWh_th a day in Ramadan (1 to 29 Mar), against 13,800 in the 30 days before and 27,600 in 30 days after Eid (simulated). The steady climb is probably the spring warming, though I did not check weather data.",
+    "fault_ids": [],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2025-01-30",
+       "until": "2025-02-28"
+      }
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2025-03-01",
+       "until": "2025-03-29"
+      }
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2025-04-02",
+       "until": "2025-05-01"
+      }
+     }
+    ],
+    "recommended_action": "Treat these figures as context only. For Ramadan 2027, record nightly occupied rooms and Ramadan function bookings so the intensity can be measured.",
+    "estimate_id": null,
+    "confidence": 0.75
+   }
+  ],
+  "open_questions": [
+   "How many room-nights were occupied during Ramadan 2024, 2025 and 2026 and in the weeks either side? The front office or revenue manager could supply this from the property-management system.",
+   "Did Ramadan change how the hotel ran, such as iftar and suhoor service, restaurant and ballroom hours, or kitchen ventilation? The food and beverage and engineering teams could say.",
+   "How much of the difference between periods is weather? That needs a weather-adjusted baseline, which these queries don't provide."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "How did Ramadan change energy per occupied room-night?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-HTL",
+  "summary": "This can't be answered: the graph holds guest stays only from 2026-08-01, after all three Ramadans (2024, 2025 and 2026), so there are no occupied room-nights to divide by. Total chilled water per day in Ramadan (simulated) was higher than in the 30 days before and lower than in the 30 days after, in both 2025 and 2026, which doesn't show that Ramadan itself changed anything.",
+  "findings": [
+   {
+    "claim": "Energy per occupied room-night can't be calculated for any Ramadan. The stay query from 2024-03-11 to 2026-03-19, which spans all three Ramadans, returned no rows, and stay records start on 2026-08-01.",
+    "fault_ids": [],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_calendar",
+      "params": {
+       "since": "2024-01-01",
+       "until": "2026-10-31"
+      },
+      "call": 2,
+      "row_count": 15,
+      "digest": "sha256:89673b9437dca44f854e37c792734dd1fac6bcf90af7b8e67b584dc54ccbecf6"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "QA-DOH-HTL",
+       "since": "2024-03-11",
+       "until": "2026-03-19",
+       "limit": 5
+      },
+      "call": 3,
+      "row_count": 0,
+      "digest": "sha256:94808646bb54dffebac8c59e2537f5f37e6d109eee40585391e53c3c60276d75"
+     }
+    ],
+    "recommended_action": "Export room-night history from the property-management system for February to April of 2025 and 2026, including the weeks either side of Ramadan, and import it before comparing intensity.",
+    "confidence": 0.97,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "In 2026, simulated chilled water averaged about 17,800 kWh_th a day in Ramadan (18 Feb to 19 Mar). It was about 15,200 in the 30 days before (19 Jan to 17 Feb) and 21,700 in 30 days after Eid (23 Mar to 21 Apr). This is whole-building use, not per room-night, and it is not adjusted for weather.",
+    "fault_ids": [],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-01-19",
+       "until": "2026-02-17"
+      },
+      "call": 4,
+      "row_count": 7,
+      "digest": "sha256:35a6fc56e39127361ba9013e934ac930695f256cd3141aa2c4c47cdc29c5cc41"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-02-18",
+       "until": "2026-03-19"
+      },
+      "call": 5,
+      "row_count": 7,
+      "digest": "sha256:2c55156343dbd160d34812547553bb8086f0412fb9ace3ee89085b645db292c3"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-03-23",
+       "until": "2026-04-21"
+      },
+      "call": 6,
+      "row_count": 7,
+      "digest": "sha256:e2c53bfb7c2efeced2a84dc901abf42c8a7ef7e57312c42da26f234400858a7a"
+     }
+    ],
+    "recommended_action": "Don't report the rise or fall against neighbouring weeks as a Ramadan effect. Compare against a weather- and occupancy-adjusted baseline once stay history is loaded.",
+    "confidence": 0.9,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "2025 shows the same order: about 16,800 kWh_th a day in Ramadan (1 to 29 Mar), against 13,800 in the 30 days before and 27,600 in 30 days after Eid (simulated). The steady climb is probably the spring warming, though I did not check weather data.",
+    "fault_ids": [],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2025-01-30",
+       "until": "2025-02-28"
+      },
+      "call": 7,
+      "row_count": 7,
+      "digest": "sha256:de1db1cd73c23b4a6f75d0486bc6684d12dd66afed991fdca58ab7743c1d5867"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2025-03-01",
+       "until": "2025-03-29"
+      },
+      "call": 8,
+      "row_count": 7,
+      "digest": "sha256:0775467b555afc64f0ee65a0516d869b59787a00785d4bbaae4c8616c829ff49"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2025-04-02",
+       "until": "2025-05-01"
+      },
+      "call": 9,
+      "row_count": 7,
+      "digest": "sha256:e7d97beadca0f8701c043137476faef50db192a933cefc70ebaaba1c2fc54d1b"
+     }
+    ],
+    "recommended_action": "Treat these figures as context only. For Ramadan 2027, record nightly occupied rooms and Ramadan function bookings so the intensity can be measured.",
+    "confidence": 0.75,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "How many room-nights were occupied during Ramadan 2024, 2025 and 2026 and in the weeks either side? The front office or revenue manager could supply this from the property-management system.",
+   "Did Ramadan change how the hotel ran, such as iftar and suhoor service, restaurant and ballroom hours, or kitchen ventilation? The food and beverage and engineering teams could say.",
+   "How much of the difference between periods is weather? That needs a weather-adjusted baseline, which these queries don't provide."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 8,
+  "output_tokens": 3950,
+  "cache_read_tokens": 50067,
+  "cache_creation_tokens": 20280,
+  "cost_usd": 0.1257724,
+  "duration_ms": 27439,
+  "duration_api_ms": 28433,
+  "num_turns": 11,
+  "first_turn_cache_read": 5080,
+  "first_turn_cache_write": 1629
+ },
+ "stop_reason": "success"
+}

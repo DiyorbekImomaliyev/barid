@@ -1,14 +1,16 @@
 {
- "format": 1,
+ "format": 2,
  "id": "s2",
  "question_id": "s2",
  "question": "Library staff complain that the second floor is warm and stuffy on Saturday mornings in the summer. Is the air conditioning keeping up there?",
- "model": "claude-opus-5-5",
- "prompt_hash": "sha256:a697cd215f8fb4501a39834a716adc264452883695ff3d00826d188aeae433d6",
- "store": "stores/qa-doh-campus-2025.rl",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:89c6e294516036d17fec0960c6464902ed87134ef44ae58f5d53fa56ba6f3ae8",
+ "store": "stores/qa-doh-campus.rl",
+ "site": "QA-DOH",
  "explore": false,
- "created_at": "2026-11-25T14:55:36+00:00",
- "as_of": "2025-12-31",
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:05:52+00:00",
+ "as_of": "2026-10-31",
  "sdk_version": "0.2.187",
  "tool_calls": [
   {
@@ -22,80 +24,177 @@
    "fingerprint": null,
    "statement": null,
    "explore": false,
-   "row_count": 14,
-   "digest": "sha256:e73ed6db3fa3ef508eacc8e1ff4989f951e869adbb1173f37bbb41caa2212d84",
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
    "listing": [
+    "agent_affected",
     "agent_calendar",
     "agent_campus_overview",
+    "agent_connection",
     "agent_daily_energy",
     "agent_energy_by_day_type",
     "agent_equipment",
     "agent_ets_capacity",
+    "agent_expected_use",
     "agent_fault_detail",
     "agent_faults",
+    "agent_feedback_in_force",
     "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
     "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
     "agent_zone_occupancy",
     "fdd_blast_radius",
     "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
     "mv_outcomes"
    ],
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 12.098,
+   "cost_usd": 0.003691
   },
   {
    "n": 2,
-   "tool": "mcp__relate__read_cypher",
+   "tool": "mcp__barid__search",
    "input": {
-    "statement": "agent_campus_overview",
-    "parameters": {
-     "limit": 10
-    }
+    "text": "library second floor air handling unit"
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_campus_overview",
-   "query_id": "agent_campus_overview",
-   "params": {
-    "limit": 10
-   },
-   "fingerprint": "c21ba473842ea696fb30baee359820e4e93cfef687636c5eb146834fff2f2018",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
    "statement": null,
    "explore": false,
-   "row_count": 4,
-   "digest": "sha256:8327da5a02256b87aa7528b9f6c446c6dd623d13bd2197321e216f039832db81",
+   "row_count": 10,
+   "digest": "sha256:25d1b3f554f02199419efc326c27b967cee0b595e2295d8a2588a51c6a57909f",
+   "ledger_free_digest": "sha256:df9079c4330ab8798c475caf9a958e0d65c2d3786120bdc564791d832f48c5e2",
    "listing": null,
-   "error": null
+   "hits": [
+    "equipment:ADM-AHU-1",
+    "equipment:ENG-AHU-1",
+    "equipment:ENG-AHU-2",
+    "equipment:LH-AHU-1",
+    "equipment:LH-AHU-2",
+    "equipment:LIB-AHU-1",
+    "equipment:LIB-AHU-2",
+    "room:LIB-R002",
+    "room:LIB-R003"
+   ],
+   "error": null,
+   "ms": 28.949,
+   "cost_usd": 0.003691
   },
   {
    "n": 3,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "fdd_fault_search",
+    "statement": "agent_equipment",
     "parameters": {
-     "text": "library OR saturday OR warm",
-     "building": null,
-     "status": null,
-     "limit": 20
+     "id": "LIB-AHU-2"
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry fdd_fault_search",
-   "query_id": "fdd_fault_search",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
    "params": {
-    "text": "library OR saturday OR warm",
-    "building": null,
-    "status": null,
-    "limit": 20
+    "id": "LIB-AHU-2"
    },
-   "fingerprint": "dd7b0c44a9a1567592415150cf6b00762e151c4b178a1a0bc9ab8a29363de503",
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
    "statement": null,
    "explore": false,
-   "row_count": 4,
-   "digest": "sha256:bf6cc3e01fa150a381aee96a50693dc3471a3a37cd46719ec493e558c0311f7e",
+   "row_count": 1,
+   "digest": "sha256:b3fadc406a8807708c91d0b7e005b1d6917db548ce6c979a9aed40c834310e31",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 16.123,
+   "cost_usd": 0.027099
   },
   {
    "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "LIB",
+     "rule": null,
+     "status": null,
+     "since": "2024-01-01",
+     "until": "2026-10-31",
+     "limit": 60
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "LIB",
+    "rule": null,
+    "status": null,
+    "since": "2024-01-01",
+    "until": "2026-10-31",
+    "limit": 60
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:1a7709011cc51b0e18228c4a48206300eee3c79d3317f8545415e4f0b00590ee",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.781,
+   "cost_usd": 0.027099
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-LIB",
+     "rule": null,
+     "status": null,
+     "since": null,
+     "until": null,
+     "limit": 40
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-LIB",
+    "rule": null,
+    "status": null,
+    "since": null,
+    "until": null,
+    "limit": 40
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 25,
+   "digest": "sha256:bbd5261b58a0dddaf9f570bd10bde0380d7fa2d3765a6e815c674c680473e2ff",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.726,
+   "cost_usd": 0.003495
+  },
+  {
+   "n": 6,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_fault_detail",
@@ -109,56 +208,83 @@
    "params": {
     "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
    },
-   "fingerprint": "7c5940c64166cd189005ef9bd80de521ba214d6576f10a8613bf76d3d24967be",
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
    "statement": null,
    "explore": false,
    "row_count": 1,
    "digest": "sha256:eefbc2a3df5cdef2d4b8077b59cfa07375d8ce6e3a8d86a8aee8e54c90266c15",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 10.541,
+   "cost_usd": 0.003495
   },
   {
-   "n": 5,
+   "n": 7,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "agent_faults",
+    "statement": "agent_stream_health",
     "parameters": {
-     "building": "QA-DOH-LIB",
-     "rule": null,
-     "status": null,
-     "since": null,
-     "until": null,
-     "limit": 30
+     "id": "LIB-AHU-2",
+     "limit": 20
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_faults",
-   "query_id": "agent_faults",
+   "reason": "catalogue entry agent_stream_health",
+   "query_id": "agent_stream_health",
    "params": {
-    "building": "QA-DOH-LIB",
-    "rule": null,
-    "status": null,
-    "since": null,
-    "until": null,
-    "limit": 30
+    "id": "LIB-AHU-2",
+    "limit": 20
    },
-   "fingerprint": "279dddd015b028316933db38ead0bdcc87e6263439da17f4998ea4c5cdaec6c5",
+   "fingerprint": "f6bf2fe901a89cd70c5c6aff10fed36680ff741d3486972fcbf1d9fe7f999623",
    "statement": null,
    "explore": false,
-   "row_count": 20,
-   "digest": "sha256:3104de4763c05b1b3fc7aaaa71d5ec5cab4d404646e9b6a2c10013dad65d212c",
+   "row_count": 5,
+   "digest": "sha256:2b3fd2a0caf91bf05518be58f98e59f02f6b9746b6afa4f76794c05a322ff2a3",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 10.794,
+   "cost_usd": 0.007707
   },
   {
-   "n": 6,
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "LIB-L2-Z2"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "LIB-L2-Z2"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:48bdca368c7992508254915e46490ea068db8c07c26bcff98412419650ea3477",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.258,
+   "cost_usd": 0.007707
+  },
+  {
+   "n": 9,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_ets_capacity",
     "parameters": {
      "ets": "ETS-LIB",
-     "since": "2025-05-01",
-     "until": "2025-09-30"
+     "since": "2026-06-01",
+     "until": "2026-09-30"
     }
    },
    "decision": "allow",
@@ -166,26 +292,30 @@
    "query_id": "agent_ets_capacity",
    "params": {
     "ets": "ETS-LIB",
-    "since": "2025-05-01",
-    "until": "2025-09-30"
+    "since": "2026-06-01",
+    "until": "2026-09-30"
    },
-   "fingerprint": "29317a45031cb1bac60a70d6856ae792980acd9b964db66b460097b18341a344",
+   "fingerprint": "0a5dacd76f9b4cb8d41b5cbdb0efba14ddf0f2feed460f5adde0e86ca369f02a",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:5a95d5c104e78a21b50892d732ff1021a5f67b2f8c20a499763a42603982bd47",
+   "digest": "sha256:032e4a5f9bf824ba8bccde69a10fb502d6bd4a7b20702c10f736bd0f15dd364e",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 13.251,
+   "cost_usd": 0.007707
   },
   {
-   "n": 7,
+   "n": 10,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_hourly_profile",
     "parameters": {
      "building": "QA-DOH-LIB",
-     "since": "2024-06-01",
-     "until": "2025-09-30",
+     "since": "2026-06-01",
+     "until": "2026-09-30",
      "day_type": "saturday"
     }
    },
@@ -194,134 +324,196 @@
    "query_id": "agent_hourly_profile",
    "params": {
     "building": "QA-DOH-LIB",
-    "since": "2024-06-01",
-    "until": "2025-09-30",
+    "since": "2026-06-01",
+    "until": "2026-09-30",
     "day_type": "saturday"
    },
    "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
    "statement": null,
    "explore": false,
-   "row_count": 48,
-   "digest": "sha256:50eff3fa3c3486f20f95ed1027d86e5104c4d55b9f79eb494ff074ca0b9b7738",
+   "row_count": 24,
+   "digest": "sha256:c66eeecf2c0086f29446634db5d008e1ff11480a33de99a58769f20383b29f72",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 8.608,
+   "cost_usd": 0.007707
   },
   {
-   "n": 8,
+   "n": 11,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "agent_daily_energy",
+    "statement": "agent_feedback_in_force",
     "parameters": {
-     "building": "QA-DOH-LIB",
-     "since": "2025-06-07",
-     "until": "2025-07-15",
-     "limit": 40
+     "subject": null,
+     "at": "2026-10-31T23:00:00+03:00",
+     "known_at": null,
+     "limit": 20
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_daily_energy",
-   "query_id": "agent_daily_energy",
+   "reason": "catalogue entry agent_feedback_in_force",
+   "query_id": "agent_feedback_in_force",
    "params": {
-    "building": "QA-DOH-LIB",
-    "since": "2025-06-07",
-    "until": "2025-07-15",
-    "limit": 40
+    "subject": null,
+    "at": "2026-10-31T23:00:00+03:00",
+    "known_at": null,
+    "limit": 20
    },
-   "fingerprint": "389ac445941057f9d0d4959f4b22c7e759a829525d3a81de8558de0e0c89bf98",
-   "statement": null,
-   "explore": false,
-   "row_count": 39,
-   "digest": "sha256:c3b711c7bd5daeea80cbac9169f12c8425c476433bd0c39975196da7fc4ed578",
-   "listing": null,
-   "error": null
-  },
-  {
-   "n": 9,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_daily_energy",
-    "parameters": {
-     "building": "QA-DOH-LIB",
-     "since": "2024-06-08",
-     "until": "2024-07-14",
-     "limit": 40
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_daily_energy",
-   "query_id": "agent_daily_energy",
-   "params": {
-    "building": "QA-DOH-LIB",
-    "since": "2024-06-08",
-    "until": "2024-07-14",
-    "limit": 40
-   },
-   "fingerprint": "389ac445941057f9d0d4959f4b22c7e759a829525d3a81de8558de0e0c89bf98",
-   "statement": null,
-   "explore": false,
-   "row_count": 37,
-   "digest": "sha256:b6ba3093b476e5cc457bb813dca5745088473892609fcd196a29eaa3c97436ef",
-   "listing": null,
-   "error": null
-  },
-  {
-   "n": 10,
-   "tool": "mcp__barid__estimate_saving",
-   "input": {
-    "fault_ids": [
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-    ]
-   },
-   "decision": "allow",
-   "reason": "read-only tool",
-   "query_id": null,
-   "params": null,
-   "fingerprint": null,
+   "fingerprint": "9e3991175b9d59a5407fd64bdb5916456cb74d87c360871ad32e0f61b302b2ef",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:c0564b7fa17d79fc87be8e4934194a611aa860bdf385b5e96062453aa365c5d6",
+   "digest": "sha256:a4260f79bbc7e766b89735c3680d9ad2b47e4524f391d8ea83781bdebb03cac6",
+   "ledger_free_digest": "sha256:480b8ad946e5e0d28666392e73f438870969b2b73356c6bbe2482ef3ba8acf51",
    "listing": null,
-   "error": null
-  }
- ],
- "estimates": [
+   "hits": null,
+   "error": null,
+   "ms": 13.402,
+   "cost_usd": 0.007707
+  },
   {
-   "estimate_id": "EST-c1d9fba7ea",
-   "measure": null,
-   "fault_ids": [
-    "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-   ],
-   "building": null,
-   "kwh": null,
-   "kwh_low": null,
-   "kwh_high": null,
-   "unit": "kWh_th",
-   "period": "n/a",
-   "method": "none",
-   "inputs": {
-    "rule": "ahu_sat_high_cooling_saturated"
+   "n": 12,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_hourly_profile",
+    "parameters": {
+     "building": "QA-DOH-LIB",
+     "since": "2026-06-01",
+     "until": "2026-09-30",
+     "day_type": "break"
+    }
    },
-   "assumptions": [],
-   "label": "estimate",
-   "simulated": null,
-   "reason": "A saturated coil is a capacity and comfort fault; repairing it can raise cooling use, so there is no saving to estimate."
+   "decision": "allow",
+   "reason": "catalogue entry agent_hourly_profile",
+   "query_id": "agent_hourly_profile",
+   "params": {
+    "building": "QA-DOH-LIB",
+    "since": "2026-06-01",
+    "until": "2026-09-30",
+    "day_type": "break"
+   },
+   "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
+   "statement": null,
+   "explore": false,
+   "row_count": 24,
+   "digest": "sha256:8a68320e8daf46e6082280dc9301914a3d08ef03646acb7bc0c4df80dc6f8b26",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.404,
+   "cost_usd": 0.009892
+  },
+  {
+   "n": 13,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-LIB",
+     "since": "2026-06-01",
+     "until": "2026-08-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-LIB",
+    "since": "2026-06-01",
+    "until": "2026-08-31"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 13,
+   "digest": "sha256:2d65209dc81874c2899bcc6b296c95163db0d1498cbec06923fd9f4f7740fa31",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.891,
+   "cost_usd": 0.009892
+  },
+  {
+   "n": 14,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_daily_energy",
+    "parameters": {
+     "building": "QA-DOH-LIB",
+     "since": "2026-06-01",
+     "until": "2026-09-05",
+     "limit": 100
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_daily_energy",
+   "query_id": "agent_daily_energy",
+   "params": {
+    "building": "QA-DOH-LIB",
+    "since": "2026-06-01",
+    "until": "2026-09-05",
+    "limit": 100
+   },
+   "fingerprint": "389ac445941057f9d0d4959f4b22c7e759a829525d3a81de8558de0e0c89bf98",
+   "statement": null,
+   "explore": false,
+   "row_count": 97,
+   "digest": "sha256:8864d521e57c7650644cc77e184a00e951effaaba1f956834ed61250186e1a28",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.546,
+   "cost_usd": 0.007957
+  },
+  {
+   "n": 15,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_calendar",
+    "parameters": {
+     "since": "2026-06-01",
+     "until": "2026-09-30"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_calendar",
+   "query_id": "agent_calendar",
+   "params": {
+    "since": "2026-06-01",
+    "until": "2026-09-30"
+   },
+   "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
+   "statement": null,
+   "explore": false,
+   "row_count": 3,
+   "digest": "sha256:58577bb330ea04fa3d5d0c041df6d6a050c10319709c55ff518eb3c9f5c26b72",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.499,
+   "cost_usd": 0.007957
   }
  ],
+ "estimates": [],
  "report": {
   "building": "QA-DOH-LIB",
-  "summary": "In Barid's simulated twin (modelled, not metered), the unit that cools the Library's second floor, LIB-AHU-2, ran out of cooling capacity on several summer 2025 mornings: its valve was fully open but the supply air stayed too warm. The likely main cause is the schedule. The building is off from Thursday 23:00 until Saturday 09:00, so the unit starts a heat-soaked floor with no pre-cooling. There are also signs that the unit itself delivers less cooling than in 2024. Start it earlier on summer Saturdays and have the unit's coil, valve and flow inspected before next summer.",
+  "summary": "The second-floor air unit (LIB-AHU-2) has no recorded cooling fault in summer 2026, but on Saturday mornings the likeliest problem is timing: it is scheduled to start only at 09:00, after Friday's shutdown, so the floor is probably still warm and unventilated when staff arrive. I can't confirm the temperature or stuffiness, because the queries give no zone temperature readings and I saw no CO2 sensor; all figures here are simulated by Barid's twin.",
   "findings": [
    {
-    "claim": "LIB-AHU-2 (the second-floor reading and study unit) could not cool enough on summer 2025 mornings. The rule flagged supply air above its target with the cooling valve fully open for 45 h over 10 episodes between 2025-06-11 and 2025-07-13, by 4.56 degC on average and up to 11.47 degC, with symptoms in all three second-floor zones LIB-L2-Z1, LIB-L2-Z2 and LIB-L2-Z3. This matches the staff complaint (simulated data).",
-    "fault_ids": [
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-    ],
+    "claim": "On open Saturdays, LIB-AHU-2 is scheduled 09:00-17:00, against 07:00 on term days, and the library is closed on Fridays. The building's mean chilled-water use on summer 2026 Saturdays is about 37 kWh_th in the 08:00 hour and jumps to 1,286 kWh_th in the 09:00 hour (simulated), which points to a pull-down while people are already inside.",
+    "fault_ids": [],
     "entity_ids": [
      "LIB-AHU-2",
      "LIB-L2-Z1",
      "LIB-L2-Z2",
-     "LIB-L2-Z3"
+     "LIB-L2-Z3",
+     "LIB-M-CHW"
     ],
     "evidence": [
      {
@@ -331,46 +523,11 @@
       }
      },
      {
-      "query_id": "fdd_fault_search",
-      "params": {
-       "text": "library OR saturday OR warm",
-       "building": null,
-       "status": null,
-       "limit": 20
-      }
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": "QA-DOH-LIB",
-       "rule": null,
-       "status": null,
-       "since": null,
-       "until": null,
-       "limit": 30
-      }
-     }
-    ],
-    "recommended_action": "Treat this as a comfort and capacity problem that is likely to return each summer, even though the fault is marked resolved. Use the fixes in the next two findings.",
-    "estimate_id": "EST-c1d9fba7ea",
-    "confidence": 0.8
-   },
-   {
-    "claim": "Saturday is a cold start. The library schedule is closed on Friday and runs 09:00-17:00 on Saturday, so the building is off from Thursday 23:00 until Saturday 09:00. The simulated chilled-water load jumps from about 36 kWh/h at 08:00 to about 949 kWh/h (2025 mean) or 1,198 kWh/h (2024 mean) at 09:00 on summer Saturdays. That is a heat-soaked building being cooled down just as staff arrive, and the top floor is likely to recover last.",
-    "fault_ids": [
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-    ],
-    "entity_ids": [
-     "LIB-AHU-2",
-     "QA-DOH-LIB"
-    ],
-    "evidence": [
-     {
       "query_id": "agent_hourly_profile",
       "params": {
        "building": "QA-DOH-LIB",
-       "since": "2024-06-01",
-       "until": "2025-09-30",
+       "since": "2026-06-01",
+       "until": "2026-09-30",
        "day_type": "saturday"
       }
      },
@@ -378,50 +535,55 @@
       "query_id": "agent_daily_energy",
       "params": {
        "building": "QA-DOH-LIB",
-       "since": "2025-06-07",
-       "until": "2025-07-15",
-       "limit": 40
-      }
-     },
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
+       "since": "2026-06-01",
+       "until": "2026-09-05",
+       "limit": 100
       }
      }
     ],
-    "recommended_action": "From May to September, start LIB-AHU-2 at about 07:00 on Saturdays, or enable optimum start, so the second floor reaches its setpoint by 09:00. Alternatively, keep a raised setback temperature on Fridays instead of switching off completely. Starting after long closures (Eid, breaks) needs the same treatment.",
+    "recommended_action": "Trial a Saturday start of 07:00 in summer for LIB-AHU-2, subject to the usual approval. Log LIB-L2 zone temperatures from 07:00 to 11:00 on several Saturdays before and after, and expect some extra energy use from the longer run.",
     "estimate_id": null,
     "confidence": 0.65
    },
    {
-    "claim": "The unit itself may be delivering less cooling. Summer Saturday peaks were lower in 2025 (about 1,250-1,384 kWh/h) than in 2024 (about 1,578-1,890 kWh/h), yet the unit hit its limit on 10 days in 2025 against 1 hour in 2024, and that 2024 case followed an eight-day closure. Less cooling delivered with the valve wide open points to a fouled coil, a valve not truly opening fully, low chilled-water flow, or a supply-air sensor reading high.",
-    "fault_ids": [
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900",
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100"
-    ],
+    "claim": "The library was classed closed, with no cooling beyond a small base load, on the five Saturdays from 25 July to 22 August 2026. If staff worked on the second floor on those days, the air conditioning was not scheduled to run at all.",
+    "fault_ids": [],
     "entity_ids": [
-     "LIB-AHU-2"
+     "LIB-AHU-2",
+     "LIB-M-CHW"
     ],
     "evidence": [
      {
       "query_id": "agent_daily_energy",
       "params": {
        "building": "QA-DOH-LIB",
-       "since": "2024-06-08",
-       "until": "2024-07-14",
-       "limit": 40
+       "since": "2026-06-01",
+       "until": "2026-09-05",
+       "limit": 100
       }
      },
      {
-      "query_id": "agent_daily_energy",
+      "query_id": "agent_energy_by_day_type",
       "params": {
        "building": "QA-DOH-LIB",
-       "since": "2025-06-07",
-       "until": "2025-07-15",
-       "limit": 40
+       "since": "2026-06-01",
+       "until": "2026-08-31"
       }
-     },
+     }
+    ],
+    "recommended_action": "Ask library staff for the dates of their complaints and whether anyone works on summer-break Saturdays. If they do, add opening hours for those days.",
+    "estimate_id": null,
+    "confidence": 0.85
+   },
+   {
+    "claim": "The rules recorded no supply-air or too-warm fault on the second floor in 2026. LIB-AHU-2 could not hold its supply air temperature with the valve fully open in June-July 2025 (resolved), so the problem has happened before, though it does not show for this summer.",
+    "fault_ids": [
+     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
+    ],
+    "entity_ids": [
+     "LIB-AHU-2"
+    ],
+    "evidence": [
      {
       "query_id": "agent_faults",
       "params": {
@@ -430,61 +592,101 @@
        "status": null,
        "since": null,
        "until": null,
-       "limit": 30
+       "limit": 40
+      }
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LIB-AHU-2"
       }
      }
     ],
-    "recommended_action": "Before next summer, have maintenance clean and inspect the LIB-AHU-2 cooling coil, stroke-test the chilled-water valve to confirm it reaches 100%, check chilled-water flow and supply temperature at the coil, and calibrate the supply-air temperature sensor.",
+    "recommended_action": "Have a technician check LIB-AHU-2's coil, cooling valve, supply-air sensor and outdoor-air damper on a Saturday morning, and measure CO2 in the group study rooms to test the stuffiness complaint.",
     "estimate_id": null,
-    "confidence": 0.45
+    "confidence": 0.6
    },
    {
-    "claim": "The district supply does not look like the Saturday bottleneck. There are no low delta-T faults on ETS-LIB. The building's largest simulated hourly load in summer 2025 was 526.4 TR on Sunday 2025-08-17, above the 400 TR contract, so the station is not hard-capped. Saturday peaks were well below that.",
-    "fault_ids": [],
+    "claim": "The library's energy transfer station has an open low temperature-difference fault since June 2026, and it feeds the second floor too. The energy manager noted that the heat exchanger is fouled and its cleaning is booked for the November shutdown; this could slow the Saturday pull-down, but the data does not show that it does.",
+    "fault_ids": [
+     "ets_low_delta_t:ETS-LIB:20260614T0700"
+    ],
     "entity_ids": [
      "ETS-LIB",
-     "QA-DOH-LIB"
+     "LIB-AHU-2"
     ],
     "evidence": [
      {
       "query_id": "agent_ets_capacity",
       "params": {
        "ets": "ETS-LIB",
-       "since": "2025-05-01",
-       "until": "2025-09-30"
+       "since": "2026-06-01",
+       "until": "2026-09-30"
+      }
+     },
+     {
+      "query_id": "agent_feedback_in_force",
+      "params": {
+       "subject": null,
+       "at": "2026-10-31T23:00:00+03:00",
+       "known_at": null,
+       "limit": 20
       }
      }
     ],
-    "recommended_action": "Fix the schedule and the unit first. Raise the 2025-08-17 peak above contract with the district-cooling operator separately.",
+    "recommended_action": "Keep the November heat-exchanger cleaning, and check afterwards that the fault clears. Review the note by its 15 November date.",
     "estimate_id": null,
-    "confidence": 0.5
+    "confidence": 0.4
+   },
+   {
+    "claim": "The other library air unit, LIB-AHU-1 (ground and first floor), has an open fault: its supply air stays too warm with the cooling valve fully open. It does not serve level 2, but it matters if staff count floors differently.",
+    "fault_ids": [
+     "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+    ],
+    "entity_ids": [
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-LIB",
+       "rule": null,
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 40
+      }
+     }
+    ],
+    "recommended_action": "Raise a work order for LIB-AHU-1 regardless of this complaint, and confirm with staff which floor they mean.",
+    "estimate_id": null,
+    "confidence": 0.85
    }
   ],
   "open_questions": [
-   "The fault record gives only its first and last dates, not each episode. Whether each of the 10 episodes fell on a Saturday or the Sunday after it needs the hourly trend for LIB-AHU-2 from the building management system.",
-   "Is the lower cooling delivered in 2025 real (coil, valve or flow) or a supply-air sensor reading high? Only a site inspection by maintenance can settle this.",
-   "'Stuffy' may also mean too little fresh air during low occupancy on Saturdays. The twin has no air-quality points, so the building management system team would need to check CO2 and fresh-air damper settings.",
-   "Why did ETS-LIB carry 526.4 TR on 2025-08-17, against a 400 TR contract? Ask the district-cooling operator.",
-   "Who set the Saturday 09:00 start, and could it change in summer? Ask library management and facilities scheduling."
+   "How warm are the second-floor rooms on Saturday mornings? The zone temperature points exist, but their readings are not available to these queries; the BMS operator can pull them.",
+   "Is the air stale? I saw no CO2 sensor or outdoor-air damper reading on this unit or zone; a technician would need to measure it.",
+   "Which Saturdays and which rooms do the complaints refer to, and does 'second floor' mean level 2? Library staff can say.",
+   "Why did the 2025 fault on LIB-AHU-2 stop, and was any repair done? The maintenance team's records would show it."
   ]
  },
  "report_error": null,
  "diagnosis": {
   "question": "Library staff complain that the second floor is warm and stuffy on Saturday mornings in the summer. Is the air conditioning keeping up there?",
-  "model": "claude-opus-5-5",
+  "model": "claude-sonnet-5-5",
   "building": "QA-DOH-LIB",
-  "summary": "In Barid's simulated twin (modelled, not metered), the unit that cools the Library's second floor, LIB-AHU-2, ran out of cooling capacity on several summer 2025 mornings: its valve was fully open but the supply air stayed too warm. The likely main cause is the schedule. The building is off from Thursday 23:00 until Saturday 09:00, so the unit starts a heat-soaked floor with no pre-cooling. There are also signs that the unit itself delivers less cooling than in 2024. Start it earlier on summer Saturdays and have the unit's coil, valve and flow inspected before next summer.",
+  "summary": "The second-floor air unit (LIB-AHU-2) has no recorded cooling fault in summer 2026, but on Saturday mornings the likeliest problem is timing: it is scheduled to start only at 09:00, after Friday's shutdown, so the floor is probably still warm and unventilated when staff arrive. I can't confirm the temperature or stuffiness, because the queries give no zone temperature readings and I saw no CO2 sensor; all figures here are simulated by Barid's twin.",
   "findings": [
    {
-    "claim": "LIB-AHU-2 (the second-floor reading and study unit) could not cool enough on summer 2025 mornings. The rule flagged supply air above its target with the cooling valve fully open for 45 h over 10 episodes between 2025-06-11 and 2025-07-13, by 4.56 degC on average and up to 11.47 degC, with symptoms in all three second-floor zones LIB-L2-Z1, LIB-L2-Z2 and LIB-L2-Z3. This matches the staff complaint (simulated data).",
-    "fault_ids": [
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-    ],
+    "claim": "On open Saturdays, LIB-AHU-2 is scheduled 09:00-17:00, against 07:00 on term days, and the library is closed on Fridays. The building's mean chilled-water use on summer 2026 Saturdays is about 37 kWh_th in the 08:00 hour and jumps to 1,286 kWh_th in the 09:00 hour (simulated), which points to a pull-down while people are already inside.",
+    "fault_ids": [],
     "entity_ids": [
      "LIB-AHU-2",
      "LIB-L2-Z1",
      "LIB-L2-Z2",
-     "LIB-L2-Z3"
+     "LIB-L2-Z3",
+     "LIB-M-CHW"
     ],
     "evidence": [
      {
@@ -492,214 +694,37 @@
       "params": {
        "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
       },
-      "call": 4,
+      "call": 6,
       "row_count": 1,
       "digest": "sha256:eefbc2a3df5cdef2d4b8077b59cfa07375d8ce6e3a8d86a8aee8e54c90266c15"
      },
-     {
-      "query_id": "fdd_fault_search",
-      "params": {
-       "text": "library OR saturday OR warm",
-       "building": null,
-       "status": null,
-       "limit": 20
-      },
-      "call": 3,
-      "row_count": 4,
-      "digest": "sha256:bf6cc3e01fa150a381aee96a50693dc3471a3a37cd46719ec493e558c0311f7e"
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": "QA-DOH-LIB",
-       "rule": null,
-       "status": null,
-       "since": null,
-       "until": null,
-       "limit": 30
-      },
-      "call": 5,
-      "row_count": 20,
-      "digest": "sha256:3104de4763c05b1b3fc7aaaa71d5ec5cab4d404646e9b6a2c10013dad65d212c"
-     }
-    ],
-    "recommended_action": "Treat this as a comfort and capacity problem that is likely to return each summer, even though the fault is marked resolved. Use the fixes in the next two findings.",
-    "confidence": 0.8,
-    "severity": 0.873,
-    "severity_level": "critical",
-    "saving": {
-     "estimate_id": "EST-c1d9fba7ea",
-     "measure": null,
-     "fault_ids": [
-      "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-     ],
-     "building": null,
-     "kwh": null,
-     "kwh_low": null,
-     "kwh_high": null,
-     "unit": "kWh_th",
-     "period": "n/a",
-     "method": "none",
-     "inputs": {
-      "rule": "ahu_sat_high_cooling_saturated"
-     },
-     "assumptions": [],
-     "label": "estimate",
-     "simulated": null,
-     "reason": "A saturated coil is a capacity and comfort fault; repairing it can raise cooling use, so there is no saving to estimate."
-    },
-    "outcomes": [],
-    "path": [
-     "DCP-1",
-     "ETS-LIB",
-     "LIB-AHU-2"
-    ],
-    "unknown_ids": [],
-    "issues": []
-   },
-   {
-    "claim": "Saturday is a cold start. The library schedule is closed on Friday and runs 09:00-17:00 on Saturday, so the building is off from Thursday 23:00 until Saturday 09:00. The simulated chilled-water load jumps from about 36 kWh/h at 08:00 to about 949 kWh/h (2025 mean) or 1,198 kWh/h (2024 mean) at 09:00 on summer Saturdays. That is a heat-soaked building being cooled down just as staff arrive, and the top floor is likely to recover last.",
-    "fault_ids": [
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-    ],
-    "entity_ids": [
-     "LIB-AHU-2",
-     "QA-DOH-LIB"
-    ],
-    "evidence": [
      {
       "query_id": "agent_hourly_profile",
       "params": {
        "building": "QA-DOH-LIB",
-       "since": "2024-06-01",
-       "until": "2025-09-30",
+       "since": "2026-06-01",
+       "until": "2026-09-30",
        "day_type": "saturday"
       },
-      "call": 7,
-      "row_count": 48,
-      "digest": "sha256:50eff3fa3c3486f20f95ed1027d86e5104c4d55b9f79eb494ff074ca0b9b7738"
+      "call": 10,
+      "row_count": 24,
+      "digest": "sha256:c66eeecf2c0086f29446634db5d008e1ff11480a33de99a58769f20383b29f72"
      },
      {
       "query_id": "agent_daily_energy",
       "params": {
        "building": "QA-DOH-LIB",
-       "since": "2025-06-07",
-       "until": "2025-07-15",
-       "limit": 40
+       "since": "2026-06-01",
+       "until": "2026-09-05",
+       "limit": 100
       },
-      "call": 8,
-      "row_count": 39,
-      "digest": "sha256:c3b711c7bd5daeea80cbac9169f12c8425c476433bd0c39975196da7fc4ed578"
-     },
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
-      },
-      "call": 4,
-      "row_count": 1,
-      "digest": "sha256:eefbc2a3df5cdef2d4b8077b59cfa07375d8ce6e3a8d86a8aee8e54c90266c15"
+      "call": 14,
+      "row_count": 97,
+      "digest": "sha256:8864d521e57c7650644cc77e184a00e951effaaba1f956834ed61250186e1a28"
      }
     ],
-    "recommended_action": "From May to September, start LIB-AHU-2 at about 07:00 on Saturdays, or enable optimum start, so the second floor reaches its setpoint by 09:00. Alternatively, keep a raised setback temperature on Fridays instead of switching off completely. Starting after long closures (Eid, breaks) needs the same treatment.",
+    "recommended_action": "Trial a Saturday start of 07:00 in summer for LIB-AHU-2, subject to the usual approval. Log LIB-L2 zone temperatures from 07:00 to 11:00 on several Saturdays before and after, and expect some extra energy use from the longer run.",
     "confidence": 0.65,
-    "severity": 0.873,
-    "severity_level": "critical",
-    "saving": null,
-    "outcomes": [],
-    "path": [
-     "DCP-1",
-     "ETS-LIB",
-     "LIB-AHU-2"
-    ],
-    "unknown_ids": [],
-    "issues": []
-   },
-   {
-    "claim": "The unit itself may be delivering less cooling. Summer Saturday peaks were lower in 2025 (about 1,250-1,384 kWh/h) than in 2024 (about 1,578-1,890 kWh/h), yet the unit hit its limit on 10 days in 2025 against 1 hour in 2024, and that 2024 case followed an eight-day closure. Less cooling delivered with the valve wide open points to a fouled coil, a valve not truly opening fully, low chilled-water flow, or a supply-air sensor reading high.",
-    "fault_ids": [
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900",
-     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20240622T1100"
-    ],
-    "entity_ids": [
-     "LIB-AHU-2"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_daily_energy",
-      "params": {
-       "building": "QA-DOH-LIB",
-       "since": "2024-06-08",
-       "until": "2024-07-14",
-       "limit": 40
-      },
-      "call": 9,
-      "row_count": 37,
-      "digest": "sha256:b6ba3093b476e5cc457bb813dca5745088473892609fcd196a29eaa3c97436ef"
-     },
-     {
-      "query_id": "agent_daily_energy",
-      "params": {
-       "building": "QA-DOH-LIB",
-       "since": "2025-06-07",
-       "until": "2025-07-15",
-       "limit": 40
-      },
-      "call": 8,
-      "row_count": 39,
-      "digest": "sha256:c3b711c7bd5daeea80cbac9169f12c8425c476433bd0c39975196da7fc4ed578"
-     },
-     {
-      "query_id": "agent_faults",
-      "params": {
-       "building": "QA-DOH-LIB",
-       "rule": null,
-       "status": null,
-       "since": null,
-       "until": null,
-       "limit": 30
-      },
-      "call": 5,
-      "row_count": 20,
-      "digest": "sha256:3104de4763c05b1b3fc7aaaa71d5ec5cab4d404646e9b6a2c10013dad65d212c"
-     }
-    ],
-    "recommended_action": "Before next summer, have maintenance clean and inspect the LIB-AHU-2 cooling coil, stroke-test the chilled-water valve to confirm it reaches 100%, check chilled-water flow and supply temperature at the coil, and calibrate the supply-air temperature sensor.",
-    "confidence": 0.45,
-    "severity": 0.873,
-    "severity_level": "critical",
-    "saving": null,
-    "outcomes": [],
-    "path": [
-     "DCP-1",
-     "ETS-LIB",
-     "LIB-AHU-2"
-    ],
-    "unknown_ids": [],
-    "issues": []
-   },
-   {
-    "claim": "The district supply does not look like the Saturday bottleneck. There are no low delta-T faults on ETS-LIB. The building's largest simulated hourly load in summer 2025 was 526.4 TR on Sunday 2025-08-17, above the 400 TR contract, so the station is not hard-capped. Saturday peaks were well below that.",
-    "fault_ids": [],
-    "entity_ids": [
-     "ETS-LIB",
-     "QA-DOH-LIB"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_ets_capacity",
-      "params": {
-       "ets": "ETS-LIB",
-       "since": "2025-05-01",
-       "until": "2025-09-30"
-      },
-      "call": 6,
-      "row_count": 1,
-      "digest": "sha256:5a95d5c104e78a21b50892d732ff1021a5f67b2f8c20a499763a42603982bd47"
-     }
-    ],
-    "recommended_action": "Fix the schedule and the unit first. Raise the 2025-08-17 peak above contract with the district-cooling operator separately.",
-    "confidence": 0.5,
     "severity": null,
     "severity_level": null,
     "saving": null,
@@ -707,26 +732,201 @@
     "path": [],
     "unknown_ids": [],
     "issues": []
+   },
+   {
+    "claim": "The library was classed closed, with no cooling beyond a small base load, on the five Saturdays from 25 July to 22 August 2026. If staff worked on the second floor on those days, the air conditioning was not scheduled to run at all.",
+    "fault_ids": [],
+    "entity_ids": [
+     "LIB-AHU-2",
+     "LIB-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_daily_energy",
+      "params": {
+       "building": "QA-DOH-LIB",
+       "since": "2026-06-01",
+       "until": "2026-09-05",
+       "limit": 100
+      },
+      "call": 14,
+      "row_count": 97,
+      "digest": "sha256:8864d521e57c7650644cc77e184a00e951effaaba1f956834ed61250186e1a28"
+     },
+     {
+      "query_id": "agent_energy_by_day_type",
+      "params": {
+       "building": "QA-DOH-LIB",
+       "since": "2026-06-01",
+       "until": "2026-08-31"
+      },
+      "call": 13,
+      "row_count": 13,
+      "digest": "sha256:2d65209dc81874c2899bcc6b296c95163db0d1498cbec06923fd9f4f7740fa31"
+     }
+    ],
+    "recommended_action": "Ask library staff for the dates of their complaints and whether anyone works on summer-break Saturdays. If they do, add opening hours for those days.",
+    "confidence": 0.85,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The rules recorded no supply-air or too-warm fault on the second floor in 2026. LIB-AHU-2 could not hold its supply air temperature with the valve fully open in June-July 2025 (resolved), so the problem has happened before, though it does not show for this summer.",
+    "fault_ids": [
+     "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
+    ],
+    "entity_ids": [
+     "LIB-AHU-2"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-LIB",
+       "rule": null,
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 40
+      },
+      "call": 5,
+      "row_count": 25,
+      "digest": "sha256:bbd5261b58a0dddaf9f570bd10bde0380d7fa2d3765a6e815c674c680473e2ff"
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LIB-AHU-2"
+      },
+      "call": 3,
+      "row_count": 1,
+      "digest": "sha256:b3fadc406a8807708c91d0b7e005b1d6917db548ce6c979a9aed40c834310e31"
+     }
+    ],
+    "recommended_action": "Have a technician check LIB-AHU-2's coil, cooling valve, supply-air sensor and outdoor-air damper on a Saturday morning, and measure CO2 in the group study rooms to test the stuffiness complaint.",
+    "confidence": 0.6,
+    "severity": 0.873,
+    "severity_level": "critical",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LIB",
+     "LIB-AHU-2"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The library's energy transfer station has an open low temperature-difference fault since June 2026, and it feeds the second floor too. The energy manager noted that the heat exchanger is fouled and its cleaning is booked for the November shutdown; this could slow the Saturday pull-down, but the data does not show that it does.",
+    "fault_ids": [
+     "ets_low_delta_t:ETS-LIB:20260614T0700"
+    ],
+    "entity_ids": [
+     "ETS-LIB",
+     "LIB-AHU-2"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-LIB",
+       "since": "2026-06-01",
+       "until": "2026-09-30"
+      },
+      "call": 9,
+      "row_count": 1,
+      "digest": "sha256:032e4a5f9bf824ba8bccde69a10fb502d6bd4a7b20702c10f736bd0f15dd364e"
+     },
+     {
+      "query_id": "agent_feedback_in_force",
+      "params": {
+       "subject": null,
+       "at": "2026-10-31T23:00:00+03:00",
+       "known_at": null,
+       "limit": 20
+      },
+      "call": 11,
+      "row_count": 1,
+      "digest": "sha256:a4260f79bbc7e766b89735c3680d9ad2b47e4524f391d8ea83781bdebb03cac6"
+     }
+    ],
+    "recommended_action": "Keep the November heat-exchanger cleaning, and check afterwards that the fault clears. Review the note by its 15 November date.",
+    "confidence": 0.4,
+    "severity": 0.719,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LIB"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The other library air unit, LIB-AHU-1 (ground and first floor), has an open fault: its supply air stays too warm with the cooling valve fully open. It does not serve level 2, but it matters if staff count floors differently.",
+    "fault_ids": [
+     "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+    ],
+    "entity_ids": [
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-LIB",
+       "rule": null,
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 40
+      },
+      "call": 5,
+      "row_count": 25,
+      "digest": "sha256:bbd5261b58a0dddaf9f570bd10bde0380d7fa2d3765a6e815c674c680473e2ff"
+     }
+    ],
+    "recommended_action": "Raise a work order for LIB-AHU-1 regardless of this complaint, and confirm with staff which floor they mean.",
+    "confidence": 0.85,
+    "severity": 1.0,
+    "severity_level": "critical",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LIB",
+     "LIB-AHU-1"
+    ],
+    "unknown_ids": [],
+    "issues": []
    }
   ],
   "open_questions": [
-   "The fault record gives only its first and last dates, not each episode. Whether each of the 10 episodes fell on a Saturday or the Sunday after it needs the hourly trend for LIB-AHU-2 from the building management system.",
-   "Is the lower cooling delivered in 2025 real (coil, valve or flow) or a supply-air sensor reading high? Only a site inspection by maintenance can settle this.",
-   "'Stuffy' may also mean too little fresh air during low occupancy on Saturdays. The twin has no air-quality points, so the building management system team would need to check CO2 and fresh-air damper settings.",
-   "Why did ETS-LIB carry 526.4 TR on 2025-08-17, against a 400 TR contract? Ask the district-cooling operator.",
-   "Who set the Saturday 09:00 start, and could it change in summer? Ask library management and facilities scheduling."
+   "How warm are the second-floor rooms on Saturday mornings? The zone temperature points exist, but their readings are not available to these queries; the BMS operator can pull them.",
+   "Is the air stale? I saw no CO2 sensor or outdoor-air damper reading on this unit or zone; a technician would need to measure it.",
+   "Which Saturdays and which rooms do the complaints refer to, and does 'second floor' mean level 2? Library staff can say.",
+   "Why did the 2025 fault on LIB-AHU-2 stop, and was any repair done? The maintenance team's records would show it."
   ],
   "issues": []
  },
  "usage": {
   "input_tokens": 14,
-  "output_tokens": 7317,
-  "cache_read_tokens": 114120,
-  "cache_creation_tokens": 32295,
-  "cost_usd": 0.42771,
-  "duration_ms": 71751,
-  "duration_api_ms": 72518,
-  "num_turns": 14
+  "output_tokens": 6492,
+  "cache_read_tokens": 155192,
+  "cache_creation_tokens": 40034,
+  "cost_usd": 0.24073269999999997,
+  "duration_ms": 48235,
+  "duration_api_ms": 49212,
+  "num_turns": 17,
+  "first_turn_cache_read": 4991,
+  "first_turn_cache_write": 1657
  },
  "stop_reason": "success"
 }

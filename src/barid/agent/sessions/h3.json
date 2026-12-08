@@ -1,0 +1,1200 @@
+{
+ "format": 2,
+ "id": "h3",
+ "question_id": "h3",
+ "question": "Which guest floors break the humidity guard, and is a setback too deep?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:18045e85e3ab7d5f089b19a4dece078616b71b555dbef664e7dc8b11cb0fe901",
+ "store": "stores/qa-doh-hotel.rl",
+ "site": "QA-DOH-HOTEL",
+ "explore": false,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:11:58+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 21.757,
+   "cost_usd": 0.007298
+  },
+  {
+   "n": 2,
+   "tool": "mcp__barid__search",
+   "input": {
+    "text": "guest room humidity high setback",
+    "limit": 25
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 25,
+   "digest": "sha256:9ab9c6e723ff9978bedf3952ff1cb73b3c0d58ef84fd2bcf3b838edbb7164ad0",
+   "ledger_free_digest": "sha256:4abb6c6a685c9a4a20e52c550653b603ba6b6a5ed143f4c2e1e1f812c0397281",
+   "listing": null,
+   "hits": [
+    "finding:guest_room_humidity_high:HTL-Z1005:20261015T0300",
+    "finding:guest_room_humidity_high:HTL-Z1005:20261031T0500",
+    "finding:guest_room_humidity_high:HTL-Z1502:20261015T0500",
+    "finding:guest_room_humidity_high:HTL-Z1508:20261023T0400",
+    "finding:guest_room_humidity_high:HTL-Z1511:20260825T2000",
+    "finding:guest_room_humidity_high:HTL-Z1604:20261015T0500",
+    "finding:guest_room_humidity_high:HTL-Z1605:20260822T0600",
+    "finding:guest_room_humidity_high:HTL-Z1605:20261008T0600",
+    "finding:guest_room_humidity_high:HTL-Z1708:20261015T0400",
+    "finding:guest_room_humidity_high:HTL-Z1803:20261015T0500",
+    "finding:guest_room_humidity_high:HTL-Z1808:20261008T0500",
+    "finding:guest_room_humidity_high:HTL-Z1812:20260810T2000",
+    "finding:guest_room_humidity_high:HTL-Z2002:20260803T2000",
+    "finding:guest_room_humidity_high:HTL-Z2002:20261010T2000",
+    "finding:guest_room_humidity_high:HTL-Z2011:20260814T0800",
+    "finding:guest_room_humidity_high:HTL-Z2101:20261001T2000",
+    "finding:guest_room_humidity_high:HTL-Z2705:20261002T0500",
+    "finding:guest_room_humidity_high:HTL-Z311:20261008T0800",
+    "finding:guest_room_humidity_high:HTL-Z604:20260822T0500",
+    "finding:guest_room_humidity_high:HTL-Z612:20260827T2000",
+    "finding:guest_room_humidity_high:HTL-Z805:20261008T2300",
+    "finding:guest_room_humidity_high:HTL-Z905:20261020T2000",
+    "finding:guest_room_humidity_high:HTL-Z908:20261005T0600",
+    "rule:guest_room_humidity_high"
+   ],
+   "error": null,
+   "ms": 56.593,
+   "cost_usd": 0.02369
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "fdd_room_findings",
+    "parameters": {
+     "card": null,
+     "limit": 500
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry fdd_room_findings",
+   "query_id": "fdd_room_findings",
+   "params": {
+    "card": null,
+    "limit": 500
+   },
+   "fingerprint": "a176553736f00c3c9f231fb9a1c72ec7ed7e31282e1be43132e0c9a4bae800ee",
+   "statement": null,
+   "explore": false,
+   "row_count": 500,
+   "digest": "sha256:a27d7261f59fdf769871a82afdbaa21772a82b4674ff742484d0ad05452fee08",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 51.639,
+   "cost_usd": 0.02369
+  },
+  {
+   "n": 4,
+   "tool": "mcp__barid__search",
+   "input": {
+    "text": "vacant guest room setback not applied or too deep, humidity",
+    "kinds": [
+     "card",
+     "rule",
+     "note"
+    ],
+    "limit": 15
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 15,
+   "digest": "sha256:d1762948584ddb87d2704f5156e4004ac131fa7f2d3584cf461b92bd1b7d186c",
+   "ledger_free_digest": "sha256:84300b3979af9cb34ce044a722a51679448f6a2e1b2ddeebdfe10005103a347f",
+   "listing": null,
+   "hits": [
+    "rule:ahu_sat_high_cooling_saturated",
+    "rule:ets_low_delta_t",
+    "rule:guest_room_humidity_high",
+    "rule:guest_room_rented_setback",
+    "rule:guest_room_unrented_setback",
+    "rule:zone_too_cold"
+   ],
+   "error": null,
+   "ms": 60.443,
+   "cost_usd": 0.055716
+  },
+  {
+   "n": 5,
+   "tool": "mcp__barid__get_enhanced_schema",
+   "input": {
+    "question": "Which guest floors break the humidity guard, and is a setback too deep?"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:c85dc03ffab01e61ae74fb0334886c5432dedc9aa0452d29d60e2661085062c4",
+   "ledger_free_digest": "sha256:4429f183f058c90cacec731fd9d0d943782e3eaa92a0b7a204520743b8e5ef44",
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 27.076,
+   "cost_usd": 0.055716
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "fdd_room_findings",
+    "parameters": {
+     "card": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+     "limit": 100
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry fdd_room_findings",
+   "query_id": "fdd_room_findings",
+   "params": {
+    "card": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+    "limit": 100
+   },
+   "fingerprint": "a176553736f00c3c9f231fb9a1c72ec7ed7e31282e1be43132e0c9a4bae800ee",
+   "statement": null,
+   "explore": false,
+   "row_count": 49,
+   "digest": "sha256:24654ee9a1233d5f7c2c326c9bc7563bd5804ab892d0d9be4cdca22891c03443",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 23.099,
+   "cost_usd": 0.00556
+  },
+  {
+   "n": 7,
+   "tool": "mcp__barid__whatif_preview",
+   "input": {
+    "target": "C-guest_room_humidity_high:HTL-Z906:20260925T0200"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:76de2b65a38ca86131ab64b74d762d834a9d216c4cac91aaa1ae83a674d48c6e",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 9.25,
+   "cost_usd": 0.00556
+  },
+  {
+   "n": 8,
+   "tool": "mcp__barid__whatif_preview",
+   "input": {
+    "target": "C-guest_room_rented_setback:HTL-Z2301:20260809T0900"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:184aa97d4fe95ea0e7d602cbd10915704bd5db57d0e4465fa3b2f425e609b2e3",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.537,
+   "cost_usd": 0.00556
+  },
+  {
+   "n": 9,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_feedback_in_force",
+    "parameters": {
+     "subject": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+     "at": "2026-10-31T12:00:00+03:00",
+     "known_at": null,
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_feedback_in_force",
+   "query_id": "agent_feedback_in_force",
+   "params": {
+    "subject": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+    "at": "2026-10-31T12:00:00+03:00",
+    "known_at": null,
+    "limit": 10
+   },
+   "fingerprint": "9e3991175b9d59a5407fd64bdb5916456cb74d87c360871ad32e0f61b302b2ef",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:3a08b2f20916caaafc440ed2c834a36fdaafe1f70cacbaaf8e93b90fbbc64654",
+   "ledger_free_digest": "sha256:478c2f216449c1b0bc586589f22bf9637c31a4f8b5905bbb77311026bbd4736b",
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 18.042,
+   "cost_usd": 0.00556
+  },
+  {
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "guest_room_humidity_high:HTL-Z810:20260925T0300"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "guest_room_humidity_high:HTL-Z810:20260925T0300"
+   },
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:696b82d92320a3737f0f065911d05f0e0d154e3e51fdb809a6262b8bab57f3c1",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.729,
+   "cost_usd": 0.013455
+  },
+  {
+   "n": 11,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "fdd_shared_cause",
+    "parameters": {
+     "findings": [
+      "guest_room_humidity_high:HTL-Z810:20260925T0300",
+      "guest_room_humidity_high:HTL-Z803:20260925T0300",
+      "guest_room_humidity_high:HTL-Z806:20260925T0300",
+      "guest_room_humidity_high:HTL-Z807:20260925T0300",
+      "guest_room_humidity_high:HTL-Z811:20260925T0300",
+      "guest_room_humidity_high:HTL-Z902:20260925T0300",
+      "guest_room_humidity_high:HTL-Z905:20260925T0300",
+      "guest_room_humidity_high:HTL-Z906:20260925T0200",
+      "guest_room_humidity_high:HTL-Z907:20260925T0200",
+      "guest_room_humidity_high:HTL-Z909:20260925T0200",
+      "guest_room_humidity_high:HTL-Z911:20260925T0200",
+      "guest_room_humidity_high:HTL-Z801:20260928T0300",
+      "guest_room_humidity_high:HTL-Z808:20260930T0200",
+      "guest_room_humidity_high:HTL-Z809:20260930T0200",
+      "guest_room_humidity_high:HTL-Z812:20260930T0100",
+      "guest_room_humidity_high:HTL-Z802:20261005T0300",
+      "guest_room_humidity_high:HTL-Z804:20261005T0300",
+      "guest_room_humidity_high:HTL-Z805:20261008T2300",
+      "guest_room_humidity_high:HTL-Z903:20261007T2100",
+      "guest_room_humidity_high:HTL-Z904:20261008T0100",
+      "guest_room_humidity_high:HTL-Z908:20261005T0600",
+      "guest_room_humidity_high:HTL-Z910:20261021T2000",
+      "guest_room_humidity_high:HTL-Z912:20261008T0400"
+     ],
+     "scope": null,
+     "limit": 8
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry fdd_shared_cause",
+   "query_id": "fdd_shared_cause",
+   "params": {
+    "findings": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300",
+     "guest_room_humidity_high:HTL-Z803:20260925T0300",
+     "guest_room_humidity_high:HTL-Z806:20260925T0300",
+     "guest_room_humidity_high:HTL-Z807:20260925T0300",
+     "guest_room_humidity_high:HTL-Z811:20260925T0300",
+     "guest_room_humidity_high:HTL-Z902:20260925T0300",
+     "guest_room_humidity_high:HTL-Z905:20260925T0300",
+     "guest_room_humidity_high:HTL-Z906:20260925T0200",
+     "guest_room_humidity_high:HTL-Z907:20260925T0200",
+     "guest_room_humidity_high:HTL-Z909:20260925T0200",
+     "guest_room_humidity_high:HTL-Z911:20260925T0200",
+     "guest_room_humidity_high:HTL-Z801:20260928T0300",
+     "guest_room_humidity_high:HTL-Z808:20260930T0200",
+     "guest_room_humidity_high:HTL-Z809:20260930T0200",
+     "guest_room_humidity_high:HTL-Z812:20260930T0100",
+     "guest_room_humidity_high:HTL-Z802:20261005T0300",
+     "guest_room_humidity_high:HTL-Z804:20261005T0300",
+     "guest_room_humidity_high:HTL-Z805:20261008T2300",
+     "guest_room_humidity_high:HTL-Z903:20261007T2100",
+     "guest_room_humidity_high:HTL-Z904:20261008T0100",
+     "guest_room_humidity_high:HTL-Z908:20261005T0600",
+     "guest_room_humidity_high:HTL-Z910:20261021T2000",
+     "guest_room_humidity_high:HTL-Z912:20261008T0400"
+    ],
+    "scope": null,
+    "limit": 8
+   },
+   "fingerprint": "97c147de7028362eaf5f369c8cefbea24e669dba9da72b3b12892f975ff4dabb",
+   "statement": null,
+   "explore": false,
+   "row_count": 6,
+   "digest": "sha256:87e29a35b095637eb4b5f9c097988b0457ebc32507c5ad4fede2c6d0214300e0",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 24.107,
+   "cost_usd": 0.013455
+  },
+  {
+   "n": 12,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "rule": "guest_room_unrented_setback",
+     "status": null,
+     "since": "2026-09-01",
+     "until": "2026-10-31",
+     "limit": 8
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "rule": "guest_room_unrented_setback",
+    "status": null,
+    "since": "2026-09-01",
+    "until": "2026-10-31",
+    "limit": 8
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 8,
+   "digest": "sha256:f01c4bded646f97a6e64c1e422c88fad2f564a8f9d50867b9a0a7cd696600bac",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 41.883,
+   "cost_usd": 0.013455
+  },
+  {
+   "n": 13,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "rule": "mau_reduction_lost",
+     "status": null,
+     "since": null,
+     "until": null,
+     "limit": 5
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "rule": "mau_reduction_lost",
+    "status": null,
+    "since": null,
+    "until": null,
+    "limit": 5
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 2,
+   "digest": "sha256:b86fb47547598418e67f5972111bfd8a6604ce16d6013500bf96aee21f2d3982",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 20.918,
+   "cost_usd": 0.013455
+  },
+  {
+   "n": 14,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "HTL-Z810"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "HTL-Z810"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:0861f4d2563cec455e647ecd468bf9dbb4f6ac53a20c99e0cecc349fb01bee0b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.245,
+   "cost_usd": 0.019848
+  },
+  {
+   "n": 15,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-R810",
+     "since": "2026-09-20",
+     "until": "2026-10-31",
+     "limit": 40
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-R810",
+    "since": "2026-09-20",
+    "until": "2026-10-31",
+    "limit": 40
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 11,
+   "digest": "sha256:8cff05dda6cd681f91f95fc754d6cd66289c240bae2b5dbcb44ec34ab53f620b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.431,
+   "cost_usd": 0.019848
+  },
+  {
+   "n": 16,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-R906",
+     "since": "2026-09-20",
+     "until": "2026-10-31",
+     "limit": 40
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-R906",
+    "since": "2026-09-20",
+    "until": "2026-10-31",
+    "limit": 40
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 13,
+   "digest": "sha256:14852cfe2fad2037cd0670b31498ac206c9b00a2fbad8c85ceee5b5b06ab5e96",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.026,
+   "cost_usd": 0.019848
+  },
+  {
+   "n": 17,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_outcomes",
+    "parameters": {
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_outcomes",
+   "query_id": "mv_outcomes",
+   "params": {
+    "limit": 10
+   },
+   "fingerprint": "2f156717df36a6927212180246fdd04da2fc6ba3d75d06490eb3190d43c604e1",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:6ae22bbf93d35f968b5d49abd9eb7fc4680babc9c4862def7bb5946803fe0ab6",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.291,
+   "cost_usd": 0.008175
+  },
+  {
+   "n": 18,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "HTL-Z1503"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "HTL-Z1503"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:2056f7e9114174eff13ad4df47ac0b6b889d743f5af7e462ef7c6d7651d9a78a",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.734,
+   "cost_usd": 0.008175
+  },
+  {
+   "n": 19,
+   "tool": "mcp__barid__estimate_saving",
+   "input": {
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300",
+     "guest_room_humidity_high:HTL-Z910:20261021T2000",
+     "guest_room_humidity_high:HTL-Z908:20261027T2200"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:c851e8dbf36a3850ee6cf19b41e1cd550226a30e4b2865b79e080d6fe2c4e805",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.365,
+   "cost_usd": 0.008175
+  }
+ ],
+ "estimates": [
+  {
+   "estimate_id": "EST-768b898d14",
+   "measure": null,
+   "fault_ids": [
+    "guest_room_humidity_high:HTL-Z810:20260925T0300",
+    "guest_room_humidity_high:HTL-Z908:20261027T2200",
+    "guest_room_humidity_high:HTL-Z910:20261021T2000"
+   ],
+   "building": null,
+   "kwh": null,
+   "kwh_low": null,
+   "kwh_high": null,
+   "unit": "kWh_th",
+   "period": "n/a",
+   "method": "none",
+   "inputs": {
+    "rule": "guest_room_humidity_high"
+   },
+   "assumptions": [],
+   "label": "estimate",
+   "simulated": null,
+   "reason": "Barid has no deterministic estimator for guest_room_humidity_high."
+  }
+ ],
+ "report": {
+  "building": "QA-DOH-HTL",
+  "summary": "Levels 8 and 9 are the guest floors that clearly break the 65 % humidity alarm (23 of their 24 rooms, on one card), and the data does not show that a too-deep temperature setback is the cause. Healthy-floor and affected rooms sampled have the same 28 °C unsold setpoint, so check first whether dehumidification is working in empty rooms on 8 and 9. All figures are SIMULATED by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "Levels 8 and 9 are humid as whole floors: 12 of 12 rooms on level 8 and 11 of 12 on level 9 (all but 901) have alarms from 25 September, split across both risers. Several were still open at the end of October, and the chief engineer noted on 27 October that housekeeping found damp air there and \"the humidity is real\".",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300",
+     "guest_room_humidity_high:HTL-Z910:20261021T2000",
+     "guest_room_humidity_high:HTL-Z908:20261027T2200",
+     "guest_room_humidity_high:HTL-Z902:20261031T0000",
+     "guest_room_humidity_high:HTL-Z805:20261029T2000",
+     "guest_room_humidity_high:HTL-Z806:20261028T0000",
+     "guest_room_humidity_high:HTL-Z808:20261021T2100",
+     "guest_room_humidity_high:HTL-Z809:20261029T2300",
+     "guest_room_humidity_high:HTL-Z811:20261029T0100",
+     "guest_room_humidity_high:HTL-Z812:20261027T0200",
+     "guest_room_humidity_high:HTL-Z903:20261027T0200",
+     "guest_room_humidity_high:HTL-Z904:20261027T2000",
+     "guest_room_humidity_high:HTL-Z909:20261020T2200",
+     "guest_room_humidity_high:HTL-Z911:20261007T2300",
+     "guest_room_humidity_high:HTL-Z912:20261029T0300"
+    ],
+    "entity_ids": [
+     "HTL-L08",
+     "HTL-L09",
+     "HTL-RISER-E",
+     "HTL-RISER-W",
+     "HTL-MAU-CORR"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_room_findings",
+      "params": {
+       "card": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+       "limit": 100
+      }
+     },
+     {
+      "query_id": "fdd_shared_cause",
+      "params": {
+       "findings": [
+        "guest_room_humidity_high:HTL-Z810:20260925T0300",
+        "guest_room_humidity_high:HTL-Z803:20260925T0300",
+        "guest_room_humidity_high:HTL-Z806:20260925T0300",
+        "guest_room_humidity_high:HTL-Z807:20260925T0300",
+        "guest_room_humidity_high:HTL-Z811:20260925T0300",
+        "guest_room_humidity_high:HTL-Z902:20260925T0300",
+        "guest_room_humidity_high:HTL-Z905:20260925T0300",
+        "guest_room_humidity_high:HTL-Z906:20260925T0200",
+        "guest_room_humidity_high:HTL-Z907:20260925T0200",
+        "guest_room_humidity_high:HTL-Z909:20260925T0200",
+        "guest_room_humidity_high:HTL-Z911:20260925T0200",
+        "guest_room_humidity_high:HTL-Z801:20260928T0300",
+        "guest_room_humidity_high:HTL-Z808:20260930T0200",
+        "guest_room_humidity_high:HTL-Z809:20260930T0200",
+        "guest_room_humidity_high:HTL-Z812:20260930T0100",
+        "guest_room_humidity_high:HTL-Z802:20261005T0300",
+        "guest_room_humidity_high:HTL-Z804:20261005T0300",
+        "guest_room_humidity_high:HTL-Z805:20261008T2300",
+        "guest_room_humidity_high:HTL-Z903:20261007T2100",
+        "guest_room_humidity_high:HTL-Z904:20261008T0100",
+        "guest_room_humidity_high:HTL-Z908:20261005T0600",
+        "guest_room_humidity_high:HTL-Z910:20261021T2000",
+        "guest_room_humidity_high:HTL-Z912:20261008T0400"
+       ],
+       "scope": null,
+       "limit": 8
+      }
+     },
+     {
+      "query_id": "agent_feedback_in_force",
+      "params": {
+       "subject": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+       "at": "2026-10-31T12:00:00+03:00",
+       "known_at": null,
+       "limit": 10
+      }
+     }
+    ],
+    "recommended_action": "Treat levels 8 and 9 as one job. Take humidity readings overnight in the rooms still open, starting with 810, 910 and 908, and inspect for mould or damp before selling them.",
+    "estimate_id": null,
+    "confidence": 0.93
+   },
+   {
+    "claim": "Setback depth alone is unlikely to be the cause. Room 810 (level 8) and room 1503 (level 15) have the same setpoints: 23 °C, 25.5 °C unoccupied and 28 °C unsold, yet only levels 8–9 are humid as whole floors. The 28 °C unsold value is deeper than the 80 °F (26.7 °C) the unsold-room rule names, so it is worth reviewing, but it does not explain why these two floors differ.",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300"
+    ],
+    "entity_ids": [
+     "HTL-Z810",
+     "HTL-Z1503"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "HTL-Z810"
+      }
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "HTL-Z1503"
+      }
+     }
+    ],
+    "recommended_action": "Do not raise or lower setpoints across the tower on this evidence. If levels 8–9 stay humid after dehumidification is confirmed, trial a shallower unsold setpoint on one of those floors and compare it with the other.",
+    "estimate_id": null,
+    "confidence": 0.7
+   },
+   {
+    "claim": "The likeliest cause is that empty rooms on 8–9 are not being dehumidified (switched off, or fan coil not running). Alarms in the sampled rooms 810 and 906 began on an unsold night, just after the tower-wide fresh-air and unsold-setback faults of 6–24 September ended, so restoring setback may have exposed it. The twin preview of restoring dehumidification passes the comfort guard: humid hours go from 14,688 to 10,726, out-of-band occupied hours from 4,004 to 4,287, and it uses 1,297 kWh more electricity over the year-long window.",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300",
+     "guest_room_humidity_high:HTL-Z906:20260925T0200",
+     "mau_reduction_lost:HTL-MAU-CORR:20260906T0100"
+    ],
+    "entity_ids": [
+     "HTL-L08",
+     "HTL-L09",
+     "HTL-R810",
+     "HTL-R906",
+     "HTL-MAU-CORR"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "guest_room_humidity_high:HTL-Z810:20260925T0300"
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-R810",
+       "since": "2026-09-20",
+       "until": "2026-10-31",
+       "limit": 40
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-R906",
+       "since": "2026-09-20",
+       "until": "2026-10-31",
+       "limit": 40
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "mau_reduction_lost",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 5
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-01",
+       "until": "2026-10-31",
+       "limit": 8
+      }
+     }
+    ],
+    "recommended_action": "Have the controls contractor check what changed on levels 8–9 around 24–25 September: the unoccupied humidity override, fan-coil running in empty rooms and bathroom exhaust. Then approve restoring dehumidification and re-check humid hours, since the preview shows it will not remove them all.",
+    "estimate_id": null,
+    "confidence": 0.6
+   },
+   {
+    "claim": "Other guest floors also have alarms, but those seen are mostly scattered single rooms and short episodes, grouped on separate cards, not whole-floor failures. Some are still open, for example rooms 1005, 1207, 2207 and 2311.",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z1005:20261031T0500",
+     "guest_room_humidity_high:HTL-Z1207:20261031T0200",
+     "guest_room_humidity_high:HTL-Z2207:20261031T0400",
+     "guest_room_humidity_high:HTL-Z2311:20261023T0500"
+    ],
+    "entity_ids": [
+     "HTL-Z1005",
+     "HTL-Z1207",
+     "HTL-Z2207",
+     "HTL-Z2311"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_room_findings",
+      "params": {
+       "card": null,
+       "limit": 500
+      }
+     }
+    ],
+    "recommended_action": "Handle these room by room (door or window, fan coil, drain), starting with 2311, whose alarm spans 23–29 October.",
+    "estimate_id": null,
+    "confidence": 0.7
+   }
+  ],
+  "open_questions": [
+   "I read \"humidity guard\" as the guest-room humidity alarm (65 %, a Barid proposal, not a standard). If you meant the comfort guard on a fix preview, the two previews I ran (levels 8–9 dehumidification and levels 18–23 rented setback) both pass and refuse no rooms.",
+   "Was dehumidification or the room-controller programme changed on levels 8–9 around 24–25 September? The controls contractor or chief engineer can say; the graph does not record it.",
+   "How many of the humid hours fell in unsold, guest-out or occupied time? I checked stays for only rooms 810 and 906, and the fault spans cover several episodes each.",
+   "The all-rooms findings list was cut to 100 of 500 rows, so floors 3–7 and 26–27 were not fully reviewed for scattered alarms."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "Which guest floors break the humidity guard, and is a setback too deep?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-HTL",
+  "summary": "Levels 8 and 9 are the guest floors that clearly break the 65 % humidity alarm (23 of their 24 rooms, on one card), and the data does not show that a too-deep temperature setback is the cause. Healthy-floor and affected rooms sampled have the same 28 °C unsold setpoint, so check first whether dehumidification is working in empty rooms on 8 and 9. All figures are SIMULATED by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "Levels 8 and 9 are humid as whole floors: 12 of 12 rooms on level 8 and 11 of 12 on level 9 (all but 901) have alarms from 25 September, split across both risers. Several were still open at the end of October, and the chief engineer noted on 27 October that housekeeping found damp air there and \"the humidity is real\".",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300",
+     "guest_room_humidity_high:HTL-Z910:20261021T2000",
+     "guest_room_humidity_high:HTL-Z908:20261027T2200",
+     "guest_room_humidity_high:HTL-Z902:20261031T0000",
+     "guest_room_humidity_high:HTL-Z805:20261029T2000",
+     "guest_room_humidity_high:HTL-Z806:20261028T0000",
+     "guest_room_humidity_high:HTL-Z808:20261021T2100",
+     "guest_room_humidity_high:HTL-Z809:20261029T2300",
+     "guest_room_humidity_high:HTL-Z811:20261029T0100",
+     "guest_room_humidity_high:HTL-Z812:20261027T0200",
+     "guest_room_humidity_high:HTL-Z903:20261027T0200",
+     "guest_room_humidity_high:HTL-Z904:20261027T2000",
+     "guest_room_humidity_high:HTL-Z909:20261020T2200",
+     "guest_room_humidity_high:HTL-Z911:20261007T2300",
+     "guest_room_humidity_high:HTL-Z912:20261029T0300"
+    ],
+    "entity_ids": [
+     "HTL-L08",
+     "HTL-L09",
+     "HTL-RISER-E",
+     "HTL-RISER-W",
+     "HTL-MAU-CORR"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_room_findings",
+      "params": {
+       "card": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+       "limit": 100
+      },
+      "call": 6,
+      "row_count": 49,
+      "digest": "sha256:24654ee9a1233d5f7c2c326c9bc7563bd5804ab892d0d9be4cdca22891c03443"
+     },
+     {
+      "query_id": "fdd_shared_cause",
+      "params": {
+       "findings": [
+        "guest_room_humidity_high:HTL-Z810:20260925T0300",
+        "guest_room_humidity_high:HTL-Z803:20260925T0300",
+        "guest_room_humidity_high:HTL-Z806:20260925T0300",
+        "guest_room_humidity_high:HTL-Z807:20260925T0300",
+        "guest_room_humidity_high:HTL-Z811:20260925T0300",
+        "guest_room_humidity_high:HTL-Z902:20260925T0300",
+        "guest_room_humidity_high:HTL-Z905:20260925T0300",
+        "guest_room_humidity_high:HTL-Z906:20260925T0200",
+        "guest_room_humidity_high:HTL-Z907:20260925T0200",
+        "guest_room_humidity_high:HTL-Z909:20260925T0200",
+        "guest_room_humidity_high:HTL-Z911:20260925T0200",
+        "guest_room_humidity_high:HTL-Z801:20260928T0300",
+        "guest_room_humidity_high:HTL-Z808:20260930T0200",
+        "guest_room_humidity_high:HTL-Z809:20260930T0200",
+        "guest_room_humidity_high:HTL-Z812:20260930T0100",
+        "guest_room_humidity_high:HTL-Z802:20261005T0300",
+        "guest_room_humidity_high:HTL-Z804:20261005T0300",
+        "guest_room_humidity_high:HTL-Z805:20261008T2300",
+        "guest_room_humidity_high:HTL-Z903:20261007T2100",
+        "guest_room_humidity_high:HTL-Z904:20261008T0100",
+        "guest_room_humidity_high:HTL-Z908:20261005T0600",
+        "guest_room_humidity_high:HTL-Z910:20261021T2000",
+        "guest_room_humidity_high:HTL-Z912:20261008T0400"
+       ],
+       "scope": null,
+       "limit": 8
+      },
+      "call": 11,
+      "row_count": 6,
+      "digest": "sha256:87e29a35b095637eb4b5f9c097988b0457ebc32507c5ad4fede2c6d0214300e0"
+     },
+     {
+      "query_id": "agent_feedback_in_force",
+      "params": {
+       "subject": "C-guest_room_humidity_high:HTL-Z906:20260925T0200",
+       "at": "2026-10-31T12:00:00+03:00",
+       "known_at": null,
+       "limit": 10
+      },
+      "call": 9,
+      "row_count": 1,
+      "digest": "sha256:3a08b2f20916caaafc440ed2c834a36fdaafe1f70cacbaaf8e93b90fbbc64654"
+     }
+    ],
+    "recommended_action": "Treat levels 8 and 9 as one job. Take humidity readings overnight in the rooms still open, starting with 810, 910 and 908, and inspect for mould or damp before selling them.",
+    "confidence": 0.93,
+    "severity": 0.592,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-Z810-FCU",
+     "HTL-Z810"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "Setback depth alone is unlikely to be the cause. Room 810 (level 8) and room 1503 (level 15) have the same setpoints: 23 °C, 25.5 °C unoccupied and 28 °C unsold, yet only levels 8–9 are humid as whole floors. The 28 °C unsold value is deeper than the 80 °F (26.7 °C) the unsold-room rule names, so it is worth reviewing, but it does not explain why these two floors differ.",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300"
+    ],
+    "entity_ids": [
+     "HTL-Z810",
+     "HTL-Z1503"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "HTL-Z810"
+      },
+      "call": 14,
+      "row_count": 1,
+      "digest": "sha256:0861f4d2563cec455e647ecd468bf9dbb4f6ac53a20c99e0cecc349fb01bee0b"
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "HTL-Z1503"
+      },
+      "call": 18,
+      "row_count": 1,
+      "digest": "sha256:2056f7e9114174eff13ad4df47ac0b6b889d743f5af7e462ef7c6d7651d9a78a"
+     }
+    ],
+    "recommended_action": "Do not raise or lower setpoints across the tower on this evidence. If levels 8–9 stay humid after dehumidification is confirmed, trial a shallower unsold setpoint on one of those floors and compare it with the other.",
+    "confidence": 0.7,
+    "severity": 0.592,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-Z810-FCU",
+     "HTL-Z810"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The likeliest cause is that empty rooms on 8–9 are not being dehumidified (switched off, or fan coil not running). Alarms in the sampled rooms 810 and 906 began on an unsold night, just after the tower-wide fresh-air and unsold-setback faults of 6–24 September ended, so restoring setback may have exposed it. The twin preview of restoring dehumidification passes the comfort guard: humid hours go from 14,688 to 10,726, out-of-band occupied hours from 4,004 to 4,287, and it uses 1,297 kWh more electricity over the year-long window.",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z810:20260925T0300",
+     "guest_room_humidity_high:HTL-Z906:20260925T0200",
+     "mau_reduction_lost:HTL-MAU-CORR:20260906T0100"
+    ],
+    "entity_ids": [
+     "HTL-L08",
+     "HTL-L09",
+     "HTL-R810",
+     "HTL-R906",
+     "HTL-MAU-CORR"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "guest_room_humidity_high:HTL-Z810:20260925T0300"
+      },
+      "call": 10,
+      "row_count": 1,
+      "digest": "sha256:696b82d92320a3737f0f065911d05f0e0d154e3e51fdb809a6262b8bab57f3c1"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-R810",
+       "since": "2026-09-20",
+       "until": "2026-10-31",
+       "limit": 40
+      },
+      "call": 15,
+      "row_count": 11,
+      "digest": "sha256:8cff05dda6cd681f91f95fc754d6cd66289c240bae2b5dbcb44ec34ab53f620b"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-R906",
+       "since": "2026-09-20",
+       "until": "2026-10-31",
+       "limit": 40
+      },
+      "call": 16,
+      "row_count": 13,
+      "digest": "sha256:14852cfe2fad2037cd0670b31498ac206c9b00a2fbad8c85ceee5b5b06ab5e96"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "mau_reduction_lost",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 5
+      },
+      "call": 13,
+      "row_count": 2,
+      "digest": "sha256:b86fb47547598418e67f5972111bfd8a6604ce16d6013500bf96aee21f2d3982"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-01",
+       "until": "2026-10-31",
+       "limit": 8
+      },
+      "call": 12,
+      "row_count": 8,
+      "digest": "sha256:f01c4bded646f97a6e64c1e422c88fad2f564a8f9d50867b9a0a7cd696600bac"
+     }
+    ],
+    "recommended_action": "Have the controls contractor check what changed on levels 8–9 around 24–25 September: the unoccupied humidity override, fan-coil running in empty rooms and bathroom exhaust. Then approve restoring dehumidification and re-check humid hours, since the preview shows it will not remove them all.",
+    "confidence": 0.6,
+    "severity": 0.592,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-Z810-FCU",
+     "HTL-Z810"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "Other guest floors also have alarms, but those seen are mostly scattered single rooms and short episodes, grouped on separate cards, not whole-floor failures. Some are still open, for example rooms 1005, 1207, 2207 and 2311.",
+    "fault_ids": [
+     "guest_room_humidity_high:HTL-Z1005:20261031T0500",
+     "guest_room_humidity_high:HTL-Z1207:20261031T0200",
+     "guest_room_humidity_high:HTL-Z2207:20261031T0400",
+     "guest_room_humidity_high:HTL-Z2311:20261023T0500"
+    ],
+    "entity_ids": [
+     "HTL-Z1005",
+     "HTL-Z1207",
+     "HTL-Z2207",
+     "HTL-Z2311"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_room_findings",
+      "params": {
+       "card": null,
+       "limit": 500
+      },
+      "call": 3,
+      "row_count": 500,
+      "digest": "sha256:a27d7261f59fdf769871a82afdbaa21772a82b4674ff742484d0ad05452fee08"
+     }
+    ],
+    "recommended_action": "Handle these room by room (door or window, fan coil, drain), starting with 2311, whose alarm spans 23–29 October.",
+    "confidence": 0.7,
+    "severity": 0.39,
+    "severity_level": "medium",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-Z2311-FCU",
+     "HTL-Z2311"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "I read \"humidity guard\" as the guest-room humidity alarm (65 %, a Barid proposal, not a standard). If you meant the comfort guard on a fix preview, the two previews I ran (levels 8–9 dehumidification and levels 18–23 rented setback) both pass and refuse no rooms.",
+   "Was dehumidification or the room-controller programme changed on levels 8–9 around 24–25 September? The controls contractor or chief engineer can say; the graph does not record it.",
+   "How many of the humid hours fell in unsold, guest-out or occupied time? I checked stays for only rooms 810 and 906, and the fault spans cover several episodes each.",
+   "The all-rooms findings list was cut to 100 of 500 rows, so floors 3–7 and 26–27 were not fully reviewed for scattered alarms."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 16,
+  "output_tokens": 9804,
+  "cache_read_tokens": 344067,
+  "cache_creation_tokens": 78135,
+  "cost_usd": 0.44514940000000003,
+  "duration_ms": 68677,
+  "duration_api_ms": 69678,
+  "num_turns": 21,
+  "first_turn_cache_read": 5080,
+  "first_turn_cache_write": 1634
+ },
+ "stop_reason": "success"
+}

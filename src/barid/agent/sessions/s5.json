@@ -1,14 +1,16 @@
 {
- "format": 1,
+ "format": 2,
  "id": "s5",
  "question_id": "s5",
- "question": "Did the Administration building's cooling follow Ramadan working hours this year?",
- "model": "claude-opus-5-5",
- "prompt_hash": "sha256:1980491e23c17f30b8cf2d964da90d32333757828d8ffd2e56b5f727dbac3ff3",
- "store": "stores/qa-doh-campus-2025.rl",
+ "question": "Did the Administration building's cooling follow its working hours this year, in Ramadan and on its Saturdays? Which Saturdays looked like working days?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:baa6cf1abe92bd94e0585fc7d02090206ee05a8cf15227620d7a282669e250ee",
+ "store": "stores/qa-doh-campus.rl",
+ "site": "QA-DOH",
  "explore": false,
- "created_at": "2026-11-25T14:58:25+00:00",
- "as_of": "2025-12-31",
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:07:58+00:00",
+ "as_of": "2026-10-31",
  "sdk_version": "0.2.187",
  "tool_calls": [
   {
@@ -22,28 +24,238 @@
    "fingerprint": null,
    "statement": null,
    "explore": false,
-   "row_count": 14,
-   "digest": "sha256:e73ed6db3fa3ef508eacc8e1ff4989f951e869adbb1173f37bbb41caa2212d84",
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
    "listing": [
+    "agent_affected",
     "agent_calendar",
     "agent_campus_overview",
+    "agent_connection",
     "agent_daily_energy",
     "agent_energy_by_day_type",
     "agent_equipment",
     "agent_ets_capacity",
+    "agent_expected_use",
     "agent_fault_detail",
     "agent_faults",
+    "agent_feedback_in_force",
     "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
     "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
     "agent_zone_occupancy",
     "fdd_blast_radius",
     "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
     "mv_outcomes"
    ],
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 11.339,
+   "cost_usd": 0.003695
   },
   {
    "n": 2,
+   "tool": "mcp__barid__search",
+   "input": {
+    "text": "Administration building air handling unit"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 10,
+   "digest": "sha256:8ba591f960b5a6c854d46278009c5ce892a7f84f669e330f17a243b4bcdf81e2",
+   "ledger_free_digest": "sha256:6267f44c204f1bfb0d51d92828e551a3213d003d95d9bb862169085f86c79c2d",
+   "listing": null,
+   "hits": [
+    "equipment:ADM-AHU-1",
+    "equipment:ENG-AHU-1",
+    "equipment:ENG-AHU-2",
+    "equipment:LH-AHU-1",
+    "equipment:LH-AHU-2",
+    "equipment:LIB-AHU-1",
+    "equipment:LIB-AHU-2",
+    "rule:ets_energy_balance"
+   ],
+   "error": null,
+   "ms": 32.023,
+   "cost_usd": 0.003695
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "ADM",
+     "rule": null,
+     "status": null,
+     "since": "2026-01-01",
+     "until": "2026-10-31",
+     "limit": 60
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "ADM",
+    "rule": null,
+    "status": null,
+    "since": "2026-01-01",
+    "until": "2026-10-31",
+    "limit": 60
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:1a7709011cc51b0e18228c4a48206300eee3c79d3317f8545415e4f0b00590ee",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.316,
+   "cost_usd": 0.010824
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_calendar",
+    "parameters": {
+     "since": "2026-01-01",
+     "until": "2026-10-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_calendar",
+   "query_id": "agent_calendar",
+   "params": {
+    "since": "2026-01-01",
+    "until": "2026-10-31"
+   },
+   "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
+   "statement": null,
+   "explore": false,
+   "row_count": 11,
+   "digest": "sha256:7e6ccbcfe20f006c319435bdac9adbc71b095da6ea6e4a37388b317d5593178c",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 9.476,
+   "cost_usd": 0.010824
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "ADM",
+     "since": "2026-01-01",
+     "until": "2026-10-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "ADM",
+    "since": "2026-01-01",
+    "until": "2026-10-31"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:f50bb327bb9493126f31a189cabb16f4b8aafe2acba43f563f0aaeaeeec962c1",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 8.461,
+   "cost_usd": 0.010824
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_hourly_profile",
+    "parameters": {
+     "building": "ADM",
+     "since": "2026-01-01",
+     "until": "2026-10-31",
+     "day_type": "ramadan"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_hourly_profile",
+   "query_id": "agent_hourly_profile",
+   "params": {
+    "building": "ADM",
+    "since": "2026-01-01",
+    "until": "2026-10-31",
+    "day_type": "ramadan"
+   },
+   "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:bb76b086d2d12ca43fece18937569772abcacf6306e36d84691d2533968a90ec",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 6.466,
+   "cost_usd": 0.010824
+  },
+  {
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_hourly_profile",
+    "parameters": {
+     "building": "ADM",
+     "since": "2026-01-01",
+     "until": "2026-10-31",
+     "day_type": "saturday"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_hourly_profile",
+   "query_id": "agent_hourly_profile",
+   "params": {
+    "building": "ADM",
+    "since": "2026-01-01",
+    "until": "2026-10-31",
+    "day_type": "saturday"
+   },
+   "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:bb76b086d2d12ca43fece18937569772abcacf6306e36d84691d2533968a90ec",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.521,
+   "cost_usd": 0.010824
+  },
+  {
+   "n": 8,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_campus_overview",
@@ -57,41 +269,20 @@
    "params": {
     "limit": 10
    },
-   "fingerprint": "c21ba473842ea696fb30baee359820e4e93cfef687636c5eb146834fff2f2018",
+   "fingerprint": "4c6a045a85a98787683b2ba66012380ef674121b70507830f01fe3a400b75bf6",
    "statement": null,
    "explore": false,
    "row_count": 4,
-   "digest": "sha256:8327da5a02256b87aa7528b9f6c446c6dd623d13bd2197321e216f039832db81",
+   "digest": "sha256:5eb97ba81f65c8c59d3d5af9ba3035e6b3bcf823987d38c6bd0569a942aee9bf",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 17.795,
+   "cost_usd": 0.010282
   },
   {
-   "n": 3,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_calendar",
-    "parameters": {
-     "since": "2025-02-01",
-     "until": "2025-04-15"
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_calendar",
-   "query_id": "agent_calendar",
-   "params": {
-    "since": "2025-02-01",
-    "until": "2025-04-15"
-   },
-   "fingerprint": "d21fdcc28c31aa140f4df8a34b538bd8fb8d55c17818d5f20f49318082c112e6",
-   "statement": null,
-   "explore": false,
-   "row_count": 6,
-   "digest": "sha256:b4f590d3fdc786cdd0177f986e46c9bf1a14ef5b08714cfdc636f4086585ece9",
-   "listing": null,
-   "error": null
-  },
-  {
-   "n": 4,
+   "n": 9,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_faults",
@@ -99,9 +290,9 @@
      "building": "QA-DOH-ADM",
      "rule": null,
      "status": null,
-     "since": "2025-03-01",
-     "until": "2025-03-29",
-     "limit": 20
+     "since": "2026-01-01",
+     "until": "2026-10-31",
+     "limit": 40
     }
    },
    "decision": "allow",
@@ -111,27 +302,62 @@
     "building": "QA-DOH-ADM",
     "rule": null,
     "status": null,
-    "since": "2025-03-01",
-    "until": "2025-03-29",
-    "limit": 20
+    "since": "2026-01-01",
+    "until": "2026-10-31",
+    "limit": 40
    },
-   "fingerprint": "279dddd015b028316933db38ead0bdcc87e6263439da17f4998ea4c5cdaec6c5",
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
    "statement": null,
    "explore": false,
-   "row_count": 2,
-   "digest": "sha256:34a51440867db1445fd3e286e77a4ea67295e96320b7c229d7f02cc084ec9a7e",
+   "row_count": 5,
+   "digest": "sha256:5dd0af9c0152845bed8d84153347d90a30db12a89a0ad972671d8e06776e3276",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 10.08,
+   "cost_usd": 0.001114
   },
   {
-   "n": 5,
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_energy_by_day_type",
+    "parameters": {
+     "building": "QA-DOH-ADM",
+     "since": "2026-01-01",
+     "until": "2026-10-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_energy_by_day_type",
+   "query_id": "agent_energy_by_day_type",
+   "params": {
+    "building": "QA-DOH-ADM",
+    "since": "2026-01-01",
+    "until": "2026-10-31"
+   },
+   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "statement": null,
+   "explore": false,
+   "row_count": 23,
+   "digest": "sha256:2dee4dfdfe0c7caca7016ae6cd22cde7d8d50bbb24a58fc2738e98d0b40b9f45",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.82,
+   "cost_usd": 0.001114
+  },
+  {
+   "n": 11,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_hourly_profile",
     "parameters": {
      "building": "QA-DOH-ADM",
-     "since": "2024-03-01",
-     "until": "2025-03-31",
+     "since": "2026-02-18",
+     "until": "2026-03-17",
      "day_type": "ramadan"
     }
    },
@@ -140,74 +366,121 @@
    "query_id": "agent_hourly_profile",
    "params": {
     "building": "QA-DOH-ADM",
-    "since": "2024-03-01",
-    "until": "2025-03-31",
+    "since": "2026-02-18",
+    "until": "2026-03-17",
     "day_type": "ramadan"
    },
    "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
    "statement": null,
    "explore": false,
-   "row_count": 48,
-   "digest": "sha256:6dd571155ad3309b864b0e5694dcf635ee329aea650a8c601e425bb7968624b1",
+   "row_count": 24,
+   "digest": "sha256:867f43a811bba038fbfea57d36bd77098bea64be550c6eecf05430410dfced18",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 19.563,
+   "cost_usd": 0.001114
   },
   {
-   "n": 6,
+   "n": 12,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "agent_energy_by_day_type",
+    "statement": "agent_hourly_profile",
     "parameters": {
      "building": "QA-DOH-ADM",
-     "since": "2025-03-01",
-     "until": "2025-03-29"
+     "since": "2026-01-01",
+     "until": "2026-10-31",
+     "day_type": "saturday"
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_energy_by_day_type",
-   "query_id": "agent_energy_by_day_type",
+   "reason": "catalogue entry agent_hourly_profile",
+   "query_id": "agent_hourly_profile",
    "params": {
     "building": "QA-DOH-ADM",
-    "since": "2025-03-01",
-    "until": "2025-03-29"
+    "since": "2026-01-01",
+    "until": "2026-10-31",
+    "day_type": "saturday"
    },
-   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
    "statement": null,
    "explore": false,
-   "row_count": 8,
-   "digest": "sha256:a33c34308f1e938a5770920b533f939af08b9a226558b85612dce1da456c1dbd",
+   "row_count": 24,
+   "digest": "sha256:5a1e3572d3baa23c3f38278f84dc7aa57e1ce37f857d225be217c193f09bc125",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 17.415,
+   "cost_usd": 0.001114
   },
   {
-   "n": 7,
+   "n": 13,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_daily_energy",
+    "parameters": {
+     "building": "QA-DOH-ADM",
+     "since": "2026-01-01",
+     "until": "2026-10-31",
+     "limit": 320
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_daily_energy",
+   "query_id": "agent_daily_energy",
+   "params": {
+    "building": "QA-DOH-ADM",
+    "since": "2026-01-01",
+    "until": "2026-10-31",
+    "limit": 320
+   },
+   "fingerprint": "389ac445941057f9d0d4959f4b22c7e759a829525d3a81de8558de0e0c89bf98",
+   "statement": null,
+   "explore": false,
+   "row_count": 304,
+   "digest": "sha256:e4589c581268c3733cde856d669b8819aaf53c7305d608f6f66a910bcd3a9f50",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 25.087,
+   "cost_usd": 0.001114
+  },
+  {
+   "n": 14,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_fault_detail",
     "parameters": {
-     "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+     "fault": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
     }
    },
    "decision": "allow",
    "reason": "catalogue entry agent_fault_detail",
    "query_id": "agent_fault_detail",
    "params": {
-    "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+    "fault": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
    },
-   "fingerprint": "7c5940c64166cd189005ef9bd80de521ba214d6576f10a8613bf76d3d24967be",
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32",
+   "digest": "sha256:5d5a23f3712fa50e64f2fa819edb3d3633cc58d638ceec259cc0b26e9351abec",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 9.199,
+   "cost_usd": 0.021761
   },
   {
-   "n": 8,
+   "n": 15,
    "tool": "mcp__barid__estimate_saving",
    "input": {
     "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
     ]
    },
    "decision": "allow",
@@ -218,66 +491,131 @@
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:71aa93bc3231544b542263aac0c731736f8ee594f4174338a8b17779f6b227d8",
+   "digest": "sha256:4d4800b6a419204d5da70a3a89db8f6767244450378f6b18892fdceff019b63b",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 23.49,
+   "cost_usd": 0.021761
   },
   {
-   "n": 9,
+   "n": 16,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "mv_outcomes",
+    "statement": "agent_similar_days",
     "parameters": {
-     "limit": 20
+     "day": "ADM-M-CHW:2026-10-03",
+     "k": 8
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry mv_outcomes",
-   "query_id": "mv_outcomes",
+   "reason": "catalogue entry agent_similar_days",
+   "query_id": "agent_similar_days",
    "params": {
-    "limit": 20
+    "day": "ADM-M-CHW:2026-10-03",
+    "k": 8
    },
-   "fingerprint": "4c44b851ee43611682c6882a9804cefc32bf201670f35777ac63da9c8031eeda",
+   "fingerprint": "b6f21bd5d906a26f846118ab6a32eca7620799e49172c47161592f022e586f6d",
+   "statement": null,
+   "explore": false,
+   "row_count": 8,
+   "digest": "sha256:34c3ec5da8f16a3a09e72029621b35d76316f3d801cbdc1780479925da85c796",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 18.815,
+   "cost_usd": 0.021761
+  },
+  {
+   "n": 17,
+   "tool": "mcp__barid__whatif_preview",
+   "input": {
+    "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342",
+   "digest": "sha256:c8e509440ba58c10d12389919c325fd3861f2393f889a0ea37ec849dc6ac1859",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 8.29,
+   "cost_usd": 0.021761
+  },
+  {
+   "n": 18,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_feedback_in_force",
+    "parameters": {
+     "subject": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
+     "at": "2026-10-31T23:59:00+03:00",
+     "known_at": null,
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_feedback_in_force",
+   "query_id": "agent_feedback_in_force",
+   "params": {
+    "subject": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
+    "at": "2026-10-31T23:59:00+03:00",
+    "known_at": null,
+    "limit": 10
+   },
+   "fingerprint": "9e3991175b9d59a5407fd64bdb5916456cb74d87c360871ad32e0f61b302b2ef",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:ae9b876d604953ab40c0706aa8cbe7807ce937e6fce4b1962bb51346d72e5768",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 20.14,
+   "cost_usd": 0.021761
   }
  ],
  "estimates": [
   {
-   "estimate_id": "EST-779159329a",
-   "measure": "ramadan_schedule",
+   "estimate_id": "EST-284f950182",
+   "measure": "weekend_schedule",
    "fault_ids": [
-    "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+    "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
    ],
    "building": "QA-DOH-ADM",
-   "kwh": 2050.0,
-   "kwh_low": 947.0,
-   "kwh_high": 2876.0,
+   "kwh": 4314.0,
+   "kwh_low": 4312.0,
+   "kwh_high": 4314.0,
    "unit": "kWh_th",
-   "period": "the fault window 2025-03-03 to 2025-03-27 (19 Ramadan working days)",
-   "method": "excess over the seasonal median of Ramadan working days outside the window",
+   "period": "the fault window 2026-10-03 to 2026-10-31 (9 closed days)",
+   "method": "excess over the seasonal median of closed days outside the window",
    "inputs": {
     "meter": "ADM-M-CHW",
     "schedule": "QA-DOH-ADM:SCHEDULE:office",
-    "affected_days": 19,
-    "comparison_days": 21,
-    "inside_kwh": 12323,
+    "affected_days": 9,
+    "comparison_days": 323,
+    "inside_kwh": 5113,
     "baselines": {
-     "winter": {
-      "p25": 545.5,
-      "p50": 618.3,
-      "p75": 783.8,
-      "days": 16.0
+     "shoulder": {
+      "p25": 88.8,
+      "p50": 88.9,
+      "p75": 89.1,
+      "days": 103.0
      }
     }
    },
    "assumptions": [
-    "Ramadan working days outside the window show what the building uses when the schedule is right.",
-    "Ramadan working days are Ramadan days that are not a weekend day or a closure.",
+    "Closed days outside the window show what the building uses when the schedule is right.",
+    "Closed days are the day types schedule QA-DOH-ADM:SCHEDULE:office keeps no hours for: closed, saturday.",
     "Weather differences between the compared days are not modelled.",
     "Saving counts only the observed window; a recurring fault would cost more."
    ],
@@ -288,223 +626,235 @@
  ],
  "report": {
   "building": "QA-DOH-ADM",
-  "summary": "Only partly. In Ramadan 2025 (1–29 March, working hours 09:00–14:00), the Administration building's only air handler, ADM-AHU-1, often kept to its normal term hours. Its cooling started up to 3 h early on 15 days and ran up to 2 h late on 18 days. In Ramadan 2024 the building kept cleanly to 09:00–14:00, which suggests the Ramadan schedule wasn't loaded into the controller in 2025. All figures are simulated by Barid's twin, not metered.",
+  "summary": "In Ramadan yes, but on Saturdays not since October: 3, 10, 17, 24 and 31 October 2026 were cooled through the day although the schedule keeps the building closed. The other 39 Saturdays from January to October stayed at the closed-day level of about 89 kWh_th, against 823 to 1,089 kWh_th on those five. All figures are simulated by Barid's twin, not metered.",
   "findings": [
    {
-    "claim": "ADM-AHU-1 cooled outside the Ramadan working hours of 09:00–14:00 for 68 h over 33 episodes between 2025-03-03 and 2025-03-27. It started up to 3 h before 09:00 on 15 days and ran up to 2 h past 14:00 on 18 days. The rule judged it against schedule QA-DOH-ADM:SCHEDULE:office, which has a Ramadan entry of 09:00–14:00. Symptoms appeared in zones ADM-L0-Z1 (reception), ADM-L0-Z2 (student services hall) and ADM-L1-Z2 (board room).",
+    "claim": "Five term Saturdays looked like working days: 3 Oct (1,089 kWh_th), 10 Oct (1,020), 17 Oct (945), 24 Oct (880) and 31 Oct (823), with ADM-AHU-1 cooling from about 07:00 to 15:00 although its schedule has no Saturday hours. They were lighter than real working days (about 1,700 to 2,600 kWh_th in October), and the term Saturdays from 29 August to 26 September stayed closed, so something changed after 26 September (simulated).",
     "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
     ],
     "entity_ids": [
      "ADM-AHU-1",
      "ADM-L0-Z1",
      "ADM-L0-Z2",
      "ADM-L1-Z2",
-     "QA-DOH-ADM:SCHEDULE:office"
+     "ADM-R001",
+     "ADM-R002",
+     "ADM-R102",
+     "ADM-M-CHW"
     ],
     "evidence": [
      {
-      "query_id": "agent_faults",
+      "query_id": "agent_daily_energy",
       "params": {
        "building": "QA-DOH-ADM",
-       "rule": null,
-       "status": null,
-       "since": "2025-03-01",
-       "until": "2025-03-29",
-       "limit": 20
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "limit": 320
       }
      },
      {
       "query_id": "agent_fault_detail",
       "params": {
-       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+       "fault": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
       }
      },
      {
-      "query_id": "agent_calendar",
+      "query_id": "agent_hourly_profile",
       "params": {
-       "since": "2025-02-01",
-       "until": "2025-04-15"
+       "building": "QA-DOH-ADM",
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "day_type": "saturday"
+      }
+     },
+     {
+      "query_id": "agent_similar_days",
+      "params": {
+       "day": "ADM-M-CHW:2026-10-03",
+       "k": 8
       }
      }
     ],
-    "recommended_action": "Before Ramadan 2026, check that the BMS/controller for ADM-AHU-1 has the Ramadan day type (09:00–14:00, with at most a 30 min pre-cool) loaded and set to switch on automatically with the calendar. Then check the first few Ramadan days against the hourly profile.",
-    "estimate_id": "EST-779159329a",
-    "confidence": 0.85
+    "recommended_action": "Before next Saturday, check the building management system for ADM-AHU-1: look for a manual override or a weekly schedule edited to include Saturday around 27 September to 3 October, and put it back to no Saturday hours. Check that no Saturday opening was actually arranged for reception, student services or the board room.",
+    "estimate_id": "EST-284f950182",
+    "confidence": 0.93
    },
    {
-    "claim": "The building's simulated hourly chilled-water profile backs this up. On the 20 Ramadan working days of 2024, cooling ran only 09:00–14:00, with about 3.7 kWh/h base load outside those hours. On the 20 Ramadan days of 2025, cooling ran from about 06:00 to 16:00, with roughly 27–31 kWh/h at 06:00–09:00 and 33–43 kWh/h at 14:00–16:00. That matches the term schedule of 06:30–16:00, so the unit most likely kept running its normal term hours on some days.",
+    "claim": "The twin preview of restoring the schedule was refused by the comfort guard: over a one-year window, hours out of the comfort band while occupied rose from 306 to 526 in the reception, services hall and board room, mostly Sunday 07:00 to 09:00. This is a simulation, and it means the fix should not be approved as previewed.",
     "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
     ],
     "entity_ids": [
+     "ADM-AHU-1",
+     "ADM-L0-Z1",
+     "ADM-L0-Z2",
+     "ADM-L1-Z2"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
+      }
+     }
+    ],
+    "recommended_action": "Pair the Saturday shutdown with an earlier Sunday start to pre-cool these three zones, and have that version previewed before approving it. The earlier start is my suggestion and has not been simulated.",
+    "estimate_id": null,
+    "confidence": 0.75
+   },
+   {
+    "claim": "Cooling followed the Ramadan hours: on the 20 Ramadan working days from 18 February to 17 March, the mean load ran only from 09:00 to 14:00 and sat at the 3.7 kWh_th per hour base level otherwise. The four Ramadan Saturdays stayed at about 89 kWh_th, and no Ramadan fault was recorded (simulated).",
+    "fault_ids": [],
+    "entity_ids": [
      "QA-DOH-ADM",
-     "ADM-AHU-1"
+     "ADM-AHU-1",
+     "ADM-M-CHW"
     ],
     "evidence": [
      {
       "query_id": "agent_hourly_profile",
       "params": {
        "building": "QA-DOH-ADM",
-       "since": "2024-03-01",
-       "until": "2025-03-31",
+       "since": "2026-02-18",
+       "until": "2026-03-17",
        "day_type": "ramadan"
       }
      },
      {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-      }
-     }
-    ],
-    "recommended_action": "Find out what changed in the controller between Ramadan 2024 and 2025: a firmware update, a schedule reset, or a calendar not carried over to the new year. Make loading the Ramadan schedule an item on a yearly checklist.",
-    "estimate_id": null,
-    "confidence": 0.75
-   },
-   {
-    "claim": "Weekend and closure days in Ramadan 2025 were handled correctly. The 4 Fridays (counted as closed), the closure Saturday and the 4 ordinary Saturdays each used about 89 kWh_th a day (simulated), which is base load only. Ramadan working days ranged widely, from 207 to 1383 kWh_th, so the extra cooling was on some days and not others.",
-    "fault_ids": [],
-    "entity_ids": [
-     "QA-DOH-ADM"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_energy_by_day_type",
+      "query_id": "agent_daily_energy",
       "params": {
        "building": "QA-DOH-ADM",
-       "since": "2025-03-01",
-       "until": "2025-03-29"
-      }
-     }
-    ],
-    "recommended_action": "No action needed on weekends. The day-to-day spread on working days suggests manual overrides or uneven schedule switching, so check the BMS override log.",
-    "estimate_id": null,
-    "confidence": 0.6
-   },
-   {
-    "claim": "Barid estimates that running the Ramadan schedule properly would have saved 2050 kWh_th (range 947–2876, thermal, simulated) over the 19 affected Ramadan working days (estimate EST-779159329a). The estimate counts only this window and does not model weather. No M&V outcome exists for the Administration building, so nothing here has been verified.",
-    "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-    ],
-    "entity_ids": [
-     "ADM-AHU-1"
-    ],
-    "evidence": [
-     {
-      "query_id": "mv_outcomes",
-      "params": {
-       "limit": 20
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "limit": 320
       }
      },
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-      }
-     }
-    ],
-    "recommended_action": "If the schedule is fixed for 2026, record it as an intervention so M&V can check the Ramadan 2026 result.",
-    "estimate_id": "EST-779159329a",
-    "confidence": 0.7
-   }
-  ],
-  "open_questions": [
-   "The fault is marked resolved, but the graph doesn't say what fixed it: did someone correct the controller, or did the fault just stop when Ramadan ended? The BMS contractor or the work-order system can answer this.",
-   "Were the early starts and late finishes on some days requested? For example, extended student-services hours or board meetings during Ramadan. Administration (the building's occupants) can confirm.",
-   "Why did 2025 go wrong when 2024 ran correctly? This needs the controller's change history from the BMS vendor.",
-   "One zone in the Administration building, ADM-L1-Z2, was also flagged too cold from 2025-02-26 to 03-04 (zone_too_cold:ADM-L1-Z2:20250226T0800). The data can't show whether this is linked to the Ramadan schedule problem."
-  ]
- },
- "report_error": null,
- "diagnosis": {
-  "question": "Did the Administration building's cooling follow Ramadan working hours this year?",
-  "model": "claude-opus-5-5",
-  "building": "QA-DOH-ADM",
-  "summary": "Only partly. In Ramadan 2025 (1–29 March, working hours 09:00–14:00), the Administration building's only air handler, ADM-AHU-1, often kept to its normal term hours. Its cooling started up to 3 h early on 15 days and ran up to 2 h late on 18 days. In Ramadan 2024 the building kept cleanly to 09:00–14:00, which suggests the Ramadan schedule wasn't loaded into the controller in 2025. All figures are simulated by Barid's twin, not metered.",
-  "findings": [
-   {
-    "claim": "ADM-AHU-1 cooled outside the Ramadan working hours of 09:00–14:00 for 68 h over 33 episodes between 2025-03-03 and 2025-03-27. It started up to 3 h before 09:00 on 15 days and ran up to 2 h past 14:00 on 18 days. The rule judged it against schedule QA-DOH-ADM:SCHEDULE:office, which has a Ramadan entry of 09:00–14:00. Symptoms appeared in zones ADM-L0-Z1 (reception), ADM-L0-Z2 (student services hall) and ADM-L1-Z2 (board room).",
-    "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-    ],
-    "entity_ids": [
-     "ADM-AHU-1",
-     "ADM-L0-Z1",
-     "ADM-L0-Z2",
-     "ADM-L1-Z2",
-     "QA-DOH-ADM:SCHEDULE:office"
-    ],
-    "evidence": [
      {
       "query_id": "agent_faults",
       "params": {
        "building": "QA-DOH-ADM",
        "rule": null,
        "status": null,
-       "since": "2025-03-01",
-       "until": "2025-03-29",
-       "limit": 20
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "limit": 40
+      }
+     }
+    ],
+    "recommended_action": "No action needed. Keep the 09:00 to 14:00 Ramadan schedule for next year.",
+    "estimate_id": null,
+    "confidence": 0.92
+   }
+  ],
+  "open_questions": [
+   "Who changed or overrode ADM-AHU-1's operation after 26 September, or was Saturday opening requested? The BMS operator or the Administration office manager can say.",
+   "15 to 17 March, still in Ramadan, used more (908 to 941 kWh_th a day) than earlier Ramadan days. I did not check whether weather explains it.",
+   "I checked Ramadan and Saturdays only, not whether ordinary working days kept to the 06:30 to 16:00 hours."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "Did the Administration building's cooling follow its working hours this year, in Ramadan and on its Saturdays? Which Saturdays looked like working days?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-ADM",
+  "summary": "In Ramadan yes, but on Saturdays not since October: 3, 10, 17, 24 and 31 October 2026 were cooled through the day although the schedule keeps the building closed. The other 39 Saturdays from January to October stayed at the closed-day level of about 89 kWh_th, against 823 to 1,089 kWh_th on those five. All figures are simulated by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "Five term Saturdays looked like working days: 3 Oct (1,089 kWh_th), 10 Oct (1,020), 17 Oct (945), 24 Oct (880) and 31 Oct (823), with ADM-AHU-1 cooling from about 07:00 to 15:00 although its schedule has no Saturday hours. They were lighter than real working days (about 1,700 to 2,600 kWh_th in October), and the term Saturdays from 29 August to 26 September stayed closed, so something changed after 26 September (simulated).",
+    "fault_ids": [
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
+    ],
+    "entity_ids": [
+     "ADM-AHU-1",
+     "ADM-L0-Z1",
+     "ADM-L0-Z2",
+     "ADM-L1-Z2",
+     "ADM-R001",
+     "ADM-R002",
+     "ADM-R102",
+     "ADM-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_daily_energy",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "limit": 320
       },
-      "call": 4,
-      "row_count": 2,
-      "digest": "sha256:34a51440867db1445fd3e286e77a4ea67295e96320b7c229d7f02cc084ec9a7e"
+      "call": 13,
+      "row_count": 304,
+      "digest": "sha256:e4589c581268c3733cde856d669b8819aaf53c7305d608f6f66a910bcd3a9f50"
      },
      {
       "query_id": "agent_fault_detail",
       "params": {
-       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+       "fault": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
       },
-      "call": 7,
+      "call": 14,
       "row_count": 1,
-      "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32"
+      "digest": "sha256:5d5a23f3712fa50e64f2fa819edb3d3633cc58d638ceec259cc0b26e9351abec"
      },
      {
-      "query_id": "agent_calendar",
+      "query_id": "agent_hourly_profile",
       "params": {
-       "since": "2025-02-01",
-       "until": "2025-04-15"
+       "building": "QA-DOH-ADM",
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "day_type": "saturday"
       },
-      "call": 3,
-      "row_count": 6,
-      "digest": "sha256:b4f590d3fdc786cdd0177f986e46c9bf1a14ef5b08714cfdc636f4086585ece9"
+      "call": 12,
+      "row_count": 24,
+      "digest": "sha256:5a1e3572d3baa23c3f38278f84dc7aa57e1ce37f857d225be217c193f09bc125"
+     },
+     {
+      "query_id": "agent_similar_days",
+      "params": {
+       "day": "ADM-M-CHW:2026-10-03",
+       "k": 8
+      },
+      "call": 16,
+      "row_count": 8,
+      "digest": "sha256:34c3ec5da8f16a3a09e72029621b35d76316f3d801cbdc1780479925da85c796"
      }
     ],
-    "recommended_action": "Before Ramadan 2026, check that the BMS/controller for ADM-AHU-1 has the Ramadan day type (09:00–14:00, with at most a 30 min pre-cool) loaded and set to switch on automatically with the calendar. Then check the first few Ramadan days against the hourly profile.",
-    "confidence": 0.85,
-    "severity": 0.465,
-    "severity_level": "medium",
+    "recommended_action": "Before next Saturday, check the building management system for ADM-AHU-1: look for a manual override or a weekly schedule edited to include Saturday around 27 September to 3 October, and put it back to no Saturday hours. Check that no Saturday opening was actually arranged for reception, student services or the board room.",
+    "confidence": 0.93,
+    "severity": 0.549,
+    "severity_level": "high",
     "saving": {
-     "estimate_id": "EST-779159329a",
-     "measure": "ramadan_schedule",
+     "estimate_id": "EST-284f950182",
+     "measure": "weekend_schedule",
      "fault_ids": [
-      "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+      "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
      ],
      "building": "QA-DOH-ADM",
-     "kwh": 2050.0,
-     "kwh_low": 947.0,
-     "kwh_high": 2876.0,
+     "kwh": 4314.0,
+     "kwh_low": 4312.0,
+     "kwh_high": 4314.0,
      "unit": "kWh_th",
-     "period": "the fault window 2025-03-03 to 2025-03-27 (19 Ramadan working days)",
-     "method": "excess over the seasonal median of Ramadan working days outside the window",
+     "period": "the fault window 2026-10-03 to 2026-10-31 (9 closed days)",
+     "method": "excess over the seasonal median of closed days outside the window",
      "inputs": {
       "meter": "ADM-M-CHW",
       "schedule": "QA-DOH-ADM:SCHEDULE:office",
-      "affected_days": 19,
-      "comparison_days": 21,
-      "inside_kwh": 12323,
+      "affected_days": 9,
+      "comparison_days": 323,
+      "inside_kwh": 5113,
       "baselines": {
-       "winter": {
-        "p25": 545.5,
-        "p50": 618.3,
-        "p75": 783.8,
-        "days": 16.0
+       "shoulder": {
+        "p25": 88.8,
+        "p50": 88.9,
+        "p75": 89.1,
+        "days": 103.0
        }
       }
      },
      "assumptions": [
-      "Ramadan working days outside the window show what the building uses when the schedule is right.",
-      "Ramadan working days are Ramadan days that are not a weekend day or a closure.",
+      "Closed days outside the window show what the building uses when the schedule is right.",
+      "Closed days are the day types schedule QA-DOH-ADM:SCHEDULE:office keeps no hours for: closed, saturday.",
       "Weather differences between the compared days are not modelled.",
       "Saving counts only the observed window; a recurring fault would cost more."
      ],
@@ -522,41 +872,31 @@
     "issues": []
    },
    {
-    "claim": "The building's simulated hourly chilled-water profile backs this up. On the 20 Ramadan working days of 2024, cooling ran only 09:00–14:00, with about 3.7 kWh/h base load outside those hours. On the 20 Ramadan days of 2025, cooling ran from about 06:00 to 16:00, with roughly 27–31 kWh/h at 06:00–09:00 and 33–43 kWh/h at 14:00–16:00. That matches the term schedule of 06:30–16:00, so the unit most likely kept running its normal term hours on some days.",
+    "claim": "The twin preview of restoring the schedule was refused by the comfort guard: over a one-year window, hours out of the comfort band while occupied rose from 306 to 526 in the reception, services hall and board room, mostly Sunday 07:00 to 09:00. This is a simulation, and it means the fix should not be approved as previewed.",
     "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
     ],
     "entity_ids": [
-     "QA-DOH-ADM",
-     "ADM-AHU-1"
+     "ADM-AHU-1",
+     "ADM-L0-Z1",
+     "ADM-L0-Z2",
+     "ADM-L1-Z2"
     ],
     "evidence": [
      {
-      "query_id": "agent_hourly_profile",
-      "params": {
-       "building": "QA-DOH-ADM",
-       "since": "2024-03-01",
-       "until": "2025-03-31",
-       "day_type": "ramadan"
-      },
-      "call": 5,
-      "row_count": 48,
-      "digest": "sha256:6dd571155ad3309b864b0e5694dcf635ee329aea650a8c601e425bb7968624b1"
-     },
-     {
       "query_id": "agent_fault_detail",
       "params": {
-       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+       "fault": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
       },
-      "call": 7,
+      "call": 14,
       "row_count": 1,
-      "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32"
+      "digest": "sha256:5d5a23f3712fa50e64f2fa819edb3d3633cc58d638ceec259cc0b26e9351abec"
      }
     ],
-    "recommended_action": "Find out what changed in the controller between Ramadan 2024 and 2025: a firmware update, a schedule reset, or a calendar not carried over to the new year. Make loading the Ramadan schedule an item on a yearly checklist.",
+    "recommended_action": "Pair the Saturday shutdown with an earlier Sunday start to pre-cool these three zones, and have that version previewed before approving it. The earlier start is my suggestion and has not been simulated.",
     "confidence": 0.75,
-    "severity": 0.465,
-    "severity_level": "medium",
+    "severity": 0.549,
+    "severity_level": "high",
     "saving": null,
     "outcomes": [],
     "path": [
@@ -568,26 +908,55 @@
     "issues": []
    },
    {
-    "claim": "Weekend and closure days in Ramadan 2025 were handled correctly. The 4 Fridays (counted as closed), the closure Saturday and the 4 ordinary Saturdays each used about 89 kWh_th a day (simulated), which is base load only. Ramadan working days ranged widely, from 207 to 1383 kWh_th, so the extra cooling was on some days and not others.",
+    "claim": "Cooling followed the Ramadan hours: on the 20 Ramadan working days from 18 February to 17 March, the mean load ran only from 09:00 to 14:00 and sat at the 3.7 kWh_th per hour base level otherwise. The four Ramadan Saturdays stayed at about 89 kWh_th, and no Ramadan fault was recorded (simulated).",
     "fault_ids": [],
     "entity_ids": [
-     "QA-DOH-ADM"
+     "QA-DOH-ADM",
+     "ADM-AHU-1",
+     "ADM-M-CHW"
     ],
     "evidence": [
      {
-      "query_id": "agent_energy_by_day_type",
+      "query_id": "agent_hourly_profile",
       "params": {
        "building": "QA-DOH-ADM",
-       "since": "2025-03-01",
-       "until": "2025-03-29"
+       "since": "2026-02-18",
+       "until": "2026-03-17",
+       "day_type": "ramadan"
       },
-      "call": 6,
-      "row_count": 8,
-      "digest": "sha256:a33c34308f1e938a5770920b533f939af08b9a226558b85612dce1da456c1dbd"
+      "call": 11,
+      "row_count": 24,
+      "digest": "sha256:867f43a811bba038fbfea57d36bd77098bea64be550c6eecf05430410dfced18"
+     },
+     {
+      "query_id": "agent_daily_energy",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "limit": 320
+      },
+      "call": 13,
+      "row_count": 304,
+      "digest": "sha256:e4589c581268c3733cde856d669b8819aaf53c7305d608f6f66a910bcd3a9f50"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "rule": null,
+       "status": null,
+       "since": "2026-01-01",
+       "until": "2026-10-31",
+       "limit": 40
+      },
+      "call": 9,
+      "row_count": 5,
+      "digest": "sha256:5dd0af9c0152845bed8d84153347d90a30db12a89a0ad972671d8e06776e3276"
      }
     ],
-    "recommended_action": "No action needed on weekends. The day-to-day spread on working days suggests manual overrides or uneven schedule switching, so check the BMS override log.",
-    "confidence": 0.6,
+    "recommended_action": "No action needed. Keep the 09:00 to 14:00 Ramadan schedule for next year.",
+    "confidence": 0.92,
     "severity": null,
     "severity_level": null,
     "saving": null,
@@ -595,104 +964,26 @@
     "path": [],
     "unknown_ids": [],
     "issues": []
-   },
-   {
-    "claim": "Barid estimates that running the Ramadan schedule properly would have saved 2050 kWh_th (range 947–2876, thermal, simulated) over the 19 affected Ramadan working days (estimate EST-779159329a). The estimate counts only this window and does not model weather. No M&V outcome exists for the Administration building, so nothing here has been verified.",
-    "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-    ],
-    "entity_ids": [
-     "ADM-AHU-1"
-    ],
-    "evidence": [
-     {
-      "query_id": "mv_outcomes",
-      "params": {
-       "limit": 20
-      },
-      "call": 9,
-      "row_count": 1,
-      "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342"
-     },
-     {
-      "query_id": "agent_fault_detail",
-      "params": {
-       "fault": "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-      },
-      "call": 7,
-      "row_count": 1,
-      "digest": "sha256:33af3d5fc44044e9deb4edbcf466dd26e9f741d7286da2a7606739c53a69ce32"
-     }
-    ],
-    "recommended_action": "If the schedule is fixed for 2026, record it as an intervention so M&V can check the Ramadan 2026 result.",
-    "confidence": 0.7,
-    "severity": 0.465,
-    "severity_level": "medium",
-    "saving": {
-     "estimate_id": "EST-779159329a",
-     "measure": "ramadan_schedule",
-     "fault_ids": [
-      "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
-     ],
-     "building": "QA-DOH-ADM",
-     "kwh": 2050.0,
-     "kwh_low": 947.0,
-     "kwh_high": 2876.0,
-     "unit": "kWh_th",
-     "period": "the fault window 2025-03-03 to 2025-03-27 (19 Ramadan working days)",
-     "method": "excess over the seasonal median of Ramadan working days outside the window",
-     "inputs": {
-      "meter": "ADM-M-CHW",
-      "schedule": "QA-DOH-ADM:SCHEDULE:office",
-      "affected_days": 19,
-      "comparison_days": 21,
-      "inside_kwh": 12323,
-      "baselines": {
-       "winter": {
-        "p25": 545.5,
-        "p50": 618.3,
-        "p75": 783.8,
-        "days": 16.0
-       }
-      }
-     },
-     "assumptions": [
-      "Ramadan working days outside the window show what the building uses when the schedule is right.",
-      "Ramadan working days are Ramadan days that are not a weekend day or a closure.",
-      "Weather differences between the compared days are not modelled.",
-      "Saving counts only the observed window; a recurring fault would cost more."
-     ],
-     "label": "estimate",
-     "simulated": true,
-     "reason": null
-    },
-    "outcomes": [],
-    "path": [
-     "DCP-1",
-     "ETS-ADM",
-     "ADM-AHU-1"
-    ],
-    "unknown_ids": [],
-    "issues": []
    }
   ],
   "open_questions": [
-   "The fault is marked resolved, but the graph doesn't say what fixed it: did someone correct the controller, or did the fault just stop when Ramadan ended? The BMS contractor or the work-order system can answer this.",
-   "Were the early starts and late finishes on some days requested? For example, extended student-services hours or board meetings during Ramadan. Administration (the building's occupants) can confirm.",
-   "Why did 2025 go wrong when 2024 ran correctly? This needs the controller's change history from the BMS vendor.",
-   "One zone in the Administration building, ADM-L1-Z2, was also flagged too cold from 2025-02-26 to 03-04 (zone_too_cold:ADM-L1-Z2:20250226T0800). The data can't show whether this is linked to the Ramadan schedule problem."
+   "Who changed or overrode ADM-AHU-1's operation after 26 September, or was Saturday opening requested? The BMS operator or the Administration office manager can say.",
+   "15 to 17 March, still in Ramadan, used more (908 to 941 kWh_th a day) than earlier Ramadan days. I did not check whether weather explains it.",
+   "I checked Ramadan and Saturdays only, not whether ordinary working days kept to the 06:30 to 16:00 hours."
   ],
   "issues": []
  },
  "usage": {
   "input_tokens": 12,
-  "output_tokens": 3706,
-  "cache_read_tokens": 81799,
-  "cache_creation_tokens": 20605,
-  "cost_usd": 0.2554986,
-  "duration_ms": 37865,
-  "duration_api_ms": 38675,
-  "num_turns": 11
+  "output_tokens": 5605,
+  "cache_read_tokens": 126018,
+  "cache_creation_tokens": 48860,
+  "cost_usd": 0.2642465,
+  "duration_ms": 38292,
+  "duration_api_ms": 39134,
+  "num_turns": 20,
+  "first_turn_cache_read": 4991,
+  "first_turn_cache_write": 1659
  },
  "stop_reason": "success"
 }

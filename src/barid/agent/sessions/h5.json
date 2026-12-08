@@ -1,0 +1,771 @@
+{
+ "format": 2,
+ "id": "h5",
+ "question_id": "h5",
+ "question": "Is the ETS ΔT low, and which loads drive it?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:dc0de02e335e535cf7d23000befa1b85bab69581e56b6e92c68d07b45b7c32f1",
+ "store": "stores/qa-doh-hotel.rl",
+ "site": "QA-DOH-HOTEL",
+ "explore": false,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:13:53+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 16.276,
+   "cost_usd": 0.007286
+  },
+  {
+   "n": 2,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_ets_capacity",
+    "parameters": {
+     "ets": "HTL-ETS",
+     "since": "2026-08-01",
+     "until": "2026-10-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_ets_capacity",
+   "query_id": "agent_ets_capacity",
+   "params": {
+    "ets": "HTL-ETS",
+    "since": "2026-08-01",
+    "until": "2026-10-31"
+   },
+   "fingerprint": "0a5dacd76f9b4cb8d41b5cbdb0efba14ddf0f2feed460f5adde0e86ca369f02a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:499049b2ca6def7c7686046c9a7822da131c32b254709b37c364097609ab49c9",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 9.563,
+   "cost_usd": 0.015788
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "HTL-ETS"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "HTL-ETS"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:021fc238d6dc35244b86bbde4951412cda96ffb781b260175fd1aac3bf810f46",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 25.003,
+   "cost_usd": 0.015788
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "rule": null,
+     "status": "open",
+     "since": null,
+     "until": null,
+     "limit": 60
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "rule": null,
+    "status": "open",
+    "since": null,
+    "until": null,
+    "limit": 60
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 60,
+   "digest": "sha256:cfe30c2df9a48c07e57e0641c039e0cf3ebc203b67f19c39686ea936813d2180",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 19.221,
+   "cost_usd": 0.015788
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "ets_low_delta_t:HTL-ETS:20260614T0000"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "ets_low_delta_t:HTL-ETS:20260614T0000"
+   },
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:3914f17206ef1abde0f49e732bfb912ecd08da3f5438ddabc74fee03d2f99352",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 35.316,
+   "cost_usd": 0.039163
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "fdd_fault_search",
+    "parameters": {
+     "text": "valve OR coil OR delta OR bypass OR leak",
+     "building": "QA-DOH-HTL",
+     "status": null,
+     "limit": 25
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry fdd_fault_search",
+   "query_id": "fdd_fault_search",
+   "params": {
+    "text": "valve OR coil OR delta OR bypass OR leak",
+    "building": "QA-DOH-HTL",
+    "status": null,
+    "limit": 25
+   },
+   "fingerprint": "151c0bc9899fa562f0248ca0a61d9c6975af8d21866c198ab826d1d109499b1e",
+   "statement": null,
+   "explore": false,
+   "row_count": 25,
+   "digest": "sha256:daf7cdc6a50275a329b92dfd80df16dec63de531298278fffa4dc8e78939499a",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 45.611,
+   "cost_usd": 0.039163
+  },
+  {
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_outcomes",
+    "parameters": {
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_outcomes",
+   "query_id": "mv_outcomes",
+   "params": {
+    "limit": 10
+   },
+   "fingerprint": "2f156717df36a6927212180246fdd04da2fc6ba3d75d06490eb3190d43c604e1",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:6ae22bbf93d35f968b5d49abd9eb7fc4680babc9c4862def7bb5946803fe0ab6",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.697,
+   "cost_usd": 0.039163
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "fdd_fault_search",
+    "parameters": {
+     "text": "(note:AHU OR note:MAU OR note:riser OR note:FCU) NOT code:\"DOOR-ILK\" NOT code:\"BK-RENTED\" NOT code:\"DC-LOWDT\"",
+     "building": "QA-DOH-HTL",
+     "status": null,
+     "limit": 15
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry fdd_fault_search",
+   "query_id": "fdd_fault_search",
+   "params": {
+    "text": "note:AHU OR note:MAU OR note:riser OR note:FCU NOT code: DOOR-ILK NOT code: BK-RENTED NOT code: DC-LOWDT",
+    "building": "QA-DOH-HTL",
+    "status": null,
+    "limit": 15
+   },
+   "fingerprint": "151c0bc9899fa562f0248ca0a61d9c6975af8d21866c198ab826d1d109499b1e",
+   "statement": null,
+   "explore": false,
+   "row_count": null,
+   "digest": null,
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": "Error: syntax error: Invalid fulltext query term 'code:': a `:` field prefix needs a term after it",
+   "ms": 8.118,
+   "cost_usd": 0.034986
+  },
+  {
+   "n": 9,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_meter_subtree",
+    "parameters": {
+     "meter": "HTL-M-CHW",
+     "limit": 12
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_meter_subtree",
+   "query_id": "agent_meter_subtree",
+   "params": {
+    "meter": "HTL-M-CHW",
+    "limit": 12
+   },
+   "fingerprint": "bb8bf34b2c9b6f2486a47ef136e0d7e72c8c7af5faf51bd7c29382394424f25c",
+   "statement": null,
+   "explore": false,
+   "row_count": 12,
+   "digest": "sha256:37325cdbfbdbdf478b3b8824f3e690198c9d28c1a31ccd9fdbcc969aff1d7abd",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 38.081,
+   "cost_usd": 0.034986
+  },
+  {
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "fdd_fault_search",
+    "parameters": {
+     "text": "(AHU OR MAU OR APAR* OR air OR supply) NOT balcony NOT guest NOT rented NOT room NOT transfer",
+     "building": "QA-DOH-HTL",
+     "status": null,
+     "limit": 12
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry fdd_fault_search",
+   "query_id": "fdd_fault_search",
+   "params": {
+    "text": "AHU OR MAU OR APAR* OR air OR supply NOT balcony NOT guest NOT rented NOT room NOT transfer",
+    "building": "QA-DOH-HTL",
+    "status": null,
+    "limit": 12
+   },
+   "fingerprint": "151c0bc9899fa562f0248ca0a61d9c6975af8d21866c198ab826d1d109499b1e",
+   "statement": null,
+   "explore": false,
+   "row_count": 3,
+   "digest": "sha256:741e8240b4ea97055770e2d6aff66f3e5409534c5eb578d696aa831ecf342674",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 44.104,
+   "cost_usd": 0.007771
+  },
+  {
+   "n": 11,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_daily_energy",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2026-09-10",
+     "until": "2026-09-22",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_daily_energy",
+   "query_id": "agent_daily_energy",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2026-09-10",
+    "until": "2026-09-22",
+    "limit": 20
+   },
+   "fingerprint": "389ac445941057f9d0d4959f4b22c7e759a829525d3a81de8558de0e0c89bf98",
+   "statement": null,
+   "explore": false,
+   "row_count": 13,
+   "digest": "sha256:32b555ac6ab24f793870215100a45f3254609c33b12277762d413b3da0978ed9",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.203,
+   "cost_usd": 0.007771
+  },
+  {
+   "n": 12,
+   "tool": "mcp__barid__search",
+   "input": {
+    "text": "chilled water riser",
+    "kinds": [
+     "equipment"
+    ],
+    "limit": 4
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 4,
+   "digest": "sha256:269d51102d89e36c7cab818e0b456a2631d3f059e617cba1737e24037c236654",
+   "ledger_free_digest": "sha256:8e04416ba50dbea5df23ea26520c222be2f8fc8536d0f620eb52792c170439f0",
+   "listing": null,
+   "hits": [
+    "equipment:HTL-RISER-E",
+    "equipment:HTL-RISER-W",
+    "equipment:HTL-Z1111-FCU",
+    "equipment:HTL-Z604-FCU"
+   ],
+   "error": null,
+   "ms": 41.357,
+   "cost_usd": 0.043949
+  },
+  {
+   "n": 13,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_stream_health",
+    "parameters": {
+     "id": "HTL-RISER-E",
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_stream_health",
+   "query_id": "agent_stream_health",
+   "params": {
+    "id": "HTL-RISER-E",
+    "limit": 10
+   },
+   "fingerprint": "f6bf2fe901a89cd70c5c6aff10fed36680ff741d3486972fcbf1d9fe7f999623",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:b75fa87846e51bbbd3d0ab2d6b7502bebd9cb6aae171bb46bd2251c884dff551",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.658,
+   "cost_usd": 0.006471
+  },
+  {
+   "n": 14,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_stream_health",
+    "parameters": {
+     "id": "HTL-ETS",
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_stream_health",
+   "query_id": "agent_stream_health",
+   "params": {
+    "id": "HTL-ETS",
+    "limit": 10
+   },
+   "fingerprint": "f6bf2fe901a89cd70c5c6aff10fed36680ff741d3486972fcbf1d9fe7f999623",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:8c14a8f5a5e95f105cb3f06b4022a180bdcb4036920480d81284d51d361f75c7",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 17.621,
+   "cost_usd": 0.006471
+  }
+ ],
+ "estimates": [],
+ "report": {
+  "building": "QA-DOH-HTL",
+  "summary": "The ETS ΔT is not flagged as low now: the rules recorded low ΔT at HTL-ETS from 14 June to 15 September 2026, and that finding is resolved. The data does not show which loads drove it, because supply and return temperature and flow are listed only at the station, and I found no coil or valve fault that explains it. These figures are simulated by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "HTL-ETS had one low ΔT episode, 14 June to 15 September 2026 (2,256 h), now resolved. Return water was too little warmer than supply under load, beyond the rule's threshold by 1.45 °C on average and 1.98 °C at peak, against a design ΔT of 8 °C (simulated).",
+    "fault_ids": [
+     "ets_low_delta_t:HTL-ETS:20260614T0000"
+    ],
+    "entity_ids": [
+     "HTL-ETS"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "HTL-ETS",
+       "since": "2026-08-01",
+       "until": "2026-10-31"
+      }
+     },
+     {
+      "query_id": "fdd_fault_search",
+      "params": {
+       "text": "valve OR coil OR delta OR bypass OR leak",
+       "building": "QA-DOH-HTL",
+       "status": null,
+       "limit": 25
+      }
+     }
+    ],
+    "recommended_action": "Trend HTL-ETS.CHWS_T, HTL-ETS.CHWR_T and HTL-ETS.CHW_FLOW from June to today. Confirm that ΔT recovered after 15 September, and ask what was changed around that date.",
+    "estimate_id": null,
+    "confidence": 0.9
+   },
+   {
+    "claim": "The loads behind the episode cannot be identified from this data. The east and west risers and the two fresh-air units have chilled-water energy meters, but the only temperature and flow points I saw are at the station, so no branch ΔT can be compared.",
+    "fault_ids": [
+     "ets_low_delta_t:HTL-ETS:20260614T0000"
+    ],
+    "entity_ids": [
+     "HTL-ETS",
+     "HTL-RISER-E",
+     "HTL-RISER-W",
+     "HTL-MAU-CORR-M-CHW",
+     "HTL-MAU-KITCHEN-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "HTL-ETS"
+      }
+     },
+     {
+      "query_id": "agent_stream_health",
+      "params": {
+       "id": "HTL-ETS",
+       "limit": 10
+      }
+     }
+    ],
+    "recommended_action": "Before next summer, have the controls contractor log coil valve position and entering and leaving water temperatures on the air units and fresh-air units, and spot-check fan coils on both risers. Look for valves held open, bypasses and fouled coils.",
+    "estimate_id": null,
+    "confidence": 0.8
+   },
+   {
+    "claim": "The air-side faults I found do not explain the episode. The restaurant air unit's heating-and-cooling fault ended on 16 April, before it began, and the corridor fresh-air unit's lost reduction ran only 6 to 24 September, long after it began.",
+    "fault_ids": [
+     "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700",
+     "mau_reduction_lost:HTL-MAU-CORR:20260906T0100"
+    ],
+    "entity_ids": [
+     "HTL-AHU-REST",
+     "HTL-MAU-CORR"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_fault_search",
+      "params": {
+       "text": "(AHU OR MAU OR APAR* OR air OR supply) NOT balcony NOT guest NOT rented NOT room NOT transfer",
+       "building": "QA-DOH-HTL",
+       "status": null,
+       "limit": 12
+      }
+     }
+    ],
+    "recommended_action": "Do not treat either fault as the fix for the ETS ΔT. If ΔT drops again, investigate coils and control valves directly.",
+    "estimate_id": null,
+    "confidence": 0.7
+   },
+   {
+    "claim": "The station was not short of capacity between 1 August and 31 October: the peak load was 941.2 TR on 6 September, 69.7% of the 1,350 TR contract (simulated).",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-ETS"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "HTL-ETS",
+       "since": "2026-08-01",
+       "until": "2026-10-31"
+      }
+     }
+    ],
+    "recommended_action": "No change to contracted capacity is needed because of this episode. Check the district cooling bill and contract for any low ΔT charge for June to September.",
+    "estimate_id": null,
+    "confidence": 0.85
+   }
+  ],
+  "open_questions": [
+   "What is the actual ΔT today? The queries give no temperature readings, so 'resolved' is the rule's verdict. The BMS or controls contractor can trend the three station points.",
+   "What changed around 15 September: a repair, a setpoint change or only milder load? Daily energy on 15 and 16 September was similar (41,275 and 41,827 kWh_th, simulated). The maintenance team's work log should show it.",
+   "Will it return in the next hot season? The district cooling provider and the controls contractor can confirm the supply temperature, bypass positions and coil valve behaviour under summer load."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "Is the ETS ΔT low, and which loads drive it?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-HTL",
+  "summary": "The ETS ΔT is not flagged as low now: the rules recorded low ΔT at HTL-ETS from 14 June to 15 September 2026, and that finding is resolved. The data does not show which loads drove it, because supply and return temperature and flow are listed only at the station, and I found no coil or valve fault that explains it. These figures are simulated by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "HTL-ETS had one low ΔT episode, 14 June to 15 September 2026 (2,256 h), now resolved. Return water was too little warmer than supply under load, beyond the rule's threshold by 1.45 °C on average and 1.98 °C at peak, against a design ΔT of 8 °C (simulated).",
+    "fault_ids": [
+     "ets_low_delta_t:HTL-ETS:20260614T0000"
+    ],
+    "entity_ids": [
+     "HTL-ETS"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "HTL-ETS",
+       "since": "2026-08-01",
+       "until": "2026-10-31"
+      },
+      "call": 2,
+      "row_count": 1,
+      "digest": "sha256:499049b2ca6def7c7686046c9a7822da131c32b254709b37c364097609ab49c9"
+     },
+     {
+      "query_id": "fdd_fault_search",
+      "params": {
+       "text": "valve OR coil OR delta OR bypass OR leak",
+       "building": "QA-DOH-HTL",
+       "status": null,
+       "limit": 25
+      },
+      "call": 6,
+      "row_count": 25,
+      "digest": "sha256:daf7cdc6a50275a329b92dfd80df16dec63de531298278fffa4dc8e78939499a"
+     }
+    ],
+    "recommended_action": "Trend HTL-ETS.CHWS_T, HTL-ETS.CHWR_T and HTL-ETS.CHW_FLOW from June to today. Confirm that ΔT recovered after 15 September, and ask what was changed around that date.",
+    "confidence": 0.9,
+    "severity": 0.681,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The loads behind the episode cannot be identified from this data. The east and west risers and the two fresh-air units have chilled-water energy meters, but the only temperature and flow points I saw are at the station, so no branch ΔT can be compared.",
+    "fault_ids": [
+     "ets_low_delta_t:HTL-ETS:20260614T0000"
+    ],
+    "entity_ids": [
+     "HTL-ETS",
+     "HTL-RISER-E",
+     "HTL-RISER-W",
+     "HTL-MAU-CORR-M-CHW",
+     "HTL-MAU-KITCHEN-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "HTL-ETS"
+      },
+      "call": 3,
+      "row_count": 1,
+      "digest": "sha256:021fc238d6dc35244b86bbde4951412cda96ffb781b260175fd1aac3bf810f46"
+     },
+     {
+      "query_id": "agent_stream_health",
+      "params": {
+       "id": "HTL-ETS",
+       "limit": 10
+      },
+      "call": 14,
+      "row_count": 7,
+      "digest": "sha256:8c14a8f5a5e95f105cb3f06b4022a180bdcb4036920480d81284d51d361f75c7"
+     }
+    ],
+    "recommended_action": "Before next summer, have the controls contractor log coil valve position and entering and leaving water temperatures on the air units and fresh-air units, and spot-check fan coils on both risers. Look for valves held open, bypasses and fouled coils.",
+    "confidence": 0.8,
+    "severity": 0.681,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The air-side faults I found do not explain the episode. The restaurant air unit's heating-and-cooling fault ended on 16 April, before it began, and the corridor fresh-air unit's lost reduction ran only 6 to 24 September, long after it began.",
+    "fault_ids": [
+     "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700",
+     "mau_reduction_lost:HTL-MAU-CORR:20260906T0100"
+    ],
+    "entity_ids": [
+     "HTL-AHU-REST",
+     "HTL-MAU-CORR"
+    ],
+    "evidence": [
+     {
+      "query_id": "fdd_fault_search",
+      "params": {
+       "text": "(AHU OR MAU OR APAR* OR air OR supply) NOT balcony NOT guest NOT rented NOT room NOT transfer",
+       "building": "QA-DOH-HTL",
+       "status": null,
+       "limit": 12
+      },
+      "call": null,
+      "row_count": null,
+      "digest": null
+     }
+    ],
+    "recommended_action": "Do not treat either fault as the fix for the ETS ΔT. If ΔT drops again, investigate coils and control valves directly.",
+    "confidence": 0.7,
+    "severity": 0.783,
+    "severity_level": "critical",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-AHU-REST"
+    ],
+    "unknown_ids": [],
+    "issues": [
+     "fdd_fault_search was not run with {\"building\":\"QA-DOH-HTL\",\"limit\":12,\"status\":null,\"text\":\"(AHU OR MAU OR APAR* OR air OR supply) NOT balcony NOT guest NOT rented NOT room NOT transfer\"} in this session"
+    ]
+   },
+   {
+    "claim": "The station was not short of capacity between 1 August and 31 October: the peak load was 941.2 TR on 6 September, 69.7% of the 1,350 TR contract (simulated).",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-ETS"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "HTL-ETS",
+       "since": "2026-08-01",
+       "until": "2026-10-31"
+      },
+      "call": 2,
+      "row_count": 1,
+      "digest": "sha256:499049b2ca6def7c7686046c9a7822da131c32b254709b37c364097609ab49c9"
+     }
+    ],
+    "recommended_action": "No change to contracted capacity is needed because of this episode. Check the district cooling bill and contract for any low ΔT charge for June to September.",
+    "confidence": 0.85,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "What is the actual ΔT today? The queries give no temperature readings, so 'resolved' is the rule's verdict. The BMS or controls contractor can trend the three station points.",
+   "What changed around 15 September: a repair, a setpoint change or only milder load? Daily energy on 15 and 16 September was similar (41,275 and 41,827 kWh_th, simulated). The maintenance team's work log should show it.",
+   "Will it return in the next hot season? The district cooling provider and the controls contractor can confirm the supply temperature, bypass positions and coil valve behaviour under summer load."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 16,
+  "output_tokens": 5446,
+  "cache_read_tokens": 358613,
+  "cache_creation_tokens": 72942,
+  "cost_usd": 0.3822507,
+  "duration_ms": 43101,
+  "duration_api_ms": 44053,
+  "num_turns": 16,
+  "first_turn_cache_read": 5080,
+  "first_turn_cache_write": 1631
+ },
+ "stop_reason": "success"
+}

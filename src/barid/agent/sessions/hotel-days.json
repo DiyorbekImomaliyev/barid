@@ -1,0 +1,679 @@
+{
+ "format": 2,
+ "id": "hotel-days",
+ "question_id": "hotel-days",
+ "question": "The restaurants' air unit used a lot of chilled water on 18 January 2026. Which other days looked like that day, and was the unit heating and cooling at once?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:f8f02c090b359fe3417b348b2e5ee107261d1339b744f332ff2a1b50b1a78837",
+ "store": "stores/qa-doh-hotel.rl",
+ "site": "QA-DOH-HOTEL",
+ "explore": false,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:15:07+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 15.39,
+   "cost_usd": 0.003705
+  },
+  {
+   "n": 2,
+   "tool": "mcp__barid__search",
+   "input": {
+    "text": "restaurant air handling unit",
+    "kinds": [
+     "equipment",
+     "finding",
+     "card"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 10,
+   "digest": "sha256:658771e4cecb1bdf27fb00086379e57fa2f90395b1075ef78716d4e4d8a52333",
+   "ledger_free_digest": "sha256:1089df4ffc3527598a421dfe2ee25c446f28e0d2426400189573be951c811649",
+   "listing": null,
+   "hits": [
+    "equipment:HTL-AHU-BALL",
+    "equipment:HTL-AHU-LOBBY",
+    "equipment:HTL-AHU-MEET",
+    "equipment:HTL-AHU-POOL",
+    "equipment:HTL-AHU-REST",
+    "equipment:HTL-MAU-CORR",
+    "equipment:HTL-MAU-KITCHEN",
+    "finding:mau_reduction_lost:HTL-MAU-CORR:20251012T0100",
+    "finding:mau_reduction_lost:HTL-MAU-CORR:20260906T0100"
+   ],
+   "error": null,
+   "ms": 58.271,
+   "cost_usd": 0.003705
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "HTL-AHU-REST"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "HTL-AHU-REST"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:c4eec4e8447917557ce6f4145a5eb9a56dd6bc6ac94872a256ad738b47434beb",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.708,
+   "cost_usd": 0.027564
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "rule": "ahu_simultaneous_heating_cooling",
+     "status": null,
+     "since": null,
+     "until": null,
+     "limit": 50
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "rule": "ahu_simultaneous_heating_cooling",
+    "status": null,
+    "since": null,
+    "until": null,
+    "limit": 50
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:1e19b141deebdfca033be27e12f04b417af2273b5115ad5e793d8f685bdea3d9",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.821,
+   "cost_usd": 0.027564
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_similar_days",
+    "parameters": {
+     "day": "HTL-M-CHW:2026-01-18",
+     "k": 15
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_similar_days",
+   "query_id": "agent_similar_days",
+   "params": {
+    "day": "HTL-M-CHW:2026-01-18",
+    "k": 15
+   },
+   "fingerprint": "b6f21bd5d906a26f846118ab6a32eca7620799e49172c47161592f022e586f6d",
+   "statement": null,
+   "explore": false,
+   "row_count": 15,
+   "digest": "sha256:42d720570b1f3dcd93cb7ac4860eec9cb996fd878959f2bd9e2baf5fdc1d974b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 19.26,
+   "cost_usd": 0.001624
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+   },
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:90fc9ba904f7e7a05bd7efde55a37a2e62ae8975702d45a961df33a7fed9c3b4",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.994,
+   "cost_usd": 0.001624
+  },
+  {
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_daily_energy",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "since": "2026-01-04",
+     "until": "2026-01-31",
+     "limit": 40
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_daily_energy",
+   "query_id": "agent_daily_energy",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "since": "2026-01-04",
+    "until": "2026-01-31",
+    "limit": 40
+   },
+   "fingerprint": "389ac445941057f9d0d4959f4b22c7e759a829525d3a81de8558de0e0c89bf98",
+   "statement": null,
+   "explore": false,
+   "row_count": 28,
+   "digest": "sha256:b9030ce79ac62bc5466914d857ec95767e319a206729e3987660d3f72e6341a3",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.929,
+   "cost_usd": 0.001624
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_anomalies",
+    "parameters": {
+     "meter": "HTL-M-CHW",
+     "since": "2026-01-01",
+     "until": "2026-04-30",
+     "limit": 150
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_anomalies",
+   "query_id": "mv_anomalies",
+   "params": {
+    "meter": "HTL-M-CHW",
+    "since": "2026-01-01",
+    "until": "2026-04-30",
+    "limit": 150
+   },
+   "fingerprint": "40b27389284c36c4b35283c67e9ac83aac3e04c8599bf5126cd58ac14e149913",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:68ec49b11fc8cf59ba5ee52b61690070765227d32654eac1385c58197f1c4405",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 10.18,
+   "cost_usd": 0.001624
+  },
+  {
+   "n": 9,
+   "tool": "mcp__barid__estimate_saving",
+   "input": {
+    "fault_ids": [
+     "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:95011dc727b7f160390b68f6fee98f06cb152654b012a627e46ced3c80420b2e",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.266,
+   "cost_usd": 0.001624
+  },
+  {
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_similar_days",
+    "parameters": {
+     "day": "HTL-AHU-REST-M-CHW:2026-01-18",
+     "k": 30
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_similar_days",
+   "query_id": "agent_similar_days",
+   "params": {
+    "day": "HTL-AHU-REST-M-CHW:2026-01-18",
+    "k": 30
+   },
+   "fingerprint": "b6f21bd5d906a26f846118ab6a32eca7620799e49172c47161592f022e586f6d",
+   "statement": null,
+   "explore": false,
+   "row_count": 30,
+   "digest": "sha256:a6fcd110af32d5e6daaf59cc146b7894f168df511f844324e602a64c706d4680",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 9.106,
+   "cost_usd": 0.023532
+  },
+  {
+   "n": 11,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_outcomes",
+    "parameters": {
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_outcomes",
+   "query_id": "mv_outcomes",
+   "params": {
+    "limit": 20
+   },
+   "fingerprint": "2f156717df36a6927212180246fdd04da2fc6ba3d75d06490eb3190d43c604e1",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:6ae22bbf93d35f968b5d49abd9eb7fc4680babc9c4862def7bb5946803fe0ab6",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.485,
+   "cost_usd": 0.013965
+  }
+ ],
+ "estimates": [
+  {
+   "estimate_id": "EST-3ade979a9e",
+   "measure": null,
+   "fault_ids": [
+    "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+   ],
+   "building": null,
+   "kwh": null,
+   "kwh_low": null,
+   "kwh_high": null,
+   "unit": "kWh_th",
+   "period": "n/a",
+   "method": "none",
+   "inputs": {
+    "rule": "ahu_simultaneous_heating_cooling"
+   },
+   "assumptions": [],
+   "label": "estimate",
+   "simulated": null,
+   "reason": "Barid has no deterministic estimator for ahu_simultaneous_heating_cooling."
+  }
+ ],
+ "report": {
+  "building": "QA-DOH-HTL",
+  "summary": "Yes, the restaurants' air unit was heating and cooling at once, starting at 07:00 on 18 January 2026; the days with the closest load shape on its own meter are 8 February 2024, 29 January 2025, 7 February 2024, 7 January 2026 and 5 February 2025. It did not use unusually much chilled water that day, though: 232.5 kWh_th, less than on 25 of its 29 most similar days. All figures are simulated by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "HTL-AHU-REST had its heating and cooling valves open together while the fan ran. Barid recorded this from 07:00 on 18 January to 23:00 on 16 April 2026 (1,580 hours, 92 episodes, 89 days), affecting the all-day dining and specialty restaurant zones; the finding is now resolved.",
+    "fault_ids": [
+     "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+    ],
+    "entity_ids": [
+     "HTL-AHU-REST",
+     "HTL-L00-DINING",
+     "HTL-L01-SPECIALTY",
+     "HTL-DINING",
+     "HTL-SPECIALTY"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "ahu_simultaneous_heating_cooling",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      }
+     }
+    ],
+    "recommended_action": "Confirm from the work-order records what was repaired around 16 April. If nothing was, stroke-test the heating valve and actuator (HTL-AHU-REST.HW_VLV) for leaking or sticking, and check the control logic so heating and cooling cannot run together, ideally before next January.",
+    "estimate_id": "EST-3ade979a9e",
+    "confidence": 0.92
+   },
+   {
+    "claim": "On the unit's own meter, the days shaped most like 18 January (232.5 kWh_th) are 2024-02-08 (282.8), 2025-01-29 (324.0), 2024-02-07 (230.2), 2026-01-07 (277.2) and 2025-02-05 (258.5), mostly other winter days. The match is on the shape of the 24 hours, not the amount, so it does not mean those days had the same fault; the only finding of this kind starts on 18 January 2026.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-AHU-REST",
+     "HTL-AHU-REST-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_similar_days",
+      "params": {
+       "day": "HTL-AHU-REST-M-CHW:2026-01-18",
+       "k": 30
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "ahu_simultaneous_heating_cooling",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      }
+     }
+    ],
+    "recommended_action": "Do not use load shape alone to find other days with this fault. Compare the heating and cooling valve trends for 18 January with those for 7 January 2026.",
+    "estimate_id": null,
+    "confidence": 0.85
+   },
+   {
+    "claim": "18 January was not a high day for the unit or the hotel. The unit used less than on 5–9 January's matched days (277–369 kWh_th), and the whole hotel used 10,723 kWh_th against 13,092–15,691 on 11–15 January.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-AHU-REST-M-CHW",
+     "HTL-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_similar_days",
+      "params": {
+       "day": "HTL-AHU-REST-M-CHW:2026-01-18",
+       "k": 30
+      }
+     },
+     {
+      "query_id": "agent_daily_energy",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-01-04",
+       "until": "2026-01-31",
+       "limit": 40
+      }
+     }
+    ],
+    "recommended_action": "Treat 18 January as the day the fault started, not as a consumption spike. If a report showed it as high, check which meter, unit and comparison period it used.",
+    "estimate_id": null,
+    "confidence": 0.8
+   }
+  ],
+  "open_questions": [
+   "Where did the impression of high use on 18 January come from? Daily totals do not show it, though particular hours after 07:00 could have been higher than usual; the hourly meter and valve trends would settle this (BMS operator).",
+   "What ended the fault on 16 April 2026: a repair, a control change, or the heating no longer being called as the weather warmed? Maintenance records or the BMS contractor could say; if it was only the season, it may come back next winter.",
+   "What would a fix have saved? Barid has no deterministic saving estimator for this rule (EST-3ade979a9e)."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "The restaurants' air unit used a lot of chilled water on 18 January 2026. Which other days looked like that day, and was the unit heating and cooling at once?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-HTL",
+  "summary": "Yes, the restaurants' air unit was heating and cooling at once, starting at 07:00 on 18 January 2026; the days with the closest load shape on its own meter are 8 February 2024, 29 January 2025, 7 February 2024, 7 January 2026 and 5 February 2025. It did not use unusually much chilled water that day, though: 232.5 kWh_th, less than on 25 of its 29 most similar days. All figures are simulated by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "HTL-AHU-REST had its heating and cooling valves open together while the fan ran. Barid recorded this from 07:00 on 18 January to 23:00 on 16 April 2026 (1,580 hours, 92 episodes, 89 days), affecting the all-day dining and specialty restaurant zones; the finding is now resolved.",
+    "fault_ids": [
+     "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+    ],
+    "entity_ids": [
+     "HTL-AHU-REST",
+     "HTL-L00-DINING",
+     "HTL-L01-SPECIALTY",
+     "HTL-DINING",
+     "HTL-SPECIALTY"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+      },
+      "call": 6,
+      "row_count": 1,
+      "digest": "sha256:90fc9ba904f7e7a05bd7efde55a37a2e62ae8975702d45a961df33a7fed9c3b4"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "ahu_simultaneous_heating_cooling",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      },
+      "call": 4,
+      "row_count": 1,
+      "digest": "sha256:1e19b141deebdfca033be27e12f04b417af2273b5115ad5e793d8f685bdea3d9"
+     }
+    ],
+    "recommended_action": "Confirm from the work-order records what was repaired around 16 April. If nothing was, stroke-test the heating valve and actuator (HTL-AHU-REST.HW_VLV) for leaking or sticking, and check the control logic so heating and cooling cannot run together, ideally before next January.",
+    "confidence": 0.92,
+    "severity": 0.783,
+    "severity_level": "critical",
+    "saving": {
+     "estimate_id": "EST-3ade979a9e",
+     "measure": null,
+     "fault_ids": [
+      "ahu_simultaneous_heating_cooling:HTL-AHU-REST:20260118T0700"
+     ],
+     "building": null,
+     "kwh": null,
+     "kwh_low": null,
+     "kwh_high": null,
+     "unit": "kWh_th",
+     "period": "n/a",
+     "method": "none",
+     "inputs": {
+      "rule": "ahu_simultaneous_heating_cooling"
+     },
+     "assumptions": [],
+     "label": "estimate",
+     "simulated": null,
+     "reason": "Barid has no deterministic estimator for ahu_simultaneous_heating_cooling."
+    },
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-AHU-REST"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "On the unit's own meter, the days shaped most like 18 January (232.5 kWh_th) are 2024-02-08 (282.8), 2025-01-29 (324.0), 2024-02-07 (230.2), 2026-01-07 (277.2) and 2025-02-05 (258.5), mostly other winter days. The match is on the shape of the 24 hours, not the amount, so it does not mean those days had the same fault; the only finding of this kind starts on 18 January 2026.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-AHU-REST",
+     "HTL-AHU-REST-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_similar_days",
+      "params": {
+       "day": "HTL-AHU-REST-M-CHW:2026-01-18",
+       "k": 30
+      },
+      "call": 10,
+      "row_count": 30,
+      "digest": "sha256:a6fcd110af32d5e6daaf59cc146b7894f168df511f844324e602a64c706d4680"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "ahu_simultaneous_heating_cooling",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      },
+      "call": 4,
+      "row_count": 1,
+      "digest": "sha256:1e19b141deebdfca033be27e12f04b417af2273b5115ad5e793d8f685bdea3d9"
+     }
+    ],
+    "recommended_action": "Do not use load shape alone to find other days with this fault. Compare the heating and cooling valve trends for 18 January with those for 7 January 2026.",
+    "confidence": 0.85,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "18 January was not a high day for the unit or the hotel. The unit used less than on 5–9 January's matched days (277–369 kWh_th), and the whole hotel used 10,723 kWh_th against 13,092–15,691 on 11–15 January.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-AHU-REST-M-CHW",
+     "HTL-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_similar_days",
+      "params": {
+       "day": "HTL-AHU-REST-M-CHW:2026-01-18",
+       "k": 30
+      },
+      "call": 10,
+      "row_count": 30,
+      "digest": "sha256:a6fcd110af32d5e6daaf59cc146b7894f168df511f844324e602a64c706d4680"
+     },
+     {
+      "query_id": "agent_daily_energy",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "since": "2026-01-04",
+       "until": "2026-01-31",
+       "limit": 40
+      },
+      "call": 7,
+      "row_count": 28,
+      "digest": "sha256:b9030ce79ac62bc5466914d857ec95767e319a206729e3987660d3f72e6341a3"
+     }
+    ],
+    "recommended_action": "Treat 18 January as the day the fault started, not as a consumption spike. If a report showed it as high, check which meter, unit and comparison period it used.",
+    "confidence": 0.8,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "Where did the impression of high use on 18 January come from? Daily totals do not show it, though particular hours after 07:00 could have been higher than usual; the hourly meter and valve trends would settle this (BMS operator).",
+   "What ended the fault on 16 April 2026: a repair, a control change, or the heating no longer being called as the weather warmed? Maintenance records or the BMS contractor could say; if it was only the season, it may come back next winter.",
+   "What would a fix have saved? Barid has no deterministic saving estimator for this rule (EST-3ade979a9e)."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 12,
+  "output_tokens": 4704,
+  "cache_read_tokens": 111214,
+  "cache_creation_tokens": 26940,
+  "cost_usd": 0.1660784,
+  "duration_ms": 35219,
+  "duration_api_ms": 35924,
+  "num_turns": 13,
+  "first_turn_cache_read": 5080,
+  "first_turn_cache_write": 1662
+ },
+ "stop_reason": "success"
+}

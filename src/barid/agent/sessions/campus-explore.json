@@ -1,0 +1,455 @@
+{
+ "format": 2,
+ "id": "campus-explore",
+ "question_id": "campus-explore",
+ "question": "Zone ENG-L1-Z2 in Engineering has been too cold since early September. Across the Engineering building, which zones have a temperature sensor but no setpoint point in the graph, and does ENG-L1-Z2 have both?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:23e911f64cd3b87ab16f3958a739baea618a4224001635fa86a61aff718ee953",
+ "store": "stores/qa-doh-campus.rl",
+ "site": "QA-DOH",
+ "explore": true,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:09:34+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 20.899,
+   "cost_usd": 0.01467
+  },
+  {
+   "n": 2,
+   "tool": "mcp__barid__get_enhanced_schema",
+   "input": {
+    "question": "Which zones in the Engineering building have a temperature sensor point but no temperature setpoint point?"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:f1d5d69f55411eeb44e36ee7540520c03043c0112f085cf96dde61844a090040",
+   "ledger_free_digest": "sha256:06043c966adc4e92a5144a484f0fe0a45b5fb2a65e204670c90b1eac567a6aea",
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 33.068,
+   "cost_usd": 0.01581
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "ENG-L1-Z2"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "ENG-L1-Z2"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:6293e32d59b235253c3eb5824ee8cec4835ac5d02d0b96b267d06a92b720e190",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 10.6,
+   "cost_usd": 0.01581
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__get_schema",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 31,
+   "digest": "sha256:dc3884f1e45206274de70e4f1b5447fa2e3316cce451741ddf86e02c42a76ac7",
+   "ledger_free_digest": "sha256:e4efb4079f2966ccc9d8b3168222685192c36665e8800a75fabb02bfdf2ace59",
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 112.402,
+   "cost_usd": 0.01581
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "MATCH (:Building {id: $building})-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(z:Zone)\nOPTIONAL MATCH (z)<-[:POINT_OF]-(p:Point)\nWITH z, collect(p.brick_class) AS classes\nRETURN z.id AS zone,\n       'Zone_Air_Temperature_Sensor' IN classes AS has_sensor,\n       'Zone_Air_Temperature_Setpoint' IN classes AS has_setpoint_point,\n       z.setpoint_c AS setpoint_c,\n       classes\nORDER BY zone\nLIMIT 100",
+    "parameters": {
+     "building": "QA-DOH-ENG"
+    }
+   },
+   "decision": "allow",
+   "reason": "explore mode: free read-only statement",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": "MATCH (:Building {id: $building})-[:HAS_FLOOR]->(:Floor)-[:HAS_ZONE]->(z:Zone)\nOPTIONAL MATCH (z)<-[:POINT_OF]-(p:Point)\nWITH z, collect(p.brick_class) AS classes\nRETURN z.id AS zone,\n       'Zone_Air_Temperature_Sensor' IN classes AS has_sensor,\n       'Zone_Air_Temperature_Setpoint' IN classes AS has_setpoint_point,\n       z.setpoint_c AS setpoint_c,\n       classes\nORDER BY zone\nLIMIT 100",
+   "explore": true,
+   "row_count": 8,
+   "digest": "sha256:1efa4dec0684ba378cc16efb871eb09f2a952dafe331a36af8619494344c3e13",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.844,
+   "cost_usd": 0.022038
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "zone_too_cold:ENG-L1-Z2:20260906T1600"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "zone_too_cold:ENG-L1-Z2:20260906T1600"
+   },
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:6f452b1be9786d6a31d6fa81aaeef9efc54062c0f28fe7e81293cdd9e7204b77",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.878,
+   "cost_usd": 0.022038
+  },
+  {
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-ENG",
+     "rule": null,
+     "status": "open",
+     "since": null,
+     "until": null,
+     "limit": 50
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-ENG",
+    "rule": null,
+    "status": "open",
+    "since": null,
+    "until": null,
+    "limit": 50
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 2,
+   "digest": "sha256:e29f27fec8dd9e9a85d7220329f7a072d56d23161a0a8b02791bb13ab19b5676",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.33,
+   "cost_usd": 0.022038
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_stream_health",
+    "parameters": {
+     "id": "ENG-L1-Z2",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_stream_health",
+   "query_id": "agent_stream_health",
+   "params": {
+    "id": "ENG-L1-Z2",
+    "limit": 20
+   },
+   "fingerprint": "f6bf2fe901a89cd70c5c6aff10fed36680ff741d3486972fcbf1d9fe7f999623",
+   "statement": null,
+   "explore": false,
+   "row_count": 2,
+   "digest": "sha256:5971a95958fd6abbf25c3b141930c73eaba6f81edb34269ba294a342528bb19d",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.952,
+   "cost_usd": 0.018488
+  }
+ ],
+ "estimates": [],
+ "report": {
+  "building": "QA-DOH-ENG",
+  "summary": "No Engineering zone has a temperature sensor without a setpoint point: all 8 zones have both in the graph, including ENG-L1-Z2 (ENG-L1-Z2.ZN_T and ENG-L1-Z2.ZN_SP). The building-wide check was an exploratory query, so treat it as a look-up rather than a recorded finding. The cold complaint is backed by two open faults on ENG-L1-Z2 since 6 September 2026 (all data is simulated by Barid's twin).",
+  "findings": [
+   {
+    "claim": "ENG-L1-Z2 has both a temperature sensor (ENG-L1-Z2.ZN_T) and a setpoint point (ENG-L1-Z2.ZN_SP), so a missing point does not explain the cold. The zone's modelled setpoint is 23.5 °C (28 °C unoccupied), and the health of both streams is unknown, with no data gaps listed.",
+    "fault_ids": [],
+    "entity_ids": [
+     "ENG-L1-Z2",
+     "ENG-L1-Z2.ZN_T",
+     "ENG-L1-Z2.ZN_SP"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "ENG-L1-Z2"
+      }
+     },
+     {
+      "query_id": "agent_stream_health",
+      "params": {
+       "id": "ENG-L1-Z2",
+       "limit": 20
+      }
+     }
+    ],
+    "recommended_action": "In the BMS, check that the live value of ENG-L1-Z2.ZN_SP is the intended 23.5 °C and that ZN_T is reporting.",
+    "estimate_id": null,
+    "confidence": 0.97
+   },
+   {
+    "claim": "ENG-L1-Z2 (Classrooms 102–107) has been colder than its setpoint while served, for 125 simulated hours from 6 September to 29 October 2026, and was also cooled below setpoint while no room was scheduled. The deviation is small (0.11 °C beyond the threshold on average, 0.4 °C peak), and these are the only open faults in Engineering, so I suspect a local cause at the zone (VAV damper, setpoint or sensor bias) more than the air handler.",
+    "fault_ids": [
+     "zone_too_cold:ENG-L1-Z2:20260906T1600",
+     "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800"
+    ],
+    "entity_ids": [
+     "ENG-L1-Z2",
+     "ENG-L1-Z2-VAV",
+     "ENG-AHU-2",
+     "ENG-R102",
+     "ENG-R103",
+     "ENG-R104",
+     "ENG-R105",
+     "ENG-R106",
+     "ENG-R107"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "zone_too_cold:ENG-L1-Z2:20260906T1600"
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "rule": null,
+       "status": "open",
+       "since": null,
+       "until": null,
+       "limit": 50
+      }
+     }
+    ],
+    "recommended_action": "Have a technician check the ENG-L1-Z2-VAV damper and minimum flow, compare ZN_T against a handheld thermometer, and confirm the setpoint. If all are correct, check ENG-AHU-2 supply air temperature.",
+    "estimate_id": null,
+    "confidence": 0.6
+   }
+  ],
+  "open_questions": [
+   "Is the cause the VAV damper, the setpoint, sensor bias or supply air that is too cold? The graph holds no readings, so a controls technician needs to check the BMS trends and the zone on site.",
+   "Do occupants feel it as strongly as reported? The recorded deviation is small (0.4 °C peak beyond the threshold), so the facility manager could confirm complaint times and rooms.",
+   "The zone also has resolved cold and overcooling faults from earlier winters. Maintenance records could show what was done then and whether it held."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "Zone ENG-L1-Z2 in Engineering has been too cold since early September. Across the Engineering building, which zones have a temperature sensor but no setpoint point in the graph, and does ENG-L1-Z2 have both?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-ENG",
+  "summary": "No Engineering zone has a temperature sensor without a setpoint point: all 8 zones have both in the graph, including ENG-L1-Z2 (ENG-L1-Z2.ZN_T and ENG-L1-Z2.ZN_SP). The building-wide check was an exploratory query, so treat it as a look-up rather than a recorded finding. The cold complaint is backed by two open faults on ENG-L1-Z2 since 6 September 2026 (all data is simulated by Barid's twin).",
+  "findings": [
+   {
+    "claim": "ENG-L1-Z2 has both a temperature sensor (ENG-L1-Z2.ZN_T) and a setpoint point (ENG-L1-Z2.ZN_SP), so a missing point does not explain the cold. The zone's modelled setpoint is 23.5 °C (28 °C unoccupied), and the health of both streams is unknown, with no data gaps listed.",
+    "fault_ids": [],
+    "entity_ids": [
+     "ENG-L1-Z2",
+     "ENG-L1-Z2.ZN_T",
+     "ENG-L1-Z2.ZN_SP"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "ENG-L1-Z2"
+      },
+      "call": 3,
+      "row_count": 1,
+      "digest": "sha256:6293e32d59b235253c3eb5824ee8cec4835ac5d02d0b96b267d06a92b720e190"
+     },
+     {
+      "query_id": "agent_stream_health",
+      "params": {
+       "id": "ENG-L1-Z2",
+       "limit": 20
+      },
+      "call": 8,
+      "row_count": 2,
+      "digest": "sha256:5971a95958fd6abbf25c3b141930c73eaba6f81edb34269ba294a342528bb19d"
+     }
+    ],
+    "recommended_action": "In the BMS, check that the live value of ENG-L1-Z2.ZN_SP is the intended 23.5 °C and that ZN_T is reporting.",
+    "confidence": 0.97,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "ENG-L1-Z2 (Classrooms 102–107) has been colder than its setpoint while served, for 125 simulated hours from 6 September to 29 October 2026, and was also cooled below setpoint while no room was scheduled. The deviation is small (0.11 °C beyond the threshold on average, 0.4 °C peak), and these are the only open faults in Engineering, so I suspect a local cause at the zone (VAV damper, setpoint or sensor bias) more than the air handler.",
+    "fault_ids": [
+     "zone_too_cold:ENG-L1-Z2:20260906T1600",
+     "zone_overcooled_unscheduled:ENG-L1-Z2:20260906T1800"
+    ],
+    "entity_ids": [
+     "ENG-L1-Z2",
+     "ENG-L1-Z2-VAV",
+     "ENG-AHU-2",
+     "ENG-R102",
+     "ENG-R103",
+     "ENG-R104",
+     "ENG-R105",
+     "ENG-R106",
+     "ENG-R107"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "zone_too_cold:ENG-L1-Z2:20260906T1600"
+      },
+      "call": 6,
+      "row_count": 1,
+      "digest": "sha256:6f452b1be9786d6a31d6fa81aaeef9efc54062c0f28fe7e81293cdd9e7204b77"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-ENG",
+       "rule": null,
+       "status": "open",
+       "since": null,
+       "until": null,
+       "limit": 50
+      },
+      "call": 7,
+      "row_count": 2,
+      "digest": "sha256:e29f27fec8dd9e9a85d7220329f7a072d56d23161a0a8b02791bb13ab19b5676"
+     }
+    ],
+    "recommended_action": "Have a technician check the ENG-L1-Z2-VAV damper and minimum flow, compare ZN_T against a handheld thermometer, and confirm the setpoint. If all are correct, check ENG-AHU-2 supply air temperature.",
+    "confidence": 0.6,
+    "severity": 0.595,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-ENG",
+     "ENG-AHU-2",
+     "ENG-L1-Z2-VAV",
+     "ENG-L1-Z2"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "Is the cause the VAV damper, the setpoint, sensor bias or supply air that is too cold? The graph holds no readings, so a controls technician needs to check the BMS trends and the zone on site.",
+   "Do occupants feel it as strongly as reported? The recorded deviation is small (0.4 °C peak beyond the threshold), so the facility manager could confirm complaint times and rooms.",
+   "The zone also has resolved cold and overcooling faults from earlier winters. Maintenance records could show what was done then and whether it held."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 10,
+  "output_tokens": 3014,
+  "cache_read_tokens": 101635,
+  "cache_creation_tokens": 35997,
+  "cost_usd": 0.18444900000000003,
+  "duration_ms": 22863,
+  "duration_api_ms": 23617,
+  "num_turns": 10,
+  "first_turn_cache_read": 3341,
+  "first_turn_cache_write": 3518
+ },
+ "stop_reason": "success"
+}

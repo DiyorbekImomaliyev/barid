@@ -1,14 +1,16 @@
 {
- "format": 1,
+ "format": 2,
  "id": "s4",
  "question_id": "s4",
- "question": "The district cooling operator says the Administration building is a poor chilled-water customer. Is something wrong at its energy transfer station?",
- "model": "claude-opus-5-5",
- "prompt_hash": "sha256:e8bb317c86cd68c96d326d1310625a172295b2a5812ce4277fe473c2f9d4edef",
- "store": "stores/qa-doh-campus-2025.rl",
+ "question": "The district cooling operator says the Administration building is a poor chilled-water customer. Is something wrong at its energy transfer station, and which rooms and classes would feel it if the station fell short?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:e97674e44a5ce179a34af6d389ac5aef92650419f14267c534bf13c17e221774",
+ "store": "stores/qa-doh-campus.rl",
+ "site": "QA-DOH",
  "explore": false,
- "created_at": "2026-11-25T14:57:33+00:00",
- "as_of": "2025-12-31",
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:07:17+00:00",
+ "as_of": "2026-10-31",
  "sdk_version": "0.2.187",
  "tool_calls": [
   {
@@ -22,58 +24,125 @@
    "fingerprint": null,
    "statement": null,
    "explore": false,
-   "row_count": 14,
-   "digest": "sha256:e73ed6db3fa3ef508eacc8e1ff4989f951e869adbb1173f37bbb41caa2212d84",
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
    "listing": [
+    "agent_affected",
     "agent_calendar",
     "agent_campus_overview",
+    "agent_connection",
     "agent_daily_energy",
     "agent_energy_by_day_type",
     "agent_equipment",
     "agent_ets_capacity",
+    "agent_expected_use",
     "agent_fault_detail",
     "agent_faults",
+    "agent_feedback_in_force",
     "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
     "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
     "agent_zone_occupancy",
     "fdd_blast_radius",
     "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
     "mv_outcomes"
    ],
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 16.768,
+   "cost_usd": 0.003717
   },
   {
    "n": 2,
-   "tool": "mcp__relate__read_cypher",
+   "tool": "mcp__barid__search",
    "input": {
-    "statement": "agent_campus_overview",
-    "parameters": {
-     "limit": 10
-    }
+    "text": "Administration building energy transfer station low delta-T",
+    "limit": 15
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_campus_overview",
-   "query_id": "agent_campus_overview",
-   "params": {
-    "limit": 10
-   },
-   "fingerprint": "c21ba473842ea696fb30baee359820e4e93cfef687636c5eb146834fff2f2018",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
    "statement": null,
    "explore": false,
-   "row_count": 4,
-   "digest": "sha256:8327da5a02256b87aa7528b9f6c446c6dd623d13bd2197321e216f039832db81",
+   "row_count": 15,
+   "digest": "sha256:f225d3454dc365d73627441593fa8af0ff17fbbc42031569aff0ba2bfd8dec50",
+   "ledger_free_digest": "sha256:b840ba850b8db77d3f8c4b115ba0d4653f8a01f89a9c7a93c35206aeb882c85b",
    "listing": null,
-   "error": null
+   "hits": [
+    "equipment:DCP-1-TES",
+    "equipment:ETS-ADM",
+    "equipment:ETS-ENG",
+    "equipment:ETS-LH",
+    "equipment:ETS-LIB",
+    "finding:ets_low_delta_t:ETS-ADM:20250803T0600",
+    "finding:ets_low_delta_t:ETS-LIB:20260614T0700",
+    "finding:zone_too_cold:ADM-L0-Z1:20250226T0800",
+    "finding:zone_too_cold:ADM-L1-Z2:20240204T0800",
+    "finding:zone_too_cold:ADM-L1-Z2:20240303T0800",
+    "room:ADM-R006",
+    "rule:ets_energy_balance",
+    "rule:ets_low_delta_t"
+   ],
+   "error": null,
+   "ms": 33.606,
+   "cost_usd": 0.003717
   },
   {
    "n": 3,
    "tool": "mcp__relate__read_cypher",
    "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": null,
+     "rule": "ets_low_delta_t",
+     "status": null,
+     "since": null,
+     "until": null,
+     "limit": 50
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": null,
+    "rule": "ets_low_delta_t",
+    "status": null,
+    "since": null,
+    "until": null,
+    "limit": 50
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 2,
+   "digest": "sha256:25e4069a51108881dba67ff91354322c2f863aac2d5abbe44a6a54a48a15dc57",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.958,
+   "cost_usd": 0.014479
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
     "statement": "agent_ets_capacity",
     "parameters": {
      "ets": null,
-     "since": "2024-01-01",
-     "until": "2025-12-31"
+     "since": "2025-01-01",
+     "until": "2026-10-31"
     }
    },
    "decision": "allow",
@@ -81,42 +150,56 @@
    "query_id": "agent_ets_capacity",
    "params": {
     "ets": null,
-    "since": "2024-01-01",
-    "until": "2025-12-31"
+    "since": "2025-01-01",
+    "until": "2026-10-31"
    },
-   "fingerprint": "29317a45031cb1bac60a70d6856ae792980acd9b964db66b460097b18341a344",
+   "fingerprint": "0a5dacd76f9b4cb8d41b5cbdb0efba14ddf0f2feed460f5adde0e86ca369f02a",
    "statement": null,
    "explore": false,
    "row_count": 4,
-   "digest": "sha256:87a620eab0124c2e35ca4f8e57c0578cfb86df57f60e651809409aa6d62df7db",
+   "digest": "sha256:299272c6ef8cbeff5ef52eb90b298d23c0c829f0afe8e6ea9baf7558baf664db",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
-  },
-  {
-   "n": 4,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_fault_detail",
-    "parameters": {
-     "fault": "ets_low_delta_t:ETS-ADM:20250803T0600"
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_fault_detail",
-   "query_id": "agent_fault_detail",
-   "params": {
-    "fault": "ets_low_delta_t:ETS-ADM:20250803T0600"
-   },
-   "fingerprint": "7c5940c64166cd189005ef9bd80de521ba214d6576f10a8613bf76d3d24967be",
-   "statement": null,
-   "explore": false,
-   "row_count": 1,
-   "digest": "sha256:32040064309fedca6091a65669e0c500345cbd90b79e468a35b02cb2e52340ac",
-   "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 27.312,
+   "cost_usd": 0.014479
   },
   {
    "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_affected",
+    "parameters": {
+     "id": "ETS-ADM",
+     "since": "2026-10-25",
+     "until": "2026-10-31",
+     "limit": 200
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_affected",
+   "query_id": "agent_affected",
+   "params": {
+    "id": "ETS-ADM",
+    "since": "2026-10-25",
+    "until": "2026-10-31",
+    "limit": 200
+   },
+   "fingerprint": "e16d078206e42b68b8fc42bb22dd54ce17f85848d9a54a9ab889127d88d8cbea",
+   "statement": null,
+   "explore": false,
+   "row_count": 39,
+   "digest": "sha256:b463e1698d6a08d6ad019614d378a17ba4759f4ee1a1a2556bc41a8675613a5b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 18.977,
+   "cost_usd": 0.014479
+  },
+  {
+   "n": 6,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_equipment",
@@ -130,26 +213,57 @@
    "params": {
     "id": "ETS-ADM"
    },
-   "fingerprint": "bcab9dd2659abc897095363fc355dbef732ec91b0c7c102c4a4be4cffa83ec46",
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
    "statement": null,
    "explore": false,
    "row_count": 1,
    "digest": "sha256:45251295b2adbb09954be6a9ed66f581f865ee1e1dc2654cae8e0c7215781eaa",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 15.464,
+   "cost_usd": 0.014479
   },
   {
-   "n": 6,
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "ets_low_delta_t:ETS-ADM:20250803T0600"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "ets_low_delta_t:ETS-ADM:20250803T0600"
+   },
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:32040064309fedca6091a65669e0c500345cbd90b79e468a35b02cb2e52340ac",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 12.065,
+   "cost_usd": 0.004661
+  },
+  {
+   "n": 8,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "agent_faults",
     "parameters": {
      "building": "QA-DOH-ADM",
      "rule": null,
-     "status": null,
+     "status": "open",
      "since": null,
      "until": null,
-     "limit": 30
+     "limit": 50
     }
    },
    "decision": "allow",
@@ -158,41 +272,25 @@
    "params": {
     "building": "QA-DOH-ADM",
     "rule": null,
-    "status": null,
+    "status": "open",
     "since": null,
     "until": null,
-    "limit": 30
+    "limit": 50
    },
-   "fingerprint": "279dddd015b028316933db38ead0bdcc87e6263439da17f4998ea4c5cdaec6c5",
-   "statement": null,
-   "explore": false,
-   "row_count": 14,
-   "digest": "sha256:5967414ea6764678554f6507442580755515053987f66a866b736700d311d2b1",
-   "listing": null,
-   "error": null
-  },
-  {
-   "n": 7,
-   "tool": "mcp__barid__estimate_saving",
-   "input": {
-    "fault_ids": [
-     "ets_low_delta_t:ETS-ADM:20250803T0600"
-    ]
-   },
-   "decision": "allow",
-   "reason": "read-only tool",
-   "query_id": null,
-   "params": null,
-   "fingerprint": null,
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:50fb3b40c23c053f7db32cf89d2b4f86df973bb0ce4d121528140e12eb39a912",
+   "digest": "sha256:7f101cc92ddd93c245d6334f26d0ff6d1a4cda6a554a1690b2394d409428a16b",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 13.547,
+   "cost_usd": 0.004661
   },
   {
-   "n": 8,
+   "n": 9,
    "tool": "mcp__relate__read_cypher",
    "input": {
     "statement": "mv_outcomes",
@@ -206,94 +304,79 @@
    "params": {
     "limit": 20
    },
-   "fingerprint": "4c44b851ee43611682c6882a9804cefc32bf201670f35777ac63da9c8031eeda",
+   "fingerprint": "2f156717df36a6927212180246fdd04da2fc6ba3d75d06490eb3190d43c604e1",
    "statement": null,
    "explore": false,
-   "row_count": 1,
-   "digest": "sha256:eb8c4ac6ef0bba461d8581329af1589ef16869beb9c51dbae246302e417d8342",
+   "row_count": 2,
+   "digest": "sha256:a179dbe341d1a641a62d42a12b03c1723790ef57f1a1230dcc18383c3497493c",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
-  },
-  {
-   "n": 9,
-   "tool": "mcp__relate__read_cypher",
-   "input": {
-    "statement": "agent_energy_by_day_type",
-    "parameters": {
-     "building": "QA-DOH-ADM",
-     "since": "2025-08-03",
-     "until": "2025-10-30"
-    }
-   },
-   "decision": "allow",
-   "reason": "catalogue entry agent_energy_by_day_type",
-   "query_id": "agent_energy_by_day_type",
-   "params": {
-    "building": "QA-DOH-ADM",
-    "since": "2025-08-03",
-    "until": "2025-10-30"
-   },
-   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
-   "statement": null,
-   "explore": false,
-   "row_count": 13,
-   "digest": "sha256:e902d001e97a5d784a0bd981964fd28bcc6cdc07b7358a7250af6743f2e2ea6a",
-   "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 6.626,
+   "cost_usd": 0.004661
   },
   {
    "n": 10,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "agent_energy_by_day_type",
+    "statement": "agent_stream_health",
     "parameters": {
-     "building": "QA-DOH-ADM",
-     "since": "2024-08-03",
-     "until": "2024-10-30"
+     "id": "ETS-ADM",
+     "limit": 20
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_energy_by_day_type",
-   "query_id": "agent_energy_by_day_type",
+   "reason": "catalogue entry agent_stream_health",
+   "query_id": "agent_stream_health",
    "params": {
-    "building": "QA-DOH-ADM",
-    "since": "2024-08-03",
-    "until": "2024-10-30"
+    "id": "ETS-ADM",
+    "limit": 20
    },
-   "fingerprint": "83b306b1b9918a4caa237b3d2f06af257af7e44b66ecf2e959df70642b8b705c",
+   "fingerprint": "f6bf2fe901a89cd70c5c6aff10fed36680ff741d3486972fcbf1d9fe7f999623",
    "statement": null,
    "explore": false,
-   "row_count": 13,
-   "digest": "sha256:618973a8c0336fd59bde86d7e1b96cf080e9111f9fb32074f14f83c8c27ebb95",
+   "row_count": 3,
+   "digest": "sha256:b7f2cf5bed8ca4ebd4257644d22ae77e05f09be77aaed4d5a66fe7ee114f266a",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 10.27,
+   "cost_usd": 0.004661
   },
   {
    "n": 11,
    "tool": "mcp__relate__read_cypher",
    "input": {
-    "statement": "agent_ets_capacity",
+    "statement": "agent_expected_use",
     "parameters": {
-     "ets": "ETS-ADM",
-     "since": "2025-01-01",
-     "until": "2025-12-31"
+     "space": "QA-DOH-ADM",
+     "since": "2026-09-01",
+     "until": "2026-10-31",
+     "limit": 50
     }
    },
    "decision": "allow",
-   "reason": "catalogue entry agent_ets_capacity",
-   "query_id": "agent_ets_capacity",
+   "reason": "catalogue entry agent_expected_use",
+   "query_id": "agent_expected_use",
    "params": {
-    "ets": "ETS-ADM",
-    "since": "2025-01-01",
-    "until": "2025-12-31"
+    "space": "QA-DOH-ADM",
+    "since": "2026-09-01",
+    "until": "2026-10-31",
+    "limit": 50
    },
-   "fingerprint": "29317a45031cb1bac60a70d6856ae792980acd9b964db66b460097b18341a344",
+   "fingerprint": "023d64fad527381daff98a7835fef23df6665374a6c19a8d0d7f818242788772",
    "statement": null,
    "explore": false,
-   "row_count": 1,
-   "digest": "sha256:1fe1e87a68356b0f2ca5b02b018aa707ad9c65dce20ba433ae5f6d9a3f9ef04c",
+   "row_count": 0,
+   "digest": "sha256:1f6db42c7fcc44c6af501fd51858b78cdf7b0892a89e330890a48b0a0eeb1306",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 25.583,
+   "cost_usd": 0.004661
   },
   {
    "n": 12,
@@ -302,8 +385,8 @@
     "statement": "agent_ets_capacity",
     "parameters": {
      "ets": "ETS-ADM",
-     "since": "2025-10-31",
-     "until": "2025-12-31"
+     "since": "2024-01-01",
+     "until": "2024-12-31"
     }
    },
    "decision": "allow",
@@ -311,60 +394,261 @@
    "query_id": "agent_ets_capacity",
    "params": {
     "ets": "ETS-ADM",
-    "since": "2025-10-31",
-    "until": "2025-12-31"
+    "since": "2024-01-01",
+    "until": "2024-12-31"
    },
-   "fingerprint": "29317a45031cb1bac60a70d6856ae792980acd9b964db66b460097b18341a344",
+   "fingerprint": "0a5dacd76f9b4cb8d41b5cbdb0efba14ddf0f2feed460f5adde0e86ca369f02a",
    "statement": null,
    "explore": false,
    "row_count": 1,
-   "digest": "sha256:79702e9e924bd21c18f2b152ff84465830b95c84f66c203b7a4d5355c69c0f6d",
+   "digest": "sha256:e09860a3b06ab240121b296817bb966d7bff0dd65cdf06dc0b51fc3c038f4b83",
+   "ledger_free_digest": null,
    "listing": null,
-   "error": null
+   "hits": null,
+   "error": null,
+   "ms": 19.171,
+   "cost_usd": 0.004661
+  },
+  {
+   "n": 13,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_hourly_profile",
+    "parameters": {
+     "building": "QA-DOH-ADM",
+     "since": "2026-08-01",
+     "until": "2026-09-15",
+     "day_type": null
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_hourly_profile",
+   "query_id": "agent_hourly_profile",
+   "params": {
+    "building": "QA-DOH-ADM",
+    "since": "2026-08-01",
+    "until": "2026-09-15",
+    "day_type": null
+   },
+   "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
+   "statement": null,
+   "explore": false,
+   "row_count": 24,
+   "digest": "sha256:950a69835b85c3765fdd8e8c0fed64f10266b13a591f4c72113b3d72a5449f5b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.267,
+   "cost_usd": 0.014706
+  },
+  {
+   "n": 14,
+   "tool": "mcp__barid__estimate_saving",
+   "input": {
+    "fault_ids": [
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:4d4800b6a419204d5da70a3a89db8f6767244450378f6b18892fdceff019b63b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 30.469,
+   "cost_usd": 0.014706
+  },
+  {
+   "n": 15,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_hourly_profile",
+    "parameters": {
+     "building": "QA-DOH-ADM",
+     "since": "2026-08-30",
+     "until": "2026-08-30",
+     "day_type": null
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_hourly_profile",
+   "query_id": "agent_hourly_profile",
+   "params": {
+    "building": "QA-DOH-ADM",
+    "since": "2026-08-30",
+    "until": "2026-08-30",
+    "day_type": null
+   },
+   "fingerprint": "b1b02bf990f9469641c104418a9bc654f64adcd371dc47aaca960dafc15905f9",
+   "statement": null,
+   "explore": false,
+   "row_count": 24,
+   "digest": "sha256:2033d0317a526660863e8858313f8a2c353b3c1e84990bd979c14b70b72559fc",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.885,
+   "cost_usd": 0.013121
   }
  ],
  "estimates": [
   {
-   "estimate_id": "EST-0b68d21f04",
-   "measure": null,
+   "estimate_id": "EST-284f950182",
+   "measure": "weekend_schedule",
    "fault_ids": [
-    "ets_low_delta_t:ETS-ADM:20250803T0600"
+    "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
    ],
-   "building": null,
-   "kwh": null,
-   "kwh_low": null,
-   "kwh_high": null,
+   "building": "QA-DOH-ADM",
+   "kwh": 4314.0,
+   "kwh_low": 4312.0,
+   "kwh_high": 4314.0,
    "unit": "kWh_th",
-   "period": "n/a",
-   "method": "none",
+   "period": "the fault window 2026-10-03 to 2026-10-31 (9 closed days)",
+   "method": "excess over the seasonal median of closed days outside the window",
    "inputs": {
-    "rule": "ets_low_delta_t"
+    "meter": "ADM-M-CHW",
+    "schedule": "QA-DOH-ADM:SCHEDULE:office",
+    "affected_days": 9,
+    "comparison_days": 323,
+    "inside_kwh": 5113,
+    "baselines": {
+     "shoulder": {
+      "p25": 88.8,
+      "p50": 88.9,
+      "p75": 89.1,
+      "days": 103.0
+     }
+    }
    },
-   "assumptions": [],
+   "assumptions": [
+    "Closed days outside the window show what the building uses when the schedule is right.",
+    "Closed days are the day types schedule QA-DOH-ADM:SCHEDULE:office keeps no hours for: closed, saturday.",
+    "Weather differences between the compared days are not modelled.",
+    "Saving counts only the observed window; a recurring fault would cost more."
+   ],
    "label": "estimate",
-   "simulated": null,
-   "reason": "Low delta-T costs pumping energy and contracted capacity at the energy transfer station, not metered cooling energy; Barid has no deterministic estimator for it."
+   "simulated": true,
+   "reason": null
   }
  ],
  "report": {
   "building": "QA-DOH-ADM",
-  "summary": "Yes. From 3 August to 30 October 2025, chilled water came back from the Administration building's energy transfer station (ETS-ADM) too little warmer than it was sent (low delta-T). That makes the plant pump far more water for the same cooling, which is what a district operator sees as a poor customer. The rules show it resolved since 30 October, but nothing in the data records the fix, and the building's simulated peak loads also run about 26% above its 150 TR contract. All figures are simulated by Barid's twin, not metered.",
+  "summary": "Nothing is currently flagged as wrong with delta-T at the Administration station: its critical low delta-T fault ran from August to October 2025, is resolved, and no new one is recorded in 2026. What does stand out is a short-term peak above the 150 TR contract (190.6 TR on 30 August 2026, in the 06:00 start-up hour); if the station fell short, all 22 rooms would feel it, but no timetabled classes would (all figures are simulated by Barid's twin, not metered).",
   "findings": [
    {
-    "claim": "ETS-ADM had a low chilled-water temperature difference for 650 h on 65 days between 2025-08-03 and 2025-10-30: on average 2.82 degC beyond the threshold (peak 3.32) against an 8 degC design delta-T, with symptoms in all six ADM zones. The station needed far more flow for its load, which explains the operator's complaint for that period. The fault now shows as resolved.",
+    "claim": "The operator's complaint matches a past problem, not a recorded current one. ETS-ADM returned water too little warmer than supplied under load for 650 h over 65 days (3 August to 30 October 2025). The rule marks it resolved and has recorded no recurrence in 2026 (simulated data).",
     "fault_ids": [
      "ets_low_delta_t:ETS-ADM:20250803T0600"
     ],
     "entity_ids": [
      "ETS-ADM",
-     "ADM-L0-Z1",
-     "ADM-L0-Z2",
+     "QA-DOH-ADM"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ets_low_delta_t",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      }
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ets_low_delta_t:ETS-ADM:20250803T0600"
+      }
+     }
+    ],
+    "recommended_action": "Ask the operator which dates and return temperatures the complaint is based on. If it is 2025, ask what was repaired. If it is 2026, compare their supply, return and flow logs with ETS-ADM's, and check for bypassing or open three-way coil valves, heat exchanger fouling and low supply-air setpoints.",
+    "estimate_id": null,
+    "confidence": 0.8
+   },
+   {
+    "claim": "The building's hourly load peaked at 190.6 TR against a 150 TR contract (127%) on 30 August 2026, in the 06:00 hour, then fell through the day. A similar peak occurred in July 2024 (189.4 TR), so I infer a long-standing morning pull-down peak rather than a new station defect.",
+    "fault_ids": [],
+    "entity_ids": [
+     "ETS-ADM",
+     "ADM-M-CHW"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": null,
+       "since": "2025-01-01",
+       "until": "2026-10-31"
+      }
+     },
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-ADM",
+       "since": "2024-01-01",
+       "until": "2024-12-31"
+      }
+     },
+     {
+      "query_id": "agent_hourly_profile",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "since": "2026-08-30",
+       "until": "2026-08-30",
+       "day_type": null
+      }
+     },
+     {
+      "query_id": "agent_hourly_profile",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "since": "2026-08-01",
+       "until": "2026-09-15",
+       "day_type": null
+      }
+     }
+    ],
+    "recommended_action": "Check the contract's terms for exceeding capacity. Trial an earlier, staggered start for ADM-AHU-1 and the fan-coil units, especially after the weekend, and watch both the peak and morning comfort.",
+    "estimate_id": null,
+    "confidence": 0.7
+   },
+   {
+    "claim": "If ETS-ADM fell short, all 22 rooms would be affected. ADM-AHU-1 serves Reception and lobby, Student services hall and Board room; fan-coil units serve Offices 003–010, the Open office and Offices 103–112. No classes are timetabled in any of them, and no bookings are stated for September–October 2026.",
+    "fault_ids": [],
+    "entity_ids": [
+     "ETS-ADM",
+     "ADM-AHU-1",
+     "ADM-L0-Z3-FCU",
+     "ADM-L1-Z1-FCU",
+     "ADM-L1-Z3-FCU",
+     "ADM-R001",
+     "ADM-R002",
+     "ADM-R101",
+     "ADM-R102",
      "ADM-L0-Z3",
-     "ADM-L1-Z1",
-     "ADM-L1-Z2",
      "ADM-L1-Z3"
     ],
     "evidence": [
+     {
+      "query_id": "agent_affected",
+      "params": {
+       "id": "ETS-ADM",
+       "since": "2026-10-25",
+       "until": "2026-10-31",
+       "limit": 200
+      }
+     },
      {
       "query_id": "agent_fault_detail",
       "params": {
@@ -372,99 +656,29 @@
       }
      },
      {
-      "query_id": "agent_ets_capacity",
+      "query_id": "agent_expected_use",
       "params": {
-       "ets": null,
-       "since": "2024-01-01",
-       "until": "2025-12-31"
-      }
-     },
-     {
-      "query_id": "agent_equipment",
-      "params": {
-       "id": "ETS-ADM"
+       "space": "QA-DOH-ADM",
+       "since": "2026-09-01",
+       "until": "2026-10-31",
+       "limit": 50
       }
      }
     ],
-    "recommended_action": "Find out what cleared the fault on 30 October (valve repair, heat-exchanger clean, setpoint change) and record it as a work order. Ask the operator for metered supply/return temperatures and flow for ETS-ADM to confirm delta-T is now near 8 degC. Before next summer, check that coil valves on ADM-AHU-1 close tightly and no three-way bypass is left open, inspect the heat exchanger for fouling, and review supply-air setpoints.",
-    "estimate_id": "EST-0b68d21f04",
-    "confidence": 0.8
-   },
-   {
-    "claim": "The cause is most likely on the building side (water flowing through coils without picking up heat, a fouled heat exchanger or low supply-air setpoints), not extra cooling demand. ADM's simulated chilled-water use for Aug–Oct 2025 is about the same as the same weeks of 2024, and closed days and Saturdays stay at about 89 kWh/day in both years. The building was not cooling more or out of hours; it was using cooling water badly.",
-    "fault_ids": [
-     "ets_low_delta_t:ETS-ADM:20250803T0600"
-    ],
-    "entity_ids": [
-     "ETS-ADM",
-     "QA-DOH-ADM"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-ADM",
-       "since": "2025-08-03",
-       "until": "2025-10-30"
-      }
-     },
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-ADM",
-       "since": "2024-08-03",
-       "until": "2024-10-30"
-      }
-     }
-    ],
-    "recommended_action": "Treat this as a hydronic/valve problem, not a scheduling one. Test the ADM-AHU-1 coil valves and the ETS heat exchanger, not the opening hours.",
-    "estimate_id": "EST-0b68d21f04",
-    "confidence": 0.6
-   },
-   {
-    "claim": "ADM's simulated peak hourly load reached 189.4 TR on 2024-07-14 and 188.9 TR on 2025-08-17, about 126% of the 150 TR contract. The 2024 peak came before the low delta-T fault, so the fault does not explain it. All four buildings show peaks above contract, so this may reflect the contract sizes or the twin rather than a fault at ADM. Since the fix the peak has been 77.3 TR (2025-11-02), but that is the cool season.",
-    "fault_ids": [],
-    "entity_ids": [
-     "ETS-ADM",
-     "QA-DOH-ADM"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_ets_capacity",
-      "params": {
-       "ets": null,
-       "since": "2024-01-01",
-       "until": "2025-12-31"
-      }
-     },
-     {
-      "query_id": "agent_ets_capacity",
-      "params": {
-       "ets": "ETS-ADM",
-       "since": "2025-01-01",
-       "until": "2025-12-31"
-      }
-     },
-     {
-      "query_id": "agent_ets_capacity",
-      "params": {
-       "ets": "ETS-ADM",
-       "since": "2025-10-31",
-       "until": "2025-12-31"
-      }
-     }
-    ],
-    "recommended_action": "Compare the operator's metered summer peak demand for ADM with the 150 TR contract. If it really exceeds it, either negotiate the contract or look at peak-shaving (pre-cooling, setpoint reset on peak afternoons). Watch delta-T from May 2026, when load rises again.",
+    "recommended_action": "In a shortfall, give priority to the public and shared spaces (reception, student services hall, board room when in use) and warn office staff. No classes would need moving.",
     "estimate_id": null,
-    "confidence": 0.45
+    "confidence": 0.9
    },
    {
-    "claim": "During Ramadan 2025, ADM-AHU-1 cooled outside Ramadan working hours for 68 h on 18 days (3–27 March). This is a minor, resolved schedule issue that adds some unnecessary chilled-water use but has nothing to do with the ETS.",
+    "claim": "A separate open fault: ADM-AHU-1 has been cooling on closed days with nothing scheduled (40 h over 5 days since 3 October 2026). It wastes chilled water, but nothing here shows it causes low delta-T.",
     "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
     ],
     "entity_ids": [
-     "ADM-AHU-1"
+     "ADM-AHU-1",
+     "ADM-L0-Z1",
+     "ADM-L0-Z2",
+     "ADM-L1-Z2"
     ],
     "evidence": [
      {
@@ -472,102 +686,96 @@
       "params": {
        "building": "QA-DOH-ADM",
        "rule": null,
-       "status": null,
+       "status": "open",
        "since": null,
        "until": null,
-       "limit": 30
+       "limit": 50
       }
      }
     ],
-    "recommended_action": "Make sure ADM-AHU-1's Ramadan schedule is loaded before Ramadan 2026.",
+    "recommended_action": "Check ADM-AHU-1's schedule and any manual override in the building management system so it stays off on closed days, unless someone has asked for weekend use.",
+    "estimate_id": "EST-284f950182",
+    "confidence": 0.8
+   },
+   {
+    "claim": "The station with a low delta-T problem open now is the Library's (ETS-LIB, since 14 June 2026), not Administration's. The operator may be referring to it or to the campus account as a whole.",
+    "fault_ids": [
+     "ets_low_delta_t:ETS-LIB:20260614T0700"
+    ],
+    "entity_ids": [
+     "ETS-LIB"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ets_low_delta_t",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      }
+     }
+    ],
+    "recommended_action": "Confirm with the operator which station they mean, and investigate ETS-LIB whichever it is.",
     "estimate_id": null,
-    "confidence": 0.7
+    "confidence": 0.85
    }
   ],
   "open_questions": [
-   "What fixed the low delta-T on 30 October 2025? There is no intervention or M&V outcome for ADM in the graph. Facilities maintenance or the BMS contractor can answer.",
-   "Does the operator's metered delta-T and flow at ETS-ADM match the twin, and does the complaint cover the period after October 2025? Only the district cooling operator's data can settle this.",
-   "Are ADM's real summer peaks (simulated at about 189 TR) above the 150 TR contract, and how does the operator charge for it? This needs the operator's billing and demand records.",
-   "Barid has no estimator for the pumping and capacity cost of low delta-T (EST-0b68d21f04), so its financial impact can't be quantified from this data."
+   "District cooling operator: what does 'poor customer' refer to (return temperature, delta-T, exceeding contracted capacity or something else), and over which dates?",
+   "Facilities team: what ended the 2025 low delta-T fault? I saw no record of a repair, and it could also have stopped as the cooling season eased.",
+   "BMS or controls engineer: are the ETS-ADM supply, return and flow sensors reading correctly? Their stream health is 'unknown', with no data gaps listed.",
+   "Facilities team: is the Board room or any office used outside what is recorded? The data states no bookings or office occupancy hours for these rooms."
   ]
  },
  "report_error": null,
  "diagnosis": {
-  "question": "The district cooling operator says the Administration building is a poor chilled-water customer. Is something wrong at its energy transfer station?",
-  "model": "claude-opus-5-5",
+  "question": "The district cooling operator says the Administration building is a poor chilled-water customer. Is something wrong at its energy transfer station, and which rooms and classes would feel it if the station fell short?",
+  "model": "claude-sonnet-5-5",
   "building": "QA-DOH-ADM",
-  "summary": "Yes. From 3 August to 30 October 2025, chilled water came back from the Administration building's energy transfer station (ETS-ADM) too little warmer than it was sent (low delta-T). That makes the plant pump far more water for the same cooling, which is what a district operator sees as a poor customer. The rules show it resolved since 30 October, but nothing in the data records the fix, and the building's simulated peak loads also run about 26% above its 150 TR contract. All figures are simulated by Barid's twin, not metered.",
+  "summary": "Nothing is currently flagged as wrong with delta-T at the Administration station: its critical low delta-T fault ran from August to October 2025, is resolved, and no new one is recorded in 2026. What does stand out is a short-term peak above the 150 TR contract (190.6 TR on 30 August 2026, in the 06:00 start-up hour); if the station fell short, all 22 rooms would feel it, but no timetabled classes would (all figures are simulated by Barid's twin, not metered).",
   "findings": [
    {
-    "claim": "ETS-ADM had a low chilled-water temperature difference for 650 h on 65 days between 2025-08-03 and 2025-10-30: on average 2.82 degC beyond the threshold (peak 3.32) against an 8 degC design delta-T, with symptoms in all six ADM zones. The station needed far more flow for its load, which explains the operator's complaint for that period. The fault now shows as resolved.",
+    "claim": "The operator's complaint matches a past problem, not a recorded current one. ETS-ADM returned water too little warmer than supplied under load for 650 h over 65 days (3 August to 30 October 2025). The rule marks it resolved and has recorded no recurrence in 2026 (simulated data).",
     "fault_ids": [
      "ets_low_delta_t:ETS-ADM:20250803T0600"
     ],
     "entity_ids": [
      "ETS-ADM",
-     "ADM-L0-Z1",
-     "ADM-L0-Z2",
-     "ADM-L0-Z3",
-     "ADM-L1-Z1",
-     "ADM-L1-Z2",
-     "ADM-L1-Z3"
+     "QA-DOH-ADM"
     ],
     "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ets_low_delta_t",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      },
+      "call": 3,
+      "row_count": 2,
+      "digest": "sha256:25e4069a51108881dba67ff91354322c2f863aac2d5abbe44a6a54a48a15dc57"
+     },
      {
       "query_id": "agent_fault_detail",
       "params": {
        "fault": "ets_low_delta_t:ETS-ADM:20250803T0600"
       },
-      "call": 4,
+      "call": 7,
       "row_count": 1,
       "digest": "sha256:32040064309fedca6091a65669e0c500345cbd90b79e468a35b02cb2e52340ac"
-     },
-     {
-      "query_id": "agent_ets_capacity",
-      "params": {
-       "ets": null,
-       "since": "2024-01-01",
-       "until": "2025-12-31"
-      },
-      "call": 3,
-      "row_count": 4,
-      "digest": "sha256:87a620eab0124c2e35ca4f8e57c0578cfb86df57f60e651809409aa6d62df7db"
-     },
-     {
-      "query_id": "agent_equipment",
-      "params": {
-       "id": "ETS-ADM"
-      },
-      "call": 5,
-      "row_count": 1,
-      "digest": "sha256:45251295b2adbb09954be6a9ed66f581f865ee1e1dc2654cae8e0c7215781eaa"
      }
     ],
-    "recommended_action": "Find out what cleared the fault on 30 October (valve repair, heat-exchanger clean, setpoint change) and record it as a work order. Ask the operator for metered supply/return temperatures and flow for ETS-ADM to confirm delta-T is now near 8 degC. Before next summer, check that coil valves on ADM-AHU-1 close tightly and no three-way bypass is left open, inspect the heat exchanger for fouling, and review supply-air setpoints.",
+    "recommended_action": "Ask the operator which dates and return temperatures the complaint is based on. If it is 2025, ask what was repaired. If it is 2026, compare their supply, return and flow logs with ETS-ADM's, and check for bypassing or open three-way coil valves, heat exchanger fouling and low supply-air setpoints.",
     "confidence": 0.8,
     "severity": 0.853,
     "severity_level": "critical",
-    "saving": {
-     "estimate_id": "EST-0b68d21f04",
-     "measure": null,
-     "fault_ids": [
-      "ets_low_delta_t:ETS-ADM:20250803T0600"
-     ],
-     "building": null,
-     "kwh": null,
-     "kwh_low": null,
-     "kwh_high": null,
-     "unit": "kWh_th",
-     "period": "n/a",
-     "method": "none",
-     "inputs": {
-      "rule": "ets_low_delta_t"
-     },
-     "assumptions": [],
-     "label": "estimate",
-     "simulated": null,
-     "reason": "Low delta-T costs pumping energy and contracted capacity at the energy transfer station, not metered cooling energy; Barid has no deterministic estimator for it."
-    },
+    "saving": null,
     "outcomes": [],
     "path": [
      "DCP-1",
@@ -577,115 +785,62 @@
     "issues": []
    },
    {
-    "claim": "The cause is most likely on the building side (water flowing through coils without picking up heat, a fouled heat exchanger or low supply-air setpoints), not extra cooling demand. ADM's simulated chilled-water use for Aug–Oct 2025 is about the same as the same weeks of 2024, and closed days and Saturdays stay at about 89 kWh/day in both years. The building was not cooling more or out of hours; it was using cooling water badly.",
-    "fault_ids": [
-     "ets_low_delta_t:ETS-ADM:20250803T0600"
-    ],
-    "entity_ids": [
-     "ETS-ADM",
-     "QA-DOH-ADM"
-    ],
-    "evidence": [
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-ADM",
-       "since": "2025-08-03",
-       "until": "2025-10-30"
-      },
-      "call": 9,
-      "row_count": 13,
-      "digest": "sha256:e902d001e97a5d784a0bd981964fd28bcc6cdc07b7358a7250af6743f2e2ea6a"
-     },
-     {
-      "query_id": "agent_energy_by_day_type",
-      "params": {
-       "building": "QA-DOH-ADM",
-       "since": "2024-08-03",
-       "until": "2024-10-30"
-      },
-      "call": 10,
-      "row_count": 13,
-      "digest": "sha256:618973a8c0336fd59bde86d7e1b96cf080e9111f9fb32074f14f83c8c27ebb95"
-     }
-    ],
-    "recommended_action": "Treat this as a hydronic/valve problem, not a scheduling one. Test the ADM-AHU-1 coil valves and the ETS heat exchanger, not the opening hours.",
-    "confidence": 0.6,
-    "severity": 0.853,
-    "severity_level": "critical",
-    "saving": {
-     "estimate_id": "EST-0b68d21f04",
-     "measure": null,
-     "fault_ids": [
-      "ets_low_delta_t:ETS-ADM:20250803T0600"
-     ],
-     "building": null,
-     "kwh": null,
-     "kwh_low": null,
-     "kwh_high": null,
-     "unit": "kWh_th",
-     "period": "n/a",
-     "method": "none",
-     "inputs": {
-      "rule": "ets_low_delta_t"
-     },
-     "assumptions": [],
-     "label": "estimate",
-     "simulated": null,
-     "reason": "Low delta-T costs pumping energy and contracted capacity at the energy transfer station, not metered cooling energy; Barid has no deterministic estimator for it."
-    },
-    "outcomes": [],
-    "path": [
-     "DCP-1",
-     "ETS-ADM"
-    ],
-    "unknown_ids": [],
-    "issues": []
-   },
-   {
-    "claim": "ADM's simulated peak hourly load reached 189.4 TR on 2024-07-14 and 188.9 TR on 2025-08-17, about 126% of the 150 TR contract. The 2024 peak came before the low delta-T fault, so the fault does not explain it. All four buildings show peaks above contract, so this may reflect the contract sizes or the twin rather than a fault at ADM. Since the fix the peak has been 77.3 TR (2025-11-02), but that is the cool season.",
+    "claim": "The building's hourly load peaked at 190.6 TR against a 150 TR contract (127%) on 30 August 2026, in the 06:00 hour, then fell through the day. A similar peak occurred in July 2024 (189.4 TR), so I infer a long-standing morning pull-down peak rather than a new station defect.",
     "fault_ids": [],
     "entity_ids": [
      "ETS-ADM",
-     "QA-DOH-ADM"
+     "ADM-M-CHW"
     ],
     "evidence": [
      {
       "query_id": "agent_ets_capacity",
       "params": {
        "ets": null,
-       "since": "2024-01-01",
-       "until": "2025-12-31"
-      },
-      "call": 3,
-      "row_count": 4,
-      "digest": "sha256:87a620eab0124c2e35ca4f8e57c0578cfb86df57f60e651809409aa6d62df7db"
-     },
-     {
-      "query_id": "agent_ets_capacity",
-      "params": {
-       "ets": "ETS-ADM",
        "since": "2025-01-01",
-       "until": "2025-12-31"
+       "until": "2026-10-31"
       },
-      "call": 11,
-      "row_count": 1,
-      "digest": "sha256:1fe1e87a68356b0f2ca5b02b018aa707ad9c65dce20ba433ae5f6d9a3f9ef04c"
+      "call": 4,
+      "row_count": 4,
+      "digest": "sha256:299272c6ef8cbeff5ef52eb90b298d23c0c829f0afe8e6ea9baf7558baf664db"
      },
      {
       "query_id": "agent_ets_capacity",
       "params": {
        "ets": "ETS-ADM",
-       "since": "2025-10-31",
-       "until": "2025-12-31"
+       "since": "2024-01-01",
+       "until": "2024-12-31"
       },
       "call": 12,
       "row_count": 1,
-      "digest": "sha256:79702e9e924bd21c18f2b152ff84465830b95c84f66c203b7a4d5355c69c0f6d"
+      "digest": "sha256:e09860a3b06ab240121b296817bb966d7bff0dd65cdf06dc0b51fc3c038f4b83"
+     },
+     {
+      "query_id": "agent_hourly_profile",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "since": "2026-08-30",
+       "until": "2026-08-30",
+       "day_type": null
+      },
+      "call": 15,
+      "row_count": 24,
+      "digest": "sha256:2033d0317a526660863e8858313f8a2c353b3c1e84990bd979c14b70b72559fc"
+     },
+     {
+      "query_id": "agent_hourly_profile",
+      "params": {
+       "building": "QA-DOH-ADM",
+       "since": "2026-08-01",
+       "until": "2026-09-15",
+       "day_type": null
+      },
+      "call": 13,
+      "row_count": 24,
+      "digest": "sha256:950a69835b85c3765fdd8e8c0fed64f10266b13a591f4c72113b3d72a5449f5b"
      }
     ],
-    "recommended_action": "Compare the operator's metered summer peak demand for ADM with the 150 TR contract. If it really exceeds it, either negotiate the contract or look at peak-shaving (pre-cooling, setpoint reset on peak afternoons). Watch delta-T from May 2026, when load rises again.",
-    "confidence": 0.45,
+    "recommended_action": "Check the contract's terms for exceeding capacity. Trial an earlier, staggered start for ADM-AHU-1 and the fan-coil units, especially after the weekend, and watch both the peak and morning comfort.",
+    "confidence": 0.7,
     "severity": null,
     "severity_level": null,
     "saving": null,
@@ -695,12 +850,76 @@
     "issues": []
    },
    {
-    "claim": "During Ramadan 2025, ADM-AHU-1 cooled outside Ramadan working hours for 68 h on 18 days (3–27 March). This is a minor, resolved schedule issue that adds some unnecessary chilled-water use but has nothing to do with the ETS.",
+    "claim": "If ETS-ADM fell short, all 22 rooms would be affected. ADM-AHU-1 serves Reception and lobby, Student services hall and Board room; fan-coil units serve Offices 003–010, the Open office and Offices 103–112. No classes are timetabled in any of them, and no bookings are stated for September–October 2026.",
+    "fault_ids": [],
+    "entity_ids": [
+     "ETS-ADM",
+     "ADM-AHU-1",
+     "ADM-L0-Z3-FCU",
+     "ADM-L1-Z1-FCU",
+     "ADM-L1-Z3-FCU",
+     "ADM-R001",
+     "ADM-R002",
+     "ADM-R101",
+     "ADM-R102",
+     "ADM-L0-Z3",
+     "ADM-L1-Z3"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_affected",
+      "params": {
+       "id": "ETS-ADM",
+       "since": "2026-10-25",
+       "until": "2026-10-31",
+       "limit": 200
+      },
+      "call": 5,
+      "row_count": 39,
+      "digest": "sha256:b463e1698d6a08d6ad019614d378a17ba4759f4ee1a1a2556bc41a8675613a5b"
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ets_low_delta_t:ETS-ADM:20250803T0600"
+      },
+      "call": 7,
+      "row_count": 1,
+      "digest": "sha256:32040064309fedca6091a65669e0c500345cbd90b79e468a35b02cb2e52340ac"
+     },
+     {
+      "query_id": "agent_expected_use",
+      "params": {
+       "space": "QA-DOH-ADM",
+       "since": "2026-09-01",
+       "until": "2026-10-31",
+       "limit": 50
+      },
+      "call": 11,
+      "row_count": 0,
+      "digest": "sha256:1f6db42c7fcc44c6af501fd51858b78cdf7b0892a89e330890a48b0a0eeb1306"
+     }
+    ],
+    "recommended_action": "In a shortfall, give priority to the public and shared spaces (reception, student services hall, board room when in use) and warn office staff. No classes would need moving.",
+    "confidence": 0.9,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "A separate open fault: ADM-AHU-1 has been cooling on closed days with nothing scheduled (40 h over 5 days since 3 October 2026). It wastes chilled water, but nothing here shows it causes low delta-T.",
     "fault_ids": [
-     "ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400"
+     "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
     ],
     "entity_ids": [
-     "ADM-AHU-1"
+     "ADM-AHU-1",
+     "ADM-L0-Z1",
+     "ADM-L0-Z2",
+     "ADM-L1-Z2"
     ],
     "evidence": [
      {
@@ -708,21 +927,58 @@
       "params": {
        "building": "QA-DOH-ADM",
        "rule": null,
-       "status": null,
+       "status": "open",
        "since": null,
        "until": null,
-       "limit": 30
+       "limit": 50
       },
-      "call": 6,
-      "row_count": 14,
-      "digest": "sha256:5967414ea6764678554f6507442580755515053987f66a866b736700d311d2b1"
+      "call": 8,
+      "row_count": 1,
+      "digest": "sha256:7f101cc92ddd93c245d6334f26d0ff6d1a4cda6a554a1690b2394d409428a16b"
      }
     ],
-    "recommended_action": "Make sure ADM-AHU-1's Ramadan schedule is loaded before Ramadan 2026.",
-    "confidence": 0.7,
-    "severity": 0.465,
-    "severity_level": "medium",
-    "saving": null,
+    "recommended_action": "Check ADM-AHU-1's schedule and any manual override in the building management system so it stays off on closed days, unless someone has asked for weekend use.",
+    "confidence": 0.8,
+    "severity": 0.549,
+    "severity_level": "high",
+    "saving": {
+     "estimate_id": "EST-284f950182",
+     "measure": "weekend_schedule",
+     "fault_ids": [
+      "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700"
+     ],
+     "building": "QA-DOH-ADM",
+     "kwh": 4314.0,
+     "kwh_low": 4312.0,
+     "kwh_high": 4314.0,
+     "unit": "kWh_th",
+     "period": "the fault window 2026-10-03 to 2026-10-31 (9 closed days)",
+     "method": "excess over the seasonal median of closed days outside the window",
+     "inputs": {
+      "meter": "ADM-M-CHW",
+      "schedule": "QA-DOH-ADM:SCHEDULE:office",
+      "affected_days": 9,
+      "comparison_days": 323,
+      "inside_kwh": 5113,
+      "baselines": {
+       "shoulder": {
+        "p25": 88.8,
+        "p50": 88.9,
+        "p75": 89.1,
+        "days": 103.0
+       }
+      }
+     },
+     "assumptions": [
+      "Closed days outside the window show what the building uses when the schedule is right.",
+      "Closed days are the day types schedule QA-DOH-ADM:SCHEDULE:office keeps no hours for: closed, saturday.",
+      "Weather differences between the compared days are not modelled.",
+      "Saving counts only the observed window; a recurring fault would cost more."
+     ],
+     "label": "estimate",
+     "simulated": true,
+     "reason": null
+    },
     "outcomes": [],
     "path": [
      "DCP-1",
@@ -731,25 +987,64 @@
     ],
     "unknown_ids": [],
     "issues": []
+   },
+   {
+    "claim": "The station with a low delta-T problem open now is the Library's (ETS-LIB, since 14 June 2026), not Administration's. The operator may be referring to it or to the campus account as a whole.",
+    "fault_ids": [
+     "ets_low_delta_t:ETS-LIB:20260614T0700"
+    ],
+    "entity_ids": [
+     "ETS-LIB"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ets_low_delta_t",
+       "status": null,
+       "since": null,
+       "until": null,
+       "limit": 50
+      },
+      "call": 3,
+      "row_count": 2,
+      "digest": "sha256:25e4069a51108881dba67ff91354322c2f863aac2d5abbe44a6a54a48a15dc57"
+     }
+    ],
+    "recommended_action": "Confirm with the operator which station they mean, and investigate ETS-LIB whichever it is.",
+    "confidence": 0.85,
+    "severity": 0.719,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LIB"
+    ],
+    "unknown_ids": [],
+    "issues": []
    }
   ],
   "open_questions": [
-   "What fixed the low delta-T on 30 October 2025? There is no intervention or M&V outcome for ADM in the graph. Facilities maintenance or the BMS contractor can answer.",
-   "Does the operator's metered delta-T and flow at ETS-ADM match the twin, and does the complaint cover the period after October 2025? Only the district cooling operator's data can settle this.",
-   "Are ADM's real summer peaks (simulated at about 189 TR) above the 150 TR contract, and how does the operator charge for it? This needs the operator's billing and demand records.",
-   "Barid has no estimator for the pumping and capacity cost of low delta-T (EST-0b68d21f04), so its financial impact can't be quantified from this data."
+   "District cooling operator: what does 'poor customer' refer to (return temperature, delta-T, exceeding contracted capacity or something else), and over which dates?",
+   "Facilities team: what ended the 2025 low delta-T fault? I saw no record of a repair, and it could also have stopped as the cooling season eased.",
+   "BMS or controls engineer: are the ETS-ADM supply, return and flow sensors reading correctly? Their stream health is 'unknown', with no data gaps listed.",
+   "Facilities team: is the Board room or any office used outside what is recorded? The data states no bookings or office occupancy hours for these rooms."
   ],
   "issues": []
  },
  "usage": {
   "input_tokens": 12,
-  "output_tokens": 5003,
-  "cache_read_tokens": 90950,
-  "cache_creation_tokens": 26039,
-  "cost_usd": 0.32673989999999997,
-  "duration_ms": 51296,
-  "duration_api_ms": 52089,
-  "num_turns": 14
+  "output_tokens": 5615,
+  "cache_read_tokens": 130430,
+  "cache_creation_tokens": 32927,
+  "cost_usd": 0.2010568,
+  "duration_ms": 39964,
+  "duration_api_ms": 40812,
+  "num_turns": 17,
+  "first_turn_cache_read": 4991,
+  "first_turn_cache_write": 1670
  },
  "stop_reason": "success"
 }

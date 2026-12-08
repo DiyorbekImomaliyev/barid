@@ -1,0 +1,1402 @@
+{
+ "format": 2,
+ "id": "h1",
+ "question_id": "h1",
+ "question": "Which unrented rooms were cooled below 80 °F (26.7 °C) on the night of 20 September 2026, and what did it cost?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:2a3eb11e6f34f30dc44b8c0e20a7ba763d9780cc75a336dace0f4f3791a7e245",
+ "store": "stores/qa-doh-hotel.rl",
+ "site": "QA-DOH-HOTEL",
+ "explore": false,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:09:59+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 17.956,
+   "cost_usd": 0.014168
+  },
+  {
+   "n": 2,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "rule": null,
+     "status": null,
+     "since": "2026-09-20",
+     "until": "2026-09-21",
+     "limit": 200
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "rule": null,
+    "status": null,
+    "since": "2026-09-20",
+    "until": "2026-09-21",
+    "limit": 200
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 200,
+   "digest": "sha256:57f7925d54e7f0514ebad211b5977dd3f98976d353c5ee566bfd48e2a1757325",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 44.995,
+   "cost_usd": 0.047356
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-HTL",
+     "rule": "guest_room_unrented_setback",
+     "status": null,
+     "since": "2026-09-20",
+     "until": "2026-09-21",
+     "limit": 100
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-HTL",
+    "rule": "guest_room_unrented_setback",
+    "status": null,
+    "since": "2026-09-20",
+    "until": "2026-09-21",
+    "limit": 100
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 100,
+   "digest": "sha256:932b058e60bdb719e780f7c457a9a82be033f17ac734e1513b19a4b907e45632",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 38.554,
+   "cost_usd": 0.083834
+  },
+  {
+   "n": 4,
+   "tool": "mcp__barid__search",
+   "input": {
+    "text": "unrented guest rooms not set back to 80 degF September",
+    "kinds": [
+     "card"
+    ],
+    "limit": 8
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 8,
+   "digest": "sha256:ca54b973567ce99a1e40842fa78ef037aaf16dec551a163f9cc4124f61533d4f",
+   "ledger_free_digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+   "listing": null,
+   "hits": [],
+   "error": null,
+   "ms": 69.599,
+   "cost_usd": 0.043768
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+   },
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:7132400a1c4aec0d7aa2661e1e6083ec5b5d1a0ee4de591cbb940a17963fc70c",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.499,
+   "cost_usd": 0.043768
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "QA-DOH-HTL",
+     "since": "2026-09-20",
+     "until": "2026-09-20",
+     "limit": 500
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "QA-DOH-HTL",
+    "since": "2026-09-20",
+    "until": "2026-09-20",
+    "limit": 500
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 209,
+   "digest": "sha256:1ef03ce2c971176a1c8293f6afcdd5f51889a39e773bc3e3064d9276f72504f1",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 33.573,
+   "cost_usd": 0.010365
+  },
+  {
+   "n": 7,
+   "tool": "mcp__barid__whatif_preview",
+   "input": {
+    "target": "C-guest_room_unrented_setback:HTL-Z1001:20260906T0000"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:c4544200ce28cc6684968e762d2c5c85fbbf6dddde7e285ba620ed817b2f3d3d",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.547,
+   "cost_usd": 0.010365
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "fdd_shared_cause",
+    "parameters": {
+     "findings": [
+      "guest_room_unrented_setback:HTL-Z706:20260906T0000",
+      "guest_room_unrented_setback:HTL-Z512:20260912T1220"
+     ],
+     "scope": null,
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry fdd_shared_cause",
+   "query_id": "fdd_shared_cause",
+   "params": {
+    "findings": [
+     "guest_room_unrented_setback:HTL-Z706:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z512:20260912T1220"
+    ],
+    "scope": null,
+    "limit": 20
+   },
+   "fingerprint": "97c147de7028362eaf5f369c8cefbea24e669dba9da72b3b12892f975ff4dabb",
+   "statement": null,
+   "explore": false,
+   "row_count": 6,
+   "digest": "sha256:8d39d93914a46d8853ea4745197539d855784e83724c493f3b966c6c54ee7038",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 21.582,
+   "cost_usd": 0.046229
+  },
+  {
+   "n": 9,
+   "tool": "mcp__barid__estimate_saving",
+   "input": {
+    "fault_ids": [
+     "guest_room_unrented_setback:HTL-Z308:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z309:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z1005:20260906T1220",
+     "guest_room_unrented_setback:HTL-Z1011:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z1104:20260915T1220",
+     "guest_room_unrented_setback:HTL-Z1210:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z1302:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1306:20260909T1220",
+     "guest_room_unrented_setback:HTL-Z1308:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1506:20260906T0100",
+     "guest_room_unrented_setback:HTL-Z1607:20260918T1220",
+     "guest_room_unrented_setback:HTL-Z1702:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1708:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z1812:20260906T1230",
+     "guest_room_unrented_setback:HTL-Z1901:20260912T1300",
+     "guest_room_unrented_setback:HTL-Z1911:20260907T1300",
+     "guest_room_unrented_setback:HTL-Z2008:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2009:20260911T1340",
+     "guest_room_unrented_setback:HTL-Z2112:20260913T1330",
+     "guest_room_unrented_setback:HTL-Z2210:20260907T1400",
+     "guest_room_unrented_setback:HTL-Z2304:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z2309:20260907T1250",
+     "guest_room_unrented_setback:HTL-Z2401:20260909T1220",
+     "guest_room_unrented_setback:HTL-Z2402:20260912T1320",
+     "guest_room_unrented_setback:HTL-Z2406:20260906T1310",
+     "guest_room_unrented_setback:HTL-Z2501:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z2511:20260906T1220",
+     "guest_room_unrented_setback:HTL-Z2605:20260906T1350",
+     "guest_room_unrented_setback:HTL-Z2606:20260917T1220",
+     "guest_room_unrented_setback:HTL-Z2608:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2611:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2701:20260916T1220"
+    ]
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:389841983dd79b81b2866aac23d0a1b6da9ff77d4cf1fcd1ab596ba1282634aa",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.335,
+   "cost_usd": 0.046229
+  },
+  {
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-L04",
+     "since": "2026-09-20",
+     "until": "2026-09-20",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-L04",
+    "since": "2026-09-20",
+    "until": "2026-09-20",
+    "limit": 20
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 9,
+   "digest": "sha256:802835a85fa78af7dfed5dafde4454fd1ac31bde162e5ca6254a9523260e8473",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.753,
+   "cost_usd": 0.00496
+  },
+  {
+   "n": 11,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-L05",
+     "since": "2026-09-20",
+     "until": "2026-09-20",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-L05",
+    "since": "2026-09-20",
+    "until": "2026-09-20",
+    "limit": 20
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 6,
+   "digest": "sha256:c4884b92320ba40ba83b4ad0dfd124ff4cf8281d649117d7f15dc7c114754aaf",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.089,
+   "cost_usd": 0.00496
+  },
+  {
+   "n": 12,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-L06",
+     "since": "2026-09-20",
+     "until": "2026-09-20",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-L06",
+    "since": "2026-09-20",
+    "until": "2026-09-20",
+    "limit": 20
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 8,
+   "digest": "sha256:d5a93a14cf1793b00dbcb8719b912357d6d95d9fac43ad62ee7e2deddc30af32",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.624,
+   "cost_usd": 0.00496
+  },
+  {
+   "n": 13,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-L07",
+     "since": "2026-09-20",
+     "until": "2026-09-20",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-L07",
+    "since": "2026-09-20",
+    "until": "2026-09-20",
+    "limit": 20
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:ef6f712f57574a58f5e64cd8af0ea1c68f3f4756f27665a6ded78ced5ec8a2a5",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.722,
+   "cost_usd": 0.00496
+  },
+  {
+   "n": 14,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-L08",
+     "since": "2026-09-20",
+     "until": "2026-09-20",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-L08",
+    "since": "2026-09-20",
+    "until": "2026-09-20",
+    "limit": 20
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 6,
+   "digest": "sha256:c720397b0ced06afc6c2d5439c3ffc280616730851d2d5adb39552732fe952cf",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 6.662,
+   "cost_usd": 0.00496
+  },
+  {
+   "n": 15,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_room_stays",
+    "parameters": {
+     "space": "HTL-L09",
+     "since": "2026-09-20",
+     "until": "2026-09-20",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_room_stays",
+   "query_id": "agent_room_stays",
+   "params": {
+    "space": "HTL-L09",
+    "since": "2026-09-20",
+    "until": "2026-09-20",
+    "limit": 20
+   },
+   "fingerprint": "66d80f60363abbbd8fd2d9edbd2ec06d858e2f4e1265a2ee005fa056ec951806",
+   "statement": null,
+   "explore": false,
+   "row_count": 7,
+   "digest": "sha256:f2d8f759071149eb1899ce52d6d5bef3e5bed0d427bdda6aeb1a02efbb67bbf0",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.811,
+   "cost_usd": 0.00496
+  },
+  {
+   "n": 16,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "mv_outcomes",
+    "parameters": {
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry mv_outcomes",
+   "query_id": "mv_outcomes",
+   "params": {
+    "limit": 10
+   },
+   "fingerprint": "2f156717df36a6927212180246fdd04da2fc6ba3d75d06490eb3190d43c604e1",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:6ae22bbf93d35f968b5d49abd9eb7fc4680babc9c4862def7bb5946803fe0ab6",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.891,
+   "cost_usd": 0.034509
+  }
+ ],
+ "estimates": [
+  {
+   "estimate_id": "EST-dfe5e1d711",
+   "measure": null,
+   "fault_ids": [
+    "guest_room_unrented_setback:HTL-Z1005:20260906T1220",
+    "guest_room_unrented_setback:HTL-Z1011:20260907T1220",
+    "guest_room_unrented_setback:HTL-Z1104:20260915T1220",
+    "guest_room_unrented_setback:HTL-Z1210:20260906T0000",
+    "guest_room_unrented_setback:HTL-Z1302:20260910T1220",
+    "guest_room_unrented_setback:HTL-Z1306:20260909T1220",
+    "guest_room_unrented_setback:HTL-Z1308:20260910T1220",
+    "guest_room_unrented_setback:HTL-Z1506:20260906T0100",
+    "guest_room_unrented_setback:HTL-Z1607:20260918T1220",
+    "guest_room_unrented_setback:HTL-Z1702:20260910T1220",
+    "guest_room_unrented_setback:HTL-Z1708:20260906T0000",
+    "guest_room_unrented_setback:HTL-Z1812:20260906T1230",
+    "guest_room_unrented_setback:HTL-Z1901:20260912T1300",
+    "guest_room_unrented_setback:HTL-Z1911:20260907T1300",
+    "guest_room_unrented_setback:HTL-Z2008:20260907T1220",
+    "guest_room_unrented_setback:HTL-Z2009:20260911T1340",
+    "guest_room_unrented_setback:HTL-Z2112:20260913T1330",
+    "guest_room_unrented_setback:HTL-Z2210:20260907T1400",
+    "guest_room_unrented_setback:HTL-Z2304:20260906T0000",
+    "guest_room_unrented_setback:HTL-Z2309:20260907T1250",
+    "guest_room_unrented_setback:HTL-Z2401:20260909T1220",
+    "guest_room_unrented_setback:HTL-Z2402:20260912T1320",
+    "guest_room_unrented_setback:HTL-Z2406:20260906T1310",
+    "guest_room_unrented_setback:HTL-Z2501:20260906T0000",
+    "guest_room_unrented_setback:HTL-Z2511:20260906T1220",
+    "guest_room_unrented_setback:HTL-Z2605:20260906T1350",
+    "guest_room_unrented_setback:HTL-Z2606:20260917T1220",
+    "guest_room_unrented_setback:HTL-Z2608:20260907T1220",
+    "guest_room_unrented_setback:HTL-Z2611:20260907T1220",
+    "guest_room_unrented_setback:HTL-Z2701:20260916T1220",
+    "guest_room_unrented_setback:HTL-Z308:20260906T0000",
+    "guest_room_unrented_setback:HTL-Z309:20260906T0000"
+   ],
+   "building": null,
+   "kwh": null,
+   "kwh_low": null,
+   "kwh_high": null,
+   "unit": "kWh_th",
+   "period": "n/a",
+   "method": "none",
+   "inputs": {
+    "rule": "guest_room_unrented_setback"
+   },
+   "assumptions": [],
+   "label": "estimate",
+   "simulated": null,
+   "reason": "Barid has no deterministic estimator for guest_room_unrented_setback."
+  }
+ ],
+ "report": {
+  "building": "QA-DOH-HTL",
+  "summary": "At least 41 of the 91 rooms with no stay on the night of 20 September 2026 have an \"unrented, not set back to 80 °F\" finding covering that date; I could not check the other 50, so 41 is not the full total. Barid has no cost figure, either for that night or as a saving estimate for this fault. All of this is SIMULATED by Barid's twin, not metered, and the rule tests the cooling set point, not the measured room temperature.",
+  "findings": [
+   {
+    "claim": "These 41 unrented rooms have a set-point finding spanning 20 September: 308, 309, 512, 602, 610, 701, 711, 804, 811, 909, 1005, 1011, 1104, 1204, 1210, 1302, 1306, 1308, 1506, 1607, 1702, 1708, 1812, 1901, 1911, 2008, 2009, 2112, 2210, 2304, 2309, 2401, 2402, 2406, 2501, 2511, 2605, 2606, 2608, 2611, 2701. Each finding gives only its overall span, not each night, and those for 1302, 1506, 2112 and 2406 end at 22:50 on the 20th.",
+    "fault_ids": [
+     "guest_room_unrented_setback:HTL-Z308:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z309:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z512:20260912T1220",
+     "guest_room_unrented_setback:HTL-Z602:20260907T1330",
+     "guest_room_unrented_setback:HTL-Z610:20260917T1340",
+     "guest_room_unrented_setback:HTL-Z701:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z711:20260915T1220",
+     "guest_room_unrented_setback:HTL-Z804:20260914T1220",
+     "guest_room_unrented_setback:HTL-Z811:20260909T1310",
+     "guest_room_unrented_setback:HTL-Z909:20260906T1310",
+     "guest_room_unrented_setback:HTL-Z1005:20260906T1220",
+     "guest_room_unrented_setback:HTL-Z1011:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z1104:20260915T1220",
+     "guest_room_unrented_setback:HTL-Z1204:20260912T1220",
+     "guest_room_unrented_setback:HTL-Z1210:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z1302:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1306:20260909T1220",
+     "guest_room_unrented_setback:HTL-Z1308:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1506:20260906T0100",
+     "guest_room_unrented_setback:HTL-Z1607:20260918T1220",
+     "guest_room_unrented_setback:HTL-Z1702:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1708:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z1812:20260906T1230",
+     "guest_room_unrented_setback:HTL-Z1901:20260912T1300",
+     "guest_room_unrented_setback:HTL-Z1911:20260907T1300",
+     "guest_room_unrented_setback:HTL-Z2008:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2009:20260911T1340",
+     "guest_room_unrented_setback:HTL-Z2112:20260913T1330",
+     "guest_room_unrented_setback:HTL-Z2210:20260907T1400",
+     "guest_room_unrented_setback:HTL-Z2304:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z2309:20260907T1250",
+     "guest_room_unrented_setback:HTL-Z2401:20260909T1220",
+     "guest_room_unrented_setback:HTL-Z2402:20260912T1320",
+     "guest_room_unrented_setback:HTL-Z2406:20260906T1310",
+     "guest_room_unrented_setback:HTL-Z2501:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z2511:20260906T1220",
+     "guest_room_unrented_setback:HTL-Z2605:20260906T1350",
+     "guest_room_unrented_setback:HTL-Z2606:20260917T1220",
+     "guest_room_unrented_setback:HTL-Z2608:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2611:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2701:20260916T1220"
+    ],
+    "entity_ids": [
+     "HTL-R308",
+     "HTL-R309",
+     "HTL-R512",
+     "HTL-R602",
+     "HTL-R610",
+     "HTL-R701",
+     "HTL-R711",
+     "HTL-R804",
+     "HTL-R811",
+     "HTL-R909",
+     "HTL-R1005",
+     "HTL-R1011",
+     "HTL-R1104",
+     "HTL-R1204",
+     "HTL-R1210",
+     "HTL-R1302",
+     "HTL-R1306",
+     "HTL-R1308",
+     "HTL-R1506",
+     "HTL-R1607",
+     "HTL-R1702",
+     "HTL-R1708",
+     "HTL-R1812",
+     "HTL-R1901",
+     "HTL-R1911",
+     "HTL-R2008",
+     "HTL-R2009",
+     "HTL-R2112",
+     "HTL-R2210",
+     "HTL-R2304",
+     "HTL-R2309",
+     "HTL-R2401",
+     "HTL-R2402",
+     "HTL-R2406",
+     "HTL-R2501",
+     "HTL-R2511",
+     "HTL-R2605",
+     "HTL-R2606",
+     "HTL-R2608",
+     "HTL-R2611",
+     "HTL-R2701"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-20",
+       "until": "2026-09-21",
+       "limit": 100
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "QA-DOH-HTL",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 500
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L05",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L06",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L07",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L08",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L09",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      }
+     }
+    ],
+    "recommended_action": "Use this as the confirmed minimum list. Spot-check a few of these rooms in the guest-room management system's set-point history for the night of 20–21 September.",
+    "estimate_id": null,
+    "confidence": 0.8
+   },
+   {
+    "claim": "The other 50 unrented rooms are unchecked, not cleared: 306, 403, 404, 409, 503, 505, 506, 508, 511, 603, 606, 704, 707, 708, 802, 806, 809, 810, 901, 905, 906, 907, 1001, 1004, 1007, 1009, 1105, 1111, 1312, 1404, 1511, 1601, 1701, 1705, 1711, 1801, 1806, 2102, 2305, 2310, 2312, 2502, 2504, 2505, 2510, 2603, 2609, 2703, 2708, 2711. Their findings, if any, fell outside the part of the fault list I could see, and with 298 rooms on the same card many are likely affected.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-R306",
+     "HTL-R403",
+     "HTL-R404",
+     "HTL-R409",
+     "HTL-R503",
+     "HTL-R505",
+     "HTL-R506",
+     "HTL-R508",
+     "HTL-R511",
+     "HTL-R603",
+     "HTL-R606",
+     "HTL-R704",
+     "HTL-R707",
+     "HTL-R708",
+     "HTL-R802",
+     "HTL-R806",
+     "HTL-R809",
+     "HTL-R810",
+     "HTL-R901",
+     "HTL-R905",
+     "HTL-R906",
+     "HTL-R907",
+     "HTL-R1001",
+     "HTL-R1004",
+     "HTL-R1007",
+     "HTL-R1009",
+     "HTL-R1105",
+     "HTL-R1111",
+     "HTL-R1312",
+     "HTL-R1404",
+     "HTL-R1511",
+     "HTL-R1601",
+     "HTL-R1701",
+     "HTL-R1705",
+     "HTL-R1711",
+     "HTL-R1801",
+     "HTL-R1806",
+     "HTL-R2102",
+     "HTL-R2305",
+     "HTL-R2310",
+     "HTL-R2312",
+     "HTL-R2502",
+     "HTL-R2504",
+     "HTL-R2505",
+     "HTL-R2510",
+     "HTL-R2603",
+     "HTL-R2609",
+     "HTL-R2703",
+     "HTL-R2708",
+     "HTL-R2711"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "QA-DOH-HTL",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 500
+      }
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L04",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-20",
+       "until": "2026-09-21",
+       "limit": 100
+      }
+     }
+    ],
+    "recommended_action": "Open the hotel-wide unrented-room card (C-guest_room_unrented_setback:HTL-Z1001:20260906T0000) and check these room numbers against its room list.",
+    "estimate_id": null,
+    "confidence": 0.85
+   },
+   {
+    "claim": "No cost can be stated: Barid has no deterministic estimator for this rule, and I found no measured outcome for it (the only one on record is for the pool cover).",
+    "fault_ids": [
+     "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+    ],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "mv_outcomes",
+      "params": {
+       "limit": 10
+      }
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+      }
+     }
+    ],
+    "recommended_action": "Do not put a money or kWh figure on this night in any report. If one is needed, ask for a room-level energy estimator or fan-coil metering.",
+    "estimate_id": "EST-dfe5e1d711",
+    "confidence": 0.95
+   },
+   {
+    "claim": "This looks like one hotel-wide problem rather than separate room faults: one card covers 298 rooms from 6 September, and the twin preview says it was last seen on 24 September. A broken link from the property system to the room controls is the likely cause (the preview's remedy is to restore it), but this is not confirmed.",
+    "fault_ids": [
+     "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+    ],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-20",
+       "until": "2026-09-21",
+       "limit": 100
+      }
+     }
+    ],
+    "recommended_action": "Ask IT and the controls contractor what happened to the link between the property system and the room controls from 6 to 24 September, and set an alarm for when it drops.",
+    "estimate_id": null,
+    "confidence": 0.65
+   }
+  ],
+  "open_questions": [
+   "Which of the other 50 unrented rooms were also held below 80 °F that night? The hotel-wide card or the room controllers' set-point history can answer this.",
+   "How cold did the rooms actually get, and for how many hours that night? The findings give set-point breaches over multi-day spans, so the controls contractor's trend logs are needed.",
+   "What did the night cost? No Barid estimator or measurement covers it.",
+   "Did the property-system link really fail between 6 and 24 September, and who restored it? IT or the controls contractor can say."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "Which unrented rooms were cooled below 80 °F (26.7 °C) on the night of 20 September 2026, and what did it cost?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-HTL",
+  "summary": "At least 41 of the 91 rooms with no stay on the night of 20 September 2026 have an \"unrented, not set back to 80 °F\" finding covering that date; I could not check the other 50, so 41 is not the full total. Barid has no cost figure, either for that night or as a saving estimate for this fault. All of this is SIMULATED by Barid's twin, not metered, and the rule tests the cooling set point, not the measured room temperature.",
+  "findings": [
+   {
+    "claim": "These 41 unrented rooms have a set-point finding spanning 20 September: 308, 309, 512, 602, 610, 701, 711, 804, 811, 909, 1005, 1011, 1104, 1204, 1210, 1302, 1306, 1308, 1506, 1607, 1702, 1708, 1812, 1901, 1911, 2008, 2009, 2112, 2210, 2304, 2309, 2401, 2402, 2406, 2501, 2511, 2605, 2606, 2608, 2611, 2701. Each finding gives only its overall span, not each night, and those for 1302, 1506, 2112 and 2406 end at 22:50 on the 20th.",
+    "fault_ids": [
+     "guest_room_unrented_setback:HTL-Z308:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z309:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z512:20260912T1220",
+     "guest_room_unrented_setback:HTL-Z602:20260907T1330",
+     "guest_room_unrented_setback:HTL-Z610:20260917T1340",
+     "guest_room_unrented_setback:HTL-Z701:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z711:20260915T1220",
+     "guest_room_unrented_setback:HTL-Z804:20260914T1220",
+     "guest_room_unrented_setback:HTL-Z811:20260909T1310",
+     "guest_room_unrented_setback:HTL-Z909:20260906T1310",
+     "guest_room_unrented_setback:HTL-Z1005:20260906T1220",
+     "guest_room_unrented_setback:HTL-Z1011:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z1104:20260915T1220",
+     "guest_room_unrented_setback:HTL-Z1204:20260912T1220",
+     "guest_room_unrented_setback:HTL-Z1210:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z1302:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1306:20260909T1220",
+     "guest_room_unrented_setback:HTL-Z1308:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1506:20260906T0100",
+     "guest_room_unrented_setback:HTL-Z1607:20260918T1220",
+     "guest_room_unrented_setback:HTL-Z1702:20260910T1220",
+     "guest_room_unrented_setback:HTL-Z1708:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z1812:20260906T1230",
+     "guest_room_unrented_setback:HTL-Z1901:20260912T1300",
+     "guest_room_unrented_setback:HTL-Z1911:20260907T1300",
+     "guest_room_unrented_setback:HTL-Z2008:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2009:20260911T1340",
+     "guest_room_unrented_setback:HTL-Z2112:20260913T1330",
+     "guest_room_unrented_setback:HTL-Z2210:20260907T1400",
+     "guest_room_unrented_setback:HTL-Z2304:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z2309:20260907T1250",
+     "guest_room_unrented_setback:HTL-Z2401:20260909T1220",
+     "guest_room_unrented_setback:HTL-Z2402:20260912T1320",
+     "guest_room_unrented_setback:HTL-Z2406:20260906T1310",
+     "guest_room_unrented_setback:HTL-Z2501:20260906T0000",
+     "guest_room_unrented_setback:HTL-Z2511:20260906T1220",
+     "guest_room_unrented_setback:HTL-Z2605:20260906T1350",
+     "guest_room_unrented_setback:HTL-Z2606:20260917T1220",
+     "guest_room_unrented_setback:HTL-Z2608:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2611:20260907T1220",
+     "guest_room_unrented_setback:HTL-Z2701:20260916T1220"
+    ],
+    "entity_ids": [
+     "HTL-R308",
+     "HTL-R309",
+     "HTL-R512",
+     "HTL-R602",
+     "HTL-R610",
+     "HTL-R701",
+     "HTL-R711",
+     "HTL-R804",
+     "HTL-R811",
+     "HTL-R909",
+     "HTL-R1005",
+     "HTL-R1011",
+     "HTL-R1104",
+     "HTL-R1204",
+     "HTL-R1210",
+     "HTL-R1302",
+     "HTL-R1306",
+     "HTL-R1308",
+     "HTL-R1506",
+     "HTL-R1607",
+     "HTL-R1702",
+     "HTL-R1708",
+     "HTL-R1812",
+     "HTL-R1901",
+     "HTL-R1911",
+     "HTL-R2008",
+     "HTL-R2009",
+     "HTL-R2112",
+     "HTL-R2210",
+     "HTL-R2304",
+     "HTL-R2309",
+     "HTL-R2401",
+     "HTL-R2402",
+     "HTL-R2406",
+     "HTL-R2501",
+     "HTL-R2511",
+     "HTL-R2605",
+     "HTL-R2606",
+     "HTL-R2608",
+     "HTL-R2611",
+     "HTL-R2701"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-20",
+       "until": "2026-09-21",
+       "limit": 100
+      },
+      "call": 3,
+      "row_count": 100,
+      "digest": "sha256:932b058e60bdb719e780f7c457a9a82be033f17ac734e1513b19a4b907e45632"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "QA-DOH-HTL",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 500
+      },
+      "call": 6,
+      "row_count": 209,
+      "digest": "sha256:1ef03ce2c971176a1c8293f6afcdd5f51889a39e773bc3e3064d9276f72504f1"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L05",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      },
+      "call": 11,
+      "row_count": 6,
+      "digest": "sha256:c4884b92320ba40ba83b4ad0dfd124ff4cf8281d649117d7f15dc7c114754aaf"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L06",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      },
+      "call": 12,
+      "row_count": 8,
+      "digest": "sha256:d5a93a14cf1793b00dbcb8719b912357d6d95d9fac43ad62ee7e2deddc30af32"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L07",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      },
+      "call": 13,
+      "row_count": 7,
+      "digest": "sha256:ef6f712f57574a58f5e64cd8af0ea1c68f3f4756f27665a6ded78ced5ec8a2a5"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L08",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      },
+      "call": 14,
+      "row_count": 6,
+      "digest": "sha256:c720397b0ced06afc6c2d5439c3ffc280616730851d2d5adb39552732fe952cf"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L09",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      },
+      "call": 15,
+      "row_count": 7,
+      "digest": "sha256:f2d8f759071149eb1899ce52d6d5bef3e5bed0d427bdda6aeb1a02efbb67bbf0"
+     }
+    ],
+    "recommended_action": "Use this as the confirmed minimum list. Spot-check a few of these rooms in the guest-room management system's set-point history for the night of 20–21 September.",
+    "confidence": 0.8,
+    "severity": 0.634,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-Z1708-FCU",
+     "HTL-Z1708"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The other 50 unrented rooms are unchecked, not cleared: 306, 403, 404, 409, 503, 505, 506, 508, 511, 603, 606, 704, 707, 708, 802, 806, 809, 810, 901, 905, 906, 907, 1001, 1004, 1007, 1009, 1105, 1111, 1312, 1404, 1511, 1601, 1701, 1705, 1711, 1801, 1806, 2102, 2305, 2310, 2312, 2502, 2504, 2505, 2510, 2603, 2609, 2703, 2708, 2711. Their findings, if any, fell outside the part of the fault list I could see, and with 298 rooms on the same card many are likely affected.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-R306",
+     "HTL-R403",
+     "HTL-R404",
+     "HTL-R409",
+     "HTL-R503",
+     "HTL-R505",
+     "HTL-R506",
+     "HTL-R508",
+     "HTL-R511",
+     "HTL-R603",
+     "HTL-R606",
+     "HTL-R704",
+     "HTL-R707",
+     "HTL-R708",
+     "HTL-R802",
+     "HTL-R806",
+     "HTL-R809",
+     "HTL-R810",
+     "HTL-R901",
+     "HTL-R905",
+     "HTL-R906",
+     "HTL-R907",
+     "HTL-R1001",
+     "HTL-R1004",
+     "HTL-R1007",
+     "HTL-R1009",
+     "HTL-R1105",
+     "HTL-R1111",
+     "HTL-R1312",
+     "HTL-R1404",
+     "HTL-R1511",
+     "HTL-R1601",
+     "HTL-R1701",
+     "HTL-R1705",
+     "HTL-R1711",
+     "HTL-R1801",
+     "HTL-R1806",
+     "HTL-R2102",
+     "HTL-R2305",
+     "HTL-R2310",
+     "HTL-R2312",
+     "HTL-R2502",
+     "HTL-R2504",
+     "HTL-R2505",
+     "HTL-R2510",
+     "HTL-R2603",
+     "HTL-R2609",
+     "HTL-R2703",
+     "HTL-R2708",
+     "HTL-R2711"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "QA-DOH-HTL",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 500
+      },
+      "call": 6,
+      "row_count": 209,
+      "digest": "sha256:1ef03ce2c971176a1c8293f6afcdd5f51889a39e773bc3e3064d9276f72504f1"
+     },
+     {
+      "query_id": "agent_room_stays",
+      "params": {
+       "space": "HTL-L04",
+       "since": "2026-09-20",
+       "until": "2026-09-20",
+       "limit": 20
+      },
+      "call": 10,
+      "row_count": 9,
+      "digest": "sha256:802835a85fa78af7dfed5dafde4454fd1ac31bde162e5ca6254a9523260e8473"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-20",
+       "until": "2026-09-21",
+       "limit": 100
+      },
+      "call": 3,
+      "row_count": 100,
+      "digest": "sha256:932b058e60bdb719e780f7c457a9a82be033f17ac734e1513b19a4b907e45632"
+     }
+    ],
+    "recommended_action": "Open the hotel-wide unrented-room card (C-guest_room_unrented_setback:HTL-Z1001:20260906T0000) and check these room numbers against its room list.",
+    "confidence": 0.85,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "No cost can be stated: Barid has no deterministic estimator for this rule, and I found no measured outcome for it (the only one on record is for the pool cover).",
+    "fault_ids": [
+     "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+    ],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "mv_outcomes",
+      "params": {
+       "limit": 10
+      },
+      "call": 16,
+      "row_count": 1,
+      "digest": "sha256:6ae22bbf93d35f968b5d49abd9eb7fc4680babc9c4862def7bb5946803fe0ab6"
+     },
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+      },
+      "call": 5,
+      "row_count": 1,
+      "digest": "sha256:7132400a1c4aec0d7aa2661e1e6083ec5b5d1a0ee4de591cbb940a17963fc70c"
+     }
+    ],
+    "recommended_action": "Do not put a money or kWh figure on this night in any report. If one is needed, ask for a room-level energy estimator or fan-coil metering.",
+    "confidence": 0.95,
+    "severity": 0.634,
+    "severity_level": "high",
+    "saving": {
+     "estimate_id": "EST-dfe5e1d711",
+     "measure": null,
+     "fault_ids": [
+      "guest_room_unrented_setback:HTL-Z1005:20260906T1220",
+      "guest_room_unrented_setback:HTL-Z1011:20260907T1220",
+      "guest_room_unrented_setback:HTL-Z1104:20260915T1220",
+      "guest_room_unrented_setback:HTL-Z1210:20260906T0000",
+      "guest_room_unrented_setback:HTL-Z1302:20260910T1220",
+      "guest_room_unrented_setback:HTL-Z1306:20260909T1220",
+      "guest_room_unrented_setback:HTL-Z1308:20260910T1220",
+      "guest_room_unrented_setback:HTL-Z1506:20260906T0100",
+      "guest_room_unrented_setback:HTL-Z1607:20260918T1220",
+      "guest_room_unrented_setback:HTL-Z1702:20260910T1220",
+      "guest_room_unrented_setback:HTL-Z1708:20260906T0000",
+      "guest_room_unrented_setback:HTL-Z1812:20260906T1230",
+      "guest_room_unrented_setback:HTL-Z1901:20260912T1300",
+      "guest_room_unrented_setback:HTL-Z1911:20260907T1300",
+      "guest_room_unrented_setback:HTL-Z2008:20260907T1220",
+      "guest_room_unrented_setback:HTL-Z2009:20260911T1340",
+      "guest_room_unrented_setback:HTL-Z2112:20260913T1330",
+      "guest_room_unrented_setback:HTL-Z2210:20260907T1400",
+      "guest_room_unrented_setback:HTL-Z2304:20260906T0000",
+      "guest_room_unrented_setback:HTL-Z2309:20260907T1250",
+      "guest_room_unrented_setback:HTL-Z2401:20260909T1220",
+      "guest_room_unrented_setback:HTL-Z2402:20260912T1320",
+      "guest_room_unrented_setback:HTL-Z2406:20260906T1310",
+      "guest_room_unrented_setback:HTL-Z2501:20260906T0000",
+      "guest_room_unrented_setback:HTL-Z2511:20260906T1220",
+      "guest_room_unrented_setback:HTL-Z2605:20260906T1350",
+      "guest_room_unrented_setback:HTL-Z2606:20260917T1220",
+      "guest_room_unrented_setback:HTL-Z2608:20260907T1220",
+      "guest_room_unrented_setback:HTL-Z2611:20260907T1220",
+      "guest_room_unrented_setback:HTL-Z2701:20260916T1220",
+      "guest_room_unrented_setback:HTL-Z308:20260906T0000",
+      "guest_room_unrented_setback:HTL-Z309:20260906T0000"
+     ],
+     "building": null,
+     "kwh": null,
+     "kwh_low": null,
+     "kwh_high": null,
+     "unit": "kWh_th",
+     "period": "n/a",
+     "method": "none",
+     "inputs": {
+      "rule": "guest_room_unrented_setback"
+     },
+     "assumptions": [],
+     "label": "estimate",
+     "simulated": null,
+     "reason": "Barid has no deterministic estimator for guest_room_unrented_setback."
+    },
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-Z2501-FCU",
+     "HTL-Z2501"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "This looks like one hotel-wide problem rather than separate room faults: one card covers 298 rooms from 6 September, and the twin preview says it was last seen on 24 September. A broken link from the property system to the room controls is the likely cause (the preview's remedy is to restore it), but this is not confirmed.",
+    "fault_ids": [
+     "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+    ],
+    "entity_ids": [
+     "QA-DOH-HTL"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "guest_room_unrented_setback:HTL-Z2501:20260906T0000"
+      },
+      "call": 5,
+      "row_count": 1,
+      "digest": "sha256:7132400a1c4aec0d7aa2661e1e6083ec5b5d1a0ee4de591cbb940a17963fc70c"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": "QA-DOH-HTL",
+       "rule": "guest_room_unrented_setback",
+       "status": null,
+       "since": "2026-09-20",
+       "until": "2026-09-21",
+       "limit": 100
+      },
+      "call": 3,
+      "row_count": 100,
+      "digest": "sha256:932b058e60bdb719e780f7c457a9a82be033f17ac734e1513b19a4b907e45632"
+     }
+    ],
+    "recommended_action": "Ask IT and the controls contractor what happened to the link between the property system and the room controls from 6 to 24 September, and set an alarm for when it drops.",
+    "confidence": 0.65,
+    "severity": 0.634,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-WB",
+     "HTL-ETS",
+     "HTL-Z2501-FCU",
+     "HTL-Z2501"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "Which of the other 50 unrented rooms were also held below 80 °F that night? The hotel-wide card or the room controllers' set-point history can answer this.",
+   "How cold did the rooms actually get, and for how many hours that night? The findings give set-point breaches over multi-day spans, so the controls contractor's trend logs are needed.",
+   "What did the night cost? No Barid estimator or measurement covers it.",
+   "Did the property-system link really fail between 6 and 24 September, and who restored it? IT or the controls contractor can say."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 18,
+  "output_tokens": 13005,
+  "cache_read_tokens": 462256,
+  "cache_creation_tokens": 96350,
+  "cost_usd": 0.5618449999999999,
+  "duration_ms": 86809,
+  "duration_api_ms": 87646,
+  "num_turns": 18,
+  "first_turn_cache_read": 3341,
+  "first_turn_cache_write": 3395
+ },
+ "stop_reason": "success"
+}

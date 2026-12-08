@@ -1,0 +1,824 @@
+{
+ "format": 2,
+ "id": "campus-connection",
+ "question_id": "campus-connection",
+ "question": "How is the Library air unit that ran short of cooling in July connected to the district cooling plant, and which part on that path should be checked first?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:a6136624ccdc0a40d8938d25f255439e3b5ac22868259e06473f163b14077e04",
+ "store": "stores/qa-doh-campus.rl",
+ "site": "QA-DOH",
+ "explore": false,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:08:37+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 12.157,
+   "cost_usd": 0.003681
+  },
+  {
+   "n": 2,
+   "tool": "mcp__barid__search",
+   "input": {
+    "text": "Library air handling unit not enough cooling July"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 10,
+   "digest": "sha256:271d664486ca55a73c0be5da4796fe52771189bf4485e00499ec00ace71bb041",
+   "ledger_free_digest": "sha256:6bb684b493ec3fa59b646f1f0bf440fbd43e487fbacf45a0d6f31991c9f52cbb",
+   "listing": null,
+   "hits": [
+    "equipment:ADM-AHU-1",
+    "equipment:ENG-AHU-1",
+    "equipment:ENG-AHU-2",
+    "equipment:LH-AHU-1",
+    "equipment:LH-AHU-2",
+    "equipment:LIB-AHU-1",
+    "equipment:LIB-AHU-2",
+    "rule:ahu_cooling_ramadan_offhours"
+   ],
+   "error": null,
+   "ms": 34.281,
+   "cost_usd": 0.003681
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_connection",
+    "parameters": {
+     "from": "LIB-AHU-1",
+     "to": "DCP-1",
+     "through": "building",
+     "groups": 2,
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_connection",
+   "query_id": "agent_connection",
+   "params": {
+    "from": "LIB-AHU-1",
+    "to": "DCP-1",
+    "through": "building",
+    "groups": 2,
+    "limit": 20
+   },
+   "fingerprint": "8f894c34615eda74fb57ca283bdee91222160878ee7643ed36c9fb8b77946cfa",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:85da91e8a4d3025d1f5008b5afe07853be91752898c4a234d43dc069b92aea3b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 17.431,
+   "cost_usd": 0.027093
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "LIB",
+     "rule": null,
+     "status": null,
+     "since": "2026-06-01",
+     "until": "2026-10-31",
+     "limit": 50
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "LIB",
+    "rule": null,
+    "status": null,
+    "since": "2026-06-01",
+    "until": "2026-10-31",
+    "limit": 50
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:1a7709011cc51b0e18228c4a48206300eee3c79d3317f8545415e4f0b00590ee",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 14.782,
+   "cost_usd": 0.027093
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "LIB-AHU-1"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "LIB-AHU-1"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:600ec9996d1dea401e4aaf46003d190cfa81328a05769139020730eea3f5ddba",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 24.18,
+   "cost_usd": 0.004993
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_fault_detail",
+    "parameters": {
+     "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_fault_detail",
+   "query_id": "agent_fault_detail",
+   "params": {
+    "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+   },
+   "fingerprint": "590a09dc6687af9f45de50cc0dddb4755db84ff3a2a43dd0bd15d64fc59b183a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:2451a8d7ac419b94a24e2096fc6cc0696a72b8294f01f61ac56eee951f4b21e5",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.175,
+   "cost_usd": 0.001531
+  },
+  {
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_ets_capacity",
+    "parameters": {
+     "ets": "ETS-LIB",
+     "since": "2026-07-01",
+     "until": "2026-10-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_ets_capacity",
+   "query_id": "agent_ets_capacity",
+   "params": {
+    "ets": "ETS-LIB",
+    "since": "2026-07-01",
+    "until": "2026-10-31"
+   },
+   "fingerprint": "0a5dacd76f9b4cb8d41b5cbdb0efba14ddf0f2feed460f5adde0e86ca369f02a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:8aa54d4e813e4f879a6edab8f47b5a03023f858655743ea0737ca5ad0a38c749",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 10.189,
+   "cost_usd": 0.001531
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": "QA-DOH-LIB",
+     "rule": null,
+     "status": null,
+     "since": "2026-06-01",
+     "until": "2026-10-31",
+     "limit": 30
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": "QA-DOH-LIB",
+    "rule": null,
+    "status": null,
+    "since": "2026-06-01",
+    "until": "2026-10-31",
+    "limit": 30
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 2,
+   "digest": "sha256:766bbf676ad21af03d69c61f1dc72d83e016fa19f3eade77110bef8572579ace",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 9.843,
+   "cost_usd": 0.001531
+  },
+  {
+   "n": 9,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_stream_health",
+    "parameters": {
+     "id": "LIB-AHU-1",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_stream_health",
+   "query_id": "agent_stream_health",
+   "params": {
+    "id": "LIB-AHU-1",
+    "limit": 20
+   },
+   "fingerprint": "f6bf2fe901a89cd70c5c6aff10fed36680ff741d3486972fcbf1d9fe7f999623",
+   "statement": null,
+   "explore": false,
+   "row_count": 5,
+   "digest": "sha256:4f35a1298ecd54eda1c8dd70ea9ff1a6574f70c5ec1c116baaad8b99ae5963a4",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 13.383,
+   "cost_usd": 0.001531
+  },
+  {
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_ets_capacity",
+    "parameters": {
+     "ets": "ETS-LIB",
+     "since": "2025-06-01",
+     "until": "2025-10-31"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_ets_capacity",
+   "query_id": "agent_ets_capacity",
+   "params": {
+    "ets": "ETS-LIB",
+    "since": "2025-06-01",
+    "until": "2025-10-31"
+   },
+   "fingerprint": "0a5dacd76f9b4cb8d41b5cbdb0efba14ddf0f2feed460f5adde0e86ca369f02a",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:b6fc78108fc9828cb13d6c10faca3251546ca171eea5fa69c37405e83b2fd0a5",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.674,
+   "cost_usd": 0.0088
+  },
+  {
+   "n": 11,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_feedback_in_force",
+    "parameters": {
+     "subject": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
+     "at": "2026-10-31T23:00:00+03:00",
+     "known_at": null,
+     "limit": 10
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_feedback_in_force",
+   "query_id": "agent_feedback_in_force",
+   "params": {
+    "subject": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
+    "at": "2026-10-31T23:00:00+03:00",
+    "known_at": null,
+    "limit": 10
+   },
+   "fingerprint": "9e3991175b9d59a5407fd64bdb5916456cb74d87c360871ad32e0f61b302b2ef",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:ae9b876d604953ab40c0706aa8cbe7807ce937e6fce4b1962bb51346d72e5768",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.135,
+   "cost_usd": 0.0088
+  },
+  {
+   "n": 12,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": null,
+     "rule": "ahu_sat_high_cooling_saturated",
+     "status": null,
+     "since": "2026-06-01",
+     "until": "2026-10-31",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": null,
+    "rule": "ahu_sat_high_cooling_saturated",
+    "status": null,
+    "since": "2026-06-01",
+    "until": "2026-10-31",
+    "limit": 20
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:2eedeceb1c8fa5b2312ffba7df0b62f59a833da3a8c416a22cf5256b97b4bed6",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 11.653,
+   "cost_usd": 0.004054
+  },
+  {
+   "n": 13,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_faults",
+    "parameters": {
+     "building": null,
+     "rule": "ets_low_delta_t",
+     "status": null,
+     "since": "2026-06-01",
+     "until": "2026-10-31",
+     "limit": 20
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_faults",
+   "query_id": "agent_faults",
+   "params": {
+    "building": null,
+    "rule": "ets_low_delta_t",
+    "status": null,
+    "since": "2026-06-01",
+    "until": "2026-10-31",
+    "limit": 20
+   },
+   "fingerprint": "eeab3d1afb7ecb4b464a0014910529d710dfbc3c696e087892941f50fb0372bf",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:42cd6d3a5ccec6f28134384c754bc135ae220ebdd49dce555170b8159bec0016",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 15.791,
+   "cost_usd": 0.004054
+  }
+ ],
+ "estimates": [],
+ "report": {
+  "building": "QA-DOH-LIB",
+  "summary": "The unit is LIB-AHU-1 (ground and first floor), fed in two steps: district plant DCP-1 → Library transfer station ETS-LIB → LIB-AHU-1. Check the unit itself first (supply-air sensor, then cooling valve, then coil), while noting that ETS-LIB has had its own low temperature-difference fault since June, before the unit's fault began. These figures are simulated by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "LIB-AHU-1 is the part to check first. Its supply air stayed too warm with the cooling valve fully open (341 h over 48 days from 19 July, still open), and no other air unit on the site has this fault since June, which makes a plant-wide shortage unlikely.",
+    "fault_ids": [
+     "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+    ],
+    "entity_ids": [
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ahu_sat_high_cooling_saturated",
+       "status": null,
+       "since": "2026-06-01",
+       "until": "2026-10-31",
+       "limit": 20
+      }
+     }
+    ],
+    "recommended_action": "With the valve commanded fully open: (1) check the supply-air sensor against a calibrated handheld reading; (2) confirm the valve and actuator really travel fully open; (3) measure water temperatures in and out of the coil and the air temperature across it, and inspect for fouling, air in the coil or a blocked strainer. Cold water arriving with little temperature rise points to the coil; warm water arriving points back to ETS-LIB.",
+    "estimate_id": null,
+    "confidence": 0.65
+   },
+   {
+    "claim": "ETS-LIB is the second suspect. It has had a low chilled-water temperature difference (design 8 °C) for 1580 h since 14 June, five weeks before the air unit's fault. A poorly transferring coil on LIB-AHU-1 could contribute to this, but the data does not show which caused which.",
+    "fault_ids": [
+     "ets_low_delta_t:ETS-LIB:20260614T0700"
+    ],
+    "entity_ids": [
+     "ETS-LIB",
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-LIB",
+       "since": "2026-07-01",
+       "until": "2026-10-31"
+      }
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ets_low_delta_t",
+       "status": null,
+       "since": "2026-06-01",
+       "until": "2026-10-31",
+       "limit": 20
+      }
+     }
+    ],
+    "recommended_action": "On the same visit, log ETS-LIB supply and return temperatures, flow and differential pressure on both sides of the station. Check that the building-side supply water is at its design temperature, and inspect the heat exchanger, strainers and control valve if it is not.",
+    "estimate_id": null,
+    "confidence": 0.45
+   },
+   {
+    "claim": "The connection is DCP-1 supplies ETS-LIB, which supplies chilled water to LIB-AHU-1; no other equipment sits between them in the graph. The unit serves the entrance and circulation desk, main reading hall, and north and south stacks.",
+    "fault_ids": [],
+    "entity_ids": [
+     "DCP-1",
+     "ETS-LIB",
+     "LIB-AHU-1",
+     "LIB-R001",
+     "LIB-R002",
+     "LIB-R101",
+     "LIB-R102"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "LIB-AHU-1",
+       "to": "DCP-1",
+       "through": "building",
+       "groups": 2,
+       "limit": 20
+      }
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LIB-AHU-1"
+      }
+     }
+    ],
+    "recommended_action": "Use this path for the site check, and watch comfort in the four served rooms until the cause is fixed.",
+    "estimate_id": null,
+    "confidence": 0.98
+   },
+   {
+    "claim": "Exceeding the contracted capacity alone does not look like the cause. The Library peaked at 452.4 TR against 400 TR contracted on 18 July 2026, but it peaked higher, at 526.4 TR, in August 2025, and no air-unit fault of this kind is recorded for that summer on LIB-AHU-1.",
+    "fault_ids": [],
+    "entity_ids": [
+     "ETS-LIB",
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-LIB",
+       "since": "2026-07-01",
+       "until": "2026-10-31"
+      }
+     },
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-LIB",
+       "since": "2025-06-01",
+       "until": "2025-10-31"
+      }
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LIB-AHU-1"
+      }
+     }
+    ],
+    "recommended_action": "Do not ask for more contracted capacity until the coil, valve, sensor and station temperature difference have been checked.",
+    "estimate_id": null,
+    "confidence": 0.7
+   }
+  ],
+  "open_questions": [
+   "Is the water entering the LIB-AHU-1 coil at design temperature and flow? The unit has no water temperature points in the graph, so a site technician needs to measure it.",
+   "Why did the station's temperature difference drop on 14 June, five weeks before the unit's fault? The building operator or district cooling provider could check station logs and any work done around that date.",
+   "LIB-AHU-1 had a similar, now resolved, fault starting 22 June 2024. The maintenance team should say what was found and fixed then.",
+   "The health of the unit's sensor and valve data streams is recorded as unknown, so confirm the readings on site before acting on them."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "How is the Library air unit that ran short of cooling in July connected to the district cooling plant, and which part on that path should be checked first?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-LIB",
+  "summary": "The unit is LIB-AHU-1 (ground and first floor), fed in two steps: district plant DCP-1 → Library transfer station ETS-LIB → LIB-AHU-1. Check the unit itself first (supply-air sensor, then cooling valve, then coil), while noting that ETS-LIB has had its own low temperature-difference fault since June, before the unit's fault began. These figures are simulated by Barid's twin, not metered.",
+  "findings": [
+   {
+    "claim": "LIB-AHU-1 is the part to check first. Its supply air stayed too warm with the cooling valve fully open (341 h over 48 days from 19 July, still open), and no other air unit on the site has this fault since June, which makes a plant-wide shortage unlikely.",
+    "fault_ids": [
+     "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+    ],
+    "entity_ids": [
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_fault_detail",
+      "params": {
+       "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900"
+      },
+      "call": 6,
+      "row_count": 1,
+      "digest": "sha256:2451a8d7ac419b94a24e2096fc6cc0696a72b8294f01f61ac56eee951f4b21e5"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ahu_sat_high_cooling_saturated",
+       "status": null,
+       "since": "2026-06-01",
+       "until": "2026-10-31",
+       "limit": 20
+      },
+      "call": 12,
+      "row_count": 1,
+      "digest": "sha256:2eedeceb1c8fa5b2312ffba7df0b62f59a833da3a8c416a22cf5256b97b4bed6"
+     }
+    ],
+    "recommended_action": "With the valve commanded fully open: (1) check the supply-air sensor against a calibrated handheld reading; (2) confirm the valve and actuator really travel fully open; (3) measure water temperatures in and out of the coil and the air temperature across it, and inspect for fouling, air in the coil or a blocked strainer. Cold water arriving with little temperature rise points to the coil; warm water arriving points back to ETS-LIB.",
+    "confidence": 0.65,
+    "severity": 1.0,
+    "severity_level": "critical",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LIB",
+     "LIB-AHU-1"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "ETS-LIB is the second suspect. It has had a low chilled-water temperature difference (design 8 °C) for 1580 h since 14 June, five weeks before the air unit's fault. A poorly transferring coil on LIB-AHU-1 could contribute to this, but the data does not show which caused which.",
+    "fault_ids": [
+     "ets_low_delta_t:ETS-LIB:20260614T0700"
+    ],
+    "entity_ids": [
+     "ETS-LIB",
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-LIB",
+       "since": "2026-07-01",
+       "until": "2026-10-31"
+      },
+      "call": 7,
+      "row_count": 1,
+      "digest": "sha256:8aa54d4e813e4f879a6edab8f47b5a03023f858655743ea0737ca5ad0a38c749"
+     },
+     {
+      "query_id": "agent_faults",
+      "params": {
+       "building": null,
+       "rule": "ets_low_delta_t",
+       "status": null,
+       "since": "2026-06-01",
+       "until": "2026-10-31",
+       "limit": 20
+      },
+      "call": 13,
+      "row_count": 1,
+      "digest": "sha256:42cd6d3a5ccec6f28134384c754bc135ae220ebdd49dce555170b8159bec0016"
+     }
+    ],
+    "recommended_action": "On the same visit, log ETS-LIB supply and return temperatures, flow and differential pressure on both sides of the station. Check that the building-side supply water is at its design temperature, and inspect the heat exchanger, strainers and control valve if it is not.",
+    "confidence": 0.45,
+    "severity": 0.719,
+    "severity_level": "high",
+    "saving": null,
+    "outcomes": [],
+    "path": [
+     "DCP-1",
+     "ETS-LIB"
+    ],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "The connection is DCP-1 supplies ETS-LIB, which supplies chilled water to LIB-AHU-1; no other equipment sits between them in the graph. The unit serves the entrance and circulation desk, main reading hall, and north and south stacks.",
+    "fault_ids": [],
+    "entity_ids": [
+     "DCP-1",
+     "ETS-LIB",
+     "LIB-AHU-1",
+     "LIB-R001",
+     "LIB-R002",
+     "LIB-R101",
+     "LIB-R102"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "LIB-AHU-1",
+       "to": "DCP-1",
+       "through": "building",
+       "groups": 2,
+       "limit": 20
+      },
+      "call": 3,
+      "row_count": 1,
+      "digest": "sha256:85da91e8a4d3025d1f5008b5afe07853be91752898c4a234d43dc069b92aea3b"
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LIB-AHU-1"
+      },
+      "call": 5,
+      "row_count": 1,
+      "digest": "sha256:600ec9996d1dea401e4aaf46003d190cfa81328a05769139020730eea3f5ddba"
+     }
+    ],
+    "recommended_action": "Use this path for the site check, and watch comfort in the four served rooms until the cause is fixed.",
+    "confidence": 0.98,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   },
+   {
+    "claim": "Exceeding the contracted capacity alone does not look like the cause. The Library peaked at 452.4 TR against 400 TR contracted on 18 July 2026, but it peaked higher, at 526.4 TR, in August 2025, and no air-unit fault of this kind is recorded for that summer on LIB-AHU-1.",
+    "fault_ids": [],
+    "entity_ids": [
+     "ETS-LIB",
+     "LIB-AHU-1"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-LIB",
+       "since": "2026-07-01",
+       "until": "2026-10-31"
+      },
+      "call": 7,
+      "row_count": 1,
+      "digest": "sha256:8aa54d4e813e4f879a6edab8f47b5a03023f858655743ea0737ca5ad0a38c749"
+     },
+     {
+      "query_id": "agent_ets_capacity",
+      "params": {
+       "ets": "ETS-LIB",
+       "since": "2025-06-01",
+       "until": "2025-10-31"
+      },
+      "call": 10,
+      "row_count": 1,
+      "digest": "sha256:b6fc78108fc9828cb13d6c10faca3251546ca171eea5fa69c37405e83b2fd0a5"
+     },
+     {
+      "query_id": "agent_equipment",
+      "params": {
+       "id": "LIB-AHU-1"
+      },
+      "call": 5,
+      "row_count": 1,
+      "digest": "sha256:600ec9996d1dea401e4aaf46003d190cfa81328a05769139020730eea3f5ddba"
+     }
+    ],
+    "recommended_action": "Do not ask for more contracted capacity until the coil, valve, sensor and station temperature difference have been checked.",
+    "confidence": 0.7,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "Is the water entering the LIB-AHU-1 coil at design temperature and flow? The unit has no water temperature points in the graph, so a site technician needs to measure it.",
+   "Why did the station's temperature difference drop on 14 June, five weeks before the unit's fault? The building operator or district cooling provider could check station logs and any work done around that date.",
+   "LIB-AHU-1 had a similar, now resolved, fault starting 22 June 2024. The maintenance team should say what was found and fixed then.",
+   "The health of the unit's sensor and valve data streams is recorded as unknown, so confirm the readings on site before acting on them."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 5177,
+  "cache_read_tokens": 126567,
+  "cache_creation_tokens": 24085,
+  "cost_usd": 0.1609257,
+  "duration_ms": 38722,
+  "duration_api_ms": 39523,
+  "num_turns": 15,
+  "first_turn_cache_read": 4991,
+  "first_turn_cache_write": 1652
+ },
+ "stop_reason": "success"
+}

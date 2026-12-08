@@ -1,26 +1,21 @@
-# Recommendations a person approved, applied by every build of the campus stores
-# (barid.agent.approvals). A finding is named by session, its number in the diagnosis (from 1)
-# and the first 12 hex digits of its claim's sha256, so a re-recorded finding that moved or
-# changed its wording fails the build instead of lending this approval to another claim.
-# Times are in-world (simulated campus), not when the store was built; an approval has
-# happened in a store only when its work was applied on or before the store's last day.
-
-# When the ledger was graded: the morning after I2's M&V reporting window (to 2026-10-31).
-graded_at: 2026-11-01T09:00:00+03:00
-
-# The re-recorded flagship session (2026-11-25) states the Lecture Hall's break-day finding as
-# finding 3, with no saving Barid can estimate. I2's approval is re-keyed to it together with
-# the corrected campus store to 2026-10-31.
-approvals: []
-
-# Standing commands: what people did on the inbox before any recorded answer (session-less, from
-# the plan's `standing`). Every build applies each one in a store that holds its card and whose
-# data reaches its time; `barid agent record` rewrites this file from the plan after the
-# recordings. They are the people's side of the ledger: two approvals of the Lecture Hall cards
-# that work order I1 fixed (M&V verified it, so the cards end verified), a note on the Library
-# air unit, a second note by the same role that supersedes it and a retraction of that one, the
-# energy manager's expectation on the Library station, and on the hotel an approval of the
-# upper-floor setback card and a confirmation of the humid rooms on levels 8 and 9.
+# The committed approvals and the people's commands that followed the recorded answers, written
+# by `barid agent record` from src/barid/agent/recordings.yaml. A store build applies them in time
+# order with the times stated here, never the clock (barid.agent.approvals).
+#
+#   graded_at:  when the ledger is graded against the M&V Outcomes.
+#   approvals:  a recommendation approved as a work order from a given day; the finding is named by
+#               its number in the session's diagnosis and the digest of its claim.
+#   commands:   approve, expect, confirm, note and retract on the cards the answers explain; a
+#               command with no session is a standing note, left before any recorded answer.
+graded_at: '2026-11-01T09:00:00+03:00'
+approvals:
+- session: flagship
+  finding: 3
+  claim: 3782c7953736
+  work_order: I2
+  by: facility-manager
+  applied_on: '2026-01-04'
+  approved_at: '2026-01-04T08:30:00+03:00'
 commands:
 - command:
     id: approve-lh-z3-standby
@@ -97,3 +92,79 @@ commands:
     role: chief-engineer
     at: '2026-10-28T10:00:00+03:00'
     reason: Reset the rented-room setback delay on levels 18 to 23 after the firmware update.
+- session: s5
+  finding: 1
+  claim: 05bc581acecd
+  command:
+    id: expect-adm-saturday-registration
+    kind: expect
+    target: C-ahu_cooling_on_weekend:ADM-AHU-1
+    role: facility-manager
+    at: '2026-10-05T09:00:00+03:00'
+    reason: October Saturdays are student registration days; the Administration air unit runs on request
+      until they end.
+    scope: unit
+    review_at: '2026-10-25'
+    rule_ids:
+    - ahu_cooling_on_weekend
+- session: s5
+  finding: 1
+  claim: 05bc581acecd
+  command:
+    id: confirm-adm-saturday-fault
+    kind: confirm
+    target: C-ahu_cooling_on_weekend:ADM-AHU-1
+    role: energy-manager
+    at: '2026-10-13T10:00:00+03:00'
+    reason: The unit also ran on Saturdays with no registration booked; the fault stands until the schedule
+      is changed.
+    scope: unit
+    review_at: '2026-11-30'
+    rule_ids:
+    - ahu_cooling_on_weekend
+- session: campus-explore
+  finding: 2
+  claim: 5bf13943fe29
+  command:
+    id: note-eng-z2-exam-setpoint
+    kind: note
+    target: C-zone_too_cold:ENG-L1-Z2
+    role: facility-manager
+    at: '2026-09-10T08:00:00+03:00'
+    reason: The department asked for 21 °C in this zone for the September exams.
+    scope: zone
+    valid_to: '2026-09-30T23:59:59+03:00'
+    rule_ids:
+    - zone_too_cold
+- session: campus-explore
+  finding: 2
+  claim: 5bf13943fe29
+  command:
+    id: note-eng-z2-exams-extended
+    kind: note
+    target: C-zone_too_cold:ENG-L1-Z2
+    role: facility-manager
+    at: '2026-09-20T08:00:00+03:00'
+    reason: The exams run to 15 October; the zone stays at 21 °C until then.
+    scope: zone
+    valid_to: '2026-10-15T23:59:59+03:00'
+    rule_ids:
+    - zone_too_cold
+- session: campus-explore
+  command:
+    id: retract-eng-z2-exams-ended
+    kind: retract
+    target: F-note-eng-z2-exams-extended
+    role: facility-manager
+    at: '2026-10-05T08:00:00+03:00'
+    reason: The department says the exams ended on 1 October; the zone is too cold again.
+- session: h2
+  finding: 1
+  claim: 6fbced59fae7
+  command:
+    id: approve-htl-ballroom-schedule
+    kind: approve
+    target: C-function_space_unbooked_cooling:HTL-AHU-BALL
+    role: chief-engineer
+    at: '2026-10-31T10:00:00+03:00'
+    reason: Tie the ballroom air unit's schedule to the event bookings.

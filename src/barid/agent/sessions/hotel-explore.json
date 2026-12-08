@@ -1,0 +1,514 @@
+{
+ "format": 2,
+ "id": "hotel-explore",
+ "question_id": "hotel-explore",
+ "question": "How much fan-coil cooling capacity hangs on each guest riser, and which riser serves the rooms on levels 8 and 9?",
+ "model": "claude-sonnet-5-5",
+ "prompt_hash": "sha256:62c3371b025e00ac4ffe3cfd901a639e595da0a0faf2672df3715cdc0ce7b2d6",
+ "store": "stores/qa-doh-hotel.rl",
+ "site": "QA-DOH-HOTEL",
+ "explore": true,
+ "listing_shape": 3,
+ "created_at": "2026-12-08T04:15:44+00:00",
+ "as_of": "2026-10-31",
+ "sdk_version": "0.2.187",
+ "tool_calls": [
+  {
+   "n": 1,
+   "tool": "mcp__barid__list_queries",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 26,
+   "digest": "sha256:11afe959743dddf58e45c33be121a8b6b6cf40e27b3037977242b71921c2d3ca",
+   "ledger_free_digest": null,
+   "listing": [
+    "agent_affected",
+    "agent_calendar",
+    "agent_campus_overview",
+    "agent_connection",
+    "agent_daily_energy",
+    "agent_energy_by_day_type",
+    "agent_equipment",
+    "agent_ets_capacity",
+    "agent_expected_use",
+    "agent_fault_detail",
+    "agent_faults",
+    "agent_feedback_in_force",
+    "agent_hourly_profile",
+    "agent_memory_trail",
+    "agent_meter_subtree",
+    "agent_room_stays",
+    "agent_similar_days",
+    "agent_stream_health",
+    "agent_whatif_preview",
+    "agent_zone_occupancy",
+    "fdd_blast_radius",
+    "fdd_fault_search",
+    "fdd_room_findings",
+    "fdd_shared_cause",
+    "mv_anomalies",
+    "mv_outcomes"
+   ],
+   "hits": null,
+   "error": null,
+   "ms": 19.375,
+   "cost_usd": 0.014894
+  },
+  {
+   "n": 2,
+   "tool": "mcp__barid__get_enhanced_schema",
+   "input": {
+    "question": "Total fan-coil cooling capacity on each guest chilled-water riser, and which riser serves rooms on levels 8 and 9"
+   },
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:c932253530fe49111bc5000937f3aa57e3a93f984e813bee1288d53dd0dc3bb0",
+   "ledger_free_digest": "sha256:0f245ffdeb23edffeecaf7cdc8b0f83b9e9c47388b72382508c389e8fd66a18b",
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 21.18,
+   "cost_usd": 0.023687
+  },
+  {
+   "n": 3,
+   "tool": "mcp__relate__get_schema",
+   "input": {},
+   "decision": "allow",
+   "reason": "read-only tool",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": null,
+   "explore": false,
+   "row_count": 32,
+   "digest": "sha256:74f6b1838df912a20f7f89432069832519c3aafbb94ef1c928a8c5c8fc7acb73",
+   "ledger_free_digest": "sha256:034f50d59c0d8500ce876560cc5fca30ded48b83e9ee2211d6239abde094adb8",
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 136.949,
+   "cost_usd": 0.023687
+  },
+  {
+   "n": 4,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "MATCH (c:Collection)-[:HAS_PART]->(f:FCU)\nOPTIONAL MATCH (f)-[:SERVES]->(z:Zone)<-[:HAS_ZONE]-(fl:Floor)\nOPTIONAL MATCH (z)-[:HAS_ROOM]->(r:GuestRoom)\nRETURN c.id AS riser, c.name AS name, count(DISTINCT f) AS fan_coils, count(f.cooling_capacity_kw) AS with_capacity, count(*) AS rows, sum(f.cooling_capacity_kw) AS capacity_kw, count(DISTINCT r) AS guest_rooms, min(fl.level) AS low_level, max(fl.level) AS high_level, sum(CASE WHEN fl.level = 8 THEN 1 ELSE 0 END) AS level8, sum(CASE WHEN fl.level = 9 THEN 1 ELSE 0 END) AS level9\nORDER BY riser\nLIMIT 10"
+   },
+   "decision": "allow",
+   "reason": "explore mode: free read-only statement",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": "MATCH (c:Collection)-[:HAS_PART]->(f:FCU)\nOPTIONAL MATCH (f)-[:SERVES]->(z:Zone)<-[:HAS_ZONE]-(fl:Floor)\nOPTIONAL MATCH (z)-[:HAS_ROOM]->(r:GuestRoom)\nRETURN c.id AS riser, c.name AS name, count(DISTINCT f) AS fan_coils, count(f.cooling_capacity_kw) AS with_capacity, count(*) AS rows, sum(f.cooling_capacity_kw) AS capacity_kw, count(DISTINCT r) AS guest_rooms, min(fl.level) AS low_level, max(fl.level) AS high_level, sum(CASE WHEN fl.level = 8 THEN 1 ELSE 0 END) AS level8, sum(CASE WHEN fl.level = 9 THEN 1 ELSE 0 END) AS level9\nORDER BY riser\nLIMIT 10",
+   "explore": true,
+   "row_count": 2,
+   "digest": "sha256:861f0282fceeb02ab13d732e87af1ac00cbc9101fd246b1236dcbcaff261919c",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 16.702,
+   "cost_usd": 0.059076
+  },
+  {
+   "n": 5,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "HTL-RISER-E"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "HTL-RISER-E"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:8c0a3deb68a969c95c78125be37c6f1a42d9ff60544f0212dab55fd612781b7d",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 8.999,
+   "cost_usd": 0.004754
+  },
+  {
+   "n": 6,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_equipment",
+    "parameters": {
+     "id": "HTL-RISER-W"
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_equipment",
+   "query_id": "agent_equipment",
+   "params": {
+    "id": "HTL-RISER-W"
+   },
+   "fingerprint": "260af84f95f42bbdba378bf7f27c5cf674e9e5d3c04d0a156a699e41335267d9",
+   "statement": null,
+   "explore": false,
+   "row_count": 0,
+   "digest": "sha256:8c0a3deb68a969c95c78125be37c6f1a42d9ff60544f0212dab55fd612781b7d",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 9.623,
+   "cost_usd": 0.004754
+  },
+  {
+   "n": 7,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "MATCH (c:Collection)-[:HAS_PART]->(f:FCU)-[:SERVES]->(z:Zone)<-[:HAS_ZONE]-(fl:Floor), (z)-[:HAS_ROOM]->(r:GuestRoom)\nWHERE fl.level IN [8, 9]\nWITH fl.level AS level, c.id AS riser, r, f ORDER BY r.number\nRETURN level, riser, collect(r.number) AS room_numbers, collect(r.id) AS room_ids, sum(f.cooling_capacity_kw) AS capacity_kw\nORDER BY level, riser\nLIMIT 10"
+   },
+   "decision": "allow",
+   "reason": "explore mode: free read-only statement",
+   "query_id": null,
+   "params": null,
+   "fingerprint": null,
+   "statement": "MATCH (c:Collection)-[:HAS_PART]->(f:FCU)-[:SERVES]->(z:Zone)<-[:HAS_ZONE]-(fl:Floor), (z)-[:HAS_ROOM]->(r:GuestRoom)\nWHERE fl.level IN [8, 9]\nWITH fl.level AS level, c.id AS riser, r, f ORDER BY r.number\nRETURN level, riser, collect(r.number) AS room_numbers, collect(r.id) AS room_ids, sum(f.cooling_capacity_kw) AS capacity_kw\nORDER BY level, riser\nLIMIT 10",
+   "explore": true,
+   "row_count": 4,
+   "digest": "sha256:e5af1675a24ce991c18859b8f601e75509569847f39e3e4bec3e86836c794512",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 10.056,
+   "cost_usd": 0.0066
+  },
+  {
+   "n": 8,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_connection",
+    "parameters": {
+     "from": "HTL-RISER-E",
+     "to": "HTL-R801",
+     "through": "building",
+     "groups": 1,
+     "limit": 3
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_connection",
+   "query_id": "agent_connection",
+   "params": {
+    "from": "HTL-RISER-E",
+    "to": "HTL-R801",
+    "through": "building",
+    "groups": 1,
+    "limit": 3
+   },
+   "fingerprint": "8f894c34615eda74fb57ca283bdee91222160878ee7643ed36c9fb8b77946cfa",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:83db0aaab48ca27c5bb89787127383f7f81fcd878a110c37c87cc84876fc7c23",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 60.927,
+   "cost_usd": 0.002235
+  },
+  {
+   "n": 9,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_connection",
+    "parameters": {
+     "from": "HTL-RISER-W",
+     "to": "HTL-R807",
+     "through": "building",
+     "groups": 1,
+     "limit": 3
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_connection",
+   "query_id": "agent_connection",
+   "params": {
+    "from": "HTL-RISER-W",
+    "to": "HTL-R807",
+    "through": "building",
+    "groups": 1,
+    "limit": 3
+   },
+   "fingerprint": "8f894c34615eda74fb57ca283bdee91222160878ee7643ed36c9fb8b77946cfa",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:349a17f57d77370ea21d0f87bf3fdbde3f3dad190cc7b7aff74d764bd8dfe622",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 60.315,
+   "cost_usd": 0.002235
+  },
+  {
+   "n": 10,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_connection",
+    "parameters": {
+     "from": "HTL-RISER-E",
+     "to": "HTL-R906",
+     "through": "building",
+     "groups": 1,
+     "limit": 3
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_connection",
+   "query_id": "agent_connection",
+   "params": {
+    "from": "HTL-RISER-E",
+    "to": "HTL-R906",
+    "through": "building",
+    "groups": 1,
+    "limit": 3
+   },
+   "fingerprint": "8f894c34615eda74fb57ca283bdee91222160878ee7643ed36c9fb8b77946cfa",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:8c6686eee714601447f3b6353cafcbe481aa3f1c14bbe7f41487530ca5fa6d6b",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 62.463,
+   "cost_usd": 0.002235
+  },
+  {
+   "n": 11,
+   "tool": "mcp__relate__read_cypher",
+   "input": {
+    "statement": "agent_connection",
+    "parameters": {
+     "from": "HTL-RISER-W",
+     "to": "HTL-R912",
+     "through": "building",
+     "groups": 1,
+     "limit": 3
+    }
+   },
+   "decision": "allow",
+   "reason": "catalogue entry agent_connection",
+   "query_id": "agent_connection",
+   "params": {
+    "from": "HTL-RISER-W",
+    "to": "HTL-R912",
+    "through": "building",
+    "groups": 1,
+    "limit": 3
+   },
+   "fingerprint": "8f894c34615eda74fb57ca283bdee91222160878ee7643ed36c9fb8b77946cfa",
+   "statement": null,
+   "explore": false,
+   "row_count": 1,
+   "digest": "sha256:eb84ea234cbe0ba90b50fb9a323807a144d4134ca479d2298d055a33e8f5a298",
+   "ledger_free_digest": null,
+   "listing": null,
+   "hits": null,
+   "error": null,
+   "ms": 61.881,
+   "cost_usd": 0.002235
+  }
+ ],
+ "estimates": [],
+ "report": {
+  "building": "QA-DOH-HTL",
+  "summary": "The east guest riser (HTL-RISER-E) carries 1,200.0 kW of fan-coil cooling capacity and the west riser (HTL-RISER-W) 1,225.4 kW, each across 150 fan coils; levels 8 and 9 are split between them, with rooms 801–806 and 901–906 on the east and 807–812 and 907–912 on the west. These figures come from Barid's simulated twin through an exploratory read, and they are the fan coils' rated capacity, not measured load.",
+  "findings": [
+   {
+    "claim": "Neither riser alone serves levels 8 and 9: both do. Sample rooms 801 and 906 hang on the east guest riser, and rooms 807 and 912 on the west.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-RISER-E",
+     "HTL-RISER-W",
+     "HTL-R801",
+     "HTL-R906",
+     "HTL-R807",
+     "HTL-R912"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-E",
+       "to": "HTL-R801",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      }
+     },
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-E",
+       "to": "HTL-R906",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      }
+     },
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-W",
+       "to": "HTL-R807",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      }
+     },
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-W",
+       "to": "HTL-R912",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      }
+     }
+    ],
+    "recommended_action": "Before isolating a riser for work that affects level 8 or 9, plan for six rooms on each of those floors losing chilled water: rooms 01–06 for the east riser, 07–12 for the west. An isolation affects that riser's rooms on every guest level, 3 to 27.",
+    "estimate_id": null,
+    "confidence": 0.97
+   }
+  ],
+  "open_questions": [
+   "The capacities are the rated values held in the twin. The hotel's engineering team would need to confirm them against the fan-coil schedule or commissioning records.",
+   "The graph read here gives no design flow or pipe capacity for either riser, so it cannot say whether a riser can deliver its connected capacity. The mechanical designer or the as-built drawings could."
+  ]
+ },
+ "report_error": null,
+ "diagnosis": {
+  "question": "How much fan-coil cooling capacity hangs on each guest riser, and which riser serves the rooms on levels 8 and 9?",
+  "model": "claude-sonnet-5-5",
+  "building": "QA-DOH-HTL",
+  "summary": "The east guest riser (HTL-RISER-E) carries 1,200.0 kW of fan-coil cooling capacity and the west riser (HTL-RISER-W) 1,225.4 kW, each across 150 fan coils; levels 8 and 9 are split between them, with rooms 801–806 and 901–906 on the east and 807–812 and 907–912 on the west. These figures come from Barid's simulated twin through an exploratory read, and they are the fan coils' rated capacity, not measured load.",
+  "findings": [
+   {
+    "claim": "Neither riser alone serves levels 8 and 9: both do. Sample rooms 801 and 906 hang on the east guest riser, and rooms 807 and 912 on the west.",
+    "fault_ids": [],
+    "entity_ids": [
+     "HTL-RISER-E",
+     "HTL-RISER-W",
+     "HTL-R801",
+     "HTL-R906",
+     "HTL-R807",
+     "HTL-R912"
+    ],
+    "evidence": [
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-E",
+       "to": "HTL-R801",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      },
+      "call": 8,
+      "row_count": 1,
+      "digest": "sha256:83db0aaab48ca27c5bb89787127383f7f81fcd878a110c37c87cc84876fc7c23"
+     },
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-E",
+       "to": "HTL-R906",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      },
+      "call": 10,
+      "row_count": 1,
+      "digest": "sha256:8c6686eee714601447f3b6353cafcbe481aa3f1c14bbe7f41487530ca5fa6d6b"
+     },
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-W",
+       "to": "HTL-R807",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      },
+      "call": 9,
+      "row_count": 1,
+      "digest": "sha256:349a17f57d77370ea21d0f87bf3fdbde3f3dad190cc7b7aff74d764bd8dfe622"
+     },
+     {
+      "query_id": "agent_connection",
+      "params": {
+       "from": "HTL-RISER-W",
+       "to": "HTL-R912",
+       "through": "building",
+       "groups": 1,
+       "limit": 3
+      },
+      "call": 11,
+      "row_count": 1,
+      "digest": "sha256:eb84ea234cbe0ba90b50fb9a323807a144d4134ca479d2298d055a33e8f5a298"
+     }
+    ],
+    "recommended_action": "Before isolating a riser for work that affects level 8 or 9, plan for six rooms on each of those floors losing chilled water: rooms 01–06 for the east riser, 07–12 for the west. An isolation affects that riser's rooms on every guest level, 3 to 27.",
+    "confidence": 0.97,
+    "severity": null,
+    "severity_level": null,
+    "saving": null,
+    "outcomes": [],
+    "path": [],
+    "unknown_ids": [],
+    "issues": []
+   }
+  ],
+  "open_questions": [
+   "The capacities are the rated values held in the twin. The hotel's engineering team would need to confirm them against the fan-coil schedule or commissioning records.",
+   "The graph read here gives no design flow or pipe capacity for either riser, so it cannot say whether a riser can deliver its connected capacity. The mechanical designer or the as-built drawings could."
+  ],
+  "issues": []
+ },
+ "usage": {
+  "input_tokens": 14,
+  "output_tokens": 3780,
+  "cache_read_tokens": 167880,
+  "cache_creation_tokens": 35070,
+  "cost_usd": 0.19509619999999997,
+  "duration_ms": 29172,
+  "duration_api_ms": 30543,
+  "num_turns": 13,
+  "first_turn_cache_read": 3341,
+  "first_turn_cache_write": 3574
+ },
+ "stop_reason": "success"
+}
