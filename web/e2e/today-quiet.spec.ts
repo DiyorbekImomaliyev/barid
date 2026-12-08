@@ -30,5 +30,6 @@ test("a quiet card opens the trail from its note to the ledger event it came fro
 
   await trail.getByRole("link", { name: "Open in Audit" }).click();
   await expect(page).toHaveURL(/#\/audit\?finding=/);
-  await expect(page.locator("li[data-event]").first()).toContainText(/Expected use|Noted|Dismissed/);
+  // A row says what happened; why opens with its record.
+  await expect(page.locator("li[data-event]").first()).toContainText(/Added a note on|Dismissed/);
 });
