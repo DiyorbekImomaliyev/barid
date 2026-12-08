@@ -434,7 +434,7 @@ def test_the_dry_run_spends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(run.rows) == len(plan.sessions) and run.recorded == []
     text = "\n".join(lines)
     assert "Expected: $" in text and "Hard maximum: $" in text and "Dry run: nothing was recorded." in text
-    assert run.hard_maximum > run.total_cap and 0 < run.expected < run.total_cap
+    assert run.hard_maximum > run.total_cap and 0 <= run.expected < run.total_cap  # 0 once all are recorded
     # Sessions with the same prompt prefix run back to back; the first of each group writes it.
     keys = [(r.session.store, r.session.explore) for r in run.rows]
     assert keys == sorted(keys, key=keys.index), "a group's sessions are consecutive"

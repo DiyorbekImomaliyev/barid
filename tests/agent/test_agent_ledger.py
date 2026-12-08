@@ -586,37 +586,28 @@ def test_the_shipped_stores_hold_what_people_did_before_any_recorded_answer() ->
             db.close()
     measured = [c for c in standing if c.kind == "approve" and c.work_order == "I1"]
     assert measured, "an approval under the work order M&V measured"
-    judged = 0
-    for store in LEDGER_STORES:
-        db = relate.connect(str(store), read_only=True)
-        try:
-            judged += int(db.execute("MATCH (j:Judgment) RETURN count(j) AS n").fetchall()[0]["n"])
-        finally:
-            db.close()
-    for command in measured:  # in the end-2025 snapshot and the 2026 campus alike
+    for command in measured:
+        # Verified in each campus store that holds its card; a card of this ended episode exists only
+        # where a recorded answer is about it (the 2026 campus), and elsewhere the approval waits.
         states = [r["state"] for r in found[command.id]]
-        # Between the rebuild and the recordings the stores hold no judgment, so the card of this
-        # ended finding does not exist yet and the approval waits for it (the build reports it).
-        assert states == (["verified", "verified"] if judged else []), states
+        assert states and set(states) == {"verified"}, states
     assert [r["closed"] for r in found["note-lib-ahu1-coil-cleaning"]] == ["superseded"]
     assert [r["closed"] for r in found["note-lib-ahu1-cleaning-moved"]] == ["retracted"]
     assert [r["state"] for r in found["approve-htl-upper-setback"]] == ["approved"]
     assert [r["state"] for r in found["confirm-htl-humid-levels-8-9"]] == ["confirm"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="I2's approval is re-keyed to the re-recorded flagship with the corrected 2026 campus store",
-)
 def test_the_committed_approval_is_the_flagship_break_day_finding_as_i2() -> None:
-    assert_flagship_is_i2(load_approvals(APPROVALS))
+    assert_flagship_is_i2(load_approvals(APPROVALS), finding=3)  # the recorded answer's third finding
 
 
-def assert_flagship_is_i2(approvals: Approvals) -> None:
+def assert_flagship_is_i2(approvals: Approvals, finding: int | None = None) -> None:
     """The committed approval: the flagship's break-day finding, as work order I2 from 4 January 2026.
 
-    tests/agent/test_recording_chain.py holds the stub recording's approvals to it too.
+    tests/agent/test_recording_chain.py holds the stub recording's approvals to it too; ``finding``
+    is the finding's number in the recorded answer (the stub numbers its own).
     """
     [i2] = approvals.approvals
-    assert (i2.session, i2.finding, i2.work_order, i2.by) == ("flagship", 2, "I2", "facility-manager")
+    assert (i2.session, i2.work_order, i2.by) == ("flagship", "I2", "facility-manager")
+    assert finding is None or i2.finding == finding, i2.finding
     assert i2.applied_on == dt.date(2026, 1, 4)

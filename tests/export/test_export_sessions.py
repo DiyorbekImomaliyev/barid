@@ -124,14 +124,18 @@ def test_every_packaged_session_is_shareable() -> None:
 
 
 @pytest.mark.skipif(not _CAMPUS.exists() or not _HOTEL.exists(), reason="campus or hotel store not built")
-def test_the_campus_ships_its_recorded_answers_and_the_hotel_none() -> None:
-    campus = open_store(_CAMPUS, read_only=True)
-    hotel = open_store(_HOTEL, read_only=True)
-    try:
-        ids = [s["record"]["id"] for s in _shipped(sessions_json(campus, SESSIONS))]
-        assert _shipped(sessions_json(hotel, SESSIONS)) == []
-    finally:
-        campus.close()
-        hotel.close()
-    assert sorted(ids) == sorted(p.stem for p in SESSIONS.glob("*.json"))
-    assert ids[0] == "flagship"
+def test_each_site_ships_the_recorded_answers_its_store_holds() -> None:
+    """Each bundle ships the sessions whose judgments its store holds: the campus's and the hotel's,
+    never the other site's."""
+    held = "MATCH (j:Judgment) RETURN collect(DISTINCT j.session) AS ids"
+    shipped: dict[str, list[str]] = {}
+    for name, path in (("campus", _CAMPUS), ("hotel", _HOTEL)):
+        db = open_store(path, read_only=True)
+        try:
+            shipped[name] = [s["record"]["id"] for s in _shipped(sessions_json(db, SESSIONS))]
+            judged = sorted(str(i) for i in db.execute(held).fetchall()[0]["ids"])
+        finally:
+            db.close()
+        assert sorted(shipped[name]) == judged and judged, name
+    assert not set(shipped["campus"]) & set(shipped["hotel"])
+    assert "flagship" in shipped["campus"] and "h2" in shipped["hotel"]

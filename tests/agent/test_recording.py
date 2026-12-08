@@ -151,7 +151,7 @@ def test_acceptance_flags_a_cost_the_price_table_does_not_reproduce() -> None:
     usage = record.usage.model_copy(update={"cost_usd": (record.usage.cost_usd or 0) + 0.02})
     off = acceptance.Verdict(record.id)
     check(record.model_copy(update={"usage": usage}), off)
-    assert off.problems and "check the claude-opus-5-5 prices" in off.problems[0]
+    assert off.problems and f"check the {record.model} prices" in off.problems[0]
 
 
 def test_the_sessions_of_a_group_send_the_cli_the_same_prefix() -> None:

@@ -443,10 +443,12 @@ def test_the_hotel_ledger_holds_the_judgments_recorded_on_the_hotel_and_no_decis
     try:
         [card] = [c for c in read_cards(db, catalog) if c.get("judgment") == jid]
         assert card["state"] == "new" and card["text_source"] == "model"
-        # The one decision is what a person did, from the approvals file's standing commands; no
-        # session's judgment is approved or graded on the hotel.
-        decisions = [str(r["id"]) for r in db.execute("MATCH (d:Decision) RETURN d.id AS id").fetchall()]
-        assert decisions == ["D-approve-htl-upper-setback"]
+        # The decisions are what people did: the standing approval, and the chief engineer's approval
+        # of the ballroom card after h2's answer; no session's judgment is approved or graded here.
+        decisions = sorted(
+            str(r["id"]) for r in db.execute("MATCH (d:Decision) RETURN d.id AS id").fetchall()
+        )
+        assert decisions == ["D-approve-htl-ballroom-schedule", "D-approve-htl-upper-setback"]
         graded = "MATCH (j:Judgment) WHERE j.graded_at IS NOT NULL RETURN count(j) AS n"
         assert db.execute(graded).fetchall()[0]["n"] == 0
         kinds = [e.kind for e in events(db)]

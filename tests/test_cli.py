@@ -295,10 +295,15 @@ def test_ask_with_no_credentials_explains_in_three_lines(monkeypatch: pytest.Mon
     assert "Traceback" not in result.output
 
 
-def test_ask_without_a_terminal_and_without_yes_is_refused_and_shows_the_cost(paid: list[str]) -> None:
+def test_ask_without_a_terminal_and_without_yes_is_refused_and_shows_the_cost(
+    paid: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from barid.agent.settings import MODEL_ENV  # noqa: PLC0415
+
+    monkeypatch.setenv(MODEL_ENV, "claude-sonnet-5-5")  # the model the committed sessions were recorded on
     result = runner.invoke(app, ["agent", "ask", "Is anything wrong?"])
     assert result.exit_code == 4
-    assert "model     claude-opus-5-5" in result.stderr
+    assert "model     claude-sonnet-5-5" in result.stderr
     assert re.search(r"expected  about \$0\.\d\d", result.stderr)
     assert "maximum   $3.00" in result.stderr
     assert "--yes" in result.stderr

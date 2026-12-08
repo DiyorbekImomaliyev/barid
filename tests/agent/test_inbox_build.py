@@ -74,13 +74,15 @@ def _state(db: relate.Connection) -> tuple[list[dict[str, Any]], int, int]:
 
 
 def _rerun(store_id: str, tmp_path: Path, *, strip: bool) -> tuple[list[dict[str, Any]], int, int]:
-    """Copy the bundle, optionally drop its cards, run the hook and the one the build runs after it
-    (the search entries, which describe the cards), and return what they leave."""
+    """Copy the bundle, optionally leave it as the inbox hook meets it in a fresh build (no cards, no
+    chain, none of the people's decisions and notes the chain applies), run the hook and the one the
+    build runs after it (the search entries, which describe the cards), and return what they leave."""
     work = tmp_path / f"{store_id}.rl"
     shutil.copyfile(_bundle(store_id), work)
     if strip:
         db = relate.connect(str(work))
-        db.execute("MATCH (c:InboxItem) DETACH DELETE c").consume()
+        for label in ("InboxItem", "LedgerEvent", "Decision", "Feedback"):
+            db.execute(f"MATCH (n:{label}) DETACH DELETE n").consume()
         db.close()
     ctx = BuildContext(store_id=store_id, root=REPO, work_dir=work, data_dir=tmp_path)
     write_inbox_cards(ctx)

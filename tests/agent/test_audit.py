@@ -6,6 +6,7 @@ import datetime as dt
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
 import relate
@@ -18,7 +19,7 @@ from barid.agent.cli import app
 from barid.agent.commands import apply, parse
 from barid.agent.inbox import build_cards, read_cards
 from barid.agent.ledger import judgment_id
-from barid.agent.session import load_session
+from barid.agent.session import SessionRecord, load_session
 from barid.agent.settings import CAMPUS_STORES, SESSIONS
 from barid.catalog import Catalog
 from barid.store import clone
@@ -208,11 +209,16 @@ def test_an_applied_approval_becomes_an_approve_command_in_the_chain(
 ) -> None:
     db = relate.connect(str(chained))
     try:
-        card = next(c for c in read_cards(db, catalog) if c["judgment"])
-        session = db.execute(
-            "MATCH (j:Judgment {id: $j}) RETURN j.session AS s", {"j": card["judgment"]}
-        ).fetchall()
-        record = load_session(SESSIONS / f"{session[0]['s']}.json")
+
+        def session_of(card: dict[str, Any]) -> SessionRecord:
+            rows = db.execute("MATCH (j:Judgment {id: $j}) RETURN j.session AS s", {"j": card["judgment"]})
+            return load_session(SESSIONS / f"{rows.fetchall()[0]['s']}.json")
+
+        # A card a judgment as of the end-2025 snapshot explains: approved on 3 January 2026, after it.
+        card = next(
+            c for c in read_cards(db, catalog) if c["judgment"] and str(session_of(c).as_of) <= "2026-01-03"
+        )
+        record = session_of(card)
         index, finding = next(
             (i, f)
             for i, f in enumerate(record.diagnosis.findings)

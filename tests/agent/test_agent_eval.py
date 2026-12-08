@@ -252,7 +252,12 @@ def test_evaluate_replays_each_recorded_question(
     )
 
 
-@pytest.mark.parametrize("session", sorted(SESSIONS.glob("*.json")), ids=lambda p: p.stem)
+@pytest.mark.parametrize(
+    "session",
+    # The evaluation scores the campus questions (questions.yaml); the other sessions have no truth.
+    [p for p in sorted(SESSIONS.glob("*.json")) if p.stem in {q.id for q in load_questions()}],
+    ids=lambda p: p.stem,
+)
 def test_the_report_lists_each_recorded_estimate_once_with_its_number_where_quantified(
     session: Path, bundle_db: relate.Connection, catalog: Catalog, campus: CampusScenario
 ) -> None:

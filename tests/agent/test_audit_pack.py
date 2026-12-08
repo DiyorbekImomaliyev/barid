@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import tarfile
@@ -125,12 +126,17 @@ def _graph_nodes(pack: Path) -> list[dict[str, Any]]:
     return json.loads(graph)["nodes"]
 
 
+def _last_rank(graph: bytes) -> bytes:
+    """The last card's rank as the graph writes it: a card the forger moves to the top."""
+    ranks = [int(m) for m in re.findall(rb'"rank\\":(\d+)', graph)]
+    assert ranks, "the pack holds cards"
+    return b'"rank\\":' + str(max(ranks)).encode()
+
+
 def test_a_changed_event_fails_the_file_digests(campus: Pack, tmp_path: Path) -> None:
     name, graph = next((k, v) for k, v in _members(campus.path).items() if k.endswith("/graph/graph.json"))
-    forged = _rewrite(
-        campus.path, tmp_path / "forged.tar", {name: graph.replace(b'"rank\\":17', b'"rank\\":1', 1)}
-    )
-    assert graph.count(b'"rank\\":17') >= 1
+    last = _last_rank(graph)
+    forged = _rewrite(campus.path, tmp_path / "forged.tar", {name: graph.replace(last, b'"rank\\":1', 1)})
     assert _failed(forged) == "files"
 
 
@@ -138,7 +144,8 @@ def _forge(pack: Pack, tmp_path: Path, *, refingerprint: bool) -> Path:
     """Change one event's payload and recompute every file digest (and the graph's fingerprint)."""
     members = _members(pack.path)
     top = next(iter(members)).split("/")[0]
-    graph = members[f"{top}/graph/graph.json"].replace(b'"rank\\":17', b'"rank\\":1', 1)
+    graph = members[f"{top}/graph/graph.json"]
+    graph = graph.replace(_last_rank(graph), b'"rank\\":1', 1)
     manifest = json.loads(members[f"{top}/pack.json"])
     if refingerprint:
         folder = tmp_path / "graph"

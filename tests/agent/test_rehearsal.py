@@ -135,10 +135,9 @@ def test_the_rehearsal_runs_the_chain_on_copies(rehearsed: Rehearsed) -> None:
     for session in ("flagship", "h2"):
         signals = results[session].signals
         assert signals is not None and signals.precision is not None and signals.recall is not None
-    for session in ("flagship", "s5"):
+    for session in SUBSET:  # every planned session is recorded now, on the plan's model
         committed = results[session].committed
-        assert committed is not None and committed.model == "claude-opus-5-5"
-    assert results["h2"].committed is None
+        assert committed is not None and committed.model == load_plan().model
 
     lines = render(rehearsal)
     text = "\n".join(lines)

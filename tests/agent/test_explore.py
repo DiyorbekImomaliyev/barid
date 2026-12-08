@@ -266,6 +266,8 @@ def _golden_questions() -> list[tuple[str, set[str]]]:
     asked = {q.id: q.question for q in load_questions()}
     golden: list[tuple[str, set[str]]] = []
     for path in sorted(SESSIONS.glob("*.json")):
+        if path.stem not in asked:  # a session beyond the six evaluation questions
+            continue
         record = load_session(path)
         used = {c.query_id for c in record.tool_calls if c.query_id and c.decision == "allow"}
         golden.append((asked[str(record.question_id)], used))
