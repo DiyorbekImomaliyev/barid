@@ -23,7 +23,7 @@ None is learned from. The vector has 384<!--=src/barid/schema/vocabulary.py#SEAR
 
 BM25 over lowercased words, and cosine over hashed word and trigram features, merged by reciprocal rank fusion inside the search statement; equal fused scores order by id. A name or tag that is, or starts with, the words typed ranks first. Each entry also carries the building trade's words for its label, so "fan coil" finds a unit whose own text says only `FCU`.
 
-The search finds nothing rather than the nearest spelling when the words are not in the site: a typed number no entry holds ("room 1204" on the campus), or no word found anywhere and no vector score of at least 0.7 (a cosine of 0.4). The labelled set's negative cases hold both.
+The search finds nothing rather than the nearest spelling when the words are not in the site: a typed number no entry holds (a room number the campus does not have), or no word found anywhere and no vector score above the floor written in the search statement (`queries/catalog/agent_search.cypher`). The labelled set's negative cases hold both (`tests/agent/search_labelled.yaml`).
 
 ## Metrics
 
