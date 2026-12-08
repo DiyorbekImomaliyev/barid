@@ -124,6 +124,7 @@ def write_judgments(db: relate.Connection, record: SessionRecord) -> list[str]:
             props: dict[str, Any] = {
                 "model": record.model,
                 "claim": finding.claim,
+                "recommended_action": finding.recommended_action,
                 "confidence": finding.confidence,
                 "status": "proposed",
                 "prompt_hash": record.prompt_hash,
