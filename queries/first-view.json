@@ -10,6 +10,12 @@
         }
       },
       {
+        "query": "agent_judgment_trace",
+        "params": {
+          "judgment": "J-7decce7ca115"
+        }
+      },
+      {
         "query": "agent_ledger_accuracy",
         "params": {
           "model": null
@@ -70,21 +76,6 @@
     ],
     "qa-doh-hotel": [
       {
-        "query": "agent_affected",
-        "params": {
-          "id": "HTL-ETS",
-          "since": "2026-10-25",
-          "until": "2026-10-31",
-          "limit": 500
-        }
-      },
-      {
-        "query": "agent_campus_overview",
-        "params": {
-          "limit": 1
-        }
-      },
-      {
         "query": "agent_expected_use",
         "params": {
           "space": "QA-DOH-HTL",
@@ -105,10 +96,6 @@
         "params": {
           "model": null
         }
-      },
-      {
-        "query": "agent_store_horizon",
-        "params": {}
       },
       {
         "query": "fdd_room_findings",
