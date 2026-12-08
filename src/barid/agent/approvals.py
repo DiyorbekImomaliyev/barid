@@ -270,7 +270,7 @@ def approval_commands(
             elif follow.session is None:
                 present = _exists(db, Label.INBOX_ITEM, command.target)
             else:
-                command = _on_its_card(db, follow, records[follow.session])
+                command = _on_its_card(db, follow, records[follow.session], command)
                 present = command is not None
             if present and command is not None:
                 kept.add(command.id)
@@ -288,10 +288,13 @@ LIMIT 1
 """
 
 
-def _on_its_card(db: relate.Connection, follow: FollowUp, record: SessionRecord) -> Command | None:
-    """The command on its card; when the store names that card otherwise, on the card the
-    session's finding explains; None when neither is in the store."""
-    command = follow.command
+def _on_its_card(
+    db: relate.Connection, follow: FollowUp, record: SessionRecord, command: Command
+) -> Command | None:
+    """``command`` (the follow-up's, its card already resolved in this store when the store holds
+    it) on its card; when the store names that card otherwise, on the card the session's finding
+    explains; None when neither is in the store. A card several sessions' judgments are about is
+    explained by one of them, so the resolved card comes first."""
     if _exists(db, Label.INBOX_ITEM, command.target):
         return command
     if follow.finding is None or follow.finding > len(record.diagnosis.findings):
