@@ -172,24 +172,24 @@
     "proofs": "proofs.json",
     "sessions": "sessions.json"
   },
-  "digest": "sha256:05c166bc49e9b6f9d8fab2b89923b998f12fc6b5d45683f6fbaa6c86fe34da7b",
+  "digest": "sha256:35a1d5a0eeb6fcf4ddd018fbc64147ea43e25e7cef0f0804df2d6a9a26d30fef",
   "built_from": [
     {
       "store": "qa-doh-campus",
       "site": "QA-DOH",
       "title": "QA-DOH Campus: fictional Doha campus twin with simulated cooling data, 2024-01-01 to 2026-10-31, interventions I1 and I2",
-      "fingerprint": "sha256:184d7fe42c6d216adef781bab99bc967ec24ddb9b1d57d5f132a082c626530e7",
-      "nodes": 14077,
-      "relationships": 15426,
+      "fingerprint": "sha256:dbe858e136eb3b945d1841bc3308daff2b02d69fdb53987a389578c430df5ca7",
+      "nodes": 14236,
+      "relationships": 15819,
       "schema_version": "2.1.0"
     },
     {
       "store": "qa-doh-hotel",
       "site": "QA-DOH-HOTEL",
       "title": "QA-DOH Hotel: fictional 300-key Doha hotel on district cooling with simulated cooling data, 2024-01-01 to 2026-10-31, planted faults H1 to H8, work order I3",
-      "fingerprint": "sha256:ae1341e21e1358c76137bafd1c0d46d5d961d4217b7017c909dca2d2d7a5cd4d",
-      "nodes": 23113,
-      "relationships": 27402,
+      "fingerprint": "sha256:92c724a7c1a444c87f433126d85f488899c8291b71caaf7f4fbd4e40a7a5bc49",
+      "nodes": 23159,
+      "relationships": 27493,
       "schema_version": "2.1.0"
     }
   ]

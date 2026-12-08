@@ -24,59 +24,59 @@
         "card": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
         "finding": "ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
         "rank": 1,
-        "text_source": "fallback"
+        "text_source": "model"
       },
-      "canonical": "{\"at\":\"2026-12-03T08:30:00+03:00\",\"id\":\"E-QA-DOH-1\",\"kind\":\"card_created\",\"payload_json\":\"{\\\"card\\\":\\\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\\\",\\\"finding\\\":\\\"ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\\\",\\\"rank\\\":1,\\\"text_source\\\":\\\"fallback\\\"}\",\"prev_hash\":\"sha256:86c497d888de63e81f81edf0881566bd2c50f26112c384df1ed75abd1561e24e\",\"seq\":1,\"subject\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
+      "canonical": "{\"at\":\"2026-12-03T08:30:00+03:00\",\"id\":\"E-QA-DOH-1\",\"kind\":\"card_created\",\"payload_json\":\"{\\\"card\\\":\\\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\\\",\\\"finding\\\":\\\"ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\\\",\\\"rank\\\":1,\\\"text_source\\\":\\\"model\\\"}\",\"prev_hash\":\"sha256:86c497d888de63e81f81edf0881566bd2c50f26112c384df1ed75abd1561e24e\",\"seq\":1,\"subject\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
       "event": {
         "id": "E-QA-DOH-1",
         "seq": 1,
         "kind": "card_created",
         "subject": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
         "at": "2026-12-03T08:30:00+03:00",
-        "payload_json": "{\"card\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\",\"finding\":\"ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\",\"rank\":1,\"text_source\":\"fallback\"}",
+        "payload_json": "{\"card\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\",\"finding\":\"ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\",\"rank\":1,\"text_source\":\"model\"}",
         "prev_hash": "sha256:86c497d888de63e81f81edf0881566bd2c50f26112c384df1ed75abd1561e24e",
-        "hash": "sha256:34683b6b0ae51e61ffa953ed59c982af417c14101a59ef95ee5662b73238eea9"
+        "hash": "sha256:c253db1ab39d169cbd52f20ebeb894f5038f3849bcb1c68ff1b153a291f178aa"
       }
     },
     {
       "payload": {
         "id": "cmd-0001",
         "kind": "approve",
-        "target": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
+        "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
         "role": "facility-manager",
         "at": "2026-12-03T09:00:00+03:00"
       },
-      "canonical": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"E-QA-DOH-2\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:00:00+03:00\\\",\\\"id\\\":\\\"cmd-0001\\\",\\\"kind\\\":\\\"approve\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"target\\\":\\\"C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600\\\"}\",\"prev_hash\":\"sha256:34683b6b0ae51e61ffa953ed59c982af417c14101a59ef95ee5662b73238eea9\",\"seq\":2,\"subject\":\"D-cmd-0001\"}",
+      "canonical": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"E-QA-DOH-2\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:00:00+03:00\\\",\\\"id\\\":\\\"cmd-0001\\\",\\\"kind\\\":\\\"approve\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"target\\\":\\\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\\\"}\",\"prev_hash\":\"sha256:c253db1ab39d169cbd52f20ebeb894f5038f3849bcb1c68ff1b153a291f178aa\",\"seq\":2,\"subject\":\"D-cmd-0001\"}",
       "event": {
         "id": "E-QA-DOH-2",
         "seq": 2,
         "kind": "decided",
         "subject": "D-cmd-0001",
         "at": "2026-12-03T09:00:00+03:00",
-        "payload_json": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"cmd-0001\",\"kind\":\"approve\",\"role\":\"facility-manager\",\"target\":\"C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600\"}",
-        "prev_hash": "sha256:34683b6b0ae51e61ffa953ed59c982af417c14101a59ef95ee5662b73238eea9",
-        "hash": "sha256:5fda96e7fa15176b123793f888bf752df1f31cd3659d267f720b6604c903ac56"
+        "payload_json": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"cmd-0001\",\"kind\":\"approve\",\"role\":\"facility-manager\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
+        "prev_hash": "sha256:c253db1ab39d169cbd52f20ebeb894f5038f3849bcb1c68ff1b153a291f178aa",
+        "hash": "sha256:73643c8408edf64fbd21ccf843326f2afa2f3c0e4eebd09e293824c53d6b2a6e"
       }
     },
     {
       "payload": {
         "id": "cmd-0002",
         "kind": "approve",
-        "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
+        "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
         "role": "engineer",
         "at": "2026-12-03T09:05:00+03:00",
         "reason": "Seen on site."
       },
-      "canonical": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"E-QA-DOH-3\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:05:00+03:00\\\",\\\"id\\\":\\\"cmd-0002\\\",\\\"kind\\\":\\\"approve\\\",\\\"reason\\\":\\\"Seen on site.\\\",\\\"role\\\":\\\"engineer\\\",\\\"target\\\":\\\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\\\"}\",\"prev_hash\":\"sha256:5fda96e7fa15176b123793f888bf752df1f31cd3659d267f720b6604c903ac56\",\"seq\":3,\"subject\":\"D-cmd-0002\"}",
+      "canonical": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"E-QA-DOH-3\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:05:00+03:00\\\",\\\"id\\\":\\\"cmd-0002\\\",\\\"kind\\\":\\\"approve\\\",\\\"reason\\\":\\\"Seen on site.\\\",\\\"role\\\":\\\"engineer\\\",\\\"target\\\":\\\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\\\"}\",\"prev_hash\":\"sha256:73643c8408edf64fbd21ccf843326f2afa2f3c0e4eebd09e293824c53d6b2a6e\",\"seq\":3,\"subject\":\"D-cmd-0002\"}",
       "event": {
         "id": "E-QA-DOH-3",
         "seq": 3,
         "kind": "decided",
         "subject": "D-cmd-0002",
         "at": "2026-12-03T09:05:00+03:00",
-        "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
-        "prev_hash": "sha256:5fda96e7fa15176b123793f888bf752df1f31cd3659d267f720b6604c903ac56",
-        "hash": "sha256:1884c2870df065d3198229d1c851fc63ac9b9c38875e4cd9d618654d8cba4323"
+        "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\"}",
+        "prev_hash": "sha256:73643c8408edf64fbd21ccf843326f2afa2f3c0e4eebd09e293824c53d6b2a6e",
+        "hash": "sha256:30fb7cd6c5f629b745123f6dcdf99a8ab3c39f9d2388fade6d73a4e29d8316e8"
       }
     },
     {
@@ -89,7 +89,7 @@
         "reason_code": "expected_use",
         "reason": "Exam week: the hall was booked."
       },
-      "canonical": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"E-QA-DOH-4\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:10:00+03:00\\\",\\\"id\\\":\\\"cmd-0003\\\",\\\"kind\\\":\\\"dismiss\\\",\\\"reason\\\":\\\"Exam week: the hall was booked.\\\",\\\"reason_code\\\":\\\"expected_use\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"target\\\":\\\"C-zone_too_cold:ENG-L1-Z2:20260906T1600\\\"}\",\"prev_hash\":\"sha256:1884c2870df065d3198229d1c851fc63ac9b9c38875e4cd9d618654d8cba4323\",\"seq\":4,\"subject\":\"D-cmd-0003\"}",
+      "canonical": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"E-QA-DOH-4\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:10:00+03:00\\\",\\\"id\\\":\\\"cmd-0003\\\",\\\"kind\\\":\\\"dismiss\\\",\\\"reason\\\":\\\"Exam week: the hall was booked.\\\",\\\"reason_code\\\":\\\"expected_use\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"target\\\":\\\"C-zone_too_cold:ENG-L1-Z2:20260906T1600\\\"}\",\"prev_hash\":\"sha256:30fb7cd6c5f629b745123f6dcdf99a8ab3c39f9d2388fade6d73a4e29d8316e8\",\"seq\":4,\"subject\":\"D-cmd-0003\"}",
       "event": {
         "id": "E-QA-DOH-4",
         "seq": 4,
@@ -97,52 +97,52 @@
         "subject": "D-cmd-0003",
         "at": "2026-12-03T09:10:00+03:00",
         "payload_json": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"cmd-0003\",\"kind\":\"dismiss\",\"reason\":\"Exam week: the hall was booked.\",\"reason_code\":\"expected_use\",\"role\":\"facility-manager\",\"target\":\"C-zone_too_cold:ENG-L1-Z2:20260906T1600\"}",
-        "prev_hash": "sha256:1884c2870df065d3198229d1c851fc63ac9b9c38875e4cd9d618654d8cba4323",
-        "hash": "sha256:6cced833ff4fe5053cbb784b6bc869a17393bd38ed32a8d5a6e5cd3be2c3510e"
+        "prev_hash": "sha256:30fb7cd6c5f629b745123f6dcdf99a8ab3c39f9d2388fade6d73a4e29d8316e8",
+        "hash": "sha256:5db17b9c90cae67aeda2ee56066f2d0145b9c5a109ed8c90abebea4f1a5af1c8"
       }
     },
     {
       "payload": {
         "id": "cmd-0004",
         "kind": "expect",
-        "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
+        "target": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
         "role": "facility-manager",
         "at": "2026-12-03T09:15:00+03:00",
         "reason": "Expected: \"Iftar\" events run late in Ramadan.\n\tبارد ✓ 22 °C 🌡\\ \u0001",
         "scope": "building",
         "review_at": "2027-03-01"
       },
-      "canonical": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"E-QA-DOH-5\",\"kind\":\"feedback_added\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:15:00+03:00\\\",\\\"id\\\":\\\"cmd-0004\\\",\\\"kind\\\":\\\"expect\\\",\\\"reason\\\":\\\"Expected: \\\\\\\"Iftar\\\\\\\" events run late in Ramadan.\\\\n\\\\tبارد ✓ 22 °C 🌡\\\\\\\\ \\\\u0001\\\",\\\"review_at\\\":\\\"2027-03-01\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"scope\\\":\\\"building\\\",\\\"target\\\":\\\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\\\"}\",\"prev_hash\":\"sha256:6cced833ff4fe5053cbb784b6bc869a17393bd38ed32a8d5a6e5cd3be2c3510e\",\"seq\":5,\"subject\":\"F-cmd-0004\"}",
+      "canonical": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"E-QA-DOH-5\",\"kind\":\"feedback_added\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:15:00+03:00\\\",\\\"id\\\":\\\"cmd-0004\\\",\\\"kind\\\":\\\"expect\\\",\\\"reason\\\":\\\"Expected: \\\\\\\"Iftar\\\\\\\" events run late in Ramadan.\\\\n\\\\tبارد ✓ 22 °C 🌡\\\\\\\\ \\\\u0001\\\",\\\"review_at\\\":\\\"2027-03-01\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"scope\\\":\\\"building\\\",\\\"target\\\":\\\"C-ets_low_delta_t:ETS-LIB:20260614T0700\\\"}\",\"prev_hash\":\"sha256:5db17b9c90cae67aeda2ee56066f2d0145b9c5a109ed8c90abebea4f1a5af1c8\",\"seq\":5,\"subject\":\"F-cmd-0004\"}",
       "event": {
         "id": "E-QA-DOH-5",
         "seq": 5,
         "kind": "feedback_added",
         "subject": "F-cmd-0004",
         "at": "2026-12-03T09:15:00+03:00",
-        "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\"}",
-        "prev_hash": "sha256:6cced833ff4fe5053cbb784b6bc869a17393bd38ed32a8d5a6e5cd3be2c3510e",
-        "hash": "sha256:9d1d722462a650943bae60c04f91ba513214fe51be33568ecb6c61e4d2d6bc6f"
+        "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-ets_low_delta_t:ETS-LIB:20260614T0700\"}",
+        "prev_hash": "sha256:5db17b9c90cae67aeda2ee56066f2d0145b9c5a109ed8c90abebea4f1a5af1c8",
+        "hash": "sha256:eec31d622b668ea101be1b1213ce28071c0adb2a1b78500d1727ce14ca4d1b9c"
       }
     },
     {
       "payload": {
         "id": "cmd-0005",
         "kind": "withdraw",
-        "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
+        "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900",
         "role": "engineer",
         "at": "2026-12-03T09:20:00+03:00",
         "reason": "Wrong unit — the fault is upstream."
       },
-      "canonical": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"E-QA-DOH-6\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:20:00+03:00\\\",\\\"id\\\":\\\"cmd-0005\\\",\\\"kind\\\":\\\"withdraw\\\",\\\"reason\\\":\\\"Wrong unit — the fault is upstream.\\\",\\\"role\\\":\\\"engineer\\\",\\\"target\\\":\\\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\\\"}\",\"prev_hash\":\"sha256:9d1d722462a650943bae60c04f91ba513214fe51be33568ecb6c61e4d2d6bc6f\",\"seq\":6,\"subject\":\"D-cmd-0005\"}",
+      "canonical": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"E-QA-DOH-6\",\"kind\":\"decided\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:20:00+03:00\\\",\\\"id\\\":\\\"cmd-0005\\\",\\\"kind\\\":\\\"withdraw\\\",\\\"reason\\\":\\\"Wrong unit — the fault is upstream.\\\",\\\"role\\\":\\\"engineer\\\",\\\"target\\\":\\\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\\\"}\",\"prev_hash\":\"sha256:eec31d622b668ea101be1b1213ce28071c0adb2a1b78500d1727ce14ca4d1b9c\",\"seq\":6,\"subject\":\"D-cmd-0005\"}",
       "event": {
         "id": "E-QA-DOH-6",
         "seq": 6,
         "kind": "decided",
         "subject": "D-cmd-0005",
         "at": "2026-12-03T09:20:00+03:00",
-        "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
-        "prev_hash": "sha256:9d1d722462a650943bae60c04f91ba513214fe51be33568ecb6c61e4d2d6bc6f",
-        "hash": "sha256:0220ab0220509f6c621ac7200ea41cdf6e1f1a56c57cf8b73a8295275361a821"
+        "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\"}",
+        "prev_hash": "sha256:eec31d622b668ea101be1b1213ce28071c0adb2a1b78500d1727ce14ca4d1b9c",
+        "hash": "sha256:a509b1bf6fc2a2a63963250936ef677aa7db76e0d1be9216d76b1cb27dac95de"
       }
     },
     {
@@ -154,7 +154,7 @@
         "at": "2026-12-03T09:25:00+03:00",
         "reason": "Ramadan is over."
       },
-      "canonical": "{\"at\":\"2026-12-03T09:25:00+03:00\",\"id\":\"E-QA-DOH-7\",\"kind\":\"feedback_retracted\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:25:00+03:00\\\",\\\"id\\\":\\\"cmd-0006\\\",\\\"kind\\\":\\\"retract\\\",\\\"reason\\\":\\\"Ramadan is over.\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"target\\\":\\\"F-cmd-0004\\\"}\",\"prev_hash\":\"sha256:0220ab0220509f6c621ac7200ea41cdf6e1f1a56c57cf8b73a8295275361a821\",\"seq\":7,\"subject\":\"F-cmd-0004\"}",
+      "canonical": "{\"at\":\"2026-12-03T09:25:00+03:00\",\"id\":\"E-QA-DOH-7\",\"kind\":\"feedback_retracted\",\"payload_json\":\"{\\\"at\\\":\\\"2026-12-03T09:25:00+03:00\\\",\\\"id\\\":\\\"cmd-0006\\\",\\\"kind\\\":\\\"retract\\\",\\\"reason\\\":\\\"Ramadan is over.\\\",\\\"role\\\":\\\"facility-manager\\\",\\\"target\\\":\\\"F-cmd-0004\\\"}\",\"prev_hash\":\"sha256:a509b1bf6fc2a2a63963250936ef677aa7db76e0d1be9216d76b1cb27dac95de\",\"seq\":7,\"subject\":\"F-cmd-0004\"}",
       "event": {
         "id": "E-QA-DOH-7",
         "seq": 7,
@@ -162,8 +162,8 @@
         "subject": "F-cmd-0004",
         "at": "2026-12-03T09:25:00+03:00",
         "payload_json": "{\"at\":\"2026-12-03T09:25:00+03:00\",\"id\":\"cmd-0006\",\"kind\":\"retract\",\"reason\":\"Ramadan is over.\",\"role\":\"facility-manager\",\"target\":\"F-cmd-0004\"}",
-        "prev_hash": "sha256:0220ab0220509f6c621ac7200ea41cdf6e1f1a56c57cf8b73a8295275361a821",
-        "hash": "sha256:7800cd83517b84efb36ab7970ed9012da7556219539318b3bd30c9f34c7eb1dd"
+        "prev_hash": "sha256:a509b1bf6fc2a2a63963250936ef677aa7db76e0d1be9216d76b1cb27dac95de",
+        "hash": "sha256:14eaed76ffee3ecbf12fae47d7696ae537c9ae7dfaa470ca47a62a4102455c97"
       }
     }
   ]

@@ -16,6 +16,14 @@ with more than 1 % added. Seconds to compute are printed by `barid whatif`, not 
 | `C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700` | restore_schedule | 10,274 | 10,024 to 10,510 | 306 / 526 |  | refused |
 | `C-zone_too_cold:ENG-L1-Z2:20260906T1600` | zone_standby | 17,654 | 16,780 to 18,778 | 1947 / 80 |  | pass |
 | `C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900` | restore_capacity | 20,744 | 19,582 to 22,656 | 2091 / 351 |  | pass |
+| `C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600` | zone_standby | 8,004 | 7,312 to 8,934 | 461 / 468 |  | pass |
+| `C-zone_overcooled_unscheduled:ENG-L1-Z2:20251217T0600` | zone_standby | 10,168 | 9,565 to 11,077 | 671 / 278 |  | pass |
+| `C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700` | zone_standby |  |  |  |  | no change |
+| `C-ets_low_delta_t:ETS-ADM:20250803T0600` | restore_delta_t |  |  |  |  | no change |
+| `C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400` | restore_schedule |  |  |  |  | no change |
+| `C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700` | restore_schedule |  |  |  |  | no change |
+| `C-zone_overcooled_unscheduled:LH-L1-Z3:20240101T0700` | zone_standby |  |  |  |  | no change |
+| `C-zone_overcooled_unscheduled:LH-L1-Z4:20240101T0700` | zone_standby |  |  |  |  | no change |
 
 ## Hotel
 
