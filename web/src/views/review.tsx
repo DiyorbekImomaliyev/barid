@@ -655,8 +655,8 @@ function Sheet({ item, detail, copy, store }: { item: TodayItem; detail: CardDet
 
 function ReviewLoading() {
   return (
-    <div className="flex min-h-0 flex-1 max-tablet:flex-col" role="status" aria-busy="true" aria-label="Loading the finding">
-      <h1 className="sr-only">Loading the finding</h1>
+    <div className="flex min-h-0 flex-1 max-tablet:flex-col" role="status" aria-busy="true" aria-label="Loading the card">
+      <h1 className="sr-only">Loading the card</h1>
       <div className="flex flex-1 flex-col gap-4 px-6 pt-4">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-6 w-2/3" />
@@ -711,7 +711,7 @@ function ReviewScreen() {
       <EmptyState
         className="flex-1"
         icon={CircleAlert}
-        title="Barid could not load this finding"
+        title="Barid could not load this card"
         level={1}
         body={`${inbox.error.message} Nothing was approved or changed.`}
         action={
@@ -726,9 +726,9 @@ function ReviewScreen() {
       <EmptyState
         className="flex-1"
         icon={CircleAlert}
-        title="Finding not found"
+        title="Card not found"
         level={1}
-        body={`Your copy has no finding with this id. Open ${home.label} to see what needs you.`}
+        body={`Your copy has no card with this id. Open ${home.label} to see what needs you.`}
       />
     );
 
@@ -752,7 +752,7 @@ function ReviewScreen() {
                     : "None left"}
               </span>
               <IconButton
-                label="Previous finding"
+                label="Previous card"
                 shortcut="K"
                 size="sm"
                 disabled={!prev}
@@ -763,7 +763,7 @@ function ReviewScreen() {
                 <ChevronUp className="size-(--icon)" />
               </IconButton>
               <IconButton
-                label="Next finding"
+                label="Next card"
                 shortcut="J"
                 size="sm"
                 disabled={!next}
@@ -855,7 +855,7 @@ export function Review() {
         <EmptyState
           className="flex-1"
           icon={CircleAlert}
-          title="Barid could not load this finding"
+          title="Barid could not load this card"
           level={1}
           body={`${e.message} Nothing was approved or changed. Try again.`}
           action={

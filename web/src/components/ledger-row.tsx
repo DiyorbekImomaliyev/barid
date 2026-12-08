@@ -3,7 +3,11 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { AuditRow, Verb } from "@/data/fields/audit";
+import { SITE } from "@/data/fields/bundle";
+import { useInbox } from "@/data/fields/today";
+import { HOTEL_SITE } from "@/data/hotel";
 import { useSite } from "@/data/prefs";
+import { ScreenContext } from "@/data/use-data";
 import { dayYear, time } from "@/lib/format";
 
 const WORD: Record<Verb, { what: string; icon: ReactNode }> = {
@@ -33,7 +37,17 @@ function RawRecord({ row }: { row: AuditRow }) {
   );
 }
 
-/** One decision or note in the log: what was decided, on what, by whom, when and why. */
+/**
+ * A card's title when its event names only the card's id (a note's event records the note, not the card): read from the
+ * inbox on the same copy once it is there, never holding the screen; "a card" until then.
+ */
+function CardTitle({ id }: { id: string }) {
+  const { inbox } = useInbox(useSite() === "hotel" ? HOTEL_SITE : SITE);
+  const title = inbox.phase === "ready" ? inbox.value.items.find((i) => i.card.id === id)?.card.title : undefined;
+  return <>{title ?? "a card"}</>;
+}
+
+/** One decision or note in the log: what was decided, on what, by whom, when and why; ids stay in the record. */
 export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean }) {
   const [open, setOpen] = useState(false);
   // A hotel card's Review carries the site: findings belong to the campus unless told otherwise.
@@ -51,7 +65,11 @@ export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean })
         </span>
         {card ? (
           <Link to={`/findings/${encodeURIComponent(card.id)}/review?from=audit${site}`} className="min-w-0 text-accent hover:underline">
-            {card.title ?? card.id}
+            {card.title ?? (
+              <ScreenContext value={false}>
+                <CardTitle id={card.id} />
+              </ScreenContext>
+            )}
           </Link>
         ) : (
           <span className="text-text-2">a finding</span>

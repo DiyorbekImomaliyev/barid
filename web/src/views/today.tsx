@@ -155,7 +155,7 @@ function CardFrames({ copy }: { copy: CopyState }) {
     };
   }, []);
   return (
-    <div role="status" aria-busy="true" aria-label="Loading the findings" className="flex flex-col gap-3">
+    <div role="status" aria-busy="true" aria-label="Loading the cards" className="flex flex-col gap-3">
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex flex-col gap-3 rounded-(--radius-md) border border-border bg-surface p-4">
           <Skeleton className="w-3/5" />
@@ -165,7 +165,7 @@ function CardFrames({ copy }: { copy: CopyState }) {
         </div>
       ))}
       {slow ? (
-        <p className="type-copy-13 text-text-3">{copy.phase === "open" ? "Reading the findings from your copy" : "Opening your copy of the building graph"}</p>
+        <p className="type-copy-13 text-text-3">{copy.phase === "open" ? "Reading the cards from your copy" : "Opening your copy of the building graph"}</p>
       ) : null}
     </div>
   );
@@ -203,7 +203,7 @@ function CampusTwin({ items, hovered }: { items: readonly TodayItem[]; hovered: 
       onSelect={(floor, building) => {
         void navigate(floor ? `/explore?floor=${floor}` : building ? `/explore?floor=none&building=${building}` : "/explore?level=site");
       }}
-      label={`QA-DOH Campus in 3D: ${String(floors)} floors with findings that need you.${hovered ? ` Showing: ${hovered.card.title}.` : ""}`}
+      label={`QA-DOH Campus in 3D: ${String(floors)} floors with cards that need you.${hovered ? ` Showing: ${hovered.card.title}.` : ""}`}
     />
   );
 }
@@ -222,7 +222,7 @@ function CampusCard({ items, hovered }: { items: readonly TodayItem[]; hovered: 
     >
       {/* The twin's read of the campus is not Today's figures: it never marks the screen ready. */}
       <ScreenContext value={false}>
-        <ErrorBoundary fallback={() => <p className="p-4 type-copy-13 text-text-2">The 3D campus could not load. The findings are all on the left.</p>}>
+        <ErrorBoundary fallback={() => <p className="p-4 type-copy-13 text-text-2">The 3D campus could not load. The cards are all on the left.</p>}>
           <Suspense fallback={frame}>
             <CampusTwin items={items} hovered={hovered} />
           </Suspense>
@@ -289,9 +289,9 @@ function TodayScreen() {
           <div className="grid grid-cols-12 gap-4 max-tablet:grid-cols-1">
             <div className="col-span-7 flex flex-col gap-3 max-tablet:col-span-full">
               <div className="flex h-(--control-sm) items-center justify-between">
-                <h2 className="sr-only">{all ? "All findings" : "Needs you"}</h2>
+                <h2 className="sr-only">{all ? "All cards" : "Needs you"}</h2>
                 <Segmented
-                  label="Which findings"
+                  label="Which cards"
                   value={all ? "all" : "needs"}
                   onChange={(v) => {
                     const n = new URLSearchParams(params);
@@ -334,7 +334,7 @@ function TodayScreen() {
                 <div className="rounded-(--radius-md) border border-border bg-surface">
                   <EmptyState
                     icon={CircleAlert}
-                    title="Barid could not load today's findings"
+                    title="Barid could not load today's cards"
                     alert
                     body={`${inbox.error.message} Nothing was changed in the building.`}
                     action={
@@ -409,7 +409,7 @@ export function Today() {
         <EmptyState
           className="flex-1"
           icon={CircleAlert}
-          title="Barid could not load today's findings"
+          title="Barid could not load today's cards"
           level={1}
           body={`${error.message} Nothing was changed in the building.`}
           action={

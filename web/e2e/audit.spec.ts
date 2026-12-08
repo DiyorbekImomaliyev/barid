@@ -72,6 +72,7 @@ test.describe("Audit on the store", () => {
 
   test("shows what the store holds of grades, and no sample", async ({ page }) => {
     await open(page, "/audit");
+    await page.getByRole("button", { name: /How the agent.s judgments held up/ }).click();
     await expect(page.getByText(/Nothing is graded yet/)).toBeVisible();
   });
 

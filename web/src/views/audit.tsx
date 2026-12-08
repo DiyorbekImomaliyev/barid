@@ -158,11 +158,13 @@ function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
           </Disclosure>
         ) : null}
       </section>
-      <section className="flex flex-col gap-2" aria-labelledby="grades">
-        <h2 id="grades" className="flex h-8 items-center type-label-14 text-text">
-          How the agent&rsquo;s judgments held up
-        </h2>
-        <LedgerGrades grades={audit.grades} />
+      {/* The grades are a reference: one click away, so the first view is the decisions and the record. */}
+      <section aria-label="How the agent's judgments held up">
+        <Disclosure summary="How the agent’s judgments held up" buttonClassName="type-label-14 text-text">
+          <div className="mt-2">
+            <LedgerGrades grades={audit.grades} />
+          </div>
+        </Disclosure>
       </section>
     </>
   );

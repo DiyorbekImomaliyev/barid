@@ -37,7 +37,6 @@ async function checkLines(site: string, file: string): Promise<string> {
   return (from < 0 ? readme : readme.slice(from)).trim();
 }
 
-const short = (hash: string) => hash.replace(/^sha256:/, "").slice(0, 12);
 const size = (bytes: number) => (bytes < 1_000_000 ? `${String(Math.round(bytes / 1000))} kB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
 function CheckLines({ site, file }: { site: string; file: string }) {
@@ -61,7 +60,7 @@ export function AuditPackLink({ site }: { site: string }) {
   if (read.phase !== "ready" || !read.value) return null;
   const pack = read.value;
   return (
-    <div className="flex flex-col gap-1" data-audit-pack={pack.file}>
+    <div className="flex flex-col gap-1" data-audit-pack={pack.file} data-store-fingerprint={pack.store_fingerprint}>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <a
           href={`data/${site}/${pack.file}`}
@@ -71,9 +70,6 @@ export function AuditPackLink({ site }: { site: string }) {
           <Download aria-hidden className="size-(--icon-sm)" />
           Download the audit pack ({size(pack.bytes)})
         </a>
-        <span className="type-mono-12 text-text-3" title={`Store fingerprint ${pack.store_fingerprint}`} data-store-fingerprint={pack.store_fingerprint}>
-          store {short(pack.store_fingerprint)}
-        </span>
       </p>
       <Disclosure
         summary="How to check it"
@@ -82,6 +78,9 @@ export function AuditPackLink({ site }: { site: string }) {
           if (o) setOpened(true);
         }}
       >
+        <p className="mt-2 type-copy-12 text-text-2">
+          Made from the store with fingerprint <span className="type-mono-12 break-all text-text">{pack.store_fingerprint}</span>.
+        </p>
         {opened ? <CheckLines site={site} file={pack.file} /> : null}
       </Disclosure>
     </div>

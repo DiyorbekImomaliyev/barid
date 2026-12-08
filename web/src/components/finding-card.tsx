@@ -159,7 +159,7 @@ export function Standing({ card, className }: { card: InboxCard; className?: str
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap type-copy-13 tabular", running ? "text-text" : "text-text-3", className)}>
       {text}
       {card.finding.safety_floor ? (
-        <Tooltip label="A safety limit this rule protects">
+        <Tooltip label="Safety floor: this rule guards comfort or health. A note can lower the card but never keep it quiet.">
           <span tabIndex={0} className="inline-flex items-center gap-1 rounded-(--radius-sm) text-text-2">
             <ShieldCheck aria-hidden className="size-(--icon-sm)" />
             Safety floor
