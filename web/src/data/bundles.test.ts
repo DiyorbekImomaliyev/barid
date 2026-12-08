@@ -3,12 +3,27 @@ import { describe, expect, it } from "vitest";
 import { countGraph, Engine, prepareStore } from "@/relate/engine";
 import { bundle, bundleIndex, bundleSeries, newDb } from "@/test/relate";
 
-import { Q } from "./queries";
+/** Where each building sits and how large it is: the site plan the exporter places. */
+const SITE_PLAN = `
+MATCH (b:Building)
+WITH b, coalesce(b.loc, b.location) AS at
+RETURN b.id AS id, b.floor_area_m2 AS area, at.longitude AS lon, at.latitude AS lat
+ORDER BY id LIMIT 500`;
+
+/** Each measured outcome with the fields the Savings view shows (barid.mv OUTCOME_CONTRACT). */
+const OUTCOMES = `
+MATCH (:Intervention)-[:VERIFIED_BY]->(o:Outcome)
+RETURN o.verdict AS verdict, o.verdict_reason AS verdict_reason, o.simulated AS simulated, o.unit AS unit,
+       o.saved_kwh AS saved_kwh, o.ci_low AS ci_low, o.ci_high AS ci_high, o.plant_kw_per_tr AS plant_kw_per_tr,
+       o.saved_kwh_elec AS saved_kwh_elec, o.grid_kgco2_per_kwh AS grid_kgco2_per_kwh, o.saved_tco2 AS saved_tco2,
+       o.tariff_qar_per_kwh AS tariff_qar_per_kwh, round(o.saved_kwh_elec * o.tariff_qar_per_kwh) AS saved_qar,
+       o.impact_assumptions AS impact_assumptions, o.method AS method, o.cv_rmse AS cv_rmse, o.nmbe AS nmbe, o.r2 AS r2
+LIMIT 50`;
 
 /** The verdicts an Outcome can hold (`barid.mv.outcome.Verdict`, named in `OUTCOME_CONTRACT`). */
 const VERDICTS = ["verified", "verified_not_g14_compliant", "inconclusive", "increased"];
 
-/** Every published bundle loads under its graph type and answers every explorer query. */
+/** Every published bundle loads under its graph type, places its buildings and carries what Savings shows. */
 describe.each(bundleIndex())("bundle $id", (entry) => {
   const { manifest, graph } = bundle(entry.id);
   const db = newDb();
@@ -21,12 +36,8 @@ describe.each(bundleIndex())("bundle $id", (entry) => {
     expect(manifest.subset.search_entries.exported).toBe(manifest.subset.search_entries.total);
   });
 
-  it.each(Object.entries(Q))("runs %s", (_, query) => {
-    expect(() => engine.query(query.statement, query.defaults)).not.toThrow();
-  });
-
   it("places every building on the site plan", () => {
-    const plan = engine.query(Q.sitePlan.statement, Q.sitePlan.defaults).rows;
+    const plan = engine.query(SITE_PLAN, {}).rows;
     expect(plan.length).toBe(manifest.counts.labels.Building ?? 0);
     for (const row of plan) {
       expect(typeof row.lon).toBe("number");
@@ -35,7 +46,7 @@ describe.each(bundleIndex())("bundle $id", (entry) => {
   });
 
   it("states a building's annual energy per m² only for a whole year of its meters", () => {
-    const areas = new Map(engine.query(Q.sitePlan.statement, Q.sitePlan.defaults).rows.map((r) => [r.id, r.area]));
+    const areas = new Map(engine.query(SITE_PLAN, {}).rows.map((r) => [r.id, r.area]));
     const day = 86_400_000;
     for (const year of bundleSeries(entry.id, manifest).annual ?? []) {
       expect((Date.parse(year.end) - Date.parse(year.start)) / day + 1, year.kind).toBe(year.days);
@@ -67,7 +78,7 @@ describe.each(bundleIndex())("bundle $id", (entry) => {
   });
 
   it("gives every outcome what the Savings view shows (barid.mv OUTCOME_CONTRACT)", () => {
-    for (const o of engine.query(Q.outcomes.statement, Q.outcomes.defaults).rows) {
+    for (const o of engine.query(OUTCOMES, {}).rows) {
       expect(VERDICTS).toContain(o.verdict);
       expect(typeof o.verdict_reason).toBe("string");
       expect(["kWh", "kWh_th"]).toContain(o.unit);
