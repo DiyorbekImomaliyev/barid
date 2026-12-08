@@ -2670,13 +2670,13 @@
       "state": "approved",
       "rank": 16,
       "title": "Ballroom air unit cooled with no booking",
-      "summary": "CTX-BOOKED Function-room unit cooling with no booking on HTL-AHU-BALL: the unit cooled the function rooms it serves although none of them was booked. Beyond the threshold by 0.21 fraction on average (peak 0.51) for 861.0 h over 60 episode(s), 2026-05-03 08:00 to 2026-06-30 23:00. Judged against the bookings of HTL-BALLROOM from 2024-01-03 to 2026-10-28, allowing 120 min before and 60 min after each booking. Estimated 135,456 kWh_th of chilled water (range 135,456 to 135,456): a screening estimate on simulated data: HTL-AHU-BALL-M-CHW over the 861 flagged hours, less the median of the same local hours in the 28 days before the case (25th-75th percentile baselines give the range). Likely causes: a fixed daily schedule left in the controller; events calendar not linked to the BMS; manual override after an event. Zones showing symptoms: HTL-L01-BALL. Diagnosis: schedule.",
+      "summary": "HTL-AHU-BALL cooled the Grand ballroom and pre-function with neither booked for 861 h in 60 episodes on 59 days, 3 May to 30 June 2026 (simulated). A pattern that recurs almost daily points to a fixed schedule left in the controller, or a BMS not linked to the events calendar, more than to a one-off override after an event; this is an inference.",
       "recommended_action": "Replace the fixed daily schedule of Ballroom air unit with one that follows the bookings; if that is not it: link the events calendar to the BMS for the unit, or release the manual override on the unit after each event.",
-      "text_source": "fallback",
-      "judgment": null,
-      "work_order": "WO-045bedd4791f",
-      "work_order_shown": "WO-045bedd4791f",
-      "effect_text": "If you approve, work order WO-045bedd4791f opens and Barid starts measuring the saving.",
+      "text_source": "model",
+      "judgment": "J-bece1d7d901b",
+      "work_order": "INT-bece1d7d901b",
+      "work_order_shown": "WO-bece1d7d901b",
+      "effect_text": "If you approve, work order WO-bece1d7d901b opens and Barid starts measuring the saving.",
       "opened_at": "2026-05-03T08:00:00+03:00[Asia/Qatar]",
       "updated_at": "2026-10-31T10:00:00+03:00",
       "finding": {
@@ -2735,7 +2735,7 @@
         "reason_code": null,
         "role": "chief-engineer",
         "supersedes": null,
-        "work_order": "WO-045bedd4791f"
+        "work_order": "INT-bece1d7d901b"
       },
       "flags": {
         "conflict": false,
@@ -2752,6 +2752,13 @@
             "fault": "function_space_unbooked_cooling:HTL-AHU-BALL:20260503T0800"
           },
           "query": "agent_fault_detail"
+        },
+        {
+          "fact": "reason",
+          "params": {
+            "judgment": "J-bece1d7d901b"
+          },
+          "query": "agent_judgment_trace"
         }
       ]
     },

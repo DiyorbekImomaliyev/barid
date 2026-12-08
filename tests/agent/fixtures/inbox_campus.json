@@ -5,13 +5,13 @@
       "state": "new",
       "rank": 1,
       "title": "Administration air unit 1 cooling on a closed day",
-      "summary": "A separate open fault: ADM-AHU-1 has been cooling on closed days with nothing scheduled (40 h over 5 days since 3 October 2026). It wastes chilled water, but nothing here shows it causes low delta-T.",
+      "summary": "Five term Saturdays looked like working days: 3 Oct (1,089 kWh_th), 10 Oct (1,020), 17 Oct (945), 24 Oct (880) and 31 Oct (823), with ADM-AHU-1 cooling from about 07:00 to 15:00 although its schedule has no Saturday hours. They were lighter than real working days (about 1,700 to 2,600 kWh_th in October), and the term Saturdays from 29 August to 26 September stayed closed, so something changed after 26 September (simulated).",
       "recommended_action": "Restore the weekend schedule on Administration air unit 1; if that is not it: load the holiday calendar into the controller of the unit, or release the manual override on the unit.",
       "text_source": "model",
-      "judgment": "J-7decce7ca115",
-      "work_order": "INT-7decce7ca115",
-      "work_order_shown": "WO-7decce7ca115",
-      "effect_text": "If you approve, work order WO-7decce7ca115 opens and Barid starts measuring the saving.",
+      "judgment": "J-4182f8a12ea0",
+      "work_order": "INT-4182f8a12ea0",
+      "work_order_shown": "WO-4182f8a12ea0",
+      "effect_text": "If you approve, work order WO-4182f8a12ea0 opens and Barid starts measuring the saving.",
       "opened_at": "2026-10-03T07:00:00+03:00[Asia/Qatar]",
       "updated_at": null,
       "finding": {
@@ -107,7 +107,7 @@
         {
           "fact": "reason",
           "params": {
-            "judgment": "J-7decce7ca115"
+            "judgment": "J-4182f8a12ea0"
           },
           "query": "agent_judgment_trace"
         },
@@ -884,9 +884,97 @@
       ]
     },
     {
-      "id": "C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400",
+      "id": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900",
       "state": "new",
       "rank": 10,
+      "title": "Library air unit 2 cannot cool its supply air",
+      "summary": "The rules recorded no supply-air or too-warm fault on the second floor in 2026. LIB-AHU-2 could not hold its supply air temperature with the valve fully open in June-July 2025 (resolved), so the problem has happened before, though it does not show for this summer.",
+      "recommended_action": "Restore the chilled-water flow and supply temperature to Library air unit 2; if that is not it: clean the cooling coil of the unit, or free the cooling valve of the unit so it opens fully.",
+      "text_source": "model",
+      "judgment": "J-8c169424eaa0",
+      "work_order": "WO-9359d355265d",
+      "work_order_shown": "WO-9359d355265d",
+      "effect_text": "If you approve, work order WO-9359d355265d opens and Barid starts measuring the effect on the meter.",
+      "opened_at": "2025-06-11T09:00:00+03:00[Asia/Qatar]",
+      "updated_at": null,
+      "finding": {
+        "first_seen": "2025-06-11T09:00:00+03:00[Asia/Qatar]",
+        "id": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900",
+        "kind": "fault",
+        "last_seen": "2025-07-13T10:00:00+03:00[Asia/Qatar]",
+        "rule": "ahu_sat_high_cooling_saturated",
+        "rule_title": "Supply air too warm with the cooling valve fully open",
+        "safety_floor": false,
+        "severity": "critical",
+        "status": "resolved"
+      },
+      "where": {
+        "building": "QA-DOH-LIB",
+        "meter": null,
+        "place": "Library air unit 2",
+        "site": "QA-DOH",
+        "unit": "LIB-AHU-2",
+        "zone": null,
+        "zones": [
+          "LIB-L2-Z1",
+          "LIB-L2-Z2",
+          "LIB-L2-Z3"
+        ]
+      },
+      "symptoms": [
+        {
+          "findings": 1,
+          "first_seen": "2025-06-11T09:00:00+03:00[Asia/Qatar]",
+          "last_seen": "2025-07-13T10:00:00+03:00[Asia/Qatar]",
+          "open": 0,
+          "phrase": "cannot cool its supply air",
+          "rule": "ahu_sat_high_cooling_saturated"
+        }
+      ],
+      "value": {
+        "basis": "none",
+        "high": null,
+        "kwh": null,
+        "low": null,
+        "note": "A saturated coil is a capacity and comfort fault; repairing it can raise cooling use, so there is no saving to estimate.",
+        "period": null,
+        "qar": null,
+        "simulated": true,
+        "source": null,
+        "tco2": null,
+        "verdict": null,
+        "what": "saving"
+      },
+      "decision": null,
+      "flags": {
+        "conflict": false,
+        "rank_lowered_by": null,
+        "review_due": false,
+        "suppressed_by": null
+      },
+      "notes": [],
+      "cost_usd": null,
+      "evidence": [
+        {
+          "fact": "finding",
+          "params": {
+            "fault": "ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900"
+          },
+          "query": "agent_fault_detail"
+        },
+        {
+          "fact": "reason",
+          "params": {
+            "judgment": "J-8c169424eaa0"
+          },
+          "query": "agent_judgment_trace"
+        }
+      ]
+    },
+    {
+      "id": "C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400",
+      "state": "new",
+      "rank": 11,
       "title": "Administration air unit 1 cooling outside Ramadan hours",
       "summary": "The Administration air handler cooled outside Ramadan working hours in March 2025. It is marked resolved, but could recur next Ramadan if the schedule is not set.",
       "recommended_action": "Load the Ramadan schedule into the controller of Administration air unit 1.",
@@ -984,7 +1072,7 @@
     {
       "id": "C-zone_overcooled_unscheduled:LH-L1-Z3:20240623T1200",
       "state": "verified",
-      "rank": 11,
+      "rank": 12,
       "title": "Classrooms 107–109 cooled while empty",
       "summary": "This has recurred each cool season in the record (early 2024, winter 2024–25, winter 2025–26), so expect it again from December. In 2024 rooms 107–112 were also overcooled through spring and summer; no such long summer run appears after the January 2025 standby change.",
       "recommended_action": "Return Classrooms 107–109 to unoccupied mode, at the standby set point, whenever no class is booked; if that is not it: make the terminal unit serving the zone follow the timetable, or load the current timetable for the zone.",
@@ -1090,7 +1178,7 @@
     {
       "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240623T1200",
       "state": "verified",
-      "rank": 12,
+      "rank": 13,
       "title": "Classrooms 110–112 cooled while empty",
       "summary": "This has recurred each cool season in the record (early 2024, winter 2024–25, winter 2025–26), so expect it again from December. In 2024 rooms 107–112 were also overcooled through spring and summer; no such long summer run appears after the January 2025 standby change.",
       "recommended_action": "Return Classrooms 110–112 to unoccupied mode, at the standby set point, whenever no class is booked; if that is not it: make the terminal unit serving the zone follow the timetable, or load the current timetable for the zone.",
@@ -1196,7 +1284,7 @@
     {
       "id": "C-ahu_cooling_on_weekend:ENG-AHU-1:20240906T0700",
       "state": "new",
-      "rank": 13,
+      "rank": 14,
       "title": "Engineering Laboratories air unit 1 cooling on a closed day",
       "summary": "ENG-AHU-1 (teaching laboratories, 100 % outdoor air) cooled on 26 closed days between 2024-09-06 and 2024-11-30, for 325 hours, with no class in the rooms it serves. Its laboratory schedule keeps no hours on Fridays or Saturdays.",
       "recommended_action": "Restore the weekend schedule on Engineering Laboratories air unit 1; if that is not it: load the holiday calendar into the controller of the unit, or release the manual override on the unit.",
@@ -1296,7 +1384,7 @@
     {
       "id": "C-zone_overcooled_unscheduled:LH-L1-Z3:20240101T0700",
       "state": "new",
-      "rank": 14,
+      "rank": 15,
       "title": "Classrooms 107–109 cooled while empty",
       "summary": "This has recurred each cool season in the record (early 2024, winter 2024–25, winter 2025–26), so expect it again from December. In 2024 rooms 107–112 were also overcooled through spring and summer; no such long summer run appears after the January 2025 standby change.",
       "recommended_action": "Return Classrooms 107–109 to unoccupied mode, at the standby set point, whenever no class is booked; if that is not it: make the terminal unit serving the zone follow the timetable, or load the current timetable for the zone.",
@@ -1382,7 +1470,7 @@
     {
       "id": "C-zone_overcooled_unscheduled:LH-L1-Z4:20240101T0700",
       "state": "new",
-      "rank": 15,
+      "rank": 16,
       "title": "Classrooms 110–112 cooled while empty",
       "summary": "This has recurred each cool season in the record (early 2024, winter 2024–25, winter 2025–26), so expect it again from December. In 2024 rooms 107–112 were also overcooled through spring and summer; no such long summer run appears after the January 2025 standby change.",
       "recommended_action": "Return Classrooms 110–112 to unoccupied mode, at the standby set point, whenever no class is booked; if that is not it: make the terminal unit serving the zone follow the timetable, or load the current timetable for the zone.",
@@ -1529,7 +1617,7 @@
       "reason_code": null,
       "role": "facility-manager",
       "supersedes": null,
-      "work_order": "INT-7decce7ca115"
+      "work_order": "INT-4182f8a12ea0"
     },
     {
       "at": "2026-12-03T09:05:00+03:00",
@@ -1574,13 +1662,13 @@
       "state": "approved",
       "rank": 1,
       "title": "Administration air unit 1 cooling on a closed day",
-      "summary": "A separate open fault: ADM-AHU-1 has been cooling on closed days with nothing scheduled (40 h over 5 days since 3 October 2026). It wastes chilled water, but nothing here shows it causes low delta-T.",
+      "summary": "Five term Saturdays looked like working days: 3 Oct (1,089 kWh_th), 10 Oct (1,020), 17 Oct (945), 24 Oct (880) and 31 Oct (823), with ADM-AHU-1 cooling from about 07:00 to 15:00 although its schedule has no Saturday hours. They were lighter than real working days (about 1,700 to 2,600 kWh_th in October), and the term Saturdays from 29 August to 26 September stayed closed, so something changed after 26 September (simulated).",
       "recommended_action": "Restore the weekend schedule on Administration air unit 1; if that is not it: load the holiday calendar into the controller of the unit, or release the manual override on the unit.",
       "text_source": "model",
-      "judgment": "J-7decce7ca115",
-      "work_order": "INT-7decce7ca115",
-      "work_order_shown": "WO-7decce7ca115",
-      "effect_text": "If you approve, work order WO-7decce7ca115 opens and Barid starts measuring the saving.",
+      "judgment": "J-4182f8a12ea0",
+      "work_order": "INT-4182f8a12ea0",
+      "work_order_shown": "WO-4182f8a12ea0",
+      "effect_text": "If you approve, work order WO-4182f8a12ea0 opens and Barid starts measuring the saving.",
       "opened_at": "2026-10-03T07:00:00+03:00[Asia/Qatar]",
       "updated_at": "2026-12-03T09:00:00+03:00",
       "finding": {
@@ -1641,7 +1729,7 @@
         "reason_code": null,
         "role": "facility-manager",
         "supersedes": null,
-        "work_order": "INT-7decce7ca115"
+        "work_order": "INT-4182f8a12ea0"
       },
       "flags": {
         "conflict": false,
@@ -1662,7 +1750,7 @@
         {
           "fact": "reason",
           "params": {
-            "judgment": "J-7decce7ca115"
+            "judgment": "J-4182f8a12ea0"
           },
           "query": "agent_judgment_trace"
         },
@@ -1897,7 +1985,7 @@
       "work_order_shown": "WO-1b38a97dc3b2",
       "effect_text": "If you approve, work order WO-1b38a97dc3b2 opens and Barid starts measuring the effect on the meter.",
       "opened_at": "2026-06-14T07:00:00+03:00[Asia/Qatar]",
-      "updated_at": "2026-12-08T04:32:07Z",
+      "updated_at": "2026-11-01T00:00:00+03:00",
       "finding": {
         "first_seen": "2026-06-14T07:00:00+03:00[Asia/Qatar]",
         "id": "ets_low_delta_t:ETS-LIB:20260614T0700",

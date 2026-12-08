@@ -1,0 +1,124 @@
+{
+  "store": "qa-doh-hotel",
+  "tower": {
+    "nodes": 23232,
+    "relationships": 27795
+  },
+  "queries": [
+    "agent_affected",
+    "web_today_path",
+    "agent_search",
+    "fdd_blast_radius",
+    "agent_campus_overview"
+  ],
+  "sizes": [
+    {
+      "towers": 1,
+      "nodes": 23240,
+      "relationships": 27803,
+      "load_s": 5.0,
+      "import_s": 0.0,
+      "stays_imported": 9,
+      "queries": {
+        "agent_affected": {
+          "db_hits": 5154,
+          "rows": 500,
+          "ms": 30.3
+        },
+        "web_today_path": {
+          "db_hits": 1038,
+          "rows": 7,
+          "ms": 4.8
+        },
+        "agent_search": {
+          "db_hits": 441,
+          "rows": 10,
+          "ms": 24.5
+        },
+        "fdd_blast_radius": {
+          "db_hits": 8197,
+          "rows": 97,
+          "ms": 16.8
+        },
+        "agent_campus_overview": {
+          "db_hits": 7965,
+          "rows": 1,
+          "ms": 6.1
+        }
+      }
+    },
+    {
+      "towers": 10,
+      "nodes": 232382,
+      "relationships": 278012,
+      "load_s": 55.9,
+      "import_s": 0.3,
+      "stays_imported": 90,
+      "queries": {
+        "agent_affected": {
+          "db_hits": 5154,
+          "rows": 500,
+          "ms": 30.2
+        },
+        "web_today_path": {
+          "db_hits": 1038,
+          "rows": 7,
+          "ms": 4.9
+        },
+        "agent_search": {
+          "db_hits": 439,
+          "rows": 10,
+          "ms": 157.6
+        },
+        "fdd_blast_radius": {
+          "db_hits": 81970,
+          "rows": 500,
+          "ms": 286.1
+        },
+        "agent_campus_overview": {
+          "db_hits": 79650,
+          "rows": 10,
+          "ms": 58.7
+        }
+      }
+    },
+    {
+      "towers": 100,
+      "nodes": 2323802,
+      "relationships": 2780102,
+      "load_s": 750.5,
+      "import_s": 5.7,
+      "stays_imported": 900,
+      "queries": {
+        "agent_affected": {
+          "db_hits": 5154,
+          "rows": 500,
+          "ms": 30.7
+        },
+        "web_today_path": {
+          "db_hits": 1038,
+          "rows": 7,
+          "ms": 4.9
+        },
+        "agent_search": {
+          "db_hits": 479,
+          "rows": 10,
+          "ms": 1481.3
+        },
+        "fdd_blast_radius": {
+          "db_hits": null,
+          "rows": null,
+          "ms": null,
+          "refused": "This statement tried to build a single value of 256 MB. This is a safety limit protecting against memory exhaustion (not"
+        },
+        "agent_campus_overview": {
+          "db_hits": 796500,
+          "rows": 50,
+          "ms": 617.6
+        }
+      }
+    }
+  ],
+  "not_run": [],
+  "machine": "Darwin arm64, Python 3.12.15"
+}

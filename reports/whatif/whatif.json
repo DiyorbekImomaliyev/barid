@@ -108,6 +108,20 @@
         "reason": "The twin holds nothing in the window that this fix would change; the problem was last seen on 2025-10-30."
       },
       {
+        "target": "C-ahu_sat_high_cooling_saturated:LIB-AHU-2:20250611T0900",
+        "remedy": "restore_capacity",
+        "verdict": "no_change",
+        "kwh": null,
+        "kwh_low": null,
+        "kwh_high": null,
+        "comfort_hours_before": null,
+        "comfort_hours_after": null,
+        "humid_hours_before": null,
+        "humid_hours_after": null,
+        "refused_zones": [],
+        "reason": "The twin holds nothing in the window that this fix would change; the problem was last seen on 2025-07-13."
+      },
+      {
         "target": "C-ahu_cooling_ramadan_offhours:ADM-AHU-1:20250303T1400",
         "remedy": "restore_schedule",
         "verdict": "no_change",
