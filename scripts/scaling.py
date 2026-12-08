@@ -252,7 +252,16 @@ def measure(db: relate.Connection, catalog: Catalog) -> dict[str, Any]:
     for qid in QUERIES:
         query = catalog.get(qid)
         params = plans.params_for(db, qid, plans.HOTEL)
-        m, _ = plans.profile(db, query, params)
+        try:
+            m, _ = plans.profile(db, query, params)
+        except relate.DataError as exc:  # a value over Relate's memory safety limit at this size
+            out[qid] = {
+                "db_hits": None,
+                "rows": None,
+                "ms": None,
+                "refused": " ".join(str(exc).split())[:120],
+            }
+            continue
         out[qid] = {"db_hits": m.db_hits, "rows": m.rows, "ms": m.ms}
     return out
 
@@ -310,8 +319,15 @@ def run(towers: tuple[int, ...], budget_min: float) -> dict[str, Any]:
 # --- The report ---------------------------------------------------------------------------------
 
 
-def _growth(first: float, last: float) -> str:
+def _growth(first: float | None, last: float | None) -> str:
+    if first is None or last is None:
+        return "-"
     return "flat" if first == last else f"x{last / first:,.1f}" if first else "from 0"
+
+
+def _hits(entry: Mapping[str, Any]) -> str:
+    """A query's db hits at one size, or why Relate refused it there (no timings: they vary)."""
+    return "over the 256 MB value limit" if entry["db_hits"] is None else f"{entry['db_hits']:,}"
 
 
 def markdown(doc: Mapping[str, Any]) -> str:
@@ -342,12 +358,12 @@ def markdown(doc: Mapping[str, Any]) -> str:
         "## Five queries",
         "",
         "| Query | "
-        + " | ".join(f"{s['towers']} tower{'s' if s['towers'] > 1 else ''}: db hits, ms" for s in sizes)
+        + " | ".join(f"{s['towers']} tower{'s' if s['towers'] > 1 else ''}: db hits" for s in sizes)
         + f" | Db hits, {first['towers']} to {last['towers']} |",
         "|---|" + "---:|" * len(sizes) + "---:|",
     ]
     for qid in doc["queries"]:
-        cells = [f"{s['queries'][qid]['db_hits']:,}, {s['queries'][qid]['ms']:.1f}" for s in sizes]
+        cells = [_hits(s["queries"][qid]) for s in sizes]
         growth = _growth(first["queries"][qid]["db_hits"], last["queries"][qid]["db_hits"])
         lines.append(f"| `{qid}` | " + " | ".join(cells) + f" | {growth} |")
     lines += [
