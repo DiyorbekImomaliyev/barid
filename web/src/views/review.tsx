@@ -351,6 +351,9 @@ const isUnitMeter = (meter: string) => /-(AHU|FCU|MAU|ETS)-/.test(meter);
  * Its own plan first; else the narrowest plan on the place (a unit's own meter), else the latest; null with no plan.
  */
 function meterOf(detail: CardDetail | null): string | null {
+  // An approved fix's own frozen plan names its meter before any result.
+  const planned = detail?.measured.find((m) => m.own)?.planMeter;
+  if (planned) return planned;
   const meters = (detail?.measured ?? []).filter((m) => m.outcome?.meter);
   return (meters.find((m) => m.own) ?? meters.find((m) => isUnitMeter(m.outcome?.meter ?? "")) ?? meters[0])?.outcome?.meter ?? null;
 }

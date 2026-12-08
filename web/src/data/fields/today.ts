@@ -398,6 +398,8 @@ export interface Measured {
   own: boolean;
   workOrder: { id: string; title: string | null; status: string | null; appliedFrom: string | null };
   outcome: Outcome | null;
+  /** The meter that bounds the work order's frozen M&V plan, measured or not; null before a plan is frozen. */
+  planMeter: string | null;
 }
 
 const num = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -436,6 +438,7 @@ export function measuredOf({ rows }: Pick<RunResult, "rows">): Measured[] {
       own: row.own === true,
       workOrder: { id: text(w.id) ?? "", title: text(w.title), status: text(w.status), appliedFrom: text(w.applied_from) },
       outcome: outcomeOf(row.outcome),
+      planMeter: row.plan !== null && typeof row.plan === "object" ? text((row.plan as Record<string, unknown>).meter) : null,
     };
   });
 }
