@@ -2,7 +2,7 @@
 
 # Barid
 
-**Cooling that explains itself.**
+**Find wasted cooling in Gulf buildings, explain it through a Relate graph, and measure the saving.**
 
 A graph twin of building cooling, built on [Relate](https://github.com/relatedb/relate).
 Barid finds where cooling is wasted, shows *why* by walking the building's graph from the
@@ -15,13 +15,13 @@ anything. Every figure on every screen is a Cypher query you can run again.
 ![TypeScript](https://img.shields.io/badge/TypeScript-React-3178c6)
 ![Licence Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-1fb68a)
 
-[Quick start](#quick-start) · [Screens](#screens) · [How it uses Relate](#how-it-uses-relate) · [System design](#system-design) · [Results](#results) · [Docs](#documentation)
+[Use case](#use-case) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [Where the data lives](#where-the-data-lives) · [System design](#system-design) · [Results](#results)
 
 </div>
 
 *Barid* (بارد) is Arabic for *cold*.
 
-## Why
+## Use case
 
 In Qatar, air conditioning takes 60 to 70 % of the electricity of most buildings in summer
 (Kahramaa, quoted in [The Peninsula, 2026](https://www.thepeninsulaqatar.com/article/26/07/2026/qatar-makes-significant-progress-in-water-power-conservation-goals)).
@@ -43,10 +43,26 @@ That context is a graph, so Barid keeps it in one. It closes a loop that meters 
 | **Measure** | ASHRAE Guideline 14 measurement on the unit's own meter, with a placebo-calibrated range | Savings |
 | **Learn** | The measured outcome grades the judgment that recommended the fix | Audit |
 
-It runs on two simulated sites driven by real Doha weather: a four-building campus on a
-district cooling plant and a 300-room hotel tower, with a portfolio over both.
+**Who it is for:** the facility or energy manager of a district-cooled campus, the chief
+engineer of a hotel, and the district cooling operator who supplies them. It runs on two
+simulated sites driven by real Doha weather, a four-building campus on a district cooling plant
+and a 300-room hotel tower, with a portfolio over both.
 
-## Screens
+### The relationships that matter
+
+- **Supply:** district plant → energy transfer station (ETS) → air handler (AHU) → VAV box →
+  zone, or ETS → fan-coil unit (FCU) → zone; each zone has its rooms. A fault at the ETS reaches
+  every zone downstream, and a hotel riser reaches every room on it.
+- **Use:** course → room (the teaching timetable), guest stay → room (the hotel), and calendar
+  events → site (terms, Ramadan, Eid, holidays, the summer work ban). These say whether anyone
+  should be there.
+- **Behaviour:** meter → daily load profile, a 24-hour shape that vector search compares.
+- **Diagnosis:** finding → rule, finding → equipment, finding → the zones and rooms it shows in;
+  card → the findings it groups by cause.
+- **The judgment ledger:** judgment → evidence (query runs) → intervention → measured outcome,
+  and every decision, note and grade as a hash-chained ledger event.
+
+### What it looks like
 
 Every screen reads the visitor's own copy of the graph, in the browser, through Relate's
 WebAssembly build. Click a title to open its screenshot.
@@ -123,70 +139,45 @@ WebAssembly build. Click a title to open its screenshot.
 <img src="docs/screenshots/11-live.png" alt="Live twin: a recorded live run, its watermark and counters, and the cards it raised as the readings arrived" width="100%">
 </details>
 
-## Quick start
-
-**You need** macOS or Linux, `git`, `curl`, [uv](https://docs.astral.sh/uv/) (it installs
-Python 3.12) and Node.js 22 or newer. On macOS, `brew install libomp` for LightGBM. No API
-key, account or server is needed for anything below.
-
-<!-- readme-run: skip the runner starts from a fresh clone and the judge path sets it up -->
-```bash
-git clone https://github.com/DiyorbekImomaliyev/barid.git && cd barid
-make relate                                  # the Relate 1.4.0 CLI, signature and checksum verified
-export PATH="$HOME/.local/bin:$PATH" DO_NOT_TRACK=1
-uv sync --all-extras                         # Python environment with every extra
-```
-
-**Open the app** (a few minutes: it exports the stores, then builds):
-
-<!-- readme-run: skip it serves the app until stopped; CI builds and tests the app in web.yml -->
-```bash
-make web && (cd web && npm run preview)      # then open http://localhost:4173
-```
-
-**Query a store directly**, with nothing else running:
-
-<!-- readme-run -->
-```bash
-relate --load stores/qa-doh-campus.rl -c "
-MATCH (p:CoolingPlant)-[:SUPPLIES_ETS]->(e:ETS)-[:SERVES_BUILDING]->(b:Building)
-RETURN p.id AS plant, e.id AS ets, b.name AS building ORDER BY building"
-```
-
-**Check that everything holds:**
-
-<!-- readme-run: skip the whole suite; CI runs each part in its own job -->
-```bash
-uv run barid check-stores                    # 33 graph checks on every store
-uv run barid demo                            # replay the flagship agent answer, offline
-make check                                   # lint, import layers, types and the Python tests
-```
-
-`make reproduce` rebuilds the site stores from the committed inputs in a scratch folder and
-compares their fingerprints with [`stores/FINGERPRINTS`](stores/FINGERPRINTS);
-[docs/reproducing.md](docs/reproducing.md) rebuilds every store and report from the public
-datasets, step by step, with pinned versions. Running inside a coding agent? Relate then caps results at 100 rows; add
-`--no-agent-mode`.
-
 ## How it uses Relate
 
-Relate is the only database. Every number Barid shows, every rule it runs and every answer
-its agent gives is a statement in one catalogue, run by Relate in Python, through Relate's MCP
+Relate is the only database. Every number Barid shows, every rule it runs and every answer its
+agent gives is a statement in one catalogue, run by Relate in Python, through Relate's MCP
 server, or in the browser.
 
-- **Single-file stores for sharing.** Each site is one `.rl` file, built in a folder store and
-  compacted with `relate clone`. A judge opens it with `relate --load`, which never writes to it.
-- **Folder stores for work, one writer at a time.** Builds, the live twin and the agent's
-  harness write into folder stores; a read-only MCP server follows the writer's commits
-  (`relate serve --read-only=live`), so the agent reads while the harness records.
-- **WebAssembly in the browser, with the visitor's own copy.** The app ships a typed export of
-  each store, makes a private copy in the browser's file system (OPFS), and writes the
-  visitor's approvals and notes to that copy with the same Cypher the Python commands run.
-- **One store per site, plus a portfolio.** Relate has no cross-store query, so the store is
-  the privacy boundary; only the portfolio's aggregates are pushed to Neo4j Aura, and the demo
-  never depends on it.
-- **The schema is enforced.** A Brick-aligned graph type holds keys, property types, a
-  24-float vector and relationship endpoints; 33 checks hold what a graph type cannot.
+- **Mode:** single file, directory and in memory. Each site ships as one `.rl` file; it is
+  built and kept live in a directory store; the browser and `relate --load` hold it in memory.
+- **Why this mode:**
+  - **Single-file stores for sharing and judging.** Each site is one portable `.rl` file,
+    compacted with `relate clone`. A judge opens it with `relate --load`, which reads it into
+    memory and never writes to it or locks it.
+  - **Directory stores for work, one writer at a time.** Builds, fault detection, measurement,
+    the live twin and the agent's harness write into directory stores under `stores/work/`. A
+    read-only MCP server follows the writer's commits (`relate serve --read-only=live`), so the
+    agent reads a store while the harness records its judgments in it.
+  - **In memory in the browser, with the visitor's own copy.** Relate's WebAssembly build
+    cannot open a `.rl` file, so `barid export` writes a typed JSONL bundle. The app loads it,
+    keeps a private copy in the browser's file system (OPFS), and writes the visitor's
+    approvals and notes to that copy with the same Cypher the Python commands run.
+  - **One store per site, plus a portfolio.** Relate has no cross-store query, so the store
+    boundary is the privacy boundary: nothing in one site can be joined with another. Only the
+    portfolio's aggregates are pushed to Neo4j Aura, and the demo never depends on it.
+  - **The schema is enforced.** A Brick-aligned graph type holds keys, property types, a
+    24-float vector and relationship endpoints; 33 checks hold what a graph type cannot.
+- **What the graph models:** the Brick-aligned topology of each site (plant, ETS, AHU, FCU, VAV,
+  zone, room) with its points and meters; the teaching timetable, guest stays, operating
+  schedules and the Gulf calendar; one 24-hour load profile per meter per day as a vector; the
+  fault rules and every finding they raised, linked to equipment, zones and rooms; the cards a
+  person decides, with their notes and decisions; and the judgment ledger: the agent's
+  judgments, the query runs behind them, interventions and their measured outcomes, in one
+  hash chain. Raw hourly series stay out of the graph, in Parquet beside each store
+  ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
+
+The campus store holds 14,271 nodes and 15,898 relationships and the hotel 23,232 and 27,795
+([`stores/FINGERPRINTS`](stores/FINGERPRINTS)); [stores/README.md](stores/README.md) lists what
+each holds.
+
+### Relate features Barid relies on
 
 | Relate feature | Where Barid uses it |
 |---|---|
@@ -278,6 +269,85 @@ RETURN j.session AS session, j.model AS model,
 session   model               evidence                          fix  measured  judgment  saved_kwh_th  range_90         simulated
 flagship  claude-sonnet-5-5   [agent_calendar, agent_faults]    I2   verified  verified  21572         [17669, 25813]   true
 ```
+
+## Setup and run
+
+**Prerequisites:** macOS or Linux, `git`, `curl`, [uv](https://docs.astral.sh/uv/) (it installs
+Python 3.12) and Node.js 22 or newer. On macOS, `brew install libomp` for LightGBM. No API
+key, account or server is needed for anything below.
+
+<!-- readme-run: skip the runner starts from a fresh clone and the judge path sets it up -->
+```bash
+git clone https://github.com/DiyorbekImomaliyev/barid.git && cd barid
+make relate                                  # the Relate 1.4.0 CLI, signature and checksum verified
+export PATH="$HOME/.local/bin:$PATH" DO_NOT_TRACK=1
+uv sync --all-extras                         # Python environment with every extra
+```
+
+**Open the app** (a few minutes: it exports the stores, then builds):
+
+<!-- readme-run: skip it serves the app until stopped; CI builds and tests the app in web.yml -->
+```bash
+make web && (cd web && npm run preview)      # then open http://localhost:4173
+```
+
+**Query a store directly**, with nothing else running:
+
+<!-- readme-run -->
+```bash
+relate --load stores/qa-doh-campus.rl -c "
+MATCH (p:CoolingPlant)-[:SUPPLIES_ETS]->(e:ETS)-[:SERVES_BUILDING]->(b:Building)
+RETURN p.id AS plant, e.id AS ets, b.name AS building ORDER BY building"
+```
+
+**Check that everything holds:**
+
+<!-- readme-run: skip the whole suite; CI runs each part in its own job -->
+```bash
+uv run barid check-stores                    # 33 graph checks on every store
+uv run barid demo                            # replay the flagship agent answer, offline
+make check                                   # lint, import layers, types and the Python tests
+```
+
+`make reproduce` rebuilds the site stores from the committed inputs in a scratch folder and
+compares their fingerprints with [`stores/FINGERPRINTS`](stores/FINGERPRINTS);
+[docs/reproducing.md](docs/reproducing.md) rebuilds every store and report from the public
+datasets, step by step, with pinned versions. Running inside a coding agent? Relate then caps results at 100 rows; add
+`--no-agent-mode`.
+
+**Ask the agent a new question** (the only step that calls a model and costs money; it shows
+the cost and asks first). Log in to Claude Code (`claude auth login`) or set
+`ANTHROPIC_API_KEY`, then:
+
+<!-- readme-run: skip it calls a model and needs a login or an API key -->
+```bash
+uv run barid agent ask "Where is the campus wasting the most cooling energy?"
+```
+
+## Where the data lives
+
+The persistent stores are committed in [`stores/`](stores/); open any of them with
+`relate --load <file>`.
+
+| Path | What it is |
+|---|---|
+| [`stores/qa-doh-campus.rl`](stores/) | The simulated Doha campus: topology, timetable, calendar, load profiles, findings, cards, decisions and the ledger |
+| [`stores/qa-doh-campus-2025.rl`](stores/) | The same campus as it stood on 31 December 2025, the store the flagship answer was recorded on |
+| [`stores/qa-doh-hotel.rl`](stores/) | The simulated 300-room hotel: rooms, fan coils, risers, guest stays, findings, cards and its own ledger |
+| [`stores/qa-doh-portfolio.rl`](stores/) | Aggregates over both sites, the only store pushed to Neo4j Aura |
+| `stores/bdg2-<client>.rl` (seven) | One store per federated-learning client, built from Building Data Genome 2 |
+| `stores/federation.rl` | Federation provenance: clients, rounds, model versions and lineage (no data, no weights) |
+| `stores/lbnl-ahu.rl` | The LBNL single-duct air handler, its points and the fault cases the rules found |
+| `stores/timeseries/<site>/` | Each site's hourly streams and ERA5 weather, in Parquet |
+| `stores/decisions/<site>/` | A readable clone of each site's decisions and ledger, so a decision shows as a git diff |
+| `stores/work/` | Directory stores a build or the live twin writes (created on demand; not committed) |
+| [`src/barid/agent/sessions/`](src/barid/agent/sessions/) | The 18 recorded agent sessions that replay in the tests and the app |
+| [`web/public/data/`](web/public/data/) | The bundles the browser app loads |
+| [`reports/`](reports/) | Every evaluation result, as Markdown, JSON and SVG |
+| `data/raw/` | Downloaded public datasets (`make data`; not committed) |
+
+[stores/README.md](stores/README.md) describes each store, its source, licence and size;
+[docs/data.md](docs/data.md) has every citation and a data card for each committed store.
 
 ## System design
 
