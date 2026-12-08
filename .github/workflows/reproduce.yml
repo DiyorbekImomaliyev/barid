@@ -1,8 +1,13 @@
 name: Reproduce
 
 # Rebuild the three site stores from the committed inputs (the scenario files and the weather
-# series) on a clean Linux machine and compare each rebuilt graph with the content fingerprint
+# series) on a clean machine and compare each rebuilt graph with the content fingerprint
 # stores/FINGERPRINTS states. A difference fails the job and the log names what differs.
+#
+# It runs on macOS (Apple silicon), the platform the committed stores are built on. The hotel
+# rebuilds equal on Linux too; the campus does not, because the unexplained-energy model's
+# floating-point results differ slightly between Linux x86-64 and macOS arm64, and the recorded
+# agent answers cite those rows by digest.
 
 on:
   push:
@@ -40,7 +45,7 @@ env:
 jobs:
   reproduce:
     name: Rebuild the site stores and compare fingerprints
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -48,6 +53,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
+
+      - name: OpenMP for LightGBM
+        run: brew install libomp
 
       - name: Install dependencies
         run: uv sync --all-extras --locked

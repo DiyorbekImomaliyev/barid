@@ -102,7 +102,9 @@ committed inputs alone (the scenario files in `src/barid/twin/scenarios/` and
 `stores/timeseries/qa-doh-campus/weather.parquet`) in a new temporary folder, never over a
 committed file, and prints one line per store: `same`, or `DIFFERS` followed by the labels,
 types and property values that differ. It exits 1 on a difference and keeps the folder.
-[`.github/workflows/reproduce.yml`](../.github/workflows/reproduce.yml) runs it on Linux.
+[`.github/workflows/reproduce.yml`](../.github/workflows/reproduce.yml) runs it on macOS (Apple
+silicon), the platform the committed stores are built on: on Linux the hotel rebuilds equal, but
+the unexplained-energy model's floating-point results differ slightly, which moves a few campus rows.
 
 ## 4. Reports
 

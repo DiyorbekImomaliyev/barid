@@ -227,7 +227,7 @@ every class into that window in Ramadan. Planted fault S5 is an air handler left
 normal schedule in Ramadan 2025; the `ahu_cooling_ramadan_offhours` rule finds it by asking
 the graph which days are Ramadan working days and what hours the unit should keep.
 
-Query 2 in the [README](../README.md#3-queries-to-try) shows the effect in the data: the days
+Query 2 in the [README](../README.md#three-queries-to-try) shows the effect in the data: the days
 whose 24-hour load shape is closest to a Ramadan Monday are all Ramadan days.
 
 ### The Friday-Saturday weekend
