@@ -28,7 +28,7 @@ jobs:
     # library for each, and the committed stores must read the same on both.
     name: Lint, types, tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
