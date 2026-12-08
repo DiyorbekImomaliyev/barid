@@ -115,7 +115,17 @@ class OpenCopy implements YourCopy {
     });
   }
 
+  /**
+   * The worker answers one request at a time, and the search entries load as one request with no time limit. A run sent
+   * while they load would wait behind them with its own limit already counting, and a load longer than that limit would
+   * stop the worker. So a request waits for the load to finish before it is sent, and its limit counts its own time.
+   */
+  private async afterEntries(): Promise<void> {
+    if (this.entries && !this.status.entries) await this.entries.catch(() => undefined);
+  }
+
   async apply(command: Command): Promise<ApplyResult> {
+    await this.afterEntries();
     const { result, status } = await this.client.applyToCopy(command, QUERY_TIMEOUT_MS);
     this.status = status;
     await publish(this.host, this);
@@ -136,7 +146,8 @@ class OpenCopy implements YourCopy {
     return this.status;
   }
 
-  run<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult> {
+  async run<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult> {
+    await this.afterEntries();
     return this.client.runOnCopy(id, params, QUERY_TIMEOUT_MS);
   }
 
@@ -155,7 +166,8 @@ class OpenCopy implements YourCopy {
     return loading;
   }
 
-  profile<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult> {
+  async profile<Id extends QueryId>(id: Id, params: QueryParams<Id>): Promise<RunResult> {
+    await this.afterEntries();
     return this.client.runOnCopy(id, params, QUERY_TIMEOUT_MS, true);
   }
 }
