@@ -337,7 +337,11 @@ def accept(
         for label, store in (built or {}).items():
             db = relate.connect(str(store), read_only=True)
             try:
-                if int(db.execute(_CARRIES, {"session": record.id}).fetchall()[0]["n"]):
+                carries = int(db.execute(_CARRIES, {"session": record.id}).fetchall()[0]["n"])
+                if not carries and label == record.store and record.diagnosis.findings:
+                    # A session the store it was recorded on does not carry went stale in its build.
+                    verdict.problems.append(f"{label}: holds none of its judgments (it did not verify)")
+                if carries:
                     # The planned card is the one the answer explained where it was recorded; a later
                     # store may have closed or dropped it once the approved fix covered its finding.
                     problems, notes = check_judgments(record, db, planned if label == record.store else None)

@@ -203,7 +203,9 @@ def _verify_on_a_copy(
                 every = {r.id: r for r in [*own, *others]}
                 apply_approvals(db, plan, every, horizon=None if horizon is None else horizon.last_day)
             build_cards(db, catalog, at=store_instant(db, catalog), by_cause=by_cause)
-            record_chain(db, catalog, approvals, sessions=sessions)
+            # The inbox hook applies the people's commands from the approvals file on every store, the
+            # hotel's too, though the hotel's ledger hook grades no approval (``approvals`` None).
+            record_chain(db, catalog, APPROVALS if approvals is None else approvals, sessions=sessions)
         finally:
             db.close()
         if previews is not None:
