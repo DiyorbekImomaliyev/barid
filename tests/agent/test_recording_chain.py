@@ -438,7 +438,9 @@ def test_the_dry_run_spends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     # Sessions with the same prompt prefix run back to back; the first of each group writes it.
     keys = [(r.session.store, r.session.explore) for r in run.rows]
     assert keys == sorted(keys, key=keys.index), "a group's sessions are consecutive"
-    assert sum(r.first_of_group for r in run.rows) == len(set(keys))
+    assert sum(r.first_of_group for r in run.rows) == len(
+        {k for r, k in zip(run.rows, keys, strict=True) if not r.done}
+    )
     # The committed report is this dry run's, not typed by hand.
     report = (REPO / "reports/agent/recording-plan.md").read_text(encoding="utf-8")
     assert report == report_markdown(run, plan, listing_chars=run.listing_chars)

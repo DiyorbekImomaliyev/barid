@@ -201,7 +201,7 @@ def fresh(tmp_path: Path, catalog: Catalog) -> Iterator[relate.Connection]:
     # the store ships its build-time ledger; these tests write a chain of their own from the genesis,
     # so the people's notes and decisions that chain recorded go with it
     db.execute("MATCH (n) WHERE n:LedgerEvent OR n:Feedback OR n:Decision DETACH DELETE n").consume()
-    build_cards(db, catalog)
+    build_cards(db, catalog, at=store_instant(db, catalog))  # the store's instant: the same on every run
     yield db
     db.close()
 

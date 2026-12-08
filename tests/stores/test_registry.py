@@ -54,7 +54,7 @@ def test_campus_store_is_registered() -> None:
         "detect_campus_faults",
         "verify_campus_interventions",
         "detect_unexplained_energy",
-        "write_agent_ledger",  # it replays recorded sessions against the finished store
+        "write_campus_ledger",  # replays the recorded sessions on a copy with cards and previews
         "write_inbox_cards",  # a card reads every finding, outcome and judgment
         "write_campus_previews",  # the twin's preview of each open card
         "write_search_entries",  # last: an entry reads the cards, findings, rooms, units and rules
