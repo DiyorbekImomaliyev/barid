@@ -32,6 +32,18 @@ test.describe("route smoke", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Tonight" })).toBeVisible();
   });
 
+  test("switching site keeps a screen both sites have, on the other site's data", async ({ page }) => {
+    await open(page, "/audit");
+    await page.getByRole("button", { name: /Change site$/ }).click();
+    await page.getByRole("menuitem", { name: /Hotel tower/ }).click();
+    await expect(page).toHaveURL(/#\/audit\?site=hotel$/);
+    await expect(page.getByRole("button", { name: /^Hotel tower\. Change site$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Audit" })).toBeVisible();
+    await page.getByRole("button", { name: /Change site$/ }).click();
+    await page.getByRole("menuitem", { name: /QA-DOH Campus/ }).click();
+    await expect(page).toHaveURL(/#\/audit\?site=campus$/);
+  });
+
   test("Ask Barid is in the top bar", async ({ page }) => {
     await open(page, "/today");
     await expect(page.getByRole("button", { name: /Ask Barid/ })).toBeVisible();

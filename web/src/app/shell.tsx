@@ -230,6 +230,9 @@ function CountedItem({ home, active, count }: { home: NavItem; active: boolean; 
   );
 }
 
+/** The screens both sites have: switching site keeps them (a finding or a range chosen on one site is left behind). */
+const BOTH_SITES = /^\/(savings|charts|audit|explore|settings|help)$/;
+
 /** Below the tablet width the bar wraps to two rows and the rail opens from the menu button. */
 function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void }) {
   const { pathname } = useLocation();
@@ -283,6 +286,12 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
                   // The home changes name with the site, so the switch says so once.
                   if (x.on) return;
                   setSite(x.site);
+                  // A screen both sites have stays, on the other site's data; any other lands on the site's home.
+                  if (BOTH_SITES.test(pathname)) {
+                    void navigate(`${pathname}?site=${x.site}`);
+                    toast(`${x.name}.`);
+                    return;
+                  }
                   void navigate(x.to);
                   toast(x.site === "hotel" ? "Hotel tower. Its home is Tonight: the night ahead, room by room." : "QA-DOH Campus. Its home is Today.");
                 }}
