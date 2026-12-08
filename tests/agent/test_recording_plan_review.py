@@ -324,3 +324,31 @@ def test_replay_leaves_out_only_the_notes_people_gave_after_the_recorded_answers
     assert without_later_notes(content([*seen, standing]), call, later) is None
     changed = [{**seen[0], "kind": "false_alarm"}, follow]
     assert without_later_notes(content(changed), call, later) is None
+
+
+def test_a_date_the_store_holds_for_a_note_is_not_a_late_date() -> None:
+    """campus-quiet quotes the review date of the note it reads (15 November 2026, after the
+    store's last day): the store holds that date, so it is no claim from the future."""
+    from barid.agent.acceptance import _late_dates, _note_dates  # pyright: ignore[reportPrivateUsage]  # noqa: PLC0415
+    from barid.agent.session import load_session  # noqa: PLC0415
+    from barid.agent.settings import CAMPUS_STORES  # noqa: PLC0415
+
+    store = CAMPUS_STORES[1]
+    if not store.exists():
+        pytest.skip("campus store not built")
+    db = relate.connect(str(store), read_only=True)
+    try:
+        held = _note_dates(db)
+    finally:
+        db.close()
+    assert dt.date(2026, 11, 15) in held
+    record = load_session(SESSIONS / "s1.json")
+    named = record.model_copy(
+        update={
+            "diagnosis": record.diagnosis.model_copy(
+                update={"summary": "Quiet until its review on 2026-11-15, then back by 2026-12-24."}
+            )
+        }
+    )
+    assert _late_dates(named, dt.date(2026, 10, 31), held) == ["2026-12-24"]
+    assert _late_dates(named, dt.date(2026, 10, 31)) == ["2026-11-15", "2026-12-24"]

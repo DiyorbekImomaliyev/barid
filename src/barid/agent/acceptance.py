@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -145,7 +145,7 @@ def check_record(
         problems.append(f"does not say {', '.join(repr(w) for w in missing)}")
     _check_sentence(record, verdict)
     horizon = store_horizon(db, catalog)
-    if horizon is not None and (late := _late_dates(record, horizon.last_day)):
+    if horizon is not None and (late := _late_dates(record, horizon.last_day, _note_dates(db))):
         problems.append(f"names dates after the store's last day {horizon.last_day}: {', '.join(late)}")
     data = record.model_dump(mode="json")
     found = sorted({what for text in _strings(data) for what, pattern in _PROBLEMS if pattern.search(text)})
@@ -223,17 +223,32 @@ def _check_sentence(record: SessionRecord, verdict: Verdict) -> None:
         verdict.notes.append(f"a yes/no question; check the first sentence answers it: {sentence[:120]!r}")
 
 
-def _late_dates(record: SessionRecord, last_day: dt.date) -> list[str]:
-    """The dates the answer names that fall after ``last_day``."""
+def _late_dates(record: SessionRecord, last_day: dt.date, held: Collection[dt.date] = ()) -> list[str]:
+    """The dates the answer names that fall after ``last_day`` and that the store does not hold
+    (``held``: a note's review date or end, which a person wrote before the last day)."""
     return sorted(
         {
             day.isoformat()
             for text in _texts(record)
             for pattern, read in _DATES
             for m in pattern.finditer(text)
-            if (day := _day(read, m)) is not None and day > last_day
+            if (day := _day(read, m)) is not None and day > last_day and day not in held
         }
     )
+
+
+_NOTE_DATES = """
+MATCH (n:Feedback)
+UNWIND [n.review_at, date(n.valid_to)] AS day
+WITH day WHERE day IS NOT NULL
+RETURN collect(DISTINCT toString(day)) AS days
+"""
+
+
+def _note_dates(db: relate.Connection) -> set[dt.date]:
+    """The days the store's notes name: when each asks for review and when it ends."""
+    rows = db.execute(_NOTE_DATES).fetchall()
+    return {dt.date.fromisoformat(str(d)[:10]) for d in (rows[0]["days"] if rows else [])}
 
 
 def _day(read: Callable[[re.Match[str]], dt.date], match: re.Match[str]) -> dt.date | None:
