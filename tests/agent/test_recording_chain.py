@@ -162,9 +162,11 @@ def _shows(session: str, card_ids: list[str], aside: str | None) -> list[tuple[s
     }[session]
 
 
-ALSO: dict[str, tuple[str, ...]] = {
-    "s1": ("C-zone_overcooled_unscheduled:LH-L1-Z4",),
-    "s5": ("C-ahu_sat_high_cooling_saturated:LIB-AHU-1",),
+ALSO: dict[str, tuple[tuple[str, str], ...]] = {
+    "s1": (
+        ("C-zone_overcooled_unscheduled:LH-L1-Z3", "20250108T1000"),
+        ("C-zone_overcooled_unscheduled:LH-L1-Z4", "20250108T1000"),
+    ),
 }
 """Cards of ended findings a standing command acts on, which a session's answer is also about: the
 store holds such a card only once a judgment is about its finding, as the real answers will be."""
@@ -195,11 +197,12 @@ def _stub(planned: PlannedSession, store: Path, db: relate.Connection) -> Stub:
         findings.insert(
             0, _finding(aside_fault, "The ETS returns chilled water too cold.", "Check the bypass.")
         )
-    for card in ALSO.get(planned.id, ()):
+    for card, before in ALSO.get(planned.id, ()):
         also = card_findings(db, card)
         assert also is not None, card
-        steps.append(_detail(also[1][0]))
-        findings.append(_finding(also[1][0], f"{also[1][0]} is behind {card} too.", "Check it on site."))
+        fault = next(f for f in also[1] if f.rsplit(":", 1)[1] <= before)  # the episode then in front
+        steps.append(_detail(fault))
+        findings.append(_finding(fault, f"{fault} is behind {card} too.", "Check it on site."))
     report = {
         "building": planned.site,
         "summary": "Yes, one fault explains it. The data is simulated.",
@@ -342,9 +345,16 @@ def test_the_stub_drives_the_whole_chain(tmp_path: Path, monkeypatch: pytest.Mon
 
     campus, hotel, by_site = _built_before_and_after(tmp_path, sessions, approvals, planned, monkeypatch)
     landed = {
-        r["id"] for store in (campus, hotel) for r in _rows(store, "MATCH (d:Decision) RETURN d.id AS id")
+        r["id"]
+        for store in (campus, hotel)
+        for r in _rows(store, "MATCH (n) WHERE n:Decision OR n:Feedback RETURN n.id AS id")
     }
-    assert {f"D-{s.id}" for s in plan.standing} <= landed, landed
+    want = {f"{'D' if s.kind == 'approve' else 'F'}-{s.id}" for s in plan.standing if s.kind != "retract"}
+    assert want <= landed, want - landed
+    retracted = {
+        r["id"] for r in _rows(campus, "MATCH (f:Feedback {closed_reason: 'retracted'}) RETURN f.id AS id")
+    }
+    assert {f"F-{s.note}" for s in plan.standing if s.kind == "retract"} <= retracted, retracted
 
     decisions = _rows(
         campus, "MATCH (d:Decision)-[:DECIDES]->(c:InboxItem) RETURN d.kind AS kind, c.id AS card"
@@ -353,7 +363,12 @@ def test_the_stub_drives_the_whole_chain(tmp_path: Path, monkeypatch: pytest.Mon
         campus,
         "MATCH (c:InboxItem)-[:EXPLAINED_BY]->(:Judgment {session: 'flagship'}) RETURN c.id AS card",
     )
-    assert any({"kind": "approve", "card": e["card"]} in decisions for e in explained), (decisions, explained)
+    approved = _rows(
+        campus,
+        "MATCH (c:InboxItem)-[:EXPLAINED_BY]->(j:Judgment {session: 'flagship'}) "
+        "WHERE j.approved_at IS NOT NULL RETURN c.id AS card",
+    )
+    assert all({"kind": "approve", "card": a["card"]} in decisions for a in approved), (decisions, explained)
     graded = _rows(
         campus, "MATCH (j:Judgment {session: 'flagship'}) WHERE j.graded_at IS NOT NULL RETURN j.id AS id"
     )

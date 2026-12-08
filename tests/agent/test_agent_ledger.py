@@ -586,8 +586,18 @@ def test_the_shipped_stores_hold_what_people_did_before_any_recorded_answer() ->
             db.close()
     measured = [c for c in standing if c.kind == "approve" and c.work_order == "I1"]
     assert measured, "an approval under the work order M&V measured"
+    judged = 0
+    for store in LEDGER_STORES:
+        db = relate.connect(str(store), read_only=True)
+        try:
+            judged += int(db.execute("MATCH (j:Judgment) RETURN count(j) AS n").fetchall()[0]["n"])
+        finally:
+            db.close()
     for command in measured:  # in the end-2025 snapshot and the 2026 campus alike
-        assert [r["state"] for r in found[command.id]] == ["verified", "verified"]
+        states = [r["state"] for r in found[command.id]]
+        # Between the rebuild and the recordings the stores hold no judgment, so the card of this
+        # ended finding does not exist yet and the approval waits for it (the build reports it).
+        assert states == (["verified", "verified"] if judged else []), states
     assert [r["closed"] for r in found["note-lib-ahu1-coil-cleaning"]] == ["superseded"]
     assert [r["closed"] for r in found["note-lib-ahu1-cleaning-moved"]] == ["retracted"]
     assert [r["state"] for r in found["approve-htl-upper-setback"]] == ["approved"]

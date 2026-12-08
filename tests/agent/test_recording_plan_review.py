@@ -42,7 +42,10 @@ def test_the_plan_shows_connection_memory_and_the_hotels_measured_fix_and_judges
     by_id = {s.id: s for s in plan.sessions}
     assert len(plan.sessions) == 18 and plan.session_cap_usd == 0.75 and plan.total_cap_usd == 6.0
     assert "connection" in by_id["campus-connection"].shows and "search" in by_id["campus-connection"].shows
-    assert by_id["campus-quiet"].card == plan.standing[0].card and "memory" in by_id["campus-quiet"].shows
+    assert (
+        by_id["campus-quiet"].card in {s.card for s in plan.standing}
+        and "memory" in by_id["campus-quiet"].shows
+    )
     pool = by_id["hotel-pool"]
     assert (
         {"outcome", "whatif"} <= set(pool.shows) and "inconclusive" in pool.says and "simulated" in pool.says
@@ -281,8 +284,11 @@ def test_the_judgments_check_asks_what_a_judge_needs(bundle: Path, tmp_path: Pat
     build_cards(bundle_db, catalog, at=store_instant(bundle_db, catalog))
     problems, notes = check_judgments(flagship, bundle_db, planned)
     assert problems == [] and "cards explained by the session's" in notes[0]
-    other = "C-ahu_cooling_ramadan_offhours:ADM-AHU-1"  # s5's card, not the flagship's
+    assert check_judgments(flagship, bundle_db, None)[0] == []
+    other = "C-ahu_cooling_ramadan_offhours:ADM-AHU-1"  # s5's card: no judgment of the flagship is about it
     step = planned.after[0].model_copy(update={"card": other})
     elsewhere = planned.model_copy(update={"card": other, "after": [step]})
     problems, _ = check_judgments(flagship, bundle_db, elsewhere)
-    assert len(problems) == 1 and "no judgment of the session explains it" in problems[0]
+    # Acted on, the card must exist after the rebuild and a judgment of the session must explain it.
+    assert len(problems) == 1, problems
+    assert "no judgment of the session explains it" in problems[0] or "is not in the store" in problems[0]

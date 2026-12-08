@@ -262,7 +262,7 @@ def approval_commands(
             followed = follow.session is None or follow.session in records
             if not followed or end is None or at.date() > end:
                 continue
-            if command.kind != "retract" and (card := resolve_card(db, command.target)) is not None:
+            if command.kind != "retract" and (card := resolve_card(db, command.target, at=command.at)):
                 command = command.model_copy(update={"target": card})
             if command.kind == "retract":
                 note = command.target.removeprefix("F-")
@@ -306,24 +306,34 @@ def _on_its_card(db: relate.Connection, follow: FollowUp, record: SessionRecord)
 
 _CARD_REF = f"""
 MATCH (c:{Label.INBOX_ITEM})
-WHERE c.id = $ref OR c.id STARTS WITH $prefix
+WHERE (c.id = $ref OR c.id STARTS WITH $prefix) AND ($upto IS NULL OR c.id <= $upto)
 RETURN c.id AS id
 ORDER BY c.id = $ref DESC, c.opened_at DESC, c.id DESC
 LIMIT 1
 """
 
 
-def resolve_card(db: relate.Connection, ref: str) -> str | None:
+def resolve_card(db: relate.Connection, ref: str, *, at: str | None = None) -> str | None:
     """The card ``ref`` names in this store: a card id, or ``C-<rule>:<unit>`` for the latest card of
     that rule on that unit (a plan names a card that way, so a change in how episodes are cut into
-    cards does not orphan it). None when the store holds no such card."""
-    prefix = f"{ref}:" if ref.count(":") == 1 else ref
-    rows = db.execute(_CARD_REF, {"ref": ref, "prefix": prefix}).fetchall()
+    cards does not orphan it). With ``at`` (a command's time), the latest card raised for an episode
+    that began by then: a command acts on the card in front of the person when they gave it, never
+    on a later episode's. None when the store holds no such card."""
+    short = ref.count(":") == 1
+    prefix = f"{ref}:" if short else ref
+    upto = f"{prefix}{_stamp(at)}" if short and at is not None else None
+    rows = db.execute(_CARD_REF, {"ref": ref, "prefix": prefix, "upto": upto}).fetchall()
     return str(rows[0]["id"]) if rows else None
+
+
+def _stamp(at: str) -> str:
+    """An instant as the suffix of a finding's id (``YYYYMMDDTHHMM``), in its own offset."""
+    return dt.datetime.fromisoformat(at).strftime("%Y%m%dT%H%M")
 
 
 _FINDING_OF = f"""
 MATCH (f:{Label.FINDING} {{rule_id: $rule}})-[:ON]->(:{Label.ADDRESSABLE} {{id: $unit}})
+WHERE f.id <= $upto
 RETURN count(f) AS n
 LIMIT 1
 """
@@ -338,7 +348,8 @@ def _waits(db: relate.Connection, command: Command, waiting: list[str]) -> bool:
     parts = command.target.removeprefix("C-").split(":")
     if len(parts) not in (2, 3):
         return False
-    rows = db.execute(_FINDING_OF, {"rule": parts[0], "unit": parts[1]}).fetchall()
+    upto = f"{parts[0]}:{parts[1]}:{_stamp(command.at)}"
+    rows = db.execute(_FINDING_OF, {"rule": parts[0], "unit": parts[1], "upto": upto}).fetchall()
     return bool(int(rows[0]["n"]))
 
 
