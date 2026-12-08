@@ -161,7 +161,7 @@
     ]
   },
   "schema": [
-    "ALTER CURRENT GRAPH TYPE SET {\n  (addressable:Addressable => {id :: STRING IS KEY}),\n\n  (bundle:Bundle => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,\n    sources :: LIST<STRING NOT NULL> NOT NULL, schema_version :: STRING NOT NULL,\n    fingerprint :: STRING, relate_version :: STRING, ledger_head :: STRING}),\n  (store:SiteStore => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,\n    schema_version :: STRING NOT NULL, fingerprint :: STRING NOT NULL, nodes :: INTEGER NOT NULL,\n    relationships :: INTEGER NOT NULL, relate_version :: STRING, ledger_head :: STRING}),\n\n  (site:Site => {id :: STRING IS KEY, name :: STRING, tz :: STRING, simulated :: BOOLEAN NOT NULL,\n    plant_kw_per_tr :: FLOAT NOT NULL}),\n  (bldg:Building => {id :: STRING IS KEY, name :: STRING, use_type :: STRING, floor_area_m2 :: FLOAT,\n    keys :: INTEGER, stars :: INTEGER}),\n  (plant:CoolingPlant => {id :: STRING IS KEY, capacity_tr :: FLOAT}),\n  (ets:ETS => {id :: STRING IS KEY, contracted_tr :: FLOAT}),\n\n  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL, safety_floor :: BOOLEAN, phrase :: STRING}),\n  (cause:Cause => {id :: STRING IS KEY}),\n\n  (month:Month => {id :: STRING IS KEY, first_day :: DATE NOT NULL, days :: INTEGER NOT NULL}),\n  (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL, name :: STRING, first_day :: DATE NOT NULL,\n    last_day :: DATE NOT NULL}),\n\n  (intervention:Intervention => {id :: STRING IS KEY, kind :: STRING NOT NULL, status :: STRING NOT NULL,\n    start :: DATE}),\n  (outcome:MeasuredOutcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL, verdict :: STRING NOT NULL,\n    unit :: STRING NOT NULL, saved_kwh_elec :: FLOAT NOT NULL, simulated :: BOOLEAN NOT NULL,\n    reporting_start :: STRING NOT NULL, reporting_end :: STRING NOT NULL,\n    ci_low_cal :: FLOAT, ci_high_cal :: FLOAT, ci_low_cal_elec :: FLOAT, ci_high_cal_elec :: FLOAT,\n    whole_building_saved_kwh :: FLOAT,\n    whole_building_saved_pct :: FLOAT, whole_building_verdict :: STRING}),\n\n  (bldg)-[:LOCATED_AT]->(site),\n  (site)-[:DETAILED_IN]->(store),\n  (plant)-[:SUPPLIES_ETS]->(ets),\n  (ets)-[:SERVES_BUILDING]->(bldg),\n  (site)-[:RUNS]->(rule),\n  (rule)-[:DIAGNOSES]->(cause),\n  (bldg)-[:FLAGGED_BY => {findings :: INTEGER NOT NULL, open_findings :: INTEGER NOT NULL,\n    first_day :: DATE NOT NULL, last_day :: DATE NOT NULL, open_cards :: INTEGER NOT NULL,\n    open_kwh_per_year :: FLOAT}]->(rule),\n  (bldg)-[:USED => {kwh :: FLOAT NOT NULL, building_kwh :: FLOAT NOT NULL, cooling_kwh :: FLOAT NOT NULL,\n    cooling_kwh_th :: FLOAT NOT NULL, hours :: INTEGER NOT NULL}]->(month),\n  (event)-[:AFFECTS]->(site),\n  (event)-[:DURING]->(month),\n  (intervention)-[:APPLIED_TO]->(bldg),\n  (intervention)-[:ADDRESSES]->(cause),\n  (intervention)-[:VERIFIED_BY]->(outcome)\n}"
+    "ALTER CURRENT GRAPH TYPE SET {\n  (addressable:Addressable => {id :: STRING IS KEY}),\n\n  (bundle:Bundle => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,\n    sources :: LIST<STRING NOT NULL> NOT NULL, schema_version :: STRING NOT NULL,\n    fingerprint :: STRING, relate_version :: STRING, ledger_head :: STRING}),\n  (store:SiteStore => {id :: STRING IS KEY, title :: STRING NOT NULL, licence :: STRING NOT NULL,\n    schema_version :: STRING NOT NULL, fingerprint :: STRING NOT NULL, nodes :: INTEGER NOT NULL,\n    relationships :: INTEGER NOT NULL, relate_version :: STRING, ledger_head :: STRING}),\n\n  (site:Site => {id :: STRING IS KEY, name :: STRING, tz :: STRING, simulated :: BOOLEAN NOT NULL,\n    plant_kw_per_tr :: FLOAT NOT NULL}),\n  (bldg:Building => {id :: STRING IS KEY, name :: STRING, use_type :: STRING, floor_area_m2 :: FLOAT,\n    keys :: INTEGER, stars :: INTEGER}),\n  (plant:CoolingPlant => {id :: STRING IS KEY, capacity_tr :: FLOAT}),\n  (ets:ETS => {id :: STRING IS KEY, contracted_tr :: FLOAT}),\n\n  (rule:Rule => {id :: STRING IS KEY, title :: STRING NOT NULL, safety_floor :: BOOLEAN, phrase :: STRING}),\n  (cause:Cause => {id :: STRING IS KEY}),\n\n  (month:Month => {id :: STRING IS KEY, first_day :: DATE NOT NULL, days :: INTEGER NOT NULL}),\n  (event:Event => {id :: STRING IS KEY, kind :: STRING NOT NULL, name :: STRING, first_day :: DATE NOT NULL,\n    last_day :: DATE NOT NULL}),\n\n  (intervention:Intervention => {id :: STRING IS KEY, kind :: STRING NOT NULL, status :: STRING NOT NULL,\n    start :: DATE}),\n  (outcome:MeasuredOutcome => {id :: STRING IS KEY, saved_kwh :: FLOAT NOT NULL, verdict :: STRING NOT NULL,\n    unit :: STRING NOT NULL, saved_kwh_elec :: FLOAT NOT NULL, simulated :: BOOLEAN NOT NULL,\n    reporting_start :: STRING NOT NULL, reporting_end :: STRING NOT NULL,\n    ci_low_cal :: FLOAT, ci_high_cal :: FLOAT, ci_low_cal_elec :: FLOAT, ci_high_cal_elec :: FLOAT,\n    whole_building_saved_kwh :: FLOAT,\n    whole_building_saved_pct :: FLOAT, whole_building_verdict :: STRING}),\n\n  (bldg)-[:LOCATED_AT]->(site),\n  (site)-[:DETAILED_IN]->(store),\n  (plant)-[:SUPPLIES_ETS]->(ets),\n  (ets)-[:SERVES_BUILDING]->(bldg),\n  (site)-[:RUNS]->(rule),\n  (rule)-[:DIAGNOSES]->(cause),\n  (bldg)-[:FLAGGED_BY => {findings :: INTEGER NOT NULL, open_findings :: INTEGER NOT NULL,\n    first_day :: DATE NOT NULL, last_day :: DATE NOT NULL, open_cards :: INTEGER NOT NULL,\n    cards_to_decide :: INTEGER NOT NULL, open_kwh_per_year :: FLOAT}]->(rule),\n  (bldg)-[:USED => {kwh :: FLOAT NOT NULL, building_kwh :: FLOAT NOT NULL, cooling_kwh :: FLOAT NOT NULL,\n    cooling_kwh_th :: FLOAT NOT NULL, hours :: INTEGER NOT NULL}]->(month),\n  (event)-[:AFFECTS]->(site),\n  (event)-[:DURING]->(month),\n  (intervention)-[:APPLIED_TO]->(bldg),\n  (intervention)-[:ADDRESSES]->(cause),\n  (intervention)-[:VERIFIED_BY]->(outcome)\n}"
   ],
   "catalog_skipped": {},
   "files": {
@@ -172,24 +172,24 @@
     "proofs": "proofs.json",
     "sessions": "sessions.json"
   },
-  "digest": "sha256:5f84008cff7d7f3ca3f21dd8e039929d60e0e83ae7ecc975cd328afd51ed8282",
+  "digest": "sha256:05c166bc49e9b6f9d8fab2b89923b998f12fc6b5d45683f6fbaa6c86fe34da7b",
   "built_from": [
     {
       "store": "qa-doh-campus",
       "site": "QA-DOH",
       "title": "QA-DOH Campus: fictional Doha campus twin with simulated cooling data, 2024-01-01 to 2026-10-31, interventions I1 and I2",
-      "fingerprint": "sha256:78b94dfd374c3901a8609ae6a40c9625a5178f30507d52aa32d62c55a7908378",
-      "nodes": 14225,
-      "relationships": 15797,
+      "fingerprint": "sha256:184d7fe42c6d216adef781bab99bc967ec24ddb9b1d57d5f132a082c626530e7",
+      "nodes": 14077,
+      "relationships": 15426,
       "schema_version": "2.1.0"
     },
     {
       "store": "qa-doh-hotel",
       "site": "QA-DOH-HOTEL",
       "title": "QA-DOH Hotel: fictional 300-key Doha hotel on district cooling with simulated cooling data, 2024-01-01 to 2026-10-31, planted faults H1 to H8, work order I3",
-      "fingerprint": "sha256:c0617d1ce5b5ea2373c37d8903d607d62b3cc1ab540c709b63404d01b5ecaaa4",
-      "nodes": 23108,
-      "relationships": 27321,
+      "fingerprint": "sha256:ae1341e21e1358c76137bafd1c0d46d5d961d4217b7017c909dca2d2d7a5cd4d",
+      "nodes": 23113,
+      "relationships": 27402,
       "schema_version": "2.1.0"
     }
   ]

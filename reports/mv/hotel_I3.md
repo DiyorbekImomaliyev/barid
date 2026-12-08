@@ -8,7 +8,7 @@
 
 | | `HTL-AHU-POOL-M-CHW` (Option B) | `HTL-M-CHW` (Option C) |
 |---|---:|---:|
-| Electricity saved, plant | **10,786 kWh** (8,924 to 23,748) | **-26,494 kWh** (no calibrated interval) |
+| Electricity saved, plant | **10,786 kWh** (8,925 to 23,748) | **-26,494 kWh** (no calibrated interval) |
 | Cooling saved, kWh_th | 42,145 | -103,526 |
 | Share of that meter's cooling in the window | 10.6 % | -1.0 % |
 | Calibrated 90 % interval, kWh_th | 34,873 to 92,798 | none: too few placebo units |
@@ -78,7 +78,7 @@ Every baseline predicts max(model, 0), with the coefficients fitted by least squ
 
 | Step | Factor | Saving | 90 % interval |
 |---|---|---:|---:|
-| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | **10,786 kWh** | 8,924 to 23,748 kWh |
+| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | **10,786 kWh** | 8,925 to 23,748 kWh |
 | Metered saving on `HTL-AHU-POOL-M-CHW` | | 42,145 kWh_th | 34,873 to 92,798 kWh_th |
 | CO2 avoided | 0.4606 kgCO2/kWh | 5.0 t | 4.1 to 10.9 t |
 

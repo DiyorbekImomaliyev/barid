@@ -8,7 +8,7 @@
 
 | | `LH-AHU-2-M-CHW` (Option B) | `LH-M-CHW` (Option C) |
 |---|---:|---:|
-| Electricity saved, plant | **42,049 kWh** (41,343 to 44,813) | **40,909 kWh** (39,306 to 46,332) |
+| Electricity saved, plant | **42,049 kWh** (41,344 to 44,813) | **40,909 kWh** (39,306 to 46,332) |
 | Cooling saved, kWh_th | 164,310 | 159,855 |
 | Share of that meter's cooling in the window | 29.1 % | 13.4 % |
 | Calibrated 90 % interval, kWh_th | 161,554 to 175,113 | 153,593 to 181,049 |
@@ -74,7 +74,7 @@ Each candidate baseline is fitted to the baseline year and the one with the lowe
 
 | Step | Factor | Saving | 90 % interval |
 |---|---|---:|---:|
-| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | **42,049 kWh** | 41,343 to 44,813 kWh |
+| Plant electricity avoided | 0.90 kW/TR, i.e. 0.2559 kWh per kWh_th (1 TR-hour = 3.5169 kWh_th) | **42,049 kWh** | 41,344 to 44,813 kWh |
 | Metered saving on `LH-AHU-2-M-CHW` | | 164,310 kWh_th | 161,554 to 175,113 kWh_th |
 | CO2 avoided | 0.4606 kgCO2/kWh | 19.4 t | 19.0 to 20.6 t |
 

@@ -64,87 +64,105 @@
       "target": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
       "role": "facility-manager",
       "at": "2026-12-03T09:00:00+03:00"
+    },
+    {
+      "id": "cmd-0008",
+      "kind": "approve",
+      "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
+      "role": "engineer",
+      "at": "2026-12-03T09:30:00+03:00",
+      "reason": "Seen on site."
+    },
+    {
+      "id": "cmd-0005",
+      "kind": "withdraw",
+      "target": "C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700",
+      "role": "engineer",
+      "at": "2026-12-03T09:20:00+03:00",
+      "reason": "Wrong unit — the fault is upstream."
     }
   ],
   "head": {
-    "seq": 42,
-    "hash": "sha256:81f3fa428bd1ffff9beef06c6a7f430731f3df6db1ad106a93184a03f3e34aa6"
+    "seq": 8,
+    "hash": "sha256:b235779d03b7c66845f9a36e04029053631d7fac22d140de3f21517ef8c4245b"
   },
   "outcomes": [
+    "refused",
     "applied",
     "applied",
     "applied",
     "applied",
     "applied",
+    "refused",
+    "refused",
     "applied",
-    "replayed",
-    "refused"
+    "replayed"
   ],
   "events": [
     {
-      "id": "E-QA-DOH-43",
-      "seq": 43,
-      "kind": "decided",
-      "subject": "D-cmd-0001",
-      "at": "2026-12-03T09:00:00+03:00",
-      "payload_json": "{\"at\":\"2026-12-03T09:00:00+03:00\",\"id\":\"cmd-0001\",\"kind\":\"approve\",\"role\":\"facility-manager\",\"target\":\"C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600\"}",
-      "prev_hash": "sha256:81f3fa428bd1ffff9beef06c6a7f430731f3df6db1ad106a93184a03f3e34aa6",
-      "hash": "sha256:366e4c9424a824500e06a3d1f2396e6b2cccfc5ed743431c419aaf16641ced0c"
-    },
-    {
-      "id": "E-QA-DOH-44",
-      "seq": 44,
+      "id": "E-QA-DOH-9",
+      "seq": 9,
       "kind": "decided",
       "subject": "D-cmd-0002",
       "at": "2026-12-03T09:05:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:05:00+03:00\",\"id\":\"cmd-0002\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
-      "prev_hash": "sha256:366e4c9424a824500e06a3d1f2396e6b2cccfc5ed743431c419aaf16641ced0c",
-      "hash": "sha256:bba34e8dc31cbc052d71739cfd214af3f9fbc31da5adeddcc67ade4b0e1a94af"
+      "prev_hash": "sha256:b235779d03b7c66845f9a36e04029053631d7fac22d140de3f21517ef8c4245b",
+      "hash": "sha256:b8a98f526ea1012d050de924834f1d151f2002a9b7b2a1a1018dc6752bbbb5ae"
     },
     {
-      "id": "E-QA-DOH-45",
-      "seq": 45,
+      "id": "E-QA-DOH-10",
+      "seq": 10,
       "kind": "decided",
       "subject": "D-cmd-0003",
       "at": "2026-12-03T09:10:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:10:00+03:00\",\"id\":\"cmd-0003\",\"kind\":\"dismiss\",\"reason\":\"Exam week: the hall was booked.\",\"reason_code\":\"expected_use\",\"role\":\"facility-manager\",\"target\":\"C-zone_too_cold:ENG-L1-Z2:20260906T1600\"}",
-      "prev_hash": "sha256:bba34e8dc31cbc052d71739cfd214af3f9fbc31da5adeddcc67ade4b0e1a94af",
-      "hash": "sha256:93274cd98977148eea67f675fd379691d99847cac1f65aae0d554cd252112cb9"
+      "prev_hash": "sha256:b8a98f526ea1012d050de924834f1d151f2002a9b7b2a1a1018dc6752bbbb5ae",
+      "hash": "sha256:8486673aa8cae9498d4b884ada7d481e6e377f72989ce0b3a43494eec57d25bb"
     },
     {
-      "id": "E-QA-DOH-46",
-      "seq": 46,
+      "id": "E-QA-DOH-11",
+      "seq": 11,
       "kind": "feedback_added",
       "subject": "F-cmd-0004",
       "at": "2026-12-03T09:15:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:15:00+03:00\",\"id\":\"cmd-0004\",\"kind\":\"expect\",\"reason\":\"Expected: \\\"Iftar\\\" events run late in Ramadan.\\n\\tبارد ✓ 22 °C 🌡\\\\ \\u0001\",\"review_at\":\"2027-03-01\",\"role\":\"facility-manager\",\"scope\":\"building\",\"target\":\"C-ahu_sat_high_cooling_saturated:LIB-AHU-1:20260719T0900\"}",
-      "prev_hash": "sha256:93274cd98977148eea67f675fd379691d99847cac1f65aae0d554cd252112cb9",
-      "hash": "sha256:cf84e0e4d027bb5f480b9744ac9264f0555d04c842c4db96a9ed4f95cdee96cb"
+      "prev_hash": "sha256:8486673aa8cae9498d4b884ada7d481e6e377f72989ce0b3a43494eec57d25bb",
+      "hash": "sha256:24e7aacabb41886904dedf343ce257c7af4a1f75d77bbe104926be24745b3aff"
     },
     {
-      "id": "E-QA-DOH-47",
-      "seq": 47,
+      "id": "E-QA-DOH-12",
+      "seq": 12,
       "kind": "decided",
       "subject": "D-cmd-0005",
       "at": "2026-12-03T09:20:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:20:00+03:00\",\"id\":\"cmd-0005\",\"kind\":\"withdraw\",\"reason\":\"Wrong unit — the fault is upstream.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
-      "prev_hash": "sha256:cf84e0e4d027bb5f480b9744ac9264f0555d04c842c4db96a9ed4f95cdee96cb",
-      "hash": "sha256:d817a9b9d84894d774f69f87227f4673619a2cfb43a7a685d88f36722ff16574"
+      "prev_hash": "sha256:24e7aacabb41886904dedf343ce257c7af4a1f75d77bbe104926be24745b3aff",
+      "hash": "sha256:097a70d0abf7adba14f5f090ee8b3269d2b7c9e870c2a729c17e572489ff7ed0"
     },
     {
-      "id": "E-QA-DOH-48",
-      "seq": 48,
+      "id": "E-QA-DOH-13",
+      "seq": 13,
       "kind": "feedback_retracted",
       "subject": "F-cmd-0004",
       "at": "2026-12-03T09:25:00+03:00",
       "payload_json": "{\"at\":\"2026-12-03T09:25:00+03:00\",\"id\":\"cmd-0006\",\"kind\":\"retract\",\"reason\":\"Ramadan is over.\",\"role\":\"facility-manager\",\"target\":\"F-cmd-0004\"}",
-      "prev_hash": "sha256:d817a9b9d84894d774f69f87227f4673619a2cfb43a7a685d88f36722ff16574",
-      "hash": "sha256:ba8e376c55c99a5c0da6071f32b65acfde989c746bcfd2ea5373d50b9c74d543"
+      "prev_hash": "sha256:097a70d0abf7adba14f5f090ee8b3269d2b7c9e870c2a729c17e572489ff7ed0",
+      "hash": "sha256:785857877baae65abecb68878085a33c3dd1f59e61f86452188c3b78de32c8cb"
+    },
+    {
+      "id": "E-QA-DOH-14",
+      "seq": 14,
+      "kind": "decided",
+      "subject": "D-cmd-0008",
+      "at": "2026-12-03T09:30:00+03:00",
+      "payload_json": "{\"at\":\"2026-12-03T09:30:00+03:00\",\"id\":\"cmd-0008\",\"kind\":\"approve\",\"reason\":\"Seen on site.\",\"role\":\"engineer\",\"target\":\"C-ahu_cooling_on_weekend:ADM-AHU-1:20261003T0700\"}",
+      "prev_hash": "sha256:785857877baae65abecb68878085a33c3dd1f59e61f86452188c3b78de32c8cb",
+      "hash": "sha256:b0554cdd6cead98e78cc0880a2ea6f2fa15260f551ed68c462c573630f64f19c"
     }
   ],
   "added": {
     "nodes": 12,
-    "relationships": 23
+    "relationships": 24
   },
   "reads": {
     "inbox": {
@@ -153,19 +171,19 @@
         "building": null,
         "limit": 500
       },
-      "digest": "sha256:a7ee56f98da18c93fd2315ee1b071e4adabb5b8201591c85612f1b8fbc98b380"
+      "digest": "sha256:35950e37046046a362061eedb52b6c9172435753d815ac73c113f693e2a64386"
     },
     "decisions": {
       "statement": "MATCH (d:Decision)\nOPTIONAL MATCH (d)-[:DECIDES]->(c:InboxItem)\nOPTIONAL MATCH (d)-[:SUPERSEDES]->(p:Decision)\nOPTIONAL MATCH (d)-[:AUTHORISES]->(w:Intervention)\nRETURN d.id AS id, d.kind AS kind, d.role AS role, toString(d.at) AS at, d.command_id AS command_id,\n       c.id AS card, c.state AS card_state, d.reason AS reason, d.reason_code AS reason_code,\n       d.work_order AS work_order, p.id AS supersedes, w.status AS work_order_status,\n       toString(w.plan_frozen_at) AS plan_frozen_at\nORDER BY id",
-      "digest": "sha256:091039ae26a0908fbf2d69db6769d5ca2bfffd966eb3bd61f55744bf38214583"
+      "digest": "sha256:65aa1040fdd92b5fbeb9acbbd2aa0e19d746eb8572db1978d9543f5a4dab8b5b"
     },
     "notes": {
       "statement": "MATCH (f:Feedback)\nOPTIONAL MATCH (f)-[:ABOUT]->(x)\nRETURN f.id AS id, f.kind AS kind, f.text AS text, f.by_role AS by_role, f.scope AS scope,\n       toString(f.valid_from) AS valid_from, toString(f.valid_to) AS valid_to,\n       toString(f.review_at) AS review_at, toString(f.closed_at) AS closed_at,\n       f.closed_reason AS closed_reason, f.closed_by AS closed_by, x.id AS about,\n       [(f)-[:SILENCES]->(r) | r.id] AS silences,\n       [(f)-[:FROM]->(e) | e.id] AS source, [(f)-[:CLOSED_BY]->(e) | e.id] AS closed_event\nORDER BY id",
-      "digest": "sha256:2583904c857bfa0fc08974848951d415a1dd8945e3eaa3e4e914b8c9af298cfa"
+      "digest": "sha256:18476843d31347b4f0dc5c711f8db568da2c2f2bfea6c3a9f49ef709c5718ec4"
     },
     "ledger": {
       "statement": "MATCH (e:LedgerEvent)\nOPTIONAL MATCH (e)-[:PREV]->(p:LedgerEvent)\nOPTIONAL MATCH (e)-[:RECORDS]->(s)\nRETURN e.id AS id, e.seq AS seq, e.kind AS kind, e.subject AS subject, toString(e.at) AS at,\n       e.payload_json AS payload_json, e.prev_hash AS prev_hash, e.hash AS hash,\n       p.id AS prev, s.id AS records\nORDER BY seq",
-      "digest": "sha256:0bc4c108b49dcc7a659dfb33c28113bcda919423b50812486b3f89179be7ae12"
+      "digest": "sha256:ef338d6498f7b79f16044e4261149973a65da7ba88f7b4a97ab659d98e54cf15"
     }
   },
   "links": "MATCH (f:Feedback)\nRETURN f.id AS note, f.closed_reason AS closed_reason,\n       COLLECT { MATCH (f)-[:FROM]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS event ORDER BY event }\n         AS source,\n       COLLECT { MATCH (f)-[:CLOSED_BY]->(e:LedgerEvent) RETURN e.id + ' ' + e.kind AS event ORDER BY event }\n         AS closed_by,\n       COLLECT { MATCH (f)-[:SUPERSEDES]->(o:Feedback) RETURN o.id AS older ORDER BY older } AS supersedes\nORDER BY note",
@@ -190,48 +208,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -240,18 +230,33 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -291,48 +296,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -341,66 +318,53 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
         },
         {
           "command": "mem-2",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-2"
-              },
-              "notes": [
-                "F-mem-2"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-2"
-              },
-              "notes": [
-                "F-mem-2"
               ]
             }
           ],
@@ -409,32 +373,34 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": "superseded",
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
               "closed_by": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-8 feedback_retracted"
               ],
-              "supersedes": []
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
             },
             {
-              "note": "F-mem-2",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-5 feedback_added"
               ],
-              "closed_by": [],
-              "supersedes": [
-                "F-mem-1"
-              ]
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
+              "supersedes": []
             }
           ]
         }
@@ -473,48 +439,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -523,68 +461,53 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
         },
         {
           "command": "mem-2",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "new",
-              "rank": 8,
-              "flags": {
-                "conflict": true,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1",
-                "F-mem-2"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "new",
-              "rank": 15,
-              "flags": {
-                "conflict": true,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1",
-                "F-mem-2"
               ]
             }
           ],
@@ -593,27 +516,33 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
-              "supersedes": []
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
             },
             {
-              "note": "F-mem-2",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-5 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -653,48 +582,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -703,66 +604,53 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
         },
         {
           "command": "mem-2",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "new",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-2"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "new",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-2"
               ]
             }
           ],
@@ -771,32 +659,34 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": "superseded",
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
               "closed_by": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-8 feedback_retracted"
               ],
-              "supersedes": []
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
             },
             {
-              "note": "F-mem-2",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-5 feedback_added"
               ],
-              "closed_by": [],
-              "supersedes": [
-                "F-mem-1"
-              ]
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
+              "supersedes": []
             }
           ]
         }
@@ -843,48 +733,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -893,68 +755,53 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
         },
         {
           "command": "mem-2",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "new",
-              "rank": 8,
-              "flags": {
-                "conflict": true,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1",
-                "F-mem-2"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "new",
-              "rank": 15,
-              "flags": {
-                "conflict": true,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1",
-                "F-mem-2"
               ]
             }
           ],
@@ -963,75 +810,53 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
-              "supersedes": []
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
             },
             {
-              "note": "F-mem-2",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-5 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
         },
         {
           "command": "mem-3",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -1040,28 +865,32 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
-              "source": [
-                "E-QA-DOH-43 feedback_added"
-              ],
-              "closed_by": [],
-              "supersedes": []
-            },
-            {
-              "note": "F-mem-2",
+              "note": "F-note-lib-ahu1-cleaning-moved",
               "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
               "closed_by": [
-                "E-QA-DOH-45 feedback_retracted"
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
               ],
               "supersedes": []
             }
@@ -1108,7 +937,7 @@
             {
               "id": "C-zone_too_cold:ENG-L1-Z2:20260906T1600",
               "state": "new",
-              "rank": 19,
+              "rank": 6,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": "F-mem-1",
@@ -1125,7 +954,7 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1134,9 +963,33 @@
               "note": "F-mem-1",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-9 feedback_added"
               ],
               "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
+              "source": [
+                "E-QA-DOH-6 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -1163,34 +1016,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:LH-L1-Z1:20251217T0600",
-              "state": "new",
-              "rank": 22,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": "F-mem-1",
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -1199,18 +1038,33 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -1258,48 +1112,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -1308,35 +1134,50 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
         },
         {
           "command": "mem-2",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
@@ -1348,19 +1189,32 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
+              "note": "F-note-lib-ahu1-cleaning-moved",
               "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
               "closed_by": [
-                "E-QA-DOH-44 feedback_retracted"
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
               ],
               "supersedes": []
             }
@@ -1368,48 +1222,20 @@
         },
         {
           "command": "mem-3",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-3"
-              },
-              "notes": [
-                "F-mem-3"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-3"
-              },
-              "notes": [
-                "F-mem-3"
               ]
             }
           ],
@@ -1418,29 +1244,33 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
+              "note": "F-note-lib-ahu1-cleaning-moved",
               "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
               "closed_by": [
-                "E-QA-DOH-44 feedback_retracted"
+                "E-QA-DOH-8 feedback_retracted"
               ],
-              "supersedes": []
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
             },
             {
-              "note": "F-mem-3",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
               "source": [
-                "E-QA-DOH-45 feedback_added"
+                "E-QA-DOH-5 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -1480,48 +1310,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -1530,18 +1332,33 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -1577,34 +1394,6 @@
               "notes": [
                 "F-expect-ets-lib-cleaning"
               ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "new",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "new",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
-              },
-              "notes": [
-                "F-mem-1"
-              ]
             }
           ],
           "links": [
@@ -1612,16 +1401,7 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
-              ],
-              "closed_by": [],
-              "supersedes": []
-            },
-            {
-              "note": "F-mem-1",
-              "closed_reason": null,
-              "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1630,9 +1410,33 @@
               "note": "F-mem-2",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-9 feedback_added"
               ],
               "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
+              "source": [
+                "E-QA-DOH-6 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -1672,48 +1476,20 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "suppressed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-1"
-              },
-              "notes": [
-                "F-mem-1"
               ]
             }
           ],
@@ -1722,18 +1498,33 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-1",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -1776,16 +1567,7 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
-              ],
-              "closed_by": [],
-              "supersedes": []
-            },
-            {
-              "note": "F-mem-1",
-              "closed_reason": null,
-              "source": [
-                "E-QA-DOH-43 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
@@ -1794,9 +1576,33 @@
               "note": "F-mem-2",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-9 feedback_added"
               ],
               "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
+              "source": [
+                "E-QA-DOH-6 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
@@ -1831,7 +1637,7 @@
       "steps": [
         {
           "command": "mem-1",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
@@ -1846,18 +1652,6 @@
               "notes": [
                 "F-expect-ets-lib-cleaning"
               ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "dismissed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": []
             }
           ],
           "links": [
@@ -1865,55 +1659,53 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
+              "supersedes": []
+            },
+            {
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
+              "source": [
+                "E-QA-DOH-6 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]
         },
         {
           "command": "mem-2",
-          "outcome": "applied",
+          "outcome": "refused",
           "cards": [
             {
               "id": "C-ets_low_delta_t:ETS-LIB:20260614T0700",
-              "state": "new",
+              "state": "suppressed",
               "rank": 4,
               "flags": {
                 "conflict": false,
                 "rank_lowered_by": null,
-                "review_due": true,
-                "suppressed_by": null
+                "review_due": false,
+                "suppressed_by": "F-expect-ets-lib-cleaning"
               },
               "notes": [
                 "F-expect-ets-lib-cleaning"
-              ]
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20251221T0700",
-              "state": "dismissed",
-              "rank": 8,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": null
-              },
-              "notes": []
-            },
-            {
-              "id": "C-zone_overcooled_unscheduled:ENG-L1-Z1:20241216T0600",
-              "state": "suppressed",
-              "rank": 15,
-              "flags": {
-                "conflict": false,
-                "rank_lowered_by": null,
-                "review_due": false,
-                "suppressed_by": "F-mem-2"
-              },
-              "notes": [
-                "F-mem-2"
               ]
             }
           ],
@@ -1922,18 +1714,33 @@
               "note": "F-expect-ets-lib-cleaning",
               "closed_reason": null,
               "source": [
-                "E-QA-DOH-42 feedback_added"
+                "E-QA-DOH-7 feedback_added"
               ],
               "closed_by": [],
               "supersedes": []
             },
             {
-              "note": "F-mem-2",
-              "closed_reason": null,
+              "note": "F-note-lib-ahu1-cleaning-moved",
+              "closed_reason": "retracted",
               "source": [
-                "E-QA-DOH-44 feedback_added"
+                "E-QA-DOH-6 feedback_added"
               ],
-              "closed_by": [],
+              "closed_by": [
+                "E-QA-DOH-8 feedback_retracted"
+              ],
+              "supersedes": [
+                "F-note-lib-ahu1-coil-cleaning"
+              ]
+            },
+            {
+              "note": "F-note-lib-ahu1-coil-cleaning",
+              "closed_reason": "superseded",
+              "source": [
+                "E-QA-DOH-5 feedback_added"
+              ],
+              "closed_by": [
+                "E-QA-DOH-6 feedback_added"
+              ],
               "supersedes": []
             }
           ]

@@ -17,20 +17,20 @@
       "title": "What a unit or finding affects downstream, and what serves it upstream",
       "sites": {
         "campus": {
-          "db_hits": 43,
+          "db_hits": 44,
           "rows": 13,
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 2.3
+          "ms": 1.8
         },
         "hotel": {
-          "db_hits": 5147,
+          "db_hits": 5148,
           "rows": 500,
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 35.7
+          "ms": 34.9
         }
       }
     },
@@ -44,7 +44,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 1.1
+          "ms": 0.7
         },
         "hotel": {
           "db_hits": 16,
@@ -52,7 +52,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 1.0
+          "ms": 0.5
         }
       }
     },
@@ -66,7 +66,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 2.4
+          "ms": 1.8
         },
         "hotel": {
           "db_hits": 7965,
@@ -74,7 +74,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 10.7
+          "ms": 7.1
         }
       }
     },
@@ -84,19 +84,19 @@
       "sites": {
         "campus": {
           "db_hits": 2,
-          "rows": 5,
+          "rows": 3,
           "operators": [
-            "NodeIndexSeek > NodeIndexSeek > Expand"
+            "NodeIndexSeek > NodeIndexSeek > Optional(Expand)"
           ],
           "ms": 1.4
         },
         "hotel": {
           "db_hits": 2,
-          "rows": 4,
+          "rows": 5,
           "operators": [
-            "NodeIndexSeek > NodeIndexSeek > Expand"
+            "NodeIndexSeek > NodeIndexSeek > Optional(Expand)"
           ],
-          "ms": 1.2
+          "ms": 1.7
         }
       }
     },
@@ -110,7 +110,7 @@
           "operators": [
             "NodeIndexSeek > ProduceResults"
           ],
-          "ms": 6.4
+          "ms": 5.2
         },
         "hotel": {
           "db_hits": 2073,
@@ -118,7 +118,7 @@
           "operators": [
             "NodeIndexSeek > ProduceResults"
           ],
-          "ms": 7.1
+          "ms": 5.1
         }
       }
     },
@@ -132,7 +132,7 @@
           "operators": [
             "NodeIndexSeek > EagerAggregation > ProduceResults"
           ],
-          "ms": 5.1
+          "ms": 3.5
         },
         "hotel": {
           "db_hits": 2073,
@@ -140,7 +140,7 @@
           "operators": [
             "NodeIndexSeek > EagerAggregation > ProduceResults"
           ],
-          "ms": 5.8
+          "ms": 3.4
         }
       }
     },
@@ -154,7 +154,7 @@
           "operators": [
             "Unwind > Projection > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.9
+          "ms": 0.4
         },
         "hotel": {
           "db_hits": 5,
@@ -162,7 +162,7 @@
           "operators": [
             "Unwind > Projection > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.8
+          "ms": 0.4
         }
       }
     },
@@ -176,7 +176,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.9
+          "ms": 1.4
         },
         "hotel": {
           "db_hits": 30,
@@ -184,7 +184,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.8
+          "ms": 1.0
         }
       }
     },
@@ -198,7 +198,7 @@
           "operators": [
             "Expand > Optional(Expand) > Projection"
           ],
-          "ms": 6.2
+          "ms": 3.9
         },
         "hotel": {
           "db_hits": 2079,
@@ -206,7 +206,7 @@
           "operators": [
             "Expand > Optional(Expand) > Projection"
           ],
-          "ms": 6.7
+          "ms": 3.9
         }
       }
     },
@@ -220,7 +220,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 8.2
+          "ms": 6.0
         },
         "hotel": {
           "db_hits": 667,
@@ -228,7 +228,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 6.3
+          "ms": 4.6
         }
       }
     },
@@ -242,7 +242,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.5
+          "ms": 1.3
         },
         "hotel": {
           "db_hits": 19,
@@ -250,7 +250,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.3
+          "ms": 1.1
         }
       }
     },
@@ -264,7 +264,7 @@
           "operators": [
             "Unwind > NodeByLabelSeek > ProduceResults"
           ],
-          "ms": 0.8
+          "ms": 0.7
         },
         "hotel": {
           "db_hits": 40,
@@ -272,7 +272,7 @@
           "operators": [
             "Unwind > NodeByLabelSeek > ProduceResults"
           ],
-          "ms": 0.8
+          "ms": 0.7
         }
       }
     },
@@ -286,7 +286,7 @@
           "operators": [
             "Expand > Projection > ProduceResults"
           ],
-          "ms": 20.4
+          "ms": 11.3
         },
         "hotel": {
           "db_hits": 13502,
@@ -294,7 +294,7 @@
           "operators": [
             "Expand > Projection > ProduceResults"
           ],
-          "ms": 103.5
+          "ms": 57.1
         }
       }
     },
@@ -303,20 +303,20 @@
       "title": "The notes in force on a card, or on every card, as of a time",
       "sites": {
         "campus": {
-          "db_hits": 200,
+          "db_hits": 44,
           "rows": 1,
           "operators": [
             "Projection > NodeByLabelScan > Unwind"
           ],
-          "ms": 2.5
+          "ms": 0.8
         },
         "hotel": {
-          "db_hits": 63,
-          "rows": 0,
+          "db_hits": 2550,
+          "rows": 5,
           "operators": [
             "Projection > NodeByLabelScan > Unwind"
           ],
-          "ms": 2.2
+          "ms": 3.7
         }
       }
     },
@@ -330,7 +330,7 @@
           "operators": [
             "NodeIndexSeek > Unwind > EagerAggregation"
           ],
-          "ms": 44.7
+          "ms": 27.4
         },
         "hotel": {
           "db_hits": 2073,
@@ -338,7 +338,7 @@
           "operators": [
             "NodeIndexSeek > Unwind > EagerAggregation"
           ],
-          "ms": 39.0
+          "ms": 27.9
         }
       }
     },
@@ -347,20 +347,20 @@
       "title": "The inbox in rank order, one card per cause, with its symptoms, value, decision and evidence",
       "sites": {
         "campus": {
-          "db_hits": 416,
-          "rows": 17,
+          "db_hits": 74,
+          "rows": 4,
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 6.1
+          "ms": 1.6
         },
         "hotel": {
-          "db_hits": 6232,
+          "db_hits": 6264,
           "rows": 18,
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 16.9
+          "ms": 11.4
         }
       }
     },
@@ -369,10 +369,10 @@
       "title": "One judgment's full trail, from claim to measured outcome",
       "sites": {
         "campus": {
-          "db_hits": 6,
-          "rows": 1,
+          "db_hits": 0,
+          "rows": 0,
           "operators": [
-            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+            "NodeIndexSeek > Projection > Optional(Expand)"
           ],
           "ms": 0.7
         },
@@ -380,9 +380,9 @@
           "db_hits": 0,
           "rows": 0,
           "operators": [
-            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+            "NodeIndexSeek > Projection > Optional(Expand)"
           ],
-          "ms": 0.5
+          "ms": 0.7
         }
       }
     },
@@ -391,10 +391,10 @@
       "title": "How often the agent's judgments held up, per model",
       "sites": {
         "campus": {
-          "db_hits": 24,
-          "rows": 1,
+          "db_hits": 0,
+          "rows": 0,
           "operators": [
-            "NodeByLabelScan > EagerAggregation > ProduceResults"
+            "NodeByLabelScan > Projection > EagerAggregation"
           ],
           "ms": 0.7
         },
@@ -402,9 +402,9 @@
           "db_hits": 0,
           "rows": 0,
           "operators": [
-            "NodeByLabelScan > EagerAggregation > ProduceResults"
+            "NodeByLabelScan > Projection > EagerAggregation"
           ],
-          "ms": 0.6
+          "ms": 0.7
         }
       }
     },
@@ -418,15 +418,15 @@
           "operators": [
             "NodeIndexSeek > Unwind > NodeByLabelSeek"
           ],
-          "ms": 1.4
+          "ms": 1.1
         },
         "hotel": {
-          "db_hits": 1,
-          "rows": 0,
+          "db_hits": 8,
+          "rows": 1,
           "operators": [
             "NodeIndexSeek > Unwind > NodeByLabelSeek"
           ],
-          "ms": 1.2
+          "ms": 1.5
         }
       }
     },
@@ -440,7 +440,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.2
+          "ms": 1.0
         },
         "hotel": {
           "db_hits": 19,
@@ -448,7 +448,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.0
+          "ms": 0.8
         }
       }
     },
@@ -479,20 +479,20 @@
       "title": "M&V Outcomes of the given interventions, exactly as recorded",
       "sites": {
         "campus": {
-          "db_hits": 40,
+          "db_hits": 4,
           "rows": 2,
-          "operators": [
-            "Unwind > Expand > ProduceResults"
-          ],
-          "ms": 0.6
-        },
-        "hotel": {
-          "db_hits": 2,
-          "rows": 1,
           "operators": [
             "Unwind > NodeByLabelSeek > ProduceResults"
           ],
           "ms": 0.5
+        },
+        "hotel": {
+          "db_hits": 4,
+          "rows": 1,
+          "operators": [
+            "Unwind > Expand > ProduceResults"
+          ],
+          "ms": 0.6
         }
       }
     },
@@ -506,7 +506,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 1.6
+          "ms": 0.8
         },
         "hotel": {
           "db_hits": 8503,
@@ -514,7 +514,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Expand"
           ],
-          "ms": 29.1
+          "ms": 24.5
         }
       }
     },
@@ -528,7 +528,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 11.8
+          "ms": 15.3
         },
         "hotel": {
           "db_hits": 1049,
@@ -536,7 +536,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 1.8
+          "ms": 2.2
         }
       }
     },
@@ -550,7 +550,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 2.9
+          "ms": 3.4
         },
         "hotel": {
           "db_hits": 1049,
@@ -558,7 +558,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Projection"
           ],
-          "ms": 3.2
+          "ms": 3.6
         }
       }
     },
@@ -567,20 +567,20 @@
       "title": "Example values of the twin's enum-like properties",
       "sites": {
         "campus": {
-          "db_hits": 2802,
+          "db_hits": 2782,
           "rows": 13,
           "operators": [
             "Optional(NodeByLabelScan) > Projection > Projection"
           ],
-          "ms": 4.8
+          "ms": 5.4
         },
         "hotel": {
-          "db_hits": 5096,
-          "rows": 12,
+          "db_hits": 5098,
+          "rows": 13,
           "operators": [
             "Optional(NodeByLabelScan) > Projection > Projection"
           ],
-          "ms": 7.9
+          "ms": 10.5
         }
       }
     },
@@ -589,20 +589,20 @@
       "title": "Search the graph by the words a person types - full-text and vector search, fused",
       "sites": {
         "campus": {
-          "db_hits": 618,
+          "db_hits": 612,
           "rows": 10,
           "operators": [
-            "Projection > Unwind > EagerAggregation"
+            "Projection > Projection > Projection"
           ],
-          "ms": 11.1
+          "ms": 15.5
         },
         "hotel": {
-          "db_hits": 453,
+          "db_hits": 441,
           "rows": 10,
           "operators": [
-            "Projection > Unwind > EagerAggregation"
+            "Projection > Projection > Projection"
           ],
-          "ms": 22.2
+          "ms": 28.9
         }
       }
     },
@@ -616,7 +616,7 @@
           "operators": [
             "NodeIndexSeek > NodeByLabelScan > ProduceResults"
           ],
-          "ms": 1.1
+          "ms": 1.2
         },
         "hotel": {
           "db_hits": 6,
@@ -624,7 +624,7 @@
           "operators": [
             "NodeIndexSeek > NodeByLabelScan > ProduceResults"
           ],
-          "ms": 1.0
+          "ms": 1.1
         }
       }
     },
@@ -677,7 +677,7 @@
       "title": "The twin preview behind a card, a work order or a decision",
       "sites": {
         "campus": {
-          "db_hits": 36,
+          "db_hits": 10,
           "rows": 1,
           "operators": [
             "Optional(NodeIndexSeek) > EagerAggregation > Expand"
@@ -690,7 +690,7 @@
           "operators": [
             "Optional(NodeIndexSeek) > EagerAggregation > Expand"
           ],
-          "ms": 0.6
+          "ms": 0.5
         }
       }
     },
@@ -704,7 +704,7 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > EagerAggregation"
           ],
-          "ms": 1.6
+          "ms": 1.5
         },
         "hotel": {
           "db_hits": 10001,
@@ -712,29 +712,29 @@
           "operators": [
             "NodeIndexSeek > Optional(Expand) > EagerAggregation"
           ],
-          "ms": 34.9
+          "ms": 36.5
         }
       }
     },
     {
       "id": "fdd_blast_radius",
-      "title": "Upstream equipment ranked by how many symptomatic zones it explains",
+      "title": "Upstream equipment ranked by how much more often than chance its zones show symptoms",
       "sites": {
         "campus": {
-          "db_hits": 261,
+          "db_hits": 293,
           "rows": 4,
           "operators": [
-            "NodeIndexSeek > EagerAggregation > Unwind"
+            "NodeIndexSeek > EagerAggregation > Projection"
           ],
-          "ms": 1.1
+          "ms": 1.6
         },
         "hotel": {
-          "db_hits": 7863,
+          "db_hits": 8197,
           "rows": 97,
           "operators": [
-            "NodeIndexSeek > EagerAggregation > Unwind"
+            "NodeIndexSeek > EagerAggregation > Projection"
           ],
-          "ms": 14.6
+          "ms": 17.1
         }
       }
     },
@@ -743,20 +743,20 @@
       "title": "Everything the graph knows around one fault",
       "sites": {
         "campus": {
-          "db_hits": 174,
+          "db_hits": 117,
           "rows": 1,
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 1.7
+          "ms": 1.5
         },
         "hotel": {
-          "db_hits": 401,
+          "db_hits": 474,
           "rows": 1,
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Projection"
           ],
-          "ms": 2.0
+          "ms": 2.2
         }
       }
     },
@@ -770,7 +770,7 @@
           "operators": [
             "NodeByLabelScan > Expand > Projection"
           ],
-          "ms": 10.2
+          "ms": 10.0
         },
         "hotel": {
           "db_hits": 1305,
@@ -778,7 +778,7 @@
           "operators": [
             "NodeByLabelScan > Expand > Projection"
           ],
-          "ms": 48.1
+          "ms": 48.0
         }
       }
     },
@@ -800,7 +800,7 @@
           "operators": [
             "NodeIndexSeek > Projection > Projection"
           ],
-          "ms": 11.2
+          "ms": 8.9
         }
       }
     },
@@ -814,7 +814,7 @@
           "operators": [
             "Expand > Expand > Expand"
           ],
-          "ms": 0.6
+          "ms": 0.4
         },
         "hotel": {
           "db_hits": 6948,
@@ -822,7 +822,7 @@
           "operators": [
             "Expand > Expand > Expand"
           ],
-          "ms": 82.7
+          "ms": 33.2
         }
       }
     },
@@ -836,7 +836,7 @@
           "operators": [
             "Expand > Projection > Projection"
           ],
-          "ms": 7.0
+          "ms": 3.1
         },
         "hotel": {
           "db_hits": 9409,
@@ -844,7 +844,7 @@
           "operators": [
             "Expand > Projection > Projection"
           ],
-          "ms": 57.3
+          "ms": 32.7
         }
       }
     },
@@ -858,7 +858,7 @@
           "operators": [
             "Expand > EagerAggregation > ProduceResults"
           ],
-          "ms": 2.3
+          "ms": 0.6
         }
       }
     },
@@ -872,7 +872,7 @@
           "operators": [
             "NodeIndexSeek > Expand > Optional(Expand)"
           ],
-          "ms": 48.5
+          "ms": 13.3
         }
       }
     },
@@ -886,7 +886,7 @@
           "operators": [
             "Expand > Optional(Expand) > ProduceResults"
           ],
-          "ms": 30.9
+          "ms": 14.2
         }
       }
     },
@@ -900,7 +900,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > ProduceResults"
           ],
-          "ms": 1.1
+          "ms": 0.7
         }
       }
     },
@@ -914,7 +914,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 13.6
+          "ms": 6.2
         },
         "hotel": {
           "db_hits": 0,
@@ -922,7 +922,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.7
+          "ms": 0.4
         }
       }
     },
@@ -936,7 +936,7 @@
           "operators": [
             "Expand > Optional(Expand) > ProduceResults"
           ],
-          "ms": 0.8
+          "ms": 0.6
         },
         "hotel": {
           "db_hits": 7,
@@ -944,7 +944,7 @@
           "operators": [
             "Expand > Optional(Expand) > ProduceResults"
           ],
-          "ms": 0.7
+          "ms": 0.5
         }
       }
     },
@@ -953,20 +953,20 @@
       "title": "Interventions still waiting for verification",
       "sites": {
         "campus": {
-          "db_hits": 86,
-          "rows": 9,
-          "operators": [
-            "NodeByLabelScan > ProduceResults"
-          ],
-          "ms": 1.1
-        },
-        "hotel": {
-          "db_hits": 1,
+          "db_hits": 2,
           "rows": 0,
           "operators": [
             "NodeByLabelScan > ProduceResults"
           ],
-          "ms": 0.5
+          "ms": 0.4
+        },
+        "hotel": {
+          "db_hits": 75,
+          "rows": 1,
+          "operators": [
+            "NodeByLabelScan > ProduceResults"
+          ],
+          "ms": 0.6
         }
       }
     },
@@ -980,7 +980,7 @@
           "operators": [
             "Expand > Expand > ProduceResults"
           ],
-          "ms": 14.9
+          "ms": 8.8
         }
       }
     },
@@ -994,7 +994,7 @@
           "operators": [
             "Expand > Expand > ProduceResults"
           ],
-          "ms": 0.4
+          "ms": 0.3
         }
       }
     },
@@ -1008,7 +1008,7 @@
           "operators": [
             "Expand > EagerAggregation > ProduceResults"
           ],
-          "ms": 2.6
+          "ms": 1.3
         }
       }
     },
@@ -1022,7 +1022,7 @@
           "operators": [
             "Expand > EagerAggregation > ProduceResults"
           ],
-          "ms": 1.8
+          "ms": 0.9
         }
       }
     },
@@ -1031,12 +1031,12 @@
       "title": "The sites of a portfolio side by side",
       "sites": {
         "portfolio": {
-          "db_hits": 602,
+          "db_hits": 627,
           "rows": 2,
           "operators": [
             "Expand > Expand > Projection"
           ],
-          "ms": 2.2
+          "ms": 1.4
         }
       }
     },
@@ -1045,20 +1045,20 @@
       "title": "The ledger newest first, each event with the card it is about",
       "sites": {
         "campus": {
-          "db_hits": 147,
-          "rows": 43,
+          "db_hits": 32,
+          "rows": 9,
           "operators": [
             "Optional(NodeByLabelScan) > Projection > NodeByLabelScan"
           ],
-          "ms": 3.0
+          "ms": 0.7
         },
         "hotel": {
-          "db_hits": 76,
-          "rows": 19,
+          "db_hits": 128,
+          "rows": 21,
           "operators": [
             "Optional(NodeByLabelScan) > Projection > NodeByLabelScan"
           ],
-          "ms": 2.1
+          "ms": 1.2
         }
       }
     },
@@ -1072,7 +1072,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.9
+          "ms": 0.4
         },
         "hotel": {
           "db_hits": 0,
@@ -1080,7 +1080,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 0.7
+          "ms": 0.4
         }
       }
     },
@@ -1094,7 +1094,7 @@
           "operators": [
             "Unwind > Projection > NodeByLabelSeek"
           ],
-          "ms": 3.4
+          "ms": 1.9
         },
         "hotel": {
           "db_hits": 50,
@@ -1102,7 +1102,7 @@
           "operators": [
             "Unwind > Projection > NodeByLabelSeek"
           ],
-          "ms": 3.4
+          "ms": 1.9
         }
       }
     },
@@ -1128,7 +1128,7 @@
             "NodeByLabelScan > ProduceResults > UnionAll",
             "Expand > ProduceResults > UnionAll"
           ],
-          "ms": 19.1
+          "ms": 13.5
         },
         "hotel": {
           "db_hits": 3430,
@@ -1148,7 +1148,7 @@
             "NodeByLabelScan > ProduceResults > UnionAll",
             "Expand > ProduceResults > UnionAll"
           ],
-          "ms": 33.3
+          "ms": 17.7
         }
       }
     },
@@ -1162,7 +1162,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 11.7
+          "ms": 6.3
         },
         "hotel": {
           "db_hits": 4787,
@@ -1170,7 +1170,7 @@
           "operators": [
             "NodeByLabelScan > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 78.4
+          "ms": 30.8
         }
       }
     },
@@ -1184,7 +1184,7 @@
           "operators": [
             "NodeByLabelScan > ProduceResults"
           ],
-          "ms": 1.1
+          "ms": 0.5
         },
         "hotel": {
           "db_hits": 11,
@@ -1192,7 +1192,7 @@
           "operators": [
             "NodeByLabelScan > ProduceResults"
           ],
-          "ms": 1.4
+          "ms": 0.5
         }
       }
     },
@@ -1206,7 +1206,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 1.8
+          "ms": 0.4
         },
         "hotel": {
           "db_hits": 0,
@@ -1214,7 +1214,7 @@
           "operators": [
             "Expand > ProduceResults"
           ],
-          "ms": 1.9
+          "ms": 0.4
         }
       }
     },
@@ -1228,7 +1228,7 @@
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.6
+          "ms": 0.5
         },
         "hotel": {
           "db_hits": 8,
@@ -1236,7 +1236,7 @@
           "operators": [
             "Expand > Optional(Expand) > Optional(Expand)"
           ],
-          "ms": 1.3
+          "ms": 0.5
         }
       }
     },
@@ -1250,15 +1250,15 @@
           "operators": [
             "NodeByLabelScan > Optional(NodeByLabelScan) > Optional(Expand)"
           ],
-          "ms": 0.6
+          "ms": 0.5
         },
         "hotel": {
-          "db_hits": 1,
-          "rows": 0,
+          "db_hits": 77,
+          "rows": 1,
           "operators": [
             "NodeByLabelScan > Optional(NodeByLabelScan) > Optional(Expand)"
           ],
-          "ms": 0.7
+          "ms": 0.6
         }
       }
     },
@@ -1267,20 +1267,20 @@
       "title": "What Today shows beside each inbox card, its place in words and its work order",
       "sites": {
         "campus": {
-          "db_hits": 245,
-          "rows": 17,
+          "db_hits": 68,
+          "rows": 4,
           "operators": [
             "Expand > Optional(NodeByLabelSeek) > Optional(Expand)"
           ],
-          "ms": 3.1
+          "ms": 0.8
         },
         "hotel": {
-          "db_hits": 1245,
+          "db_hits": 4627,
           "rows": 18,
           "operators": [
             "Expand > Optional(NodeByLabelSeek) > Optional(Expand)"
           ],
-          "ms": 12.0
+          "ms": 17.2
         }
       }
     },
@@ -1289,20 +1289,20 @@
       "title": "What has been measured for one inbox card, its own work order and earlier fixes on the same place",
       "sites": {
         "campus": {
-          "db_hits": 78,
-          "rows": 2,
-          "operators": [
-            "NodeIndexSeek > Optional(Expand) > Optional(NodeByLabelSeek)"
-          ],
-          "ms": 1.2
-        },
-        "hotel": {
-          "db_hits": 7,
+          "db_hits": 19,
           "rows": 0,
           "operators": [
             "NodeIndexSeek > Optional(Expand) > Optional(NodeByLabelSeek)"
           ],
-          "ms": 0.8
+          "ms": 1.0
+        },
+        "hotel": {
+          "db_hits": 80,
+          "rows": 0,
+          "operators": [
+            "NodeIndexSeek > Optional(Expand) > Optional(NodeByLabelSeek)"
+          ],
+          "ms": 1.2
         }
       }
     },
@@ -1311,20 +1311,20 @@
       "title": "The evidence path behind one inbox card, from the cooling plant to the rooms",
       "sites": {
         "campus": {
-          "db_hits": 15,
+          "db_hits": 40,
           "rows": 7,
           "operators": [
-            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+            "NodeIndexSeek > Expand > Optional(Expand)"
           ],
-          "ms": 2.3
+          "ms": 2.1
         },
         "hotel": {
-          "db_hits": 75,
-          "rows": 8,
+          "db_hits": 1038,
+          "rows": 7,
           "operators": [
-            "NodeIndexSeek > Optional(Expand) > Optional(Expand)"
+            "NodeIndexSeek > Expand > Optional(Expand)"
           ],
-          "ms": 2.2
+          "ms": 5.7
         }
       }
     }

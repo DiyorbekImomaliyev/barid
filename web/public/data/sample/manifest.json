@@ -231,5 +231,11 @@
     "proofs": "proofs.json",
     "sessions": "sessions.json"
   },
-  "digest": "sha256:0f6d5c18af3eca5243e1cef3236e59207f7e4835cb734d208a4a623384a43ad7"
+  "digest": "sha256:0f6d5c18af3eca5243e1cef3236e59207f7e4835cb734d208a4a623384a43ad7",
+  "live_run": {
+    "file": null,
+    "site": null,
+    "scene": null,
+    "reason": "This site's twin publishes no live scene, so its bundle holds no recorded run of the live twin."
+  }
 }
