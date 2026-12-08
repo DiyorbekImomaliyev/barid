@@ -3,8 +3,8 @@
 Barid's agent answers a facility manager's question about the campus: where cooling is
 wasted, what to fix first, and whether an approved fix worked. It reads the building's graph
 through Relate's MCP server, and every number in its answer comes from code
-([ADR 0005](adr/0005-facts-to-code-judgments-to-the-model.md),
-[ADR 0006](adr/0006-guarded-agent.md)).
+([ADR 0005](decisions.md#adr-0005-facts-go-to-code-judgments-go-to-the-model),
+[ADR 0006](decisions.md#adr-0006-a-guarded-agent)).
 
 ```bash
 uv run barid demo                                   # replay the flagship session, offline

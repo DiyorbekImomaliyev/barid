@@ -41,7 +41,7 @@ year. The unit is an operating day (fan on for at least 60 minutes).
 * **Seasonal observability.** The sensor bias and the leak are found on 43 % and 49 % of days
   over the year, but on 1 % of summer days: both need the cooling coil commanded shut, and in
   summer it almost never is. A building in Doha runs like that summer for most of the year
-  (see [gulf-context.md](gulf-context.md)).
+  (see [data.md](data.md)).
 * **Basic points only.** Re-run on a graph with only the points a typical building automation
   system exposes, the actuator-feedback rules have nothing to bind to and drop out, with no
   change to any rule.

@@ -24,9 +24,9 @@ from it. The same test checks every edge of every diagram below against the allo
 | [`portfolio_graph_type.cypher`](../src/barid/schema/portfolio_graph_type.cypher), [`portfolio.py`](../src/barid/schema/portfolio.py) | The portfolio store's own contract | Checks `portfolio_aggregates_only`, `portfolio_links_back`, `portfolio_tallies` |
 | [`queries/checks/`](../queries/checks/) | Every other invariant, as a query that returns violations | `barid check-stores` on every committed store; `tests/test_checks.py` gives each check a defect it must report |
 
-The model is Brick-aligned ([ADR 0004](adr/0004-brick-aligned-graph-type.md)). Raw time series
+The model is Brick-aligned ([ADR 0004](decisions.md#adr-0004-a-brick-aligned-schema-enforced-by-relates-graph-type)). Raw time series
 are not in the graph: they stay in Parquet, and a `Point` or `Meter` names its column in
-`stream_id` ([ADR 0002](adr/0002-graph-for-context-parquet-for-series.md)).
+`stream_id` ([ADR 0002](decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
 
 ## Rules that hold in every store
 
@@ -55,7 +55,7 @@ also has `lat`, `lon` and `weekend_dows`, for example), because the graph type i
 | `qa-doh-portfolio` | portfolio | [`barid.stores.portfolio`](../src/barid/stores/portfolio.py) |
 
 The list is [`barid.stores.registry`](../src/barid/stores/registry.py); `barid stores list` prints
-it. [ADR 0010](adr/0010-one-store-per-site-plus-portfolio.md) says why there is one store per
+it. [ADR 0010](decisions.md#adr-0010-one-store-per-site-plus-a-portfolio-store) says why there is one store per
 site and one portfolio.
 
 ## The sub-graphs
@@ -166,7 +166,7 @@ catalogue query that backs it, and each run keeps the digest of its rows. An `In
 also the work order: its `mv_*` properties are the measurement and verification (M&V) plan frozen
 at approval, and `BOUNDED_BY` names the meter that plan measures on. An `Outcome` is M&V's
 measured saving, `MEASURED_ON` exactly one meter (check `outcome_measured_on`).
-[ml-design.md](ml-design.md) explains the intervals it carries.
+[ai-ml-design.md](ai-ml-design.md) explains the intervals it carries.
 
 ### The inbox and decisions
 
@@ -210,7 +210,7 @@ A newer note from the same role `SUPERSEDES` the old one (check `supersedes_same
 Each `LedgerEvent` stores `prev_hash` and its own `hash`, and links `PREV` to the event before it.
 `ledger_append` appends only at the head, so a fork cannot be written; the check
 `ledger_chain_shape` holds the chain's shape and `barid audit verify` recomputes every hash.
-[ai-design.md](ai-design.md) covers how the agent reads memory and the ledger.
+[ai-ml-design.md](ai-ml-design.md) covers how the agent reads memory and the ledger.
 
 ### Search
 
@@ -240,7 +240,7 @@ flowchart LR
 
 The `federation` store holds provenance only: clients with their signature vectors, rounds,
 model versions and lineage. Weights stay outside the graph
-([ADR 0007](adr/0007-hand-written-federated-averaging.md)).
+([ADR 0007](decisions.md#adr-0007-hand-written-federated-averaging-in-numpy)).
 
 ### The portfolio store
 
@@ -669,4 +669,4 @@ Namespace: `https://barid.dev/schema#`. It names what Brick has no class for:
 
 ## Next
 
-[ML design](ml-design.md): the rules and models that write findings and outcomes into this graph.
+[AI and ML design](ai-ml-design.md): the rules and models that write findings and outcomes into this graph.

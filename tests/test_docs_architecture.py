@@ -1,7 +1,7 @@
 """The architecture pack says only what the repository holds.
 
-The pack is ``docs/architecture.md``, ``docs/data-model.md``, ``docs/ml-design.md``,
-``docs/ai-design.md``, ``docs/threat-model.md`` and the decision records in ``docs/adr/``. A
+The pack is ``docs/architecture.md``, ``docs/data-model.md``, ``docs/ai-ml-design.md``,
+``docs/threat-model.md`` and the decision records in ``docs/decisions.md``. A
 design page that names a file, a test, a query, a label or a symbol that does not exist misleads
 more than no page, so every such name is checked here, with no network and in seconds:
 
@@ -35,10 +35,19 @@ from barid.schema.vocabulary import Label, Rel
 
 REPO = Path(__file__).resolve().parents[1]
 DOCS = REPO / "docs"
-ADR = DOCS / "adr"
-DESIGN_PAGES = ("architecture.md", "data-model.md", "ml-design.md", "ai-design.md", "threat-model.md")
-PAGES = [DOCS / name for name in DESIGN_PAGES] + sorted(ADR.glob("*.md"))
-RECORDS = sorted(ADR.glob("[0-9][0-9][0-9][0-9]-*.md"))
+DECISIONS = DOCS / "decisions.md"
+DESIGN_PAGES = ("architecture.md", "data-model.md", "ai-ml-design.md", "threat-model.md", "decisions.md")
+PAGES = [DOCS / name for name in DESIGN_PAGES]
+
+
+def _records() -> dict[str, str]:
+    """Each decision record of ``docs/decisions.md`` by number: the text of its section."""
+    text = DECISIONS.read_text("utf-8")
+    found = re.split(r"^## ADR (\d{4}): .+$", text, flags=re.MULTILINE)
+    return {found[i]: found[i + 1] for i in range(1, len(found) - 1, 2)}
+
+
+RECORDS = sorted(_records())
 
 TOP_LEVEL = ("src", "tests", "scripts", "queries", "docs", "reports", "web", "extensions", "stores", "deploy")
 RUNTIME_PATHS = ("stores/work", "stores/live", "data/raw")
@@ -312,24 +321,17 @@ def test_every_edge_in_a_data_model_diagram_is_allowed() -> None:
 
 
 def test_the_index_lists_every_record_in_order() -> None:
-    index = _text(ADR / "README.md")
-    listed = re.findall(r"\]\((\d{4}-[\w-]+\.md)\)", index)
-    assert listed == [record.name for record in RECORDS], "docs/adr/README.md lists every record, in order"
+    index = DECISIONS.read_text("utf-8").split("\n## ADR ", 1)[0]
+    listed = re.findall(r"^\| \[(\d{4})\]\(#adr-\d{4}-[\w-]+\)", index, flags=re.MULTILINE)
+    assert listed == RECORDS, "docs/decisions.md's index lists every record, in order"
 
 
-@pytest.mark.parametrize("record", RECORDS, ids=lambda record: record.name[:4])
-def test_a_record_states_its_status_and_its_confirmation(record: Path) -> None:
-    text = _text(record)
-    status = re.search(r"^status: (.+)$", text, flags=re.MULTILINE) or re.search(
-        r"^\*\*Status:\*\* (.+)$", text, flags=re.MULTILINE
-    )
-    assert status, f"{record.name} states no status"
+@pytest.mark.parametrize("number", RECORDS)
+def test_a_record_states_its_status_and_its_confirmation(number: str) -> None:
+    text = _records()[number]
+    status = re.search(r"^\*\*Status:\*\* (.+)$", text, flags=re.MULTILINE)
+    assert status, f"ADR {number} states no status"
     assert re.match(r"(accepted|proposed|rejected|deprecated|superseded by)", status.group(1).lower()), (
         status.group(1)
     )
-    assert re.search(r"^#{2,3} Confirmation$", text, flags=re.MULTILINE), f"{record.name} has no Confirmation"
-    number = record.name[:4]
-    index_row = re.search(
-        rf"^\|[^\n]*\({re.escape(record.name)}\)[^\n]*$", _text(ADR / "README.md"), re.MULTILINE
-    )
-    assert index_row and number in index_row.group(0)
+    assert re.search(r"^#{3,4} Confirmation$", text, flags=re.MULTILINE), f"ADR {number} has no Confirmation"

@@ -1,6 +1,6 @@
 """Store I/O: opening Relate stores, batched writes, and packaging.
 
-Conventions (see docs/adr/0003-store-layout.md):
+Conventions (see docs/decisions.md#adr-0003-the-store-layout-depends-on-the-stage):
 
 * Working stores are Parquet folders under ``stores/work/<id>/``; one writer per store.
 * Distribution bundles are compacted ``.rl`` files under ``stores/<id>.rl``, produced by

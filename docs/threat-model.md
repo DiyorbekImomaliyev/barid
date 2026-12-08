@@ -112,4 +112,4 @@ A recorded session replays with no key and no network call to the model.
 
 ## Next
 
-[Decision records](adr/README.md): each decision behind these pages, its status and the test that keeps it true.
+[Decision records](decisions.md): each decision behind these pages, its status and the test that keeps it true.

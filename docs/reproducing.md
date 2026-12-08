@@ -71,7 +71,7 @@ make reproduce                                # rebuild the site stores in a scr
 
 A build writes a fresh `stores/work/<id>/`, runs the store's builder and post-build hooks,
 stamps the `Bundle` node and packages `stores/<id>.rl` with `relate clone`
-([ADR 0003](adr/0003-store-layout.md)). Two stores come from the campus. `qa-doh-campus`
+([ADR 0003](decisions.md#adr-0003-the-store-layout-depends-on-the-stage)). Two stores come from the campus. `qa-doh-campus`
 covers 2024-01-01 to 2026-10-31; `qa-doh-campus-2025` is the same simulation cut at
 2025-12-31, and `barid stores build --all` builds it first, since the full store's agent
 ledger replays sessions recorded against it. Each campus build runs, in order: the

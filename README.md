@@ -69,7 +69,7 @@ The relationships that matter:
   every fault they found, linked to equipment and symptomatic zones; and the judgment ledger:
   the agent's judgments, the query runs behind them, interventions and their M&V outcomes.
   Raw time series stay out of the graph, in Parquet beside each store
-  ([ADR 0002](docs/adr/0002-graph-for-context-parquet-for-series.md)).
+  ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
 
 The campus bundle `stores/qa-doh-campus.rl` holds 4,459 nodes and 5,917 relationships: 4
 buildings, 7 AHUs, 6 FCUs, 26 VAV boxes, 32 zones, 82 rooms, 110 points, 10 meters, 234
@@ -82,7 +82,7 @@ recorded agent sessions: 21 judgments backed by 40 query runs.
 |---|---|
 | Single-file `.rl` stores and `relate clone` | [`stores/`](stores/), [`barid.store.clone`](src/barid/store.py) |
 | Directory stores, one writer, a live read-only follower | [`barid.stores.registry`](src/barid/stores/registry.py), [`barid.agent.mcp`](src/barid/agent/mcp.py) |
-| Read-only MCP server (`relate serve --mcp stdio --read-only`) | the agent's only window on the graph ([ADR 0006](docs/adr/0006-guarded-agent.md)) |
+| Read-only MCP server (`relate serve --mcp stdio --read-only`) | the agent's only window on the graph ([ADR 0006](docs/decisions.md#adr-0006-a-guarded-agent)) |
 | Graph type: keys, property types, `VECTOR<FLOAT32>(24)`, relationship endpoints | [`graph_type.cypher`](src/barid/schema/graph_type.cypher) |
 | Quantified path patterns | [`fdd_blast_radius`](queries/catalog/fdd_blast_radius.cypher), [`fdd_fault_search`](queries/catalog/fdd_fault_search.cypher) |
 | Vector index with filter properties and `SEARCH` | [`agent_similar_days`](queries/catalog/agent_similar_days.cypher), [`fl_similar_clients`](queries/catalog/fl_similar_clients.cypher) |
@@ -314,7 +314,7 @@ judgment is the only thing it adds ([docs/agent.md](docs/agent.md)):
 * **Facts to code, judgments to the model.** The model cannot state a severity or a saving:
   its structured answer has no field for either. Severity comes from the rule-derived Fault
   nodes, estimates from the estimator and measured savings from M&V's Outcome, all copied in
-  by the harness ([ADR 0005](docs/adr/0005-facts-to-code-judgments-to-the-model.md)).
+  by the harness ([ADR 0005](docs/decisions.md#adr-0005-facts-go-to-code-judgments-go-to-the-model)).
 * **A judgment ledger.** After a session the harness, never the agent, writes each finding
   into the graph as a Judgment linked to the entities it is about, the query runs that
   evidence it and the intervention it recommends. Once a person approves the intervention
@@ -378,10 +378,10 @@ Every figure below is produced by a command and committed under [`reports/`](rep
 * [Data model](docs/data-model.md): labels, relationship types, the Brick mapping
 * [Data](docs/data.md): dataset citations, licences, and a data card for every committed store
 * [Evaluation](docs/evaluation.md): fault detection, M&V, federated learning, the agent
-* [Gulf context](docs/gulf-context.md): Ramadan, the weekend, the work ban, district cooling
+* [Gulf context](docs/data.md): Ramadan, the weekend, the work ban, district cooling
 * [The agent](docs/agent.md): guard, catalogue, ledger, replay and recording
 * [Reproducing](docs/reproducing.md): datasets, stores, reports and pinned versions
-* [Architecture decision records](docs/adr/)
+* [Architecture decision records](docs/decisions.md)
 
 ## How this was built
 

@@ -4,7 +4,7 @@ This page shows how Barid is put together, from raw data to a card a person appr
 
 Diagrams follow the C4 model (context, containers, components), drawn as Mermaid flowcharts.
 The graph itself is in [data-model.md](data-model.md); the attacks it resists are in
-[threat-model.md](threat-model.md); each decision is a record in [adr/](adr/README.md).
+[threat-model.md](threat-model.md); each decision is a record in [decisions.md](decisions.md).
 
 ## Context
 
@@ -29,7 +29,7 @@ flowchart LR
   barid -- "static app and bundles" --> pages
 ```
 
-Every input is a declared dataset with a licence and checksum ([ADR 0008](adr/0008-licence-clean-committed-data.md)).
+Every input is a declared dataset with a licence and checksum ([ADR 0008](decisions.md#adr-0008-committed-data-is-licence-clean)).
 The campus and the hotel are simulated twins driven by real weather; nothing from them is a
 metered figure. The model provider is the only outside service that receives store content, and
 only when a person runs a paid command.
@@ -76,12 +76,12 @@ flowchart TB
 
 | Container | Technology | What it holds or does | Code |
 |---|---|---|---|
-| `barid` CLI | Python 3, Typer | Fourteen command groups and commands, each loaded when used ([ADR 0029](adr/0029-lazy-command-groups.md)) | [`src/barid/cli.py`](../src/barid/cli.py) |
-| Site bundles | Relate `.rl` | One site per store: topology, calendar, findings, cards, ledger ([ADR 0010](adr/0010-one-store-per-site-plus-portfolio.md)) | [`src/barid/stores/registry.py`](../src/barid/stores/registry.py) |
+| `barid` CLI | Python 3, Typer | Fourteen command groups and commands, each loaded when used ([ADR 0029](decisions.md#adr-0029-command-groups-load-when-used)) | [`src/barid/cli.py`](../src/barid/cli.py) |
+| Site bundles | Relate `.rl` | One site per store: topology, calendar, findings, cards, ledger ([ADR 0010](decisions.md#adr-0010-one-store-per-site-plus-a-portfolio-store)) | [`src/barid/stores/registry.py`](../src/barid/stores/registry.py) |
 | Portfolio bundle | Relate `.rl` | Monthly totals and rule tallies across sites, its own graph type | [`src/barid/stores/portfolio.py`](../src/barid/stores/portfolio.py) |
-| Live folder store | Relate folder store | One writer, `barid live run`; readers follow it ([ADR 0011](adr/0011-one-writer-per-live-store.md)) | [`src/barid/live/`](../src/barid/live/) |
-| Parquet series | Parquet | Hourly and 15-minute readings; the graph holds context ([ADR 0002](adr/0002-graph-for-context-parquet-for-series.md)) | [`src/barid/fdd/series.py`](../src/barid/fdd/series.py) |
-| MCP server | `relate serve --mcp stdio` | The agent's only window on a store, read-only and safe ([ADR 0015](adr/0015-tools-are-relate-mcp-behind-the-guard.md)) | [`src/barid/agent/mcp.py`](../src/barid/agent/mcp.py) |
+| Live folder store | Relate folder store | One writer, `barid live run`; readers follow it ([ADR 0011](decisions.md#adr-0011-one-writer-per-live-store)) | [`src/barid/live/`](../src/barid/live/) |
+| Parquet series | Parquet | Hourly and 15-minute readings; the graph holds context ([ADR 0002](decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)) | [`src/barid/fdd/series.py`](../src/barid/fdd/series.py) |
+| MCP server | `relate serve --mcp stdio` | The agent's only window on a store, read-only and safe ([ADR 0015](decisions.md#adr-0015-tools-stay-relates-mcp-server-behind-the-guard)) | [`src/barid/agent/mcp.py`](../src/barid/agent/mcp.py) |
 | Query server | `relate serve` | `barid stores serve`: HTTP and Bolt on loopback, read-only, with a password | [`src/barid/stores/serve.py`](../src/barid/stores/serve.py) |
 | Browser explorer | React, Vite, Relate WASM 1.4.0 | Loads a JSONL bundle into an OPFS copy in a web worker; a visitor's decisions stay in that copy | [`web/src/relate/`](../web/src/relate/) |
 | MQTT broker | Mosquitto | Carries readings and commands for the live twin; `make demo` replays the same feed without it | [`src/barid/ingest/mqtt.py`](../src/barid/ingest/mqtt.py) |
@@ -107,7 +107,7 @@ flowchart TB
 An arrow is "may import". `|` keeps siblings independent; `:` lets them import each other. Layers
 pass data through the graph: the agent reads the `Fault` nodes `fdd` wrote and never calls `fdd`.
 The contracts are in [`importlinter.toml`](../importlinter.toml); four evaluation imports of the
-scenario reader are the only exceptions ([ADR 0009](adr/0009-layers-imports-point-down.md)).
+scenario reader are the only exceptions ([ADR 0009](decisions.md#adr-0009-layers-imports-point-down)).
 `tests/test_import_contracts.py::test_a_forbidden_import_breaks_its_contract` plants a forbidden
 import to prove each contract can still fail.
 
@@ -128,8 +128,8 @@ flowchart LR
   rec --> sess[("Session record<br/>replayable")]
 ```
 
-The model judges; code supplies every fact and number ([ADR 0005](adr/0005-facts-to-code-judgments-to-the-model.md)).
-Six tools are allowed: two of Relate's MCP server and four in-process ones. [ai-design.md](ai-design.md)
+The model judges; code supplies every fact and number ([ADR 0005](decisions.md#adr-0005-facts-go-to-code-judgments-go-to-the-model)).
+Six tools are allowed: two of Relate's MCP server and four in-process ones. [ai-ml-design.md](ai-ml-design.md)
 explains the split; [agent.md](agent.md) lists the tools and the guard's rules.
 
 ## The live path
@@ -150,7 +150,7 @@ flowchart LR
 ```
 
 A crash at any point re-derives from the last durable segment, so the graph ends as a clean run
-would ([ADR 0012](adr/0012-ingest-idempotent-event-time-parquet-first.md)). The failure tests F1 to
+would ([ADR 0012](decisions.md#adr-0012-ingest-is-qos-1-idempotent-in-event-time-parquet-first)). The failure tests F1 to
 F18 are in `tests/live/`; [`live.yml`](../.github/workflows/live.yml) runs them and `make live`
 against Mosquitto.
 
@@ -174,8 +174,8 @@ flowchart LR
 ```
 
 A card's value is an estimate until M&V verifies the work order; only then does it read as
-measured ([ADR 0020](adr/0020-calibrated-savings-intervals.md)). The models behind each box are in
-[ml-design.md](ml-design.md).
+measured ([ADR 0020](decisions.md#adr-0020-calibrated-savings-intervals)). The models behind each box are in
+[ai-ml-design.md](ai-ml-design.md).
 
 ## Quality attributes
 
@@ -183,7 +183,7 @@ measured ([ADR 0020](adr/0020-calibrated-savings-intervals.md)). The models behi
 |---|---|---|---|
 | Graph integrity | 33 checks return no row on every committed store | `graph-checks` job, `barid check-stores` | `tests/test_checks.py::test_the_ci_gate_runs_33_checks` counts them; the run prints the result |
 | Ledger integrity | Chain verifies to its published head | `graph-checks` job, `barid audit verify` | `tests/agent/test_audit.py::test_the_committed_ledger_verifies` |
-| Reproducibility | A rebuilt site store has its committed fingerprint | [`reproduce.yml`](../.github/workflows/reproduce.yml) | Not committed; `make reproduce` prints each comparison. The portfolio has no line ([ADR 0022](adr/0022-content-fingerprints-and-make-reproduce.md)) |
+| Reproducibility | A rebuilt site store has its committed fingerprint | [`reproduce.yml`](../.github/workflows/reproduce.yml) | Not committed; `make reproduce` prints each comparison. The portfolio has no line ([ADR 0022](decisions.md#adr-0022-content-fingerprints-and-make-reproduce)) |
 | Replay with no key | Every recorded session replays | `tests/agent/test_agent_runner_replay.py::test_every_recorded_session_replays_green` | 6 of 6 replayed with every digest matching ([`eval.md`](../reports/agent/eval.md)) |
 | Query latency | Median 100 ms or less, p95 150 ms or less, per catalogue query and site | `tests/perf/test_perf_catalogue.py` | Not committed; `uv run pytest tests/perf/test_perf_catalogue.py` |
 | Query cost | Db hits under a reviewed ceiling per query | `tests/perf/test_query_plans.py`, [`db_hit_ceilings.toml`](../tests/perf/db_hit_ceilings.toml) | The plan table is not in the tree; `uv run python scripts/query_plans.py` writes it |

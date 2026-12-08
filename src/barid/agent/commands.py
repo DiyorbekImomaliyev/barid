@@ -74,7 +74,7 @@ REASON_CODES: tuple[str, ...] = get_args(ReasonCode)
 DECISION_KINDS = ("approve", "dismiss", "withdraw")
 FEEDBACK_KINDS = ("note", "expect", "confirm")
 REVIEW_DAYS = 30
-"""A prefilled note asks "still true?" this many days after it is written (ai-design section 5)."""
+"""A prefilled note asks "still true?" this many days after it is written (docs/ai-ml-design.md, Memory)."""
 
 _ID = r"^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
 _ROLE = r"^[a-z]+(-[a-z]+)*$"

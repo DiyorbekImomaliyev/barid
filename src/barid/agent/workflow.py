@@ -71,7 +71,7 @@ __all__ = [
 CALL_BUDGET_USD = 0.25
 """The most one card's call may cost; the SDK stops the call there."""
 DAILY_BUDGET_USD = 5.0
-"""After this much in a day, cards keep the fallback text until the next day (ai-design section 8)."""
+"""After this much in a day, cards keep the fallback text until the next day (docs/ai-ml-design.md)."""
 
 CARD_SYSTEM = f"""\
 You write the text of one card in a facility manager's inbox for Barid, a graph twin of a
