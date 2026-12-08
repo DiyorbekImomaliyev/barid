@@ -358,10 +358,12 @@ def export_connection(
     }
     if audit_pack is not None:
         manifest["audit_pack"] = dict(audit_pack)
-    if portfolio is None:
-        manifest["live_run"] = live_entry(live_run)
-    if portfolio is not None:
-        manifest["built_from"] = list(portfolio.built_from)
+    # A site says which live run it holds, or that it has none; a portfolio names its sites' stores.
+    manifest |= (
+        {"live_run": live_entry(live_run)}
+        if portfolio is None
+        else {"built_from": list(portfolio.built_from)}
+    )
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", "utf-8")
 
     if options.update_index:
