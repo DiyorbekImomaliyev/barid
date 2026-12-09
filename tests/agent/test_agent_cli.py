@@ -67,6 +67,29 @@ def test_ask_stops_when_not_logged_in(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result.exit_code == 3 and "not logged in" in result.output
 
 
+@pytest.mark.parametrize(
+    ("said", "headline"),
+    [
+        ("Invalid API key · Fix external API key", "rejected the key"),
+        ("Your credit balance is too low to access the Anthropic API.", "refused the request"),
+    ],
+)
+def test_ask_explains_a_provider_refusal_with_a_next_step(
+    monkeypatch: pytest.MonkeyPatch, said: str, headline: str
+) -> None:
+    """A judge's mistyped key or empty account gets a clear message, not "report it"."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-not-a-real-key")
+
+    async def refused(question: str, **kwargs: Any) -> SessionRecord:
+        raise RuntimeError(f"Claude Code returned an error result: {said} (exit code: 1)")
+
+    monkeypatch.setattr(runner, "run_session", refused)
+    result = invoke(cli.app, ["ask", "Is anything wrong?", "--yes", "--no-ledger"])
+    assert result.exit_code == 3, result.output
+    assert headline in result.output and said.split(" ·", maxsplit=1)[0] in result.output
+    assert "barid demo" in result.output and "report it" not in result.output
+
+
 def test_record_takes_another_model_only_for_a_rehearsal() -> None:
     result = invoke(cli.app, ["record", "--model", "claude-haiku-5-5", "--dry-run"])
     assert result.exit_code == 1 and "--model is for a rehearsal" in result.output

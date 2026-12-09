@@ -419,16 +419,18 @@ compares their fingerprints with [`stores/FINGERPRINTS`](stores/FINGERPRINTS);
 datasets, step by step, with pinned versions. Running inside a coding agent? Relate then caps results at 100 rows; add
 `--no-agent-mode`.
 
-**Ask the agent a new question** (the only step that calls a model and costs money; it shows
-the cost and asks first). **Keys:** the provider is Anthropic; the default model is
-`claude-opus-5-5`, and `BARID_AGENT_MODEL` picks `claude-sonnet-5-5` or `claude-haiku-5-5`
-instead. Enter your own key with `export ANTHROPIC_API_KEY=...`, or log in with
-`claude auth login`. No key is stored in the repo. The 18 recorded answers were made with
-`claude-sonnet-5-5`; without a key, every one still replays in the app and with
-`uv run barid demo`. Then:
+**Ask the agent a new question with your own key** (the only step that calls a model and costs
+money; it shows the cost and asks first). **Keys:** the provider is Anthropic; the default model
+is `claude-opus-5-5`, and `BARID_AGENT_MODEL` picks `claude-sonnet-5-5` or `claude-haiku-5-5`
+instead. Use your own API key, or log in with `claude auth login`; nothing else is needed (the
+agent SDK brings its own Claude CLI). Barid never stores the key, and a rejected key gets a
+plain message. The 18 recorded answers were made with `claude-sonnet-5-5`; without a key, every
+one still replays in the app and with `uv run barid demo`.
 
 <!-- readme-run: skip it calls a model and needs a login or an API key -->
 ```bash
+export ANTHROPIC_API_KEY=sk-ant-...            # your key from console.anthropic.com
+export BARID_AGENT_MODEL=claude-sonnet-5-5     # optional: a cheaper model than the default
 uv run barid agent ask "Where is the campus wasting the most cooling energy?"
 ```
 

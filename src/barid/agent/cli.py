@@ -79,7 +79,7 @@ from barid.agent.settings import (
 )
 from barid.catalog import Catalog
 from barid.consent import PaidCall, YesOption, require_consent, require_credentials
-from barid.errors import EXIT_REFUSED, EXIT_USAGE, fail
+from barid.errors import EXIT_MISSING, EXIT_REFUSED, EXIT_USAGE, fail
 from barid.output import JsonOption, emit_json
 from barid.store import clone, open_store
 from barid.twin.scenario import load_scenario
@@ -164,16 +164,22 @@ def ask_command(
     write = ledger and store.suffix != ".rl"
     db = _harness(store, write=write)
     try:
-        session = asyncio.run(
-            run_session(
-                question,
-                store=store,
-                db=db,
-                catalog=Catalog.load(QUERIES),
-                settings=settings,
-                question_id=question_id,
+        try:
+            session = asyncio.run(
+                run_session(
+                    question,
+                    store=store,
+                    db=db,
+                    catalog=Catalog.load(QUERIES),
+                    settings=settings,
+                    question_id=question_id,
+                )
             )
-        )
+        except Exception as exc:  # the SDK raises its own types; a provider refusal is ours to explain
+            refusal = _provider_refusal(exc)
+            if refusal is None:
+                raise
+            fail(*refusal, code=EXIT_MISSING)
         render_diagnosis(console, session.diagnosis)
         render_usage(console, session)
         if record:
@@ -185,6 +191,31 @@ def ask_command(
             console.print(f"[dim]{store} is read-only; no judgments written.[/dim]")
     finally:
         db.close()
+
+
+_KEY_REJECTED = ("invalid api key", "invalid x-api-key", "authentication_error", "fix external api key")
+_NO_CREDIT = ("credit balance is too low",)
+
+
+def _provider_refusal(exc: Exception) -> tuple[str, str, str] | None:
+    """What, why and next when Anthropic refuses the key or the account; None for anything else."""
+    text = str(exc)
+    low = text.lower()
+    said = text.split("error result:", 1)[-1].split("(exit code", 1)[0].strip() or text
+    if any(k in low for k in _KEY_REJECTED):
+        return (
+            "the model provider rejected the key",
+            f"Anthropic said: {said}",
+            "check ANTHROPIC_API_KEY (a key from console.anthropic.com starts with sk-ant-), or unset it and "
+            "run `claude auth login`; `barid demo` replays a recorded answer with no key",
+        )
+    if any(k in low for k in _NO_CREDIT):
+        return (
+            "the model provider refused the request",
+            f"Anthropic said: {said}",
+            "add credit to that Anthropic account or use another key; `barid demo` needs no key",
+        )
+    return None
 
 
 def _replay(name: str, store: Path | None, *, ledger: bool = False) -> bool:
