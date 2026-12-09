@@ -87,6 +87,13 @@ def test_live_status_reads_live_state_and_a_stream_s_health(space: Workspace, tm
     assert '"stream": "P-zt"' in text and '"health": "fresh"' in text, "agent_stream_health answers from it"
 
 
+def test_live_status_with_no_live_run_yet_is_missing_data_with_a_next_step(tmp_path: Path) -> None:
+    result = CliRunner().invoke(app, ["live", "status", "--work", str(tmp_path / "none")])
+    assert result.exit_code == 3, result.output
+    assert "no live run in" in result.output
+    assert "barid live demo" in result.output
+
+
 def test_f18_a_read_past_its_statement_timeout_exits_7(space: Workspace, tmp_path: Path) -> None:
     run(space, write_replay(tmp_path / "feed.jsonl", feed()))
     slow = live("status", "--work", str(space.root), "--timeout", "0.000001")

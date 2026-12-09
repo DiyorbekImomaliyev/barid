@@ -25,7 +25,8 @@ error: no store at no/such.rl
 ```
 
 What failed, why, and what to do next, on standard error. No traceback reaches the terminal; set
-`BARID_DEBUG=1` to see it. A missing optional library names the extra to install, for example
+`BARID_DEBUG=1` to see it. A mistake the parser catches itself, such as an unknown command or
+option, prints the usage line and the error instead, with exit 2. A missing optional library names the extra to install, for example
 `uv sync --extra ml`.
 
 ## Commands that cost money

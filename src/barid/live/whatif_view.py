@@ -171,17 +171,18 @@ def describe(preview: Mapping[str, Any], *, source: str | None = None) -> Table:
 
 def summary(site: str, rows: Sequence[tuple[Mapping[str, Any], str]]) -> Table:
     """One line per preview of a store: electricity, range, comfort hours, verdict, and where it came from."""
-    table = Table(title=f"Twin previews (simulated): {site}", title_justify="left")
-    for name, justify in (
-        ("Card or intervention", "left"),
-        ("kWh", "right"),
-        ("Range", "right"),
-        ("Comfort h", "right"),
-        ("Humid h", "right"),
-        ("Guard", "left"),
-        ("Source", "left"),
-    ):
-        table.add_column(name, justify=justify)  # pyright: ignore[reportArgumentType]
+    table = Table(
+        title=f"Twin previews (simulated): {site}",
+        title_justify="left",
+        caption="Comfort h and Humid h: occupied zone-hours out of band, summed over zones, before → after.",
+        caption_justify="left",
+    )
+    # Ids fold onto a second line rather than lose their end; figures never wrap.
+    table.add_column("Card or intervention", justify="left", overflow="fold")
+    for name in ("kWh", "Range", "Comfort h", "Humid h"):
+        table.add_column(name, justify="right", no_wrap=True)
+    table.add_column("Guard", justify="left", no_wrap=True)
+    table.add_column("Source", justify="left", overflow="fold")
     for p, source in rows:
         comfort: Mapping[str, Any] = p.get("comfort") or {}
         has = p.get("kwh") is not None
@@ -190,8 +191,8 @@ def summary(site: str, rows: Sequence[tuple[Mapping[str, Any], str]]) -> Table:
             str(p["target"]),
             f"{p['kwh']:,.0f}" if has else "",
             f"{p['kwh_low']:,.0f} to {p['kwh_high']:,.0f}" if has else "",
-            f"{comfort['hours_out_before']} to {comfort['hours_out_after']}" if out else "",
-            f"{comfort['humid_before']} to {comfort['humid_after']}" if "humid_before" in comfort else "",
+            f"{comfort['hours_out_before']:,} → {comfort['hours_out_after']:,}" if out else "",
+            f"{comfort['humid_before']:,} → {comfort['humid_after']:,}" if "humid_before" in comfort else "",
             str(p["verdict"]).replace("_", " "),
             source,
         )

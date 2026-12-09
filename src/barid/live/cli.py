@@ -22,6 +22,7 @@ from rich.console import Console
 from barid.agent import commands
 from barid.agent.settings import QUERIES
 from barid.catalog import Catalog
+from barid.errors import MissingError
 from barid.ingest.derive import live_state
 from barid.ingest.replay import ReplayFeed, ReplayWriter
 from barid.ingest.segments import Segments
@@ -214,6 +215,19 @@ def _print_summary(space: Workspace, summary: Summary) -> None:
         console.print(f"  notice {notice.id} ({channels})", soft_wrap=True, markup=False)
 
 
+def _open_space(root: Path) -> Workspace:
+    """The live working folder at ``root``; a folder no live run has made is missing data (exit 3)."""
+    try:
+        return Workspace.open(root)
+    except WorkspaceError as exc:
+        raise MissingError(
+            f"no live run in {root}",
+            "the live twin has not started here yet, so there is no live store to read",
+            "run `barid live demo` (offline, about a minute), then "
+            "`barid live status --work stores/work/live/demo/twin`; or start one with `barid live run`",
+        ) from exc
+
+
 @app.command("command")
 def command_command(
     file: Annotated[Path, typer.Argument(help="A command JSON file (queries/contract/command.schema.json).")],
@@ -224,7 +238,7 @@ def command_command(
     work: _WorkOpt = None,
 ) -> None:
     """Apply a command to the live store, or queue it for the running live twin when it holds the store."""
-    space = Workspace.open(work or Workspace.default_root(store))
+    space = _open_space(work or Workspace.default_root(store))
     data: dict[str, Any] = json.loads(file.read_text())
     command = commands.parse(data)
     try:
@@ -269,7 +283,7 @@ def status_command(
     as_json: JsonOption = False,
 ) -> None:
     """How far the live twin has got (LiveState), how its streams are and its notices went, read-only."""
-    space = Workspace.open(work or Workspace.default_root(store))
+    space = _open_space(work or Workspace.default_root(store))
     db = open_store(space.store, read_only=True)
     try:
         db.statement_timeout = timeout

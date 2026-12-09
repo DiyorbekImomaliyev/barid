@@ -134,4 +134,9 @@ def verify_command(
         for d in _selected(dataset_id, every)
     ]
     if not all(usable):
+        target = dataset_id or "--all"
+        typer.echo(
+            f"next: `barid data fetch {target}` downloads what is missing or wrong; then verify again",
+            err=True,
+        )
         raise typer.Exit(code=1)
