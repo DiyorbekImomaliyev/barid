@@ -12,6 +12,7 @@ import { MemoryPanel } from "@/components/memory-note";
 import { MoreMenu } from "@/components/more-menu";
 import { StaleBanner } from "@/components/stale-banner";
 import { StatusIcon } from "@/components/status";
+import { TourSlot } from "@/components/tour";
 import { Tower3D } from "@/components/tower-3d";
 import { Button } from "@/components/ui/button";
 import { Disclosure, InfoMark } from "@/components/ui/popover";
@@ -644,6 +645,7 @@ function TonightScreen() {
             <h1 className="type-heading-24 text-text">Tonight</h1>
             <CopyStrip copy={copy} />
           </header>
+          <TourSlot name="start" />
           <div role="status" aria-label="Hotel status" className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <Stat icon={<StatusIcon status="waste" size="sm" />} value={inbox.phase === "ready" ? needs.length : "–"} word="need you" />
             <Stat

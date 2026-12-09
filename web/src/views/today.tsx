@@ -11,6 +11,7 @@ import { StoreCard } from "@/components/finding-card";
 import { CardHistory, MemoryPanel } from "@/components/memory-note";
 import { memoryOf } from "@/data/fields/memory";
 import { StaleBanner } from "@/components/stale-banner";
+import { TourSlot } from "@/components/tour";
 import { Button } from "@/components/ui/button";
 import { MoreMenu } from "@/components/more-menu";
 import { InfoMark } from "@/components/ui/popover";
@@ -288,6 +289,7 @@ function TodayScreen() {
             <h1 className="type-heading-24 text-text">Today</h1>
             <CopyStrip copy={copy} />
           </header>
+          <TourSlot name="start" />
 
           <div className="grid grid-cols-12 gap-4 max-tablet:grid-cols-1">
             <div className="col-span-7 flex flex-col gap-3 max-tablet:col-span-full">

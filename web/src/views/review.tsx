@@ -19,7 +19,7 @@ import { repairOf, usePreview } from "@/components/twin-preview-read";
 import { PlayCaption } from "@/components/play-caption";
 import { StoreQueryChip } from "@/components/query-chip";
 import { StaleBanner } from "@/components/stale-banner";
-import { useTourState } from "@/components/tour-store";
+import { TourSlot } from "@/components/tour";
 import { usePlay } from "@/components/use-play";
 import { WorkOrderButton } from "@/components/work-order-button";
 import { Button } from "@/components/ui/button";
@@ -195,7 +195,6 @@ function WhyModel({
 }) {
   const { campus } = useData(["campus"]);
   const flags = useFlags();
-  const tour = useTourState();
   const { card, place } = item;
   const latest = useMemo(() => new Date(Math.max(0, ...items.map((i) => storeTime(i.card.finding.last_seen)?.getTime() ?? 0))), [items]);
   const site = useMemo(
@@ -233,14 +232,9 @@ function WhyModel({
       activeHop={play.active}
       hoverHop={hover}
       followHop={play.active !== null}
-      // The compact play caption sits top left: frame each step below it. While tour step 3 sits on the model, frame below it.
+      // The compact play caption sits top left: frame each step below it.
       insets={{
-        top:
-          play.active !== null
-            ? tokenNumber("control-sm") + tokenNumber("space-unit") * 8
-            : tour.path === "why" && tour.step === 0
-              ? tokenNumber("space-unit") * 44
-              : 0,
+        top: play.active !== null ? tokenNumber("control-sm") + tokenNumber("space-unit") * 8 : 0,
         right: 0,
         bottom: 0,
         left: 0,
@@ -317,6 +311,7 @@ function Why({
           </Button>
         </span>
       </div>
+      <TourSlot name="why" />
       <div
         className={cn(
           "grid overflow-hidden rounded-(--radius-md) border border-border bg-surface max-tablet:grid-cols-1",
@@ -420,6 +415,7 @@ function DecideFooter({
             {refused}
           </p>
         ) : null}
+        <TourSlot name="approve" />
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" disabled={busy} onClick={onDismiss} aria-keyshortcuts="d">
             Dismiss…

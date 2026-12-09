@@ -1,7 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 
 import { choosePath, endTour, goStep, useTourState, type TourPath } from "@/components/tour-store";
+import { Button } from "@/components/ui/button";
 import { SITE } from "@/data/fields/bundle";
 import { readItems, runningNew } from "@/data/fields/today";
 import { HOTEL_SITE } from "@/data/hotel";
@@ -9,42 +11,42 @@ import { useSite } from "@/data/prefs";
 import { cn } from "@/lib/cn";
 import { tokenNumber } from "@/lib/tokens";
 
-type Place = "right" | "bottom-end" | "top-end" | "inside-bottom-end" | "inside-top-end";
-
 interface Step {
   /** The route the step stands on (path and query); the "why" path's is the card it chose. */
   route: string;
   /** Selector of the control the step rings; the first match. */
   anchor: string;
-  /** Selector of the region the card sits on, when it is not the ringed control. */
-  at?: string;
   /** No ring: the step stands on a region, not on a control. */
   bare?: boolean;
+  /**
+   * The place in the page's own flow the card goes, when the screen has one (`TourSlot`): beside what it describes,
+   * never over the 3D view, the path, the title or an answer. A step without one floats below its control.
+   */
+  slot?: TourSlotName;
   title: string;
   body: string;
-  place: Place;
 }
 
+/** The screens' places for the tour's cards: the home's top, above the path, above Approve. */
+export type TourSlotName = "start" | "why" | "approve";
+
 const mark = (name: string) => `[data-tour="${name}"]`;
+const slotOf = (name: TourSlotName) => `[data-tour-slot="${name}"]`;
 
 /** The three ways in, each a short path on the screen it lands on. Titles of five words or fewer, one short sentence each. */
 function pathSteps(path: Exclude<TourPath, "start">, hotel: boolean, review: string | null): Step[] {
   const q = hotel ? "?site=hotel" : "";
-  if (path === "saving") return [{ route: `/savings${q}`, anchor: "[data-headline]", title: "A saving, measured", body: "Metered after the fix, against a baseline model.", place: "bottom-end" }];
-  if (path === "record") return [{ route: `/audit${q}`, anchor: mark("verify"), title: "Check the record yourself", body: "Verify recomputes every hash of the chain, here.", place: "bottom-end" }];
+  if (path === "saving") return [{ route: `/savings${q}`, anchor: "[data-headline]", title: "A saving, measured", body: "Metered after the fix, against a baseline model." }];
+  if (path === "record") return [{ route: `/audit${q}`, anchor: mark("verify"), title: "Check the record yourself", body: "Verify recomputes every hash of the chain, here." }];
   const route = review ?? (hotel ? "/tonight" : "/today");
-  const why = "Each step is a hop in the graph, from the plant to the rooms.";
   return [
-    hotel
-      ? { route, anchor: mark("play"), title: "Why Barid thinks so", body: why, place: "bottom-end" }
-      : // Over the model's empty upper half, never over the step list it describes.
-        { route, anchor: mark("play"), at: mark("why-model"), title: "Why Barid thinks so", body: why, place: "inside-top-end" },
-    { route, anchor: mark("approve"), title: "Approving is safe to try", body: "The site is simulated; Undo works until it applies.", place: "top-end" },
+    { route, anchor: mark("play"), slot: "why", title: "Why Barid thinks so", body: "Each step is a hop in the graph, from the plant to the rooms." },
+    { route, anchor: mark("approve"), slot: "approve", title: "Approving is safe to try", body: "The site is simulated; Undo works until it applies." },
   ];
 }
 
-/** The start, on the site's home: over the top right of the screen, ringing nothing. */
-const startStep = (hotel: boolean): Step => ({ route: hotel ? "/tonight" : "/today", anchor: "#main", bare: true, title: "Where to start", body: "", place: "inside-top-end" });
+/** The start, on the site's home, at the top of the page under its title, ringing nothing. */
+const startStep = (hotel: boolean): Step => ({ route: hotel ? "/tonight" : "/today", anchor: "#main", bare: true, slot: "start", title: "Where to start", body: "" });
 
 /** The card "see why" opens on each site: a cold classroom, a humid guest room; else the first that needs you. */
 const WHY_RULE: Readonly<Record<string, RegExp>> = { [SITE]: /too_cold|overcooled/, [HOTEL_SITE]: /humidity/ };
@@ -79,35 +81,65 @@ const same = (a: Box | null, b: Box | null) =>
     Math.abs(a.width - b.width) < 0.5 &&
     Math.abs(a.height - b.height) < 0.5);
 
-/** Where the anchor is now; polled while the tour is open, so layout changes, scrolling and late renders are followed. */
-function useAnchor(selector: string | null): Box | null {
-  const [box, setBox] = useState<Box | null>(null);
+/**
+ * Polls the page while the tour is open, so layout changes, scrolling and late renders are followed. A value read for
+ * another selector is never returned: on a new step, nothing is placed until its own control and place are found.
+ */
+function usePoll<T>(selector: string | null, read: (el: Element | null) => T, equal: (a: T, b: T) => boolean, none: T): T {
+  const [found, setFound] = useState<{ selector: string | null; value: T }>({ selector: null, value: none });
+  const readRef = useRef(read);
+  const equalRef = useRef(equal);
+  useLayoutEffect(() => {
+    readRef.current = read;
+    equalRef.current = equal;
+  });
   useEffect(() => {
     if (!selector) return;
-    const read = () => {
-      const el = document.querySelector(selector);
-      const r = el?.getBoundingClientRect();
-      const next = r && r.width > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
-      setBox((prev) => (same(prev, next) ? prev : next));
+    const tick = () => {
+      const next = readRef.current(document.querySelector(selector));
+      setFound((prev) => (prev.selector === selector && equalRef.current(prev.value, next) ? prev : { selector, value: next }));
     };
-    read();
-    const id = window.setInterval(read, 150);
-    window.addEventListener("resize", read);
+    tick();
+    const id = window.setInterval(tick, 150);
+    window.addEventListener("resize", tick);
     return () => {
       window.clearInterval(id);
-      window.removeEventListener("resize", read);
+      window.removeEventListener("resize", tick);
     };
   }, [selector]);
-  return selector ? box : null;
+  return selector && found.selector === selector ? found.value : none;
 }
 
-const CHOICE =
-  "flex h-(--control) w-full items-center rounded-(--radius-md) bg-on-solid/10 px-3 text-left type-label-13 hover:bg-on-solid/20 focus-visible:outline-on-solid";
+/** Where the anchor is now. */
+function useAnchor(selector: string | null): Box | null {
+  return usePoll<Box | null>(
+    selector,
+    (el) => {
+      const r = el?.getBoundingClientRect();
+      return r && r.width > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
+    },
+    same,
+    null,
+  );
+}
+
+/** The screen's place for the card, once it is on the page. */
+function useSlot(selector: string | null): Element | null {
+  return usePoll<Element | null>(selector, (el) => el, (a, b) => a === b, null);
+}
+
+/** A screen's place for a tour card, in its own flow: empty and taking no room until a step stands there. */
+export function TourSlot({ name, className }: { name: TourSlotName; className?: string }) {
+  return <div data-tour-slot={name} className={cn("empty:hidden", className)} />;
+}
+
+const QUIET = "h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15";
 
 /**
  * The coach mark. Non-modal: the page behind stays usable. It opens on the home with three ways in, then points at the
  * real control of the chosen path and rings it, takes focus on each step, returns it at the end, and ends for good on
- * Dismiss, Esc or Done.
+ * Dismiss, Esc or Done. Where the screen gives it a place (`TourSlot`) the card sits in the page's flow beside what it
+ * describes; elsewhere it floats below the control it rings.
  */
 export function Tour() {
   const { path, step, route } = useTourState();
@@ -118,14 +150,14 @@ export function Tour() {
   const s = step === null ? null : (steps[step] ?? null);
   const here = s !== null && onRoute(s.route, pathname, search);
   const box = useAnchor(here ? s.anchor : null);
-  const atBox = useAnchor(here && s.at ? s.at : null);
-  const cardBox = s?.at ? atBox : box;
+  const slot = useSlot(here && s.slot ? slotOf(s.slot) : null);
   const card = useRef<HTMLDivElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const before = useRef<Element | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const titleId = useId();
   const bodyId = useId();
+  const inline = slot !== null;
 
   // Remember where focus was when the tour opened; give it back when it ends.
   const open = step !== null;
@@ -143,13 +175,16 @@ export function Tour() {
     if (!el) return;
     const r = el.getBoundingClientRect();
     if (Math.abs(r.width - size.w) > 0.5 || Math.abs(r.height - size.h) > 0.5) setSize({ w: r.width, h: r.height });
-  }, [path, step, box, cardBox, size.w, size.h]);
+  }, [path, step, box, slot, size.w, size.h]);
 
   // Focus moves to the first action once per step, when the card is placed and visible (a hidden card cannot take focus).
-  const ready = box !== null && cardBox !== null && size.w > 0;
+  // A card in the page's flow is brought into view first: on a phone, Approve's place is below the fold.
+  const ready = box !== null && size.w > 0 && (!s?.slot || inline);
   useEffect(() => {
-    if (ready) (card.current?.querySelector<HTMLButtonElement>("[data-first]") ?? next.current)?.focus({ preventScroll: true });
-  }, [path, step, ready]);
+    if (!ready) return;
+    if (inline) card.current?.scrollIntoView({ block: "nearest" });
+    (card.current?.querySelector<HTMLButtonElement>("[data-first]") ?? next.current)?.focus({ preventScroll: true });
+  }, [path, step, ready, inline]);
 
   useEffect(() => {
     if (!open) return;
@@ -167,43 +202,8 @@ export function Tour() {
     };
   }, [open]);
 
-  if (!s || step === null || !box || !cardBox) return null;
-
-  const gap = tokenNumber("space-unit") * 3;
-  const pad = tokenNumber("space-unit") * 4;
-  let top: number;
-  let left: number;
-  let arrow: "left" | "top" | "bottom" | null = null;
-  // On a narrow screen there is no room beside the control: the card goes below it instead of over it.
-  const beside = box.left + box.width + gap + size.w + pad <= window.innerWidth;
-  if (s.place === "right" && !beside) {
-    top = box.top + box.height + gap;
-    left = box.left + box.width - size.w;
-    arrow = "top";
-  } else if (s.place === "right") {
-    top = box.top;
-    left = box.left + box.width + gap;
-    arrow = "left";
-  } else if (s.place === "bottom-end") {
-    top = box.top + box.height + gap;
-    left = box.left + box.width - size.w;
-    arrow = "top";
-  } else if (s.place === "top-end") {
-    top = box.top - gap - size.h;
-    left = box.left + box.width - size.w;
-    arrow = "bottom";
-  } else if (s.place === "inside-top-end") {
-    // Inside the region, top right: the model's empty upper half beside the ringed control, or the home's corner.
-    top = cardBox.top + pad;
-    left = cardBox.left + cardBox.width - pad - size.w;
-    arrow = s.bare ? null : "top";
-  } else {
-    // Inside the model, bottom right: over the plain east wing, clear of the amber rooms, the legend and the camera bar.
-    top = cardBox.top + cardBox.height - pad - size.h;
-    left = cardBox.left + cardBox.width - pad - size.w;
-  }
-  top = Math.max(pad, Math.min(window.innerHeight - size.h - pad, top));
-  left = Math.max(pad, Math.min(window.innerWidth - size.w - pad, left));
+  // A step with a place on its screen waits for it; it never floats over the page instead.
+  if (!s || step === null || !box || (s.slot && !slot)) return null;
 
   const go = (n: number) => {
     if (n < 0) return;
@@ -230,7 +230,155 @@ export function Tour() {
     e.preventDefault();
   };
   const last = step === steps.length - 1;
-  const ring = s.place === "inside-bottom-end" ? 0 : tokenNumber("space-unit");
+  const ring = tokenNumber("space-unit");
+  const ways = [
+    ["why", hotel ? "See why a room is too humid" : "See why a room is cold"],
+    ["saving", "See the measured saving"],
+    ["record", "Check the record"],
+  ] as const;
+
+  const title = (
+    <h2 id={titleId} className={inline ? "type-label-14 whitespace-nowrap text-text" : "type-heading-16"}>
+      {s.title}
+    </h2>
+  );
+  const body = s.body ? (
+    <p id={bodyId} className={inline ? "type-copy-13 text-text-2" : "type-copy-14"}>
+      {s.body}
+    </p>
+  ) : null;
+  const counter =
+    steps.length > 1 ? (
+      <span className="type-label-13 tabular" aria-label={`Step ${String(step + 1)} of ${String(steps.length)}`}>
+        {step + 1}/{steps.length}
+      </span>
+    ) : null;
+
+  let content: ReactNode;
+  if (path === "start" && inline) {
+    content = (
+      <>
+        {title}
+        <ul aria-label="Ways in" className="flex flex-wrap items-center gap-2">
+          {ways.map(([p, label], i) => (
+            <li key={p}>
+              <Button
+                size="sm"
+                variant="secondary"
+                data-first={i === 0 ? "" : undefined}
+                onClick={() => {
+                  choose(p);
+                }}
+              >
+                {label}
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <Button size="sm" variant="ghost" className="ml-auto" onClick={endTour}>
+          Dismiss
+        </Button>
+      </>
+    );
+  } else if (inline) {
+    content = (
+      <>
+        <div className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
+          {title}
+          {body}
+        </div>
+        <div className="ml-auto flex items-center gap-1 text-text-2">
+          {counter}
+          <Button size="sm" variant="ghost" className="ml-1" onClick={endTour}>
+            Dismiss
+          </Button>
+          {step > 0 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                go(step - 1);
+              }}
+            >
+              Back
+            </Button>
+          ) : null}
+          <Button
+            data-first=""
+            size="sm"
+            variant="primary"
+            onClick={() => {
+              go(step + 1);
+            }}
+          >
+            {last ? "Done" : "Next"}
+          </Button>
+        </div>
+      </>
+    );
+  } else {
+    content = (
+      <>
+        <span aria-hidden className="absolute -top-1.5 right-6 size-3 rotate-45 bg-accent-solid" />
+        {title}
+        {body}
+        <div className="mt-2 flex items-center gap-1">
+          <span className="mr-auto">{counter}</span>
+          <button type="button" onClick={endTour} className={QUIET}>
+            Dismiss
+          </button>
+          {step > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                go(step - 1);
+              }}
+              className={QUIET}
+            >
+              Back
+            </button>
+          ) : null}
+          <button
+            ref={next}
+            type="button"
+            onClick={() => {
+              go(step + 1);
+            }}
+            className="h-(--control-sm) rounded-(--radius-md) bg-on-solid px-3 type-label-13 text-accent-solid hover:bg-on-solid/90 focus-visible:outline-on-solid"
+          >
+            {last ? "Done" : "Next"}
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  // Below the control, its right edge on the control's, inside the screen.
+  const gap = tokenNumber("space-unit") * 3;
+  const pad = tokenNumber("space-unit") * 4;
+  const top = Math.max(pad, Math.min(window.innerHeight - size.h - pad, box.top + box.height + gap));
+  const left = Math.max(pad, Math.min(window.innerWidth - size.w - pad, box.left + box.width - size.w));
+
+  const shell = (
+    <div
+      ref={card}
+      data-tour-card={path}
+      data-tour-inline={inline || undefined}
+      role={inline ? "region" : "dialog"}
+      aria-modal={inline ? undefined : "false"}
+      aria-labelledby={titleId}
+      aria-describedby={s.body ? bodyId : undefined}
+      onKeyDown={onKeyDown}
+      className={
+        inline
+          ? "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-(--radius-md) border border-accent bg-accent-subtle px-4 py-2.5"
+          : "fixed z-(--z-popover) flex w-(--pop-w) flex-col gap-2 rounded-(--radius-md) bg-accent-solid p-4 text-on-solid shadow-e3"
+      }
+      style={inline ? undefined : { top, left, visibility: size.w ? "visible" : "hidden" }}
+    >
+      {content}
+    </div>
+  );
 
   return (
     <>
@@ -242,102 +390,7 @@ export function Tour() {
           style={{ top: box.top - ring, left: box.left - ring, width: box.width + ring * 2, height: box.height + ring * 2 }}
         />
       )}
-      <div
-        ref={card}
-        data-tour-card={path}
-        role="dialog"
-        aria-modal="false"
-        aria-labelledby={titleId}
-        aria-describedby={s.body ? bodyId : undefined}
-        onKeyDown={onKeyDown}
-        className="fixed z-(--z-popover) flex w-(--pop-w) flex-col gap-2 rounded-(--radius-md) bg-accent-solid p-4 text-on-solid shadow-e3"
-        style={{ top, left, visibility: size.w ? "visible" : "hidden" }}
-      >
-        {arrow ? (
-          <span
-            aria-hidden
-            className={cn(
-              "absolute size-3 rotate-45 bg-accent-solid",
-              arrow === "left" && "top-5 -left-1.5",
-              arrow === "top" && "-top-1.5 right-6",
-              arrow === "bottom" && "right-6 -bottom-1.5",
-            )}
-          />
-        ) : null}
-        <h2 id={titleId} className="type-heading-16">
-          {s.title}
-        </h2>
-        {s.body ? (
-          <p id={bodyId} className="type-copy-14">
-            {s.body}
-          </p>
-        ) : null}
-        {path === "start" ? (
-          <>
-            <ul aria-label="Ways in" className="flex flex-col gap-1.5">
-              {(
-                [
-                  ["why", hotel ? "See why a room is too humid" : "See why a room is cold"],
-                  ["saving", "See the measured saving"],
-                  ["record", "Check the record"],
-                ] as const
-              ).map(([p, label], i) => (
-                <li key={p}>
-                  <button
-                    type="button"
-                    data-first={i === 0 ? "" : undefined}
-                    onClick={() => {
-                      choose(p);
-                    }}
-                    className={CHOICE}
-                  >
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-1 flex justify-end">
-              <button type="button" onClick={endTour} className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15">
-                Dismiss
-              </button>
-            </div>
-          </>
-        ) : (
-          <div className="mt-2 flex items-center gap-1">
-            {steps.length > 1 ? (
-              <span className="mr-auto type-label-13 tabular" aria-label={`Step ${String(step + 1)} of ${String(steps.length)}`}>
-                {step + 1}/{steps.length}
-              </span>
-            ) : (
-              <span className="mr-auto" />
-            )}
-            <button type="button" onClick={endTour} className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15">
-              Dismiss
-            </button>
-            {step > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  go(step - 1);
-                }}
-                className="h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15"
-              >
-                Back
-              </button>
-            ) : null}
-            <button
-              ref={next}
-              type="button"
-              onClick={() => {
-                go(step + 1);
-              }}
-              className="h-(--control-sm) rounded-(--radius-md) bg-on-solid px-3 type-label-13 text-accent-solid hover:bg-on-solid/90 focus-visible:outline-on-solid"
-            >
-              {last ? "Done" : "Next"}
-            </button>
-          </div>
-        )}
-      </div>
+      {slot ? createPortal(shell, slot) : shell}
     </>
   );
 }

@@ -92,4 +92,8 @@ test("the tour's start and its three ways in fit the phone", async ({ page }) =>
   expect(s.x).toBeGreaterThanOrEqual(0);
   expect(s.x + s.width).toBeLessThanOrEqual(view?.width ?? 0);
   expect(s.y + s.height).toBeLessThanOrEqual(view?.height ?? 0);
+  // Under the page's title, whole: the title reads in full above it.
+  const title = await page.getByRole("heading", { level: 1, name: "Today" }).boundingBox();
+  if (!title) throw new Error("the title needs a box");
+  expect(title.y + title.height).toBeLessThanOrEqual(s.y);
 });
