@@ -89,6 +89,8 @@ export const currentRole = (): Role => state.role;
 /** The site in force, for code that runs before the screens (`data/commands.ts`, `startForRoute`). */
 export const currentSite = (): Site => state.site;
 export const roleName = (r?: Role) => (r ? roleOf(r).name.toLowerCase() : "you");
+/** The prices in force, for a file written outside a render (a work order saved from a message). */
+export const currentPrices = (): Prices => state.prices;
 
 export const usePrices = () => useSyncExternalStore(subscribe, () => state.prices);
 export const useRole = () => useSyncExternalStore(subscribe, () => state.role);

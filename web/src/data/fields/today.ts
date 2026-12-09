@@ -230,6 +230,15 @@ export function placeParts(item: TodayItem): { label: string; ids: string }[] {
   return parts;
 }
 
+/**
+ * The place in one line, for a file: the store's own name for it, then the building and floors. A card that groups guest
+ * rooms names its floors itself ("Levels 18–23"); its rooms are counted apart.
+ */
+export function placeLine(item: TodayItem): string {
+  const parts = item.card.where.rooms === undefined ? placeParts(item).slice(0, 2).map((p) => p.label) : [];
+  return [...new Set([item.card.where.place ?? "", ...parts].filter(Boolean))].join(", ");
+}
+
 // --- What a decision changes in the graph -------------------------------------------------------------------------
 
 export interface GraphChange {

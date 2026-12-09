@@ -1,7 +1,14 @@
+/** A second thing a message offers beside Undo, such as saving the file it is about. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface ToastItem {
   id: number;
   text: string;
   undo?: () => void;
+  action?: ToastAction;
 }
 
 let list: ToastItem[] = [];
@@ -11,9 +18,9 @@ const emit = () => {
   for (const l of listeners) l();
 };
 
-/** Bottom-left above the scrubber, 6 s (10 s with Undo), role="status". */
-export function toast(text: string, undo?: () => void) {
-  list = [...list.slice(-2), { id: next++, text, ...(undo ? { undo } : {}) }];
+/** Bottom-left above the scrubber, 6 s (10 s with Undo or an action), role="status". */
+export function toast(text: string, undo?: () => void, action?: ToastAction) {
+  list = [...list.slice(-2), { id: next++, text, ...(undo ? { undo } : {}), ...(action ? { action } : {}) }];
   emit();
 }
 

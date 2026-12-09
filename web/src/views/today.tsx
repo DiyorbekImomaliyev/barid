@@ -24,6 +24,8 @@ import { dayYear, time } from "@/lib/format";
 import type { Focus } from "@/scene/contract";
 import { buildSite } from "@/scene/layout";
 import { TwinView } from "@/scene/twin-view";
+import { WorkOrderButton } from "@/components/work-order-button";
+import { SITE } from "@/data/fields/bundle";
 import { workOrderOf } from "@/data/contract";
 
 function Card({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
@@ -116,6 +118,7 @@ function DecidedRow({ item, twin }: { item: TodayItem; twin?: boolean }) {
             {who && card.state !== "withdrawn" ? ` · ${who}` : ""}
           </span>
         </span>
+        {card.state === "approved" || card.state === "verified" ? <WorkOrderButton item={item} site={SITE} look="icon" /> : null}
         {card.state === "approved" ? (
           <Button
             variant="ghost"

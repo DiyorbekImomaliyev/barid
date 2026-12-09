@@ -4,7 +4,8 @@ import { Link } from "react-router";
 
 import type { AuditRow, Verb } from "@/data/fields/audit";
 import { SITE } from "@/data/fields/bundle";
-import { useInbox } from "@/data/fields/today";
+import { useInbox, type TodayItem } from "@/data/fields/today";
+import { WorkOrderButton } from "@/components/work-order-button";
 import { HOTEL_SITE } from "@/data/hotel";
 import { useSite } from "@/data/prefs";
 import { ScreenContext } from "@/data/use-data";
@@ -48,7 +49,7 @@ function CardTitle({ id }: { id: string }) {
 }
 
 /** One decision or note in the log: what was decided, on what, by whom and when; why and the ids open with the record. */
-export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean }) {
+export function LedgerRow({ row, focused, order, site: store }: { row: AuditRow; focused: boolean; order?: TodayItem | undefined; site: string }) {
   const [open, setOpen] = useState(false);
   // A hotel card's Review carries the site: findings belong to the campus unless told otherwise.
   const site = useSite() === "hotel" ? "&site=hotel" : "";
@@ -88,17 +89,21 @@ export function LedgerRow({ row, focused }: { row: AuditRow; focused: boolean })
         ) : null}
         {row.undoneBy ? <span className="ml-2 text-text">Undone</span> : null}
       </p>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen((v) => !v);
-        }}
-        className="-mx-1 inline-flex h-6 items-center gap-1 self-start rounded-(--radius-sm) px-1 type-copy-12 text-text-2 hover:bg-hover hover:text-text"
-      >
-        {open ? <ChevronDown aria-hidden className="size-(--icon-sm)" /> : <ChevronRight aria-hidden className="size-(--icon-sm)" />}
-        Show record
-      </button>
+      <div className="flex flex-wrap items-center gap-x-4">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen((v) => !v);
+          }}
+          className="-mx-1 inline-flex h-6 items-center gap-1 rounded-(--radius-sm) px-1 type-copy-12 text-text-2 hover:bg-hover hover:text-text"
+        >
+          {open ? <ChevronDown aria-hidden className="size-(--icon-sm)" /> : <ChevronRight aria-hidden className="size-(--icon-sm)" />}
+          Show record
+        </button>
+        {/* An approval still in force: its work order, with this row's ledger event. */}
+        {order ? <WorkOrderButton item={order} site={store} event={row.event} look="text" /> : null}
+      </div>
       {/* Why it was decided, in the person's words, opens with the record: the list stays one line per decision. */}
       {open && row.reason ? <p className="max-w-(--measure) type-copy-13 text-text">{row.reason}</p> : null}
       {open ? <RawRecord row={row} /> : null}

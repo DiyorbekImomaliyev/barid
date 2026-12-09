@@ -4,16 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Audit } from "@/data/fields/audit";
 import { ledgerFile, verdictText, verifyChain, type Verdict } from "@/lib/ledger-verify";
-
-/** Saves a file from the page: no server is involved. */
-function save(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "application/x-ndjson" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+import { saveFile } from "@/lib/save-file";
 
 /**
  * "Verify" recomputes the whole chain here, from the genesis, with the hash the writer uses; "Download record" saves the
@@ -42,7 +33,7 @@ export function LedgerCheck({ audit }: { audit: Audit }) {
   const download = () => {
     void run((v) => {
       const file = ledgerFile(audit.chain[0]?.subject ?? "site", audit.chain, v, new Date());
-      save(file.name, file.text);
+      saveFile(file.name, file.text, "application/x-ndjson");
     });
   };
 

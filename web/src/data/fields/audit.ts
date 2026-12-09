@@ -189,6 +189,13 @@ export function gradesLine(g: Grades): string {
 
 const asError = (error: unknown) => (error instanceof Error ? error : new Error(String(error)));
 
+/** The ledger event that recorded a decision (its subject is the decision's id), read from the site's copy; null if none. */
+export async function decisionEvent(site: string, decision: string): Promise<ChainEvent | null> {
+  const copy = await readCopy(site);
+  const { chain } = auditOf(await copy.run("web_audit_events", { limit: EVENT_LIMIT }));
+  return chain.find((e) => e.kind === "decided" && e.subject === decision) ?? null;
+}
+
 /** Audit's reads on the visitor's copy of the site, again after every decision and reset. Opens the copy on first use. */
 export function useAudit(site: string = SITE): Read<Audit> {
   const forcedState = forcedStateOf(useSearchParams()[0]);

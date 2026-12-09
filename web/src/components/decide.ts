@@ -1,22 +1,55 @@
 import { toast } from "@/components/ui/toast-store";
+import type { Approval } from "@/components/work-order";
 import type { ApplyResult } from "@/data/commands";
 import type { CardNote, InboxCard, ReasonCode } from "@/data/contract";
 import { SITE } from "@/data/fields/bundle";
-import { commandKindOf, decideOn, noteOf, sayAgain, type ExpectFields } from "@/data/fields/today";
+import { commandKindOf, decideOn, noteOf, sayAgain, type ExpectFields, type TodayItem } from "@/data/fields/today";
 import { dayYear, isoDay } from "@/lib/format";
 import { workOrderOf } from "@/data/contract";
+
+/** An approval just made, with the ledger event it appended (null on a replay this copy has no event for). */
+export interface FreshApproval {
+  approval: Approval;
+  event: { id: string; hash: string } | null;
+}
 
 /** Words for a command that did not apply: the copy's own reason. */
 const refusedText = (what: string, result: ApplyResult) => (result.status === "refused" ? `Not ${what}: ${result.reason}` : "");
 
-/** Approve on the copy, with the reason the decision records; the toast names the work order and offers Undo. */
-export async function approveCard(card: InboxCard, site: string = SITE, reason?: string): Promise<ApplyResult> {
+/** Save an approved card's work order as a Markdown file; the code that writes it loads on first use. */
+export async function saveWorkOrder(item: TodayItem, site: string, fresh?: FreshApproval): Promise<void> {
+  const { downloadWorkOrder } = await import("@/components/work-order");
+  await downloadWorkOrder(item, site, fresh);
+}
+
+/**
+ * Approve on the copy, with the reason the decision records; the toast names the work order, offers its file and Undo.
+ * The file is written from this approval and the ledger event it appended.
+ */
+export async function approveCard(item: TodayItem, site: string = SITE, reason?: string): Promise<ApplyResult> {
+  const { card } = item;
   const result = await decideOn(site).approve(card.id, reason);
-  if (result.status === "refused") toast(refusedText("approved", result));
-  else
-    toast(`Approved. Work order ${workOrderOf(card)} is open for the site team.`, () => {
+  if (result.status === "refused") {
+    toast(refusedText("approved", result));
+    return result;
+  }
+  const { command, event } = result;
+  const fresh: FreshApproval = {
+    approval: { id: typeof result.row.decision === "string" ? result.row.decision : `D-${command.id}`, at: command.at, role: command.role, reason: reason ?? null },
+    event: event ? { id: event.id, hash: event.hash } : null,
+  };
+  toast(
+    `Approved. Work order ${workOrderOf(card)} is open for the site team.`,
+    () => {
       void withdrawCard(card, site);
-    });
+    },
+    {
+      label: "Download work order",
+      run: () => {
+        void saveWorkOrder(item, site, fresh);
+      },
+    },
+  );
   return result;
 }
 

@@ -18,6 +18,7 @@ import { Disclosure, InfoMark } from "@/components/ui/popover";
 import { Segmented } from "@/components/ui/segmented";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { Tooltip } from "@/components/ui/tooltip";
+import { WorkOrderButton } from "@/components/work-order-button";
 import { Stat } from "@/components/viz";
 import { openYourCopy, useYourCopy } from "@/data/commands";
 import { explainedBy, recordedAnswers, type RecordedAnswer } from "@/data/fields/ask";
@@ -402,6 +403,7 @@ function ReviewedRow({ item }: { item: TodayItem }) {
           {at ? ` · ${dayYear(at)} ${time(at)}` : ""}
         </span>
       </span>
+      {card.state === "approved" || card.state === "verified" ? <WorkOrderButton item={item} site={HOTEL_SITE} look="icon" /> : null}
       {card.state === "approved" ? (
         <Button
           variant="ghost"
@@ -485,7 +487,7 @@ function HotelCard({
             variant={isRunning(card) ? "primary" : "secondary"}
             disabled={!copyOpen}
             onClick={() => {
-              void approveCard(card, HOTEL_SITE);
+              void approveCard(item, HOTEL_SITE);
             }}
           >
             Approve

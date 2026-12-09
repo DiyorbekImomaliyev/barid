@@ -18,9 +18,10 @@ import {
   type Figure,
   type TodayItem,
 } from "@/data/fields/today";
-import { PEG, roleOf, usePrices, useRole, useSite } from "@/data/prefs";
+import { roleOf, usePrices, useRole, useSite } from "@/data/prefs";
 import { cn } from "@/lib/cn";
-import { dollars, int, rough, roughly } from "@/lib/format";
+import { int, rough, roughly } from "@/lib/format";
+import { moneyQar, moneyText } from "@/lib/money";
 
 // ---------------------------------------------------------------- the store's cards (Today and Review)
 
@@ -30,16 +31,10 @@ import { dollars, int, rough, roughly } from "@/lib/format";
  */
 export function StoreMoney({ kwh, qar, shown, className }: { kwh: number; qar: number | null; shown?: number; className?: string }) {
   const { currency, tariff } = usePrices();
-  const base = shown ?? kwh;
-  const amount = tariff !== null ? base * tariff : qar === null || !kwh ? qar : (qar * base) / kwh;
+  const amount = moneyQar(kwh, qar, tariff, shown);
   // Nothing to price says nothing: a zero estimate shows its kWh alone.
   if (!amount) return null;
-  const say = (v: number) => (shown === undefined ? v : roughly(v));
-  return (
-    <span className={cn("tabular whitespace-nowrap", className)}>
-      {currency === "USD" ? `$${dollars(say(amount / PEG) * PEG)}` : `QAR\u00a0${int(say(amount))}`}
-    </span>
-  );
+  return <span className={cn("tabular whitespace-nowrap", className)}>{moneyText(amount, currency, shown !== undefined)}</span>;
 }
 
 /** Where the estimates' method and its limits are written down. */

@@ -1,5 +1,5 @@
 import { CircleAlert, ShieldCheck } from "lucide-react";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -14,7 +14,7 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { useYourCopy } from "@/data/commands";
 import { useAudit, type Audit as AuditData } from "@/data/fields/audit";
 import { SITE } from "@/data/fields/bundle";
-import { storeTime, useScreenReady } from "@/data/fields/today";
+import { storeTime, useInbox, useScreenReady, type TodayItem } from "@/data/fields/today";
 import { HOTEL_SITE } from "@/data/hotel";
 import { useSite } from "@/data/prefs";
 import { dayYear, pluralise } from "@/lib/format";
@@ -126,8 +126,27 @@ function pretty(json: string): string {
   }
 }
 
+/**
+ * The approved cards on the same copy, by id, for each approval's work order; read once for the whole log, never holding
+ * the screen. Empty until the cards are read.
+ */
+function useApproved(site: string): ReadonlyMap<string, TodayItem> {
+  const { inbox } = useInbox(site);
+  return useMemo(
+    () => new Map(inbox.phase === "ready" ? inbox.value.items.filter((i) => i.card.state === "approved" || i.card.state === "verified").map((i) => [i.card.id, i]) : []),
+    [inbox],
+  );
+}
+
 function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
   const focus = useSearchParams()[0].get("finding");
+  const site = hotel ? HOTEL_SITE : SITE;
+  const approved = useApproved(site);
+  /** The card of an approval still in force: its work order can be saved from the row. */
+  const orderOf = (row: AuditData["rows"][number]) => {
+    const item = row.verb === "approved" && !row.undoneBy && row.card ? approved.get(row.card.id) : undefined;
+    return item?.card.decision?.id === row.subject ? item : undefined;
+  };
   const decided = new Set(audit.rows.map((r) => r.seq));
   const built = audit.chain.filter((e) => !decided.has(e.seq));
   return (
@@ -139,7 +158,7 @@ function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
         {audit.rows.length ? (
           <ul className="overflow-hidden rounded-(--radius-md) border border-border bg-surface [&>li+li]:border-t [&>li+li]:border-border-subtle">
             {audit.rows.map((row) => (
-              <LedgerRow key={row.event.id} row={row} focused={focus !== null && row.card?.id.includes(focus) === true} />
+              <LedgerRow key={row.event.id} row={row} focused={focus !== null && row.card?.id.includes(focus) === true} order={orderOf(row)} site={site} />
             ))}
           </ul>
         ) : (

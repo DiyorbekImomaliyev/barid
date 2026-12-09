@@ -21,6 +21,7 @@ import { StoreQueryChip } from "@/components/query-chip";
 import { StaleBanner } from "@/components/stale-banner";
 import { useTourState } from "@/components/tour-store";
 import { usePlay } from "@/components/use-play";
+import { WorkOrderButton } from "@/components/work-order-button";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Disclosure, InfoMark } from "@/components/ui/popover";
@@ -388,7 +389,7 @@ function DecisionRecord({ card, meter }: { card: InboxCard; meter: string | null
  * where the rule lists no repair, anyway.
  */
 function DecideFooter({
-  card,
+  item,
   store,
   busy,
   refused,
@@ -398,7 +399,7 @@ function DecideFooter({
   onDismiss,
   onMeasured,
 }: {
-  card: InboxCard;
+  item: TodayItem;
   store: string;
   busy: boolean;
   refused: string | null;
@@ -408,6 +409,7 @@ function DecideFooter({
   onDismiss: () => void;
   onMeasured: () => void;
 }) {
+  const { card } = item;
   const at = storeTime(card.decision?.at);
   if (card.state === "new" || card.state === "suppressed")
     return (
@@ -479,7 +481,7 @@ function DecideFooter({
                 : `Work order ${workOrderOf(card)} was applied and measured.`}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {card.state === "approved" ? (
           <Button
             variant="ghost"
@@ -494,9 +496,12 @@ function DecideFooter({
         ) : null}
         <span className="flex-1" />
         {card.state === "approved" || card.state === "verified" ? (
-          <Button variant="secondary" onClick={onMeasured}>
-            See what is measured
-          </Button>
+          <>
+            <WorkOrderButton item={item} site={store} />
+            <Button variant="secondary" onClick={onMeasured}>
+              See what is measured
+            </Button>
+          </>
         ) : null}
       </div>
     </footer>
@@ -529,7 +534,7 @@ function Sheet({ item, detail, copy, store }: { item: TodayItem; detail: CardDet
     if (busy || !open) return;
     setBusy(true);
     setRefused(null);
-    void approveCard(card, store, reason)
+    void approveCard(item, store, reason)
       .then((result) => {
         if (result.status === "refused") setRefused(`Not approved: ${result.reason}`);
       })
@@ -627,7 +632,7 @@ function Sheet({ item, detail, copy, store }: { item: TodayItem; detail: CardDet
         </Tabs.Content>
       </Tabs.Root>
       <DecideFooter
-        card={card}
+        item={item}
         store={store}
         busy={busy}
         refused={refused}

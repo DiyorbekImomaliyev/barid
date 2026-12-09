@@ -32,6 +32,11 @@ async function previewsOf(site: string): Promise<Record<string, Preview> | null>
   return json?.format === "barid-previews/1" ? (json.previews ?? null) : null;
 }
 
+/** The card's preview read once, outside a render; null when the bundle has none for it. */
+export async function previewOf(site: string, card: string): Promise<Preview | null> {
+  return (await previewsOf(site))?.[card] ?? null;
+}
+
 /** The card's preview, or null while it loads or when the bundle has none for it. */
 export function usePreview(site: string, card: string): Preview | null {
   const read = usePromise(`previews|${site}`, () => previewsOf(site));
@@ -50,6 +55,11 @@ const REPAIR: Readonly<Record<string, string>> = {
   zone_overcooled_unscheduled: "pre-cool before a class",
   function_space_unbooked_cooling: "cool from two hours before each booking",
 };
+
+/** The hour the guard saw most often out of band, as its reason names it ("Sun 07:00"); null when it names none. */
+export function worstHour(reason: string): string | null {
+  return /most at ([^,)]+)/.exec(reason)?.[1]?.trim() ?? null;
+}
 
 /** The repair the card's rule allows when the twin refuses its fix; null when it passes or the rule lists none. */
 export function repairOf(card: InboxCard, preview: Preview | null): string | null {

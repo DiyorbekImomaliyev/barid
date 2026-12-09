@@ -2,7 +2,7 @@ import { TriangleAlert } from "lucide-react";
 
 import { StoreQueryChip } from "@/components/query-chip";
 import { InfoMark } from "@/components/ui/popover";
-import { repairOf, usePreview, type Preview } from "@/components/twin-preview-read";
+import { repairOf, usePreview, worstHour, type Preview } from "@/components/twin-preview-read";
 import type { InboxCard } from "@/data/contract";
 import { int, pluralise } from "@/lib/format";
 
@@ -10,11 +10,6 @@ import { int, pluralise } from "@/lib/format";
 function windowWords(p: Preview): string {
   const days = Math.round((Date.parse(p.window_end) - Date.parse(p.window_start)) / 86_400_000) + 1;
   return days >= 364 && days <= 366 ? "a year" : `over ${String(days)} days`;
-}
-
-/** The hour the guard saw most often out of band, as its reason names it ("Sun 07:00"); null when it names none. */
-function worstHour(reason: string): string | null {
-  return /most at ([^,)]+)/.exec(reason)?.[1]?.trim() ?? null;
 }
 
 /** Why the card's figure and the twin's differ, in one line. */
