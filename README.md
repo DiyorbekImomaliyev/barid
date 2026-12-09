@@ -52,9 +52,9 @@ measured to ASHRAE Guideline 14 on simulated meters ([results](#results))
 - Rebuilds the site stores from committed inputs with one command and checks their fingerprints.
 
 **Creativity**
-- Grades the AI by the meter: the measured outcome of a fix scores the judgment that recommended it.
-- Finds "days like this one" by the shape of a day's load, stored as a vector in the graph.
-- Opens the whole system in a browser tab, offline, on the visitor's own copy of the graph.
+- **Meter-graded judgment.** Grades the AI by the meter: the agent recommended break standby, a person approved it as work order I2, the meter verified 21,572 kWh_th saved, and the judgment now reads `verified` ([query 3](#three-queries-to-try)).
+- **Days like this.** Finds days by the shape of their load, a 24-hour vector in the graph: from one Ramadan Monday, the nearest days are Ramadan days from three years, though no query names Ramadan ([query 2](#three-queries-to-try)).
+- **A pocket graph.** Opens the whole system in a browser tab, offline: each visitor decides on their own copy of the graph and checks its tamper-evident ledger in a second ([live app](https://diyorbekimomaliyev.github.io/barid/)).
 
 ## Use case
 
