@@ -10,7 +10,7 @@ person, and measures whether the fix worked. Runs from one file per site, in a b
 no server.
 
 **9 of 9** planted faults found ([report](reports/fdd/campus_scenarios.md)) · **0 false alarms**
-on 303 fault-free days of real data ([report](reports/fdd/lbnl_eval.md)) · **3 of 3** fixes
+on 303 fault-free days of labelled test data ([report](reports/fdd/lbnl_eval.md)) · **3 of 3** fixes
 measured to ASHRAE Guideline 14 on simulated meters ([results](#results))
 
 [![CI](https://github.com/DiyorbekImomaliyev/barid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DiyorbekImomaliyev/barid/actions/workflows/ci.yml)
