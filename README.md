@@ -9,6 +9,10 @@ building's graph from the district plant to the empty room, puts each fault in f
 person, and measures whether the fix worked. Runs from one file per site, in a browser tab, with
 no server.
 
+**9 of 9** planted faults found ([report](reports/fdd/campus_scenarios.md)) · **0 false alarms**
+on 303 fault-free days of real data ([report](reports/fdd/lbnl_eval.md)) · **3 of 3** fixes
+measured to ASHRAE Guideline 14 on simulated meters ([results](#results))
+
 ![Relate 1.4](https://img.shields.io/badge/Relate-1.4-2f6fe4)
 ![Cypher 25](https://img.shields.io/badge/Cypher-25-2f6fe4)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776ab)
@@ -183,14 +187,28 @@ Relate is the only database. Every figure on a screen, every fault rule and ever
 agent is a statement in one catalogue, run by Relate in Python, through Relate's MCP server, or in
 the browser.
 
-- **Mode:** single file, directory and in memory. Each site ships as one `.rl` file, is built and kept live in a directory store, and opens in memory in the browser and with `relate --load`.
-- **Why this mode:**
-  - **Single-file stores for sharing and judging.** Packs each site into one portable `.rl` file with `relate clone`; `relate --load` reads it into memory and never writes to it or locks it.
-  - **Directory stores for work, one writer at a time.** Writes builds, fault detection, measurement, the live twin and the agent's records into directory stores under `stores/work/`; a read-only MCP server follows the writer's commits (`relate serve --read-only=live`).
-  - **In memory in the browser, with the visitor's own copy.** Loads a typed export of each store into Relate's WebAssembly build, keeps a private copy in the browser's file system (OPFS), and writes the visitor's approvals and notes to it with the same Cypher the Python commands run.
-  - **One store per site, plus a portfolio.** Keeps each site's detail in its own store, the privacy boundary, and pushes only the portfolio's aggregates to Neo4j Aura; the demo never depends on Aura.
-  - **An enforced schema.** Holds keys, property types, a 24-float vector and relationship endpoints in a Brick-aligned graph type; 33 checks hold what a graph type cannot.
-- **What the graph models:** the Brick-aligned topology of each site (plant, ETS, AHU, FCU, VAV, zone, room) with its points and meters; the teaching timetable, guest stays, operating schedules and the Gulf calendar; one 24-hour load profile per meter per day as a vector; the fault rules and every finding they raised, linked to equipment, zones and rooms; the cards a person decides, with their notes and decisions; and the judgment ledger: the agent's judgments, the query runs behind them, interventions and their measured outcomes, in one hash chain. Raw hourly series stay out of the graph, in Parquet beside each store ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
+### Mode
+
+**Single file, directory and in memory.** Each site ships as one `.rl` file, is built and kept
+live in a directory store, and opens in memory in the browser and with `relate --load`.
+
+### Why this mode
+
+- **Single-file stores for sharing and judging.** Packs each site into one portable `.rl` file with `relate clone`; `relate --load` reads it into memory and never writes to it or locks it.
+- **Directory stores for work, one writer at a time.** Writes builds, fault detection, measurement, the live twin and the agent's records into directory stores under `stores/work/`; a read-only MCP server follows the writer's commits (`relate serve --read-only=live`).
+- **In memory in the browser, with the visitor's own copy.** Loads a typed export of each store into Relate's WebAssembly build, keeps a private copy in the browser's file system (OPFS), and writes the visitor's approvals and notes to it with the same Cypher the Python commands run.
+- **One store per site, plus a portfolio.** Keeps each site's detail in its own store, the privacy boundary, and pushes only the portfolio's aggregates to Neo4j Aura; the demo never depends on Aura.
+- **An enforced schema.** Holds keys, property types, a 24-float vector and relationship endpoints in a Brick-aligned graph type; 33 checks hold what a graph type cannot.
+
+### What the graph models
+
+- **The building:** the Brick-aligned topology of each site (plant, ETS, AHU, FCU, VAV, zone, room), with its points and meters.
+- **How it is used:** the teaching timetable, guest stays, operating schedules and the Gulf calendar.
+- **How it behaves:** one 24-hour load profile per meter per day, stored as a vector.
+- **What is wrong:** the fault rules and every finding they raised, linked to equipment, zones and rooms; the cards a person decides, with their notes and decisions.
+- **What was decided and proved:** the agent's judgments, the query runs behind them, the interventions and their measured outcomes, in one hash chain.
+
+Raw hourly series stay out of the graph, in Parquet beside each store ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
 
 The campus store holds 14,271 nodes and 15,898 relationships, the hotel 23,232 and 27,795
 ([`stores/FINGERPRINTS`](stores/FINGERPRINTS)); [stores/README.md](stores/README.md) lists what
@@ -200,7 +218,7 @@ each holds.
 
 | Relate feature | Where Barid uses it |
 |---|---|
-| Quantified path patterns | [`fdd_blast_radius`](queries/catalog/fdd_blast_radius.cypher): every zone a fault upstream reaches |
+| Quantified path patterns | [`fdd_blast_radius`](queries/catalog/fdd_blast_radius.cypher): walks up from every zone with a fault and ranks the shared upstream units against chance |
 | `SHORTEST k GROUPS` | [`agent_connection`](queries/catalog/agent_connection.cypher): how two things in a building are connected |
 | `ALL SHORTEST` | [`web_today_path`](queries/catalog/web_today_path.cypher): the path Review draws from the plant to the rooms |
 | Full-text and vector `SEARCH`, fused in one statement | [`agent_search`](queries/catalog/agent_search.cypher): the search box and the agent's search |
@@ -216,17 +234,10 @@ The catalogue holds 62 read queries, 9 command statements, 25 fault rules and 33
 ([`queries/`](queries/)). Each query is named, typed, bounded, tested on every store, and has
 a ceiling on the db hits its plan may read ([`reports/relate/query-plans.md`](reports/relate/query-plans.md)).
 
-**It scales by shape, not by size.** Loaded with a hundred copies of the hotel (2.3 million
-nodes in one store), a card's path and what a unit affects read the same number of db hits as
-with one ([`reports/relate/scaling.md`](reports/relate/scaling.md)).
-
-The catalogue holds 62 read queries, 9 command statements, 25 fault rules and 33 store checks
-([`queries/`](queries/)). Each query is named, typed, bounded, tested on every store, and held to a
-db-hit ceiling ([`reports/relate/query-plans.md`](reports/relate/query-plans.md)).
-
-**It scales by shape, not by size.** With a hundred copies of the hotel in one store (2.3 million
-nodes), a card's path and what a unit affects read the same db hits as with one
-([`reports/relate/scaling.md`](reports/relate/scaling.md)).
+**A card's queries scale by shape, not by size.** Loaded with a hundred copies of the hotel
+(2.3 million nodes in one store), a card's path and what a unit affects read the same number of
+db hits as with one. Site-wide queries, such as the campus overview, grow with the store, as
+they should ([`reports/relate/scaling.md`](reports/relate/scaling.md)).
 
 ### Three queries to try
 
@@ -297,6 +308,28 @@ session   model               evidence                          fix  measured  j
 flagship  claude-sonnet-5-5   [agent_calendar, agent_faults]    I2   verified  verified  21572         [17669, 25813]   true
 ```
 
+**See the plan.** Put `PROFILE` in front of any of these queries to get Relate's plan with
+its rows and db hits; query 1 reads 29 db hits.
+[`reports/relate/query-plans.md`](reports/relate/query-plans.md) holds the plan of every
+catalogue query on both sites.
+
+**Use the graph from your own MCP client.** Relate's MCP server, read-only and in safe mode,
+gives any MCP host the tools `get_schema` and `read_cypher`. It refuses writes and any read
+without a `LIMIT`. It is the same server the agent uses. Add it to your host's configuration,
+with the path to your clone:
+
+```json
+{
+  "mcpServers": {
+    "barid-campus": {
+      "command": "relate",
+      "args": ["serve", "--database", "/path/to/barid/stores/qa-doh-campus.rl",
+               "--mcp", "stdio", "--read-only", "--safe"]
+    }
+  }
+}
+```
+
 <p align="center">
   <img src="docs/assets/relationships.gif" alt="A mug printed with a Cypher pattern: a node, an arrow labelled VALUE, and a relationship" width="480">
   <br>
@@ -314,7 +347,7 @@ key, account or server is needed for anything below.
 
 <!-- readme-run: skip the runner starts from a fresh clone and the judge path sets it up -->
 ```bash
-git clone https://github.com/DiyorbekImomaliyev/barid.git && cd barid
+git clone --depth 1 https://github.com/DiyorbekImomaliyev/barid.git && cd barid
 make relate                                  # the Relate 1.4.0 CLI, signature and checksum verified
 export PATH="$HOME/.local/bin:$PATH" DO_NOT_TRACK=1
 uv sync --all-extras                         # Python environment with every extra
@@ -342,7 +375,7 @@ RETURN p.id AS plant, e.id AS ets, b.name AS building ORDER BY building"
 ```bash
 uv run barid check-stores                    # 33 graph checks on every store
 uv run barid demo                            # replay the flagship agent answer, offline
-make check                                   # lint, import layers, types and the Python tests
+make check                                   # lint, import layers, types and the Python tests (about 25 min)
 ```
 
 `make reproduce` rebuilds the site stores from the committed inputs in a scratch folder and
@@ -352,8 +385,12 @@ datasets, step by step, with pinned versions. Running inside a coding agent? Rel
 `--no-agent-mode`.
 
 **Ask the agent a new question** (the only step that calls a model and costs money; it shows
-the cost and asks first). Log in to Claude Code (`claude auth login`) or set
-`ANTHROPIC_API_KEY`, then:
+the cost and asks first). **Keys:** the provider is Anthropic; the default model is
+`claude-opus-5-5`, and `BARID_AGENT_MODEL` picks `claude-sonnet-5-5` or `claude-haiku-5-5`
+instead. Enter your own key with `export ANTHROPIC_API_KEY=...`, or log in with
+`claude auth login`. No key is stored in the repo. The 18 recorded answers were made with
+`claude-sonnet-5-5`; without a key, every one still replays in the app and with
+`uv run barid demo`. Then:
 
 <!-- readme-run: skip it calls a model and needs a login or an API key -->
 ```bash
@@ -411,9 +448,10 @@ and the hotel are simulated twins; their savings demonstrate the method, not a D
 |---|---|---|
 | Fault rules on labelled LBNL air-handler data | 0 false alarms on 303 fault-free days | [lbnl_eval.md](reports/fdd/lbnl_eval.md) |
 | Fault rules on the campus twin's planted faults | 9 of 9 detected | [campus_scenarios.md](reports/fdd/campus_scenarios.md) |
-| Classroom standby, I1 (campus) | `verified`: 42,049 kWh of plant electricity (164,310 kWh_th; range 161,554 to 175,113; the true 167,386 inside) | [campus_I1.md](reports/mv/campus_I1.md) |
+| Classroom standby, I1 (campus) | `verified`: 42,049 kWh of plant electricity (164,310 kWh_th, 29.1 % of the air unit's cooling; range 161,554 to 175,113; the true 167,386 inside) | [campus_I1.md](reports/mv/campus_I1.md) |
 | Break standby, I2 (campus) | `verified`: 5,520 kWh (21,572 kWh_th; range 17,669 to 25,813; the true 22,500 inside) | [campus_I2.md](reports/mv/campus_I2.md) |
-| Pool cover, I3 (hotel) | `verified` on the pool unit's meter: 10,786 kWh (42,145 kWh_th; range 34,873 to 92,798); the building meter alone is `inconclusive` | [hotel_I3.md](reports/mv/hotel_I3.md) |
+| Pool cover, I3 (hotel) | `verified` on the pool unit's meter: 10,786 kWh (42,145 kWh_th; range 34,873 to 92,798); the building meter alone is `inconclusive`, and with real-meter scatter the same saving's range includes zero | [hotel_I3.md](reports/mv/hotel_I3.md) |
+| Rough estimates on cards, before any fix | Rank cards only: within 13 % on one of three tested hotel faults, about double on one, zero on one; measurement, not the estimate, decides a saving | [fault-cost-estimate.md](docs/model-cards/fault-cost-estimate.md) |
 | The agent on six evaluation questions | 6 of 6 replay with every digest matching; 100 % catalogue compliance; 100 % of 25 findings backed by a query run; 0 % invented entities; 72 % recall of planted entities (96 % of those the store can observe), 44 % precision | [eval.md](reports/agent/eval.md) |
 | Baselines on 495 real chilled-water meters (BDG2) | 116 (23.4 %) meet Guideline 14 in-sample, 91 (18.4 %) on the next year | [bdg2_baseline_quality.md](reports/mv/bdg2_baseline_quality.md) |
 | Federated forecasting, seven BDG2 clients | Local LightGBM best (38.3 % CV(RMSE)); FedAvg 53.8 % against a pooled MLP's 49.8 %; secure aggregation on by default at no cost | [results.md](reports/fl/results.md), [privacy.md](reports/fl/privacy.md) |
@@ -436,7 +474,7 @@ and the hotel are simulated twins; their savings demonstrate the method, not a D
 | District cooling operators | Finds stations returning water too cold, and the buildings behind them | Qatar Cool, Marafeq Qatar, Tabreed, Empower |
 | Universities and school campuses | Stops cooling classrooms that have no class, by the timetable | Qatar University, Education City |
 | Hotels and resorts | Sets back rooms with no guest and halls with no event, by the booking | International and local hotel groups |
-| Hospitals | Keeps comfort floors while finding waste around them | Hamad Medical Corporation |
+| Hospitals | Finds waste in offices and public areas; clinical areas would need their own rules | Hamad Medical Corporation |
 | Malls, airports and offices | Matches cooling to opening hours and the local calendar | Large mixed-use operators |
 | Facility management and energy service companies | Proves each saving to ASHRAE Guideline 14 for performance contracts | Regional FM providers |
 | Utilities and energy programmes | Compares buildings in one portfolio without sharing their detail | Kahramaa's Tarsheed programme |
@@ -454,14 +492,19 @@ The names are examples of organisations that run such buildings; none is a partn
 ## Repository
 
 ```
-queries/      the Cypher catalogue: queries, commands, fault rules, store checks
-src/barid/    the Python package and the `barid` CLI: build, rules, M&V, agent, export, live twin
-stores/       the committed Relate stores (.rl) and their hourly series (Parquet)
-web/          the browser app: React, TypeScript, Relate WebAssembly
-tests/        Python tests; web/src and web/e2e hold the unit and browser tests
-reports/      every evaluation result, as Markdown, JSON and SVG
-docs/         architecture, data model, agent, evaluation, decisions, model cards
-extensions/   Relate extensions that import a Brick model and a hotel's feeds
+queries/       the Cypher catalogue: queries, commands, fault rules, store checks
+src/barid/     the Python package and the `barid` CLI: build, rules, M&V, agent, export, live twin
+stores/        the committed Relate stores (.rl), decision stores and hourly series (Parquet)
+web/           the browser app: React, TypeScript, Relate WebAssembly; unit and browser tests
+tests/         the Python tests, one folder per package
+reports/       every evaluation result, as Markdown, JSON and SVG
+docs/          architecture, data model, agent, evaluation, decisions, model cards
+extensions/    Relate extensions that import a Brick model and a hotel's feeds
+scripts/       release and check scripts: the README runner, the judge path, query plans, scaling
+deploy/        the live twin's local MQTT broker and its configuration
+.github/       CI, the judge path, the app's tests and deploy, the live twin, the exact rebuild
+.devcontainer/ a ready development container with Relate, uv and Node.js
+Makefile       one entry point: `make relate`, `make web`, `make check`, `make reproduce`
 ```
 
 ## Documentation

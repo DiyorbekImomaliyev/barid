@@ -846,7 +846,7 @@ def _issue(store: Path, data: dict[str, Any], *, preview_only: bool) -> None:
             command = parse(data)
             outcome = preview(db, catalog, command) if preview_only else apply(db, catalog, command)
         except CommandError as exc:
-            _fail(f"{data.get('kind')} {data.get('target')} was not applied", str(exc), _TODO)
+            _fail(f"{data.get('kind')} {data.get('target')} was not applied", str(exc), _NEXT_STEP)
     if isinstance(outcome, Preview):
         console.print(outcome.text(), highlight=False)
         for change in outcome.changes:
@@ -864,7 +864,9 @@ def _issue(store: Path, data: dict[str, Any], *, preview_only: bool) -> None:
         console.print_json(json.dumps(outcome.follow_up.payload()))
 
 
-_TODO = "Check the card's state with `barid agent inbox list`, then fix the command or pick another card."
+_NEXT_STEP = (
+    "Check the card's state with `barid agent inbox list`, then fix the command or pick another card."
+)
 
 
 @inbox_app.command("list")
