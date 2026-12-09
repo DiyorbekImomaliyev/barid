@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { createHashRouter, Navigate } from "react-router";
 import { RouterProvider } from "react-router/dom";
 
-import { Placeholder } from "@/app/placeholder";
+import { NotFound } from "@/app/not-found";
 import { Shell } from "@/app/shell";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DataProvider } from "@/data/provider";
@@ -43,7 +43,7 @@ const router = createHashRouter([
       { path: "findings/:id/review", element: view(async () => (await import("@/views/review")).Review) },
       { path: "portfolio", element: view(async () => (await import("@/views/portfolio")).Portfolio) },
       { path: "live", element: view(async () => (await import("@/views/live")).Live) },
-      { path: "*", element: <Placeholder /> },
+      { path: "*", element: <NotFound /> },
     ],
   },
 ]);
