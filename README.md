@@ -13,6 +13,8 @@ no server.
 on 303 fault-free days of real data ([report](reports/fdd/lbnl_eval.md)) · **3 of 3** fixes
 measured to ASHRAE Guideline 14 on simulated meters ([results](#results))
 
+[![CI](https://github.com/DiyorbekImomaliyev/barid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DiyorbekImomaliyev/barid/actions/workflows/ci.yml)
+[![Judge path](https://github.com/DiyorbekImomaliyev/barid/actions/workflows/judge-path.yml/badge.svg?branch=main)](https://github.com/DiyorbekImomaliyev/barid/actions/workflows/judge-path.yml)
 ![Relate 1.4](https://img.shields.io/badge/Relate-1.4-2f6fe4)
 ![Cypher 25](https://img.shields.io/badge/Cypher-25-2f6fe4)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776ab)
@@ -52,8 +54,8 @@ measured to ASHRAE Guideline 14 on simulated meters ([results](#results))
 - Rebuilds the site stores from committed inputs with one command and checks their fingerprints.
 
 **Creativity**
-- **Meter-graded judgment.** Grades the AI by the meter: the agent recommended break standby, a person approved it as work order I2, the meter verified 21,572 kWh_th saved, and the judgment now reads `verified` ([query 3](#three-queries-to-try)).
-- **Days like this.** Finds days by the shape of their load, a 24-hour vector in the graph: from one Ramadan Monday, the nearest days are Ramadan days from three years, though no query names Ramadan ([query 2](#three-queries-to-try)).
+- **Meter-graded judgment.** Grades the AI by the meter: the agent recommended break standby, a person approved it as work order I2, the meter verified 21,572 kWh_th saved, and the judgment now reads `verified` ([query 3](#queries-to-try)).
+- **Days like this.** Finds days by the shape of their load, a 24-hour vector in the graph: from one Ramadan Monday, the nearest days are Ramadan days from three years, though no query names Ramadan ([query 2](#queries-to-try)).
 - **A pocket graph.** Opens the whole system in a browser tab, offline: each visitor decides on their own copy of the graph and checks its tamper-evident ledger in a second ([live app](https://diyorbekimomaliyev.github.io/barid/)).
 
 ## Use case
@@ -239,9 +241,10 @@ a ceiling on the db hits its plan may read ([`reports/relate/query-plans.md`](re
 db hits as with one. Site-wide queries, such as the campus overview, grow with the store, as
 they should ([`reports/relate/scaling.md`](reports/relate/scaling.md)).
 
-### Three queries to try
+### Queries to try
 
-Each runs on the committed campus store with the `relate` CLI.
+Each runs on the committed campus store with the `relate` CLI. On a terminal Relate prints a
+table, shown here without its borders; piped, it prints one JSON line per row.
 
 **1. Which zones does a fault at an energy transfer station reach?** A quantified path pattern
 follows the air side (air unit, then VAV box) and the water side (fan coil) in one statement.
@@ -306,6 +309,27 @@ RETURN j.session AS session, j.model AS model,
 ```
 session   model               evidence                          fix  measured  judgment  saved_kwh_th  range_90         simulated
 flagship  claude-sonnet-5-5   [agent_calendar, agent_faults]    I2   verified  verified  21572         [17669, 25813]   true
+```
+
+**4. How is a room connected to the cooling plant?** `SHORTEST 2 GROUPS` returns every path of
+the shortest length and of the next length. The first is the supply chain; the second shows
+what a timetable ties together: the room's air unit shares its schedules with the hall's other
+air unit, so a schedule fix reaches both.
+
+<!-- readme-run -->
+```bash
+relate --load stores/qa-doh-campus.rl -c "
+MATCH (room:Room {id: 'LH-R101'}), (plant:CoolingPlant {id: 'DCP-1'})
+MATCH p = SHORTEST 2 GROUPS (room) (()-[:HAS_ROOM|SERVES|FEEDS|CHW_SUPPLIES|SUPPLIES_ETS|FOLLOWS_SCHEDULE]-()){1,8} (plant)
+RETURN length(p) AS hops, [n IN nodes(p) | n.id] AS route
+ORDER BY hops, route"
+```
+
+```
+hops  route
+5     [LH-R101, LH-L1-Z1, LH-L1-Z1-VAV, LH-AHU-2, ETS-LH, DCP-1]
+7     [LH-R101, LH-L1-Z1, LH-L1-Z1-VAV, LH-AHU-2, QA-DOH-LH:SCHEDULE:teaching, LH-AHU-1, ETS-LH, DCP-1]
+7     [LH-R101, LH-L1-Z1, LH-L1-Z1-VAV, LH-AHU-2, QA-DOH-LH:SCHEDULE:teaching_break_setback, LH-AHU-1, ETS-LH, DCP-1]
 ```
 
 **See the plan.** Put `PROFILE` in front of any of these queries to get Relate's plan with
