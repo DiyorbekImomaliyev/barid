@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { CopyStrip } from "@/components/copy-strip";
 import { AuditPackLink } from "@/components/audit-pack";
 import { LedgerCheck } from "@/components/ledger-check";
+import { TourSlot } from "@/components/tour";
 import { LedgerGrades } from "@/components/ledger-grades";
 import { LedgerRow } from "@/components/ledger-row";
 import { Button } from "@/components/ui/button";
@@ -170,6 +171,7 @@ function Log({ audit, hotel }: { audit: AuditData; hotel: boolean }) {
           The record <span className="type-label-13 tabular text-text-3">{pluralise(audit.chain.length, "event")}</span>
         </h2>
         <LedgerCheck audit={audit} />
+        <TourSlot name="record" />
         <AuditPackLink site={hotel ? HOTEL_SITE : SITE} />
         {built.length ? (
           <Disclosure summary={`${pluralise(built.length, "event")} came with Barid’s data`} buttonClassName="type-copy-12">

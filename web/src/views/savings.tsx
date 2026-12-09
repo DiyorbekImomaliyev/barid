@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import { CopyStrip } from "@/components/copy-strip";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { FixCard } from "@/components/savings-fix";
+import { TourSlot } from "@/components/tour";
 import { StoreQueryChip } from "@/components/query-chip";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Skeleton } from "@/components/ui/states";
@@ -119,6 +120,7 @@ function Body({ data }: { data: SavingsData }) {
         {fixes.length > 0 ? (
           <section aria-label="Measured fixes" className="flex flex-col gap-2">
             <h2 className="flex h-8 items-center type-label-14 text-text">Measured</h2>
+            <TourSlot name="saving" />
             <ul className="flex flex-col gap-4">
               {fixes.map((fix) => (
                 <FixCard key={fix.id} fix={fix} series={data.series.get(fix.id)} coverage={coverageFor(data, fix)} data={data} />

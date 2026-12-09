@@ -61,16 +61,24 @@ for (const [site, route, why, card] of [
       await home(page, route);
       await start(page).getByRole("button", { name: "See the measured saving" }).click();
       await expect(page).toHaveURL(site === "hotel" ? /#\/savings\?site=hotel/ : /#\/savings/);
-      await expect(page.locator('[data-tour-card="saving"]')).toBeVisible({ timeout: READY_MS });
+      const step = page.locator('[data-tour-card="saving"]');
+      await expect(step).toBeVisible({ timeout: READY_MS });
       await expect(page.locator("[data-headline]").first()).toBeVisible();
+      await apart(step, page.locator("[data-headline]").first(), "the step and the measured figure");
+      await apart(step, page.getByRole("heading", { level: 1 }), "the step and the title");
     });
 
     test("the record lands on Audit with Verify ringed", async ({ page }) => {
       await home(page, route);
       await start(page).getByRole("button", { name: "Check the record" }).click();
       await expect(page).toHaveURL(site === "hotel" ? /#\/audit\?site=hotel/ : /#\/audit/);
-      await expect(page.locator('[data-tour-card="record"]')).toBeVisible({ timeout: READY_MS });
+      const step = page.locator('[data-tour-card="record"]');
+      await expect(step).toBeVisible({ timeout: READY_MS });
       await expect(page.locator('[data-tour="verify"]')).toBeVisible();
+      // Under Verify and in view with it, on a phone too, where the record is below the fold.
+      await expect(step).toBeInViewport();
+      await expect(page.locator('[data-tour="verify"]')).toBeInViewport();
+      await apart(step, page.locator('[data-tour="verify"]'), "the step and Verify");
     });
   });
 }

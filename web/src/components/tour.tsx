@@ -19,16 +19,16 @@ interface Step {
   /** No ring: the step stands on a region, not on a control. */
   bare?: boolean;
   /**
-   * The place in the page's own flow the card goes, when the screen has one (`TourSlot`): beside what it describes,
-   * never over the 3D view, the path, the title or an answer. A step without one floats below its control.
+   * The place in the page's own flow the card goes (`TourSlot`): beside what it describes, never over the 3D view, the
+   * path, the title or an answer.
    */
-  slot?: TourSlotName;
+  slot: TourSlotName;
   title: string;
   body: string;
 }
 
-/** The screens' places for the tour's cards: the home's top, above the path, above Approve. */
-export type TourSlotName = "start" | "why" | "approve";
+/** The screens' places for the tour's cards: the home's top, above the path, above Approve, above the measured fixes, under Verify. */
+export type TourSlotName = "start" | "why" | "approve" | "saving" | "record";
 
 const mark = (name: string) => `[data-tour="${name}"]`;
 const slotOf = (name: TourSlotName) => `[data-tour-slot="${name}"]`;
@@ -36,8 +36,10 @@ const slotOf = (name: TourSlotName) => `[data-tour-slot="${name}"]`;
 /** The three ways in, each a short path on the screen it lands on. Titles of five words or fewer, one short sentence each. */
 function pathSteps(path: Exclude<TourPath, "start">, hotel: boolean, review: string | null): Step[] {
   const q = hotel ? "?site=hotel" : "";
-  if (path === "saving") return [{ route: `/savings${q}`, anchor: "[data-headline]", title: "A saving, measured", body: "Metered after the fix, against a baseline model." }];
-  if (path === "record") return [{ route: `/audit${q}`, anchor: mark("verify"), title: "Check the record yourself", body: "Verify recomputes every hash of the chain, here." }];
+  if (path === "saving")
+    return [{ route: `/savings${q}`, anchor: "[data-headline]", slot: "saving", title: "A saving, measured", body: "Metered after the fix, against a baseline model." }];
+  if (path === "record")
+    return [{ route: `/audit${q}`, anchor: mark("verify"), slot: "record", title: "Check the record yourself", body: "Verify recomputes every hash of the chain, here." }];
   const route = review ?? (hotel ? "/tonight" : "/today");
   return [
     { route, anchor: mark("play"), slot: "why", title: "Why Barid thinks so", body: "Each step is a hop in the graph, from the plant to the rooms." },
@@ -133,13 +135,11 @@ export function TourSlot({ name, className }: { name: TourSlotName; className?: 
   return <div data-tour-slot={name} className={cn("empty:hidden", className)} />;
 }
 
-const QUIET = "h-(--control-sm) rounded-(--radius-md) px-2.5 type-label-13 hover:bg-on-solid/15";
-
 /**
  * The coach mark. Non-modal: the page behind stays usable. It opens on the home with three ways in, then points at the
  * real control of the chosen path and rings it, takes focus on each step, returns it at the end, and ends for good on
- * Dismiss, Esc or Done. Where the screen gives it a place (`TourSlot`) the card sits in the page's flow beside what it
- * describes; elsewhere it floats below the control it rings.
+ * Dismiss, Esc or Done. The card sits in the place its screen gives it (`TourSlot`), in the page's flow beside what it
+ * describes, so it covers nothing; the ring around the control floats and never blocks the page.
  */
 export function Tour() {
   const { path, step, route } = useTourState();
@@ -150,14 +150,11 @@ export function Tour() {
   const s = step === null ? null : (steps[step] ?? null);
   const here = s !== null && onRoute(s.route, pathname, search);
   const box = useAnchor(here ? s.anchor : null);
-  const slot = useSlot(here && s.slot ? slotOf(s.slot) : null);
+  const slot = useSlot(here ? slotOf(s.slot) : null);
   const card = useRef<HTMLDivElement>(null);
-  const next = useRef<HTMLButtonElement>(null);
   const before = useRef<Element | null>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
   const titleId = useId();
   const bodyId = useId();
-  const inline = slot !== null;
 
   // Remember where focus was when the tour opened; give it back when it ends.
   const open = step !== null;
@@ -170,21 +167,14 @@ export function Tour() {
     };
   }, [open]);
 
-  useLayoutEffect(() => {
-    const el = card.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    if (Math.abs(r.width - size.w) > 0.5 || Math.abs(r.height - size.h) > 0.5) setSize({ w: r.width, h: r.height });
-  }, [path, step, box, slot, size.w, size.h]);
-
-  // Focus moves to the first action once per step, when the card is placed and visible (a hidden card cannot take focus).
-  // A card in the page's flow is brought into view first: on a phone, Approve's place is below the fold.
-  const ready = box !== null && size.w > 0 && (!s?.slot || inline);
+  // Focus moves to the first action once per step, when the card is in its place; the card is brought into view first
+  // (on a phone, Approve's place and Verify's are below the fold).
+  const ready = box !== null && slot !== null;
   useEffect(() => {
     if (!ready) return;
-    if (inline) card.current?.scrollIntoView({ block: "nearest" });
-    (card.current?.querySelector<HTMLButtonElement>("[data-first]") ?? next.current)?.focus({ preventScroll: true });
-  }, [path, step, ready, inline]);
+    card.current?.scrollIntoView({ block: "nearest" });
+    card.current?.querySelector<HTMLButtonElement>("[data-first]")?.focus({ preventScroll: true });
+  }, [path, step, ready]);
 
   useEffect(() => {
     if (!open) return;
@@ -202,8 +192,8 @@ export function Tour() {
     };
   }, [open]);
 
-  // A step with a place on its screen waits for it; it never floats over the page instead.
-  if (!s || step === null || !box || (s.slot && !slot)) return null;
+  // A step waits for its control and its place on the screen; it never floats over the page instead.
+  if (!s || step === null || !box || !slot) return null;
 
   const go = (n: number) => {
     if (n < 0) return;
@@ -238,12 +228,12 @@ export function Tour() {
   ] as const;
 
   const title = (
-    <h2 id={titleId} className={inline ? "type-label-14 whitespace-nowrap text-text" : "type-heading-16"}>
+    <h2 id={titleId} className="type-label-14 whitespace-nowrap text-text">
       {s.title}
     </h2>
   );
   const body = s.body ? (
-    <p id={bodyId} className={inline ? "type-copy-13 text-text-2" : "type-copy-14"}>
+    <p id={bodyId} className="type-copy-13 text-text-2">
       {s.body}
     </p>
   ) : null;
@@ -255,7 +245,7 @@ export function Tour() {
     ) : null;
 
   let content: ReactNode;
-  if (path === "start" && inline) {
+  if (path === "start") {
     content = (
       <>
         {title}
@@ -280,7 +270,7 @@ export function Tour() {
         </Button>
       </>
     );
-  } else if (inline) {
+  } else {
     content = (
       <>
         <div className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
@@ -316,69 +306,7 @@ export function Tour() {
         </div>
       </>
     );
-  } else {
-    content = (
-      <>
-        <span aria-hidden className="absolute -top-1.5 right-6 size-3 rotate-45 bg-accent-solid" />
-        {title}
-        {body}
-        <div className="mt-2 flex items-center gap-1">
-          <span className="mr-auto">{counter}</span>
-          <button type="button" onClick={endTour} className={QUIET}>
-            Dismiss
-          </button>
-          {step > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                go(step - 1);
-              }}
-              className={QUIET}
-            >
-              Back
-            </button>
-          ) : null}
-          <button
-            ref={next}
-            type="button"
-            onClick={() => {
-              go(step + 1);
-            }}
-            className="h-(--control-sm) rounded-(--radius-md) bg-on-solid px-3 type-label-13 text-accent-solid hover:bg-on-solid/90 focus-visible:outline-on-solid"
-          >
-            {last ? "Done" : "Next"}
-          </button>
-        </div>
-      </>
-    );
   }
-
-  // Below the control, its right edge on the control's, inside the screen.
-  const gap = tokenNumber("space-unit") * 3;
-  const pad = tokenNumber("space-unit") * 4;
-  const top = Math.max(pad, Math.min(window.innerHeight - size.h - pad, box.top + box.height + gap));
-  const left = Math.max(pad, Math.min(window.innerWidth - size.w - pad, box.left + box.width - size.w));
-
-  const shell = (
-    <div
-      ref={card}
-      data-tour-card={path}
-      data-tour-inline={inline || undefined}
-      role={inline ? "region" : "dialog"}
-      aria-modal={inline ? undefined : "false"}
-      aria-labelledby={titleId}
-      aria-describedby={s.body ? bodyId : undefined}
-      onKeyDown={onKeyDown}
-      className={
-        inline
-          ? "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-(--radius-md) border border-accent bg-accent-subtle px-4 py-2.5"
-          : "fixed z-(--z-popover) flex w-(--pop-w) flex-col gap-2 rounded-(--radius-md) bg-accent-solid p-4 text-on-solid shadow-e3"
-      }
-      style={inline ? undefined : { top, left, visibility: size.w ? "visible" : "hidden" }}
-    >
-      {content}
-    </div>
-  );
 
   return (
     <>
@@ -390,7 +318,20 @@ export function Tour() {
           style={{ top: box.top - ring, left: box.left - ring, width: box.width + ring * 2, height: box.height + ring * 2 }}
         />
       )}
-      {slot ? createPortal(shell, slot) : shell}
+      {createPortal(
+        <div
+          ref={card}
+          data-tour-card={path}
+          role="region"
+          aria-labelledby={titleId}
+          aria-describedby={s.body ? bodyId : undefined}
+          onKeyDown={onKeyDown}
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-(--radius-md) border border-accent bg-accent-subtle px-4 py-2.5"
+        >
+          {content}
+        </div>,
+        slot,
+      )}
     </>
   );
 }
