@@ -7,7 +7,7 @@ import { StoreMoney } from "@/components/finding-card";
 import { FileChip, StoreQueryChip } from "@/components/query-chip";
 import { Disclosure, Pop } from "@/components/ui/popover";
 import { SCREEN_READS } from "@/data/fields/registry";
-import { READS, wholeNote, type Coverage, type Fix, type FixSeries, type Measure, type Plan, type SavingsData } from "@/data/fields/savings";
+import { READS, wholeNote, type Coverage, type Fix, type FixSeries, type Measure, type MeterName, type Plan, type SavingsData } from "@/data/fields/savings";
 import type { Proofs } from "@/data/fields/today";
 import { cn } from "@/lib/cn";
 import { dayYear, int, isoDay, one, signed } from "@/lib/format";
@@ -16,9 +16,14 @@ const NBSP = " ";
 
 const PILL = "inline-flex h-5 items-center rounded-(--radius-full) bg-overlay px-2 type-label-12 whitespace-nowrap text-text";
 
-/** The verdict word exactly as the store recorded it, in a neutral pill (never a status colour); its reason one click away. */
-function VerdictPill({ verdict, reason }: { verdict: string | null; reason: string | null }) {
-  const word = verdict ? `${verdict.charAt(0).toUpperCase()}${verdict.slice(1).replace(/_/g, " ")}` : "No verdict";
+/**
+ * The verdict word exactly as the store recorded it, and the meter it was reached on, in a neutral pill (never a status
+ * colour); its reason one click away. Naming the meter keeps it apart from the real-meter line under it: "Verified on the
+ * unit's meter" beside "…, on real meters: range includes zero" reads as two measurements, not one contradiction.
+ */
+function VerdictPill({ verdict, reason, meter }: { verdict: string | null; reason: string | null; meter: MeterName }) {
+  const said = verdict ? `${verdict.charAt(0).toUpperCase()}${verdict.slice(1).replace(/_/g, " ")}` : "No verdict";
+  const word = verdict ? `${said} on ${meter.words.endsWith("(whole building)") ? "the building meter" : "the unit's meter"}` : said;
   if (!reason)
     return (
       <span data-verdict={verdict ?? "none"} className={PILL}>
@@ -27,7 +32,7 @@ function VerdictPill({ verdict, reason }: { verdict: string | null; reason: stri
     );
   return (
     <Pop
-      label={`Why ${word.toLowerCase()}`}
+      label={`Why ${said.toLowerCase()}`}
       trigger={
         <button type="button" data-verdict={verdict ?? "none"} className={cn(PILL, "hover:bg-hover data-[state=open]:bg-accent-subtle")}>
           {word}
@@ -154,7 +159,7 @@ export function FixCard({ fix, series, coverage, data }: { fix: Fix; series: Fix
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h3 className="type-label-14 text-text">{fix.title}</h3>
-          <VerdictPill verdict={fix.verdict} reason={fix.reason} />
+          <VerdictPill verdict={fix.verdict} reason={fix.reason} meter={fix.meter} />
         </div>
         <p className="type-copy-12 text-text-2">{span([fix.from, fix.to])}</p>
         <p data-headline={fix.id} data-headline-fact="saved" data-headline-kwh={fix.kwh} className="flex flex-wrap items-baseline gap-x-2 gap-y-0">

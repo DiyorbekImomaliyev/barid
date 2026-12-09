@@ -32,12 +32,14 @@ test.describe("Savings on the store", () => {
     await open(page, "/savings");
     const main = page.getByRole("main");
     expect(Object.keys(store).sort()).toEqual(["I1", "I2"]);
+    // The verdict names the meter it was reached on: I1 its air unit's, I2 the Lecture Hall's building meter.
+    const on: Record<string, string> = { I1: "the unit's meter", I2: "the building meter" };
     for (const [id, o] of Object.entries(store)) {
       const card = page.locator(`[data-fix="${id}"]`);
       await expect(card.locator(`[data-headline="${id}"] [data-headline-value]`)).toHaveText(`${int(Number(o.saved_kwh_elec))}\u00a0kWh`);
       await expect(card.locator("[data-range]")).toContainText(`${int(Number(o.ci_low_cal_elec))} to ${int(Number(o.ci_high_cal_elec))}`);
       await expect(card.locator("[data-range]")).toContainText(`${Number(o.saved_pct).toFixed(1)}\u00a0%`);
-      await expect(card.locator("[data-verdict]")).toHaveText(new RegExp(`^${String(o.verdict)}$`, "i"));
+      await expect(card.locator("[data-verdict]")).toHaveText(new RegExp(`^${String(o.verdict)} on ${on[id] ?? ""}$`, "i"));
       // The verdict's reason is one click away, on the verdict itself.
       await card.locator("[data-verdict]").click();
       const why = page.getByRole("dialog", { name: `Why ${String(o.verdict).replace(/_/g, " ")}` });
@@ -128,7 +130,8 @@ test.describe("Savings on the store", () => {
     const card = page.locator('[data-fix="I3"]');
     await expect(card.locator('[data-headline="I3"] [data-headline-value]')).toHaveText(`${int(Number(o.saved_kwh_elec))}\u00a0kWh`);
     await expect(card.locator("[data-range]")).toContainText(`${int(Number(o.ci_low_cal_elec))} to ${int(Number(o.ci_high_cal_elec))}`);
-    await expect(card.locator("[data-verdict]")).toHaveText(new RegExp(`^${String(o.verdict)}$`, "i"));
+    // Verified on its own unit's meter, which the real-meter line under it does not contradict.
+    await expect(card.locator("[data-verdict]")).toHaveText(new RegExp(`^${String(o.verdict)} on the unit's meter$`, "i"));
     // The building meter has too few no-fix units to calibrate a range, and reads the other way: the page says both.
     expect(o.whole_building_ci_low_cal).toBeUndefined();
     const whole = card.locator('[data-whole="I3"]');
