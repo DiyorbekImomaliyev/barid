@@ -4,7 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { useFlags } from "@/app/flags";
-import { HOME_CAMPUS, HOME_HOTEL, NAV, NAV_BOTTOM, type NavItem } from "@/app/nav";
+import { HOME_CAMPUS, HOME_HOTEL, LIVE_SITES, NAV, NAV_BOTTOM, type NavItem } from "@/app/nav";
 import { setAsk, useAsk } from "@/components/ask-store";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { CountBadge } from "@/components/status";
@@ -306,7 +306,8 @@ function TopBar({ menuOpen, onMenu }: { menuOpen: boolean; onMenu: () => void })
             <DropdownMenu.Separator className="my-1 h-px bg-border-subtle" />
             {[
               { name: "Portfolio", sub: "Both sites", to: "/portfolio" },
-              { name: "Live twin", sub: "As readings arrive", to: "/live" },
+              // Only a site with a recorded run has a live twin to show.
+              ...(LIVE_SITES.includes(hotel ? "hotel" : "campus") ? [{ name: "Live twin", sub: "As readings arrive", to: "/live" }] : []),
             ].map((x) => (
               <DropdownMenu.Item
                 key={x.to}

@@ -1,6 +1,8 @@
 import { ChartLine, CircleHelp, Coins, Compass, House, BedDouble, Settings, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import type { Site } from "@/data/prefs";
+
 export interface NavItem {
   to: string;
   /** Where the item opens, when that differs from the place it marks (Charts opens on a long view). */
@@ -30,3 +32,9 @@ export const NAV_BOTTOM: NavItem[] = [
   { to: "/settings", label: "Settings", icon: Settings, shortcut: "G ," },
   { to: "/help", label: "Help", icon: CircleHelp, shortcut: "?" },
 ];
+
+/**
+ * The sites with a recorded run of the live twin: only the campus's bundle carries one (`live` in its manifest). The
+ * site menu offers Live only on these; `nav.test.ts` holds the list to the bundles.
+ */
+export const LIVE_SITES: readonly Site[] = ["campus"];

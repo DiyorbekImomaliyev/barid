@@ -76,6 +76,24 @@ test.describe("recorded mode", () => {
     await page.getByRole("menuitem", { name: /Live twin/ }).click();
     await expect(page).toHaveURL(/#\/live/);
   });
+
+  test("the hotel has no recorded run: its site menu leaves Live out, and its address says so with one way to the campus's", async ({ page }) => {
+    await open(page, "/tonight");
+    await page.getByRole("button", { name: /Change site$/ }).click();
+    await expect(page.getByRole("menuitem", { name: /Portfolio/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Live twin/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await open(page, "/live?site=hotel");
+    await expect(page.getByRole("heading", { level: 1, name: "Live twin" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "No live run for the hotel" })).toBeVisible();
+    // The campus's run is not played under the hotel's name.
+    await expect(page.locator("[data-mode=recorded]")).toHaveCount(0);
+    await expect(page.locator("article[data-card]")).toHaveCount(0);
+    await page.getByRole("main").getByRole("button", { name: /^Open the campus.s live run$/ }).click();
+    await expect(page).toHaveURL(/#\/live\?site=campus/);
+    await expect(page.locator("[data-mode=recorded]")).toHaveText("Recorded run of the live twin, simulated feed");
+  });
 });
 
 /** A free loopback port. */

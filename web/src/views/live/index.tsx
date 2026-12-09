@@ -1,7 +1,8 @@
-import { CircleAlert, Pause, Play, Plug, Radio, RotateCcw } from "lucide-react";
+import { CircleAlert, Pause, Play, Plug, Radio, RadioTower, RotateCcw } from "lucide-react";
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
+import { LIVE_SITES } from "@/app/nav";
 import { StoreCard } from "@/components/finding-card";
 import { RunChip } from "@/components/query-chip";
 import { Button } from "@/components/ui/button";
@@ -241,13 +242,8 @@ function startFrame(param: string | null, last: number): number | null {
   return param && Number.isInteger(n) && n >= 1 ? Math.min(n - 1, last) : null;
 }
 
-/** Whose recording it is, from the store its scene ran on: the campus's (the hotel has none). */
-const runOf = (rec: Recording): "campus" | "hotel" => (rec.scene.store.includes("hotel") ? "hotel" : "campus");
-
 function Recorded({ files, meanings }: { files: Files; meanings: Record<string, string> }) {
   const { recording } = files;
-  const site = useSite();
-  const whose = runOf(recording);
   const last = recording.frames.length - 1;
   const [params] = useSearchParams();
   const [start] = useState(() => startFrame(params.get("frame"), last));
@@ -273,7 +269,6 @@ function Recorded({ files, meanings }: { files: Files; meanings: Record<string, 
         <span data-mode="recorded" className="inline-flex h-5 items-center rounded-(--radius-full) bg-overlay px-2 type-label-12 text-text-2">
           Recorded run of the live twin, simulated feed
         </span>
-        {site !== whose ? <span className="type-copy-12 text-text-2">This is the {whose}&rsquo;s run: the {site} has none recorded.</span> : null}
         <InfoMark label="About this run">
           <p className="type-copy-13 text-text">{recording.scene.title}.</p>
           <p className="type-copy-12 text-text-2">{recording.scene.note}</p>
@@ -426,9 +421,37 @@ function useAddress(): [URL | null, (origin: URL | null) => void, string | null]
   return [origin, set, refused];
 }
 
-/** The live twin: a live store served on this machine, polled through the catalogue's statements, or its recorded run. */
+/** A site with no recorded run says so, and offers the one there is. */
+function NoRun() {
+  const navigate = useNavigate();
+  return (
+    <div className="rounded-(--radius-md) border border-border bg-surface">
+      <EmptyState
+        icon={RadioTower}
+        title="No live run for the hotel"
+        body="Barid recorded a live run of the campus only."
+        action={
+          <Button
+            variant="secondary"
+            onClick={() => {
+              void navigate("/live?site=campus");
+            }}
+          >
+            Open the campus&rsquo;s live run
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * The live twin: a live store served on this machine, polled through the catalogue's statements, or its recorded run.
+ * Only the campus has a recorded run (`LIVE_SITES`); on the hotel the page says so instead of playing the campus's.
+ */
 export function Live() {
   const files = useFiles();
+  const recorded = LIVE_SITES.includes(useSite());
   const [origin, setOrigin, refused] = useAddress();
   useScreenReady(files.phase !== "loading");
   const meanings = files.phase === "ready" ? ((files.value.state.meta.returns ?? {}) as Record<string, string>) : {};
@@ -457,8 +480,10 @@ export function Live() {
         {files.phase === "ready" ? (
           origin ? (
             <Connected origin={origin} files={files.value} meanings={meanings} onDisconnect={() => setOrigin(null)} />
-          ) : (
+          ) : recorded ? (
             <Recorded files={files.value} meanings={meanings} />
+          ) : (
+            <NoRun />
           )
         ) : null}
       </div>
