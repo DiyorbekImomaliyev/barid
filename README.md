@@ -23,6 +23,12 @@ measured to ASHRAE Guideline 14 on simulated meters ([results](#results))
 
 **[▶ Open the live app](https://diyorbekimomaliyev.github.io/barid/)** · [Highlights](#highlights) · [Use case](#use-case) · [How it uses Relate](#how-it-uses-relate) · [Setup and run](#setup-and-run) · [Where the data lives](#where-the-data-lives) · [Architecture](#system-architecture) · [Results](#results) · [Impact](#impact-and-what-comes-next)
 
+<br>
+
+<img src="docs/assets/hero.gif" alt="The live app: Today lists the cards that need a person; Review draws the path from the cooling plant to the rooms in 3D and names the Relate features behind it; Show why steps through the path; Approve opens a work order to download; Audit verifies the hash-chained record of every decision" width="100%">
+
+<sub>Today → the path from the plant to the rooms → Approve → the tamper check, in the live app (simulated campus).</sub>
+
 </div>
 
 *Barid* (بارد) is Arabic for *cold*.
@@ -46,6 +52,7 @@ measured to ASHRAE Guideline 14 on simulated meters ([results](#results))
 **Usefulness**
 - Puts the right card in front of the right person: Today for a facility manager, Tonight for a hotel's chief engineer, Savings for an energy manager.
 - Reads the local calendar: Ramadan hours, the Friday-Saturday weekend, Eid and the summer work ban.
+- Hands each approved card to the site team as a work order to download.
 - Separates a measured saving from a twin preview, and never calls a preview a saving.
 
 **Completeness**
@@ -120,7 +127,7 @@ title to open its screenshot.
 <details>
 <summary><b>Review</b>: the path from the plant to the rooms, and the query behind it</summary>
 <br>
-<img src="docs/screenshots/02-review.png" alt="Review of a Lecture Hall card: the supply path drawn in the building from the cooling plant through the station and air unit to five room groups, with the steps listed beside it" width="100%">
+<img src="docs/screenshots/02-review.png" alt="Review of a card in the Engineering Laboratories: the supply path drawn in the building from the cooling plant through the station and air unit to the rooms, the Relate features behind it named above the path, and the steps listed beside it" width="100%">
 </details>
 
 <details>
