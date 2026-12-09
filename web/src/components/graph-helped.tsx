@@ -21,6 +21,7 @@ import { cn } from "@/lib/cn";
 import { formatMs, int, pluralise } from "@/lib/format";
 import { tokenNumber } from "@/lib/tokens";
 import type { QueryId, QueryParams } from "@/relate/catalogue";
+import { featuresOf, RELATE_FEATURES } from "@/relate/features";
 import type { RunResult } from "@/relate/types";
 
 /** A run with the parameters it ran with, so its popover prints them. */
@@ -118,7 +119,16 @@ function Runs({ runs }: { runs: readonly Ran[] }) {
             <tbody>
               {runs.map(({ run }) => (
                 <tr key={run.id} data-run={run.id}>
-                  <td className="h-8 border-b border-border-subtle px-3 type-mono-12 text-text-2">{run.id}</td>
+                  <td className="h-8 border-b border-border-subtle px-3 py-1.5 type-mono-12 text-text-2">
+                    {run.id}
+                    {featuresOf([run.id]).length ? (
+                      <span className="block type-copy-12 text-text-3" data-run-features="">
+                        {featuresOf([run.id])
+                          .map((f) => RELATE_FEATURES[f])
+                          .join(", ")}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className="h-8 border-b border-border-subtle px-3 text-right type-mono-12 tabular text-text">{int(run.rows.length)}</td>
                   <td className="h-8 border-b border-border-subtle px-3 text-right type-mono-12 tabular text-text" data-db-hits={run.profile?.dbHits ?? 0}>
                     {int(run.profile?.dbHits ?? 0)}
@@ -144,7 +154,8 @@ function Runs({ runs }: { runs: readonly Ran[] }) {
 
 /**
  * "How the graph helped": one quiet line beside a card's path, every figure read from the runs behind it on the
- * visitor's copy, each opening the query it comes from. Until the runs are back it shows `fallback`.
+ * visitor's copy, each opening the query it comes from, and under it the Relate features those queries used. Until the
+ * runs are back it shows `fallback`.
  */
 export function GraphHelped({ site, item, fallback = null }: { site: string; item: TodayItem; fallback?: ReactNode }) {
   const read = usePromise(`${site}|${item.card.id}|${item.card.state}`, () => profileCard(site, item));
@@ -155,29 +166,42 @@ export function GraphHelped({ site, item, fallback = null }: { site: string; ite
   const walks = path.run.profile?.walks ?? 0;
   const first = affected.run.rows[0]?.reached;
   const reached = typeof first === "number" ? first : affected.run.rows.length;
+  const features = featuresOf(runs.map((r) => r.run.id));
   return (
-    <p aria-label="How the graph helped" data-graph-helped="" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 type-copy-12 text-text-2">
-      <RunPopover run={path.run} params={path.params} label="The path" trigger={<Figure data-graph-walks={walks}>{pluralise(walks, "link")} walked</Figure>} />
-      <span aria-hidden>·</span>
-      <RunPopover
-        run={affected.run}
-        params={affected.params}
-        label="What it reaches"
-        trigger={<Figure data-graph-reached={reached}>{int(reached)} reached</Figure>}
-      />
-      {similar ? (
-        <>
-          <span aria-hidden>·</span>
-          <RunPopover
-            run={similar.run}
-            params={similar.params}
-            label="Days like this"
-            trigger={<Figure data-graph-days={days}>{pluralise(days, "similar day")}</Figure>}
-          />
-        </>
+    <div className="flex flex-col items-end gap-1 max-tablet:items-start">
+      <p aria-label="How the graph helped" data-graph-helped="" className="flex flex-wrap items-center gap-x-1.5 gap-y-1 type-copy-12 text-text-2">
+        <RunPopover run={path.run} params={path.params} label="The path" trigger={<Figure data-graph-walks={walks}>{pluralise(walks, "link")} walked</Figure>} />
+        <span aria-hidden>·</span>
+        <RunPopover
+          run={affected.run}
+          params={affected.params}
+          label="What it reaches"
+          trigger={<Figure data-graph-reached={reached}>{int(reached)} reached</Figure>}
+        />
+        {similar ? (
+          <>
+            <span aria-hidden>·</span>
+            <RunPopover
+              run={similar.run}
+              params={similar.params}
+              label="Days like this"
+              trigger={<Figure data-graph-days={days}>{pluralise(days, "similar day")}</Figure>}
+            />
+          </>
+        ) : null}
+        <span aria-hidden>·</span>
+        <Runs runs={runs} />
+      </p>
+      {/* What Relate did for these runs, read from the queries' own text (`relate/features.ts`). */}
+      {features.length ? (
+        <ul aria-label="Relate features these queries used" className="flex flex-wrap items-center gap-1" data-graph-features="">
+          {features.map((f) => (
+            <li key={f} data-feature={f} className="inline-flex h-5 items-center rounded-(--radius-full) border border-border px-2 type-label-12 whitespace-nowrap text-text-2">
+              {RELATE_FEATURES[f]}
+            </li>
+          ))}
+        </ul>
       ) : null}
-      <span aria-hidden>·</span>
-      <Runs runs={runs} />
-    </p>
+    </div>
   );
 }
