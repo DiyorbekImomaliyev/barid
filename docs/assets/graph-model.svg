@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 960" width="1400" height="960" role="img" aria-labelledby="t d" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">Barid: the site graph</title>
+<desc id="d">The main node labels of a Barid site store and the relationships between them: the cooling supply chain from the district plant to the room, the timetable, guest stays and schedules, the day profiles of each meter, faults and the rules that found them, the cards a person decides and the hash-chained ledger that records each decision, and the agent's judgments with the query runs behind them, the work orders they recommend and the outcomes measured on the meter.</desc>
+<defs>
+<marker id="m-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b939d"/></marker>
+<marker id="m-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d7ba3"/></marker>
+<marker id="m-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a8a57"/></marker>
+</defs>
+<rect width="1400" height="960" fill="#ffffff"/>
+<style>.n{font-weight:700;font-size:14px;fill:#fff}.s{font-size:11px;fill:#fff;fill-opacity:.92}.e{font-size:10.5px;letter-spacing:.02em;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}.lg{font-size:13px;fill:#3b4452}.ft{font-size:12px;fill:#6b7480}</style>
+<path d="M162.0,150.0 L246.0,150.0" stroke="#3d7ba3" stroke-width="1.6" fill="none" marker-end="url(#m-blue)"/>
+<text x="204.0" y="141.5" class="e" fill="#3d7ba3" text-anchor="middle" transform="rotate(0.0 204.0 138.0)">SUPPLIES_ETS</text>
+<path d="M352.0,150.0 L436.0,150.0" stroke="#3d7ba3" stroke-width="1.6" fill="none" marker-end="url(#m-blue)"/>
+<text x="394.0" y="141.5" class="e" fill="#3d7ba3" text-anchor="middle" transform="rotate(0.0 394.0 138.0)">CHW_SUPPLIES</text>
+<path d="M542.0,150.0 L626.0,150.0" stroke="#3d7ba3" stroke-width="1.6" fill="none" marker-end="url(#m-blue)"/>
+<text x="584.0" y="141.5" class="e" fill="#3d7ba3" text-anchor="middle" transform="rotate(0.0 584.0 138.0)">FEEDS</text>
+<path d="M732.0,150.0 L816.0,150.0" stroke="#3d7ba3" stroke-width="1.6" fill="none" marker-end="url(#m-blue)"/>
+<text x="774.0" y="141.5" class="e" fill="#3d7ba3" text-anchor="middle" transform="rotate(0.0 774.0 138.0)">SERVES</text>
+<path d="M922.0,150.0 L1006.0,150.0" stroke="#3d7ba3" stroke-width="1.6" fill="none" marker-end="url(#m-blue)"/>
+<text x="964.0" y="141.5" class="e" fill="#3d7ba3" text-anchor="middle" transform="rotate(0.0 964.0 138.0)">HAS_ROOM</text>
+<path d="M347.7,170.7 L665.5,308.5" stroke="#3d7ba3" stroke-width="1.6" fill="none" marker-end="url(#m-blue)"/>
+<text x="431.9" y="223.8" class="e" fill="#3d7ba3" text-anchor="middle" transform="rotate(23.4 431.9 220.3)">CHW_SUPPLIES</text>
+<path d="M748.9,290.6 L834.8,190.9" stroke="#3d7ba3" stroke-width="1.6" fill="none" marker-end="url(#m-blue)"/>
+<text x="800.9" y="252.1" class="e" fill="#3d7ba3" text-anchor="middle" transform="rotate(-49.3 800.9 248.6)">SERVES</text>
+<path d="M300.0,202.0 L300.0,291.0" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="300.0" y="250.0" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 300.0 246.5)">SERVES_BUILDING</text>
+<path d="M148.2,484.8 L260.3,381.6" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="196.1" y="427.9" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(-42.6 196.1 424.4)">METERS</text>
+<path d="M484.7,201.7 L475.5,291.3" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="477.5" y="275.1" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 477.5 271.6)">FOLLOWS_SCHEDULE</text>
+<path d="M663.1,333.2 L523.9,341.7" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="594.2" y="352.9" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(-3.5 594.2 349.4)">FOLLOWS_SCHEDULE</text>
+<path d="M1225.9,92.1 L1111.0,132.2" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="1164.5" y="104.3" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(-19.2 1164.5 100.8)">SCHEDULED_IN</text>
+<path d="M1226.6,215.9 L1110.2,169.9" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="1164.0" y="207.5" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(21.6 1164.0 204.0)">IN_ROOM</text>
+<path d="M110.0,572.0 L110.0,686.0" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="110.0" y="632.5" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 110.0 629.0)">HAS_DAY</text>
+<path d="M870.0,323.0 L870.0,204.0" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="870.0" y="267.0" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 870.0 263.5)">SYMPTOM_IN</text>
+<path d="M820.1,360.5 L766.9,345.1" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="796.2" y="346.7" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(16.2 796.2 343.2)">ON</text>
+<path d="M922.0,375.0 L1031.0,375.0" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="976.5" y="366.5" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 976.5 363.0)">DETECTED_BY</text>
+<path d="M870.0,528.0 L870.0,429.0" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="870.0" y="482.0" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 870.0 478.5)">RAISED_FOR</text>
+<path d="M1033.0,580.0 L924.0,580.0" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="978.5" y="571.5" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 978.5 568.0)">DECIDES</text>
+<path d="M1218.0,580.0 L1139.0,580.0" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="1178.5" y="571.5" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(0.0 1178.5 568.0)">RECORDS</text>
+<path d="M818.2,584.5 L693.8,595.3" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="755.0" y="581.5" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(-5.0 755.0 578.0)">EXPLAINED_BY</text>
+<path d="M588.9,590.3 L483.0,570.1" stroke="#4a8a57" stroke-width="1.6" fill="none" marker-end="url(#m-green)"/>
+<text x="538.2" y="571.9" class="e" fill="#4a8a57" text-anchor="middle" transform="rotate(10.8 538.2 568.4)">EVIDENCED_BY</text>
+<path d="M679.2,634.1 L829.3,764.6" stroke="#4a8a57" stroke-width="1.6" fill="none" marker-end="url(#m-green)"/>
+<text x="762.1" y="693.8" class="e" fill="#4a8a57" text-anchor="middle" transform="rotate(41.0 762.1 690.3)">RECOMMENDS</text>
+<path d="M1048.7,617.2 L907.7,761.4" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="986.8" y="701.2" class="e" fill="#5d6570" text-anchor="middle" transform="rotate(-45.7 986.8 697.7)">AUTHORISES</text>
+<path d="M818.0,800.0 L484.0,800.0" stroke="#4a8a57" stroke-width="1.6" fill="none" marker-end="url(#m-green)"/>
+<text x="651.0" y="791.5" class="e" fill="#4a8a57" text-anchor="middle" transform="rotate(0.0 651.0 788.0)">VERIFIED_BY</text>
+<path d="M390.9,765.8 L150.6,555.6" stroke="#4a8a57" stroke-width="1.6" fill="none" marker-end="url(#m-green)"/>
+<text x="262.9" y="673.2" class="e" fill="#4a8a57" text-anchor="middle" transform="rotate(41.2 262.9 669.7)">MEASURED_ON</text>
+<path d="M1308,546 C1375,510 1375,650 1310,614" stroke="#8b939d" stroke-width="1.6" fill="none" marker-end="url(#m-gray)"/>
+<text x="1374" y="584" class="e" fill="#5d6570" text-anchor="middle">PREV</text>
+<circle cx="110" cy="150" r="50" fill="#3d7ba3"/>
+<text x="110" y="138.0" class="n" text-anchor="middle">Cooling</text>
+<text x="110" y="154.0" class="n" text-anchor="middle">Plant</text>
+<text x="110" y="171.0" class="s" text-anchor="middle">district plant</text>
+<circle cx="300" cy="150" r="50" fill="#3d7ba3"/>
+<text x="300" y="146.0" class="n" text-anchor="middle">ETS</text>
+<text x="300" y="163.0" class="s" text-anchor="middle">transfer station</text>
+<circle cx="490" cy="150" r="50" fill="#3d7ba3"/>
+<text x="490" y="146.0" class="n" text-anchor="middle">AHU</text>
+<text x="490" y="163.0" class="s" text-anchor="middle">air unit</text>
+<circle cx="680" cy="150" r="50" fill="#3d7ba3"/>
+<text x="680" y="146.0" class="n" text-anchor="middle">VAV</text>
+<text x="680" y="163.0" class="s" text-anchor="middle">air box</text>
+<circle cx="870" cy="150" r="50" fill="#3d7ba3"/>
+<text x="870" y="146.0" class="n" text-anchor="middle">Zone</text>
+<text x="870" y="163.0" class="s" text-anchor="middle">room group</text>
+<circle cx="1060" cy="150" r="50" fill="#3d7ba3"/>
+<text x="1060" y="146.0" class="n" text-anchor="middle">Room</text>
+<text x="1060" y="163.0" class="s" text-anchor="middle">a room</text>
+<circle cx="715" cy="330" r="50" fill="#3d7ba3"/>
+<text x="715" y="326.0" class="n" text-anchor="middle">FCU</text>
+<text x="715" y="343.0" class="s" text-anchor="middle">fan coil</text>
+<circle cx="300" cy="345" r="50" fill="#3d7ba3"/>
+<text x="300" y="341.0" class="n" text-anchor="middle">Building</text>
+<text x="300" y="358.0" class="s" text-anchor="middle">a building</text>
+<circle cx="110" cy="520" r="50" fill="#3d7ba3"/>
+<text x="110" y="516.0" class="n" text-anchor="middle">Meter</text>
+<text x="110" y="533.0" class="s" text-anchor="middle">a meter</text>
+<circle cx="470" cy="345" r="50" fill="#b5762f"/>
+<text x="470" y="333.0" class="n" text-anchor="middle">Operating</text>
+<text x="470" y="349.0" class="n" text-anchor="middle">Schedule</text>
+<text x="470" y="366.0" class="s" text-anchor="middle">unit hours</text>
+<circle cx="1275" cy="75" r="50" fill="#b5762f"/>
+<text x="1275" y="71.0" class="n" text-anchor="middle">Course</text>
+<text x="1275" y="88.0" class="s" text-anchor="middle">a class</text>
+<circle cx="1275" cy="235" r="50" fill="#b5762f"/>
+<text x="1275" y="231.0" class="n" text-anchor="middle">RoomStay</text>
+<text x="1275" y="248.0" class="s" text-anchor="middle">a guest stay</text>
+<circle cx="110" cy="740" r="50" fill="#23868a"/>
+<text x="110" y="736.0" class="n" text-anchor="middle">DayProfile</text>
+<text x="110" y="753.0" class="s" text-anchor="middle">24-h vector</text>
+<circle cx="870" cy="375" r="50" fill="#b0484f"/>
+<text x="870" y="371.0" class="n" text-anchor="middle">Fault</text>
+<text x="870" y="388.0" class="s" text-anchor="middle">a finding</text>
+<circle cx="1085" cy="375" r="50" fill="#b0484f"/>
+<text x="1085" y="371.0" class="n" text-anchor="middle">Rule</text>
+<text x="1085" y="388.0" class="s" text-anchor="middle">fault rule</text>
+<circle cx="870" cy="580" r="50" fill="#6a52bf"/>
+<text x="870" y="576.0" class="n" text-anchor="middle">InboxItem</text>
+<text x="870" y="593.0" class="s" text-anchor="middle">a card</text>
+<circle cx="1085" cy="580" r="50" fill="#6a52bf"/>
+<text x="1085" y="576.0" class="n" text-anchor="middle">Decision</text>
+<text x="1085" y="593.0" class="s" text-anchor="middle">approve, dismiss</text>
+<circle cx="1270" cy="580" r="50" fill="#6a52bf"/>
+<text x="1270" y="568.0" class="n" text-anchor="middle">Ledger</text>
+<text x="1270" y="584.0" class="n" text-anchor="middle">Event</text>
+<text x="1270" y="601.0" class="s" text-anchor="middle">hash chain</text>
+<circle cx="640" cy="600" r="50" fill="#4a8a57"/>
+<text x="640" y="596.0" class="n" text-anchor="middle">Judgment</text>
+<text x="640" y="613.0" class="s" text-anchor="middle">agent finding</text>
+<circle cx="430" cy="560" r="50" fill="#4a8a57"/>
+<text x="430" y="556.0" class="n" text-anchor="middle">QueryRun</text>
+<text x="430" y="573.0" class="s" text-anchor="middle">a query's rows</text>
+<circle cx="870" cy="800" r="50" fill="#4a8a57"/>
+<text x="870" y="796.0" class="n" text-anchor="middle">Intervention</text>
+<text x="870" y="813.0" class="s" text-anchor="middle">work order</text>
+<circle cx="430" cy="800" r="50" fill="#4a8a57"/>
+<text x="430" y="796.0" class="n" text-anchor="middle">Outcome</text>
+<text x="430" y="813.0" class="s" text-anchor="middle">measured saving</text>
+<circle cx="160.1" cy="905" r="8" fill="#3d7ba3"/>
+<text x="176.1" y="909.5" class="lg">Building and equipment</text>
+<circle cx="371.9" cy="905" r="8" fill="#b5762f"/>
+<text x="387.9" y="909.5" class="lg">Use and schedules</text>
+<circle cx="549.2" cy="905" r="8" fill="#23868a"/>
+<text x="565.2" y="909.5" class="lg">Load shape</text>
+<circle cx="678.2" cy="905" r="8" fill="#b0484f"/>
+<text x="694.2" y="909.5" class="lg">Faults and rules</text>
+<circle cx="848.6" cy="905" r="8" fill="#6a52bf"/>
+<text x="864.6" y="909.5" class="lg">Cards, decisions, ledger</text>
+<circle cx="1074.2" cy="905" r="8" fill="#4a8a57"/>
+<text x="1090.2" y="909.5" class="lg">Agent and measured proof</text>
+<text x="700.0" y="942" class="ft" text-anchor="middle">Simplified: 22 of a site store's labels. Every label, relationship, property and index: docs/data-model.md</text>
+</svg>

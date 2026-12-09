@@ -204,13 +204,17 @@ live in a directory store, and opens in memory in the browser and with `relate -
 
 ### What the graph models
 
+<p align="center">
+  <img src="docs/assets/graph-model.svg" alt="The site graph: the cooling chain from the district plant through the transfer station, air unit or fan coil and air box to the zone and room; the timetable, guest stays and unit schedules attached to rooms and units; each meter's day profiles; faults on equipment and zones, found by rules; cards a person decides, recorded in a hash-chained ledger; and the agent's judgments, the query runs behind them, the work orders they recommend and the outcomes measured on the meter" width="100%">
+</p>
+
 - **The building:** the Brick-aligned topology of each site (plant, ETS, AHU, FCU, VAV, zone, room), with its points and meters.
 - **How it is used:** the teaching timetable, guest stays, operating schedules and the Gulf calendar.
 - **How it behaves:** one 24-hour load profile per meter per day, stored as a vector.
 - **What is wrong:** the fault rules and every finding they raised, linked to equipment, zones and rooms; the cards a person decides, with their notes and decisions.
 - **What was decided and proved:** the agent's judgments, the query runs behind them, the interventions and their measured outcomes, in one hash chain.
 
-Raw hourly series stay out of the graph, in Parquet beside each store ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
+Every label, relationship type, property and index is in [docs/data-model.md](docs/data-model.md). Raw hourly series stay out of the graph, in Parquet beside each store ([ADR 0002](docs/decisions.md#adr-0002-the-graph-holds-context-parquet-holds-the-raw-series)).
 
 The campus store holds 14,271 nodes and 15,898 relationships, the hotel 23,232 and 27,795
 ([`stores/FINGERPRINTS`](stores/FINGERPRINTS)); [stores/README.md](stores/README.md) lists what
