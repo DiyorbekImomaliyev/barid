@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- As the app's page: this origin only, and the one inline script below by its hash. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'sha256-EUSWg7364qOKpifv3pOuhvrrGKqq3e9zBvyjGj0pjBU='; style-src 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Barid</title>
+    <script>
+      // A path the site does not have: go to the app. On a *.github.io project site the app sits under the first path
+      // segment; anywhere else at the root. The rest of the path becomes the app's route, which says if it has no screen.
+      (function () {
+        var parts = location.pathname.split("/").filter(Boolean);
+        var depth = /\.github\.io$/.test(location.hostname) && parts.length ? 1 : 0;
+        var root = "/" + parts.slice(0, depth).join("/") + (depth ? "/" : "");
+        var rest = parts.slice(depth).join("/").replace(/^404\.html$/, "");
+        location.replace(root + (location.hash || (rest ? "#/" + rest + location.search : "")));
+      })();
+    </script>
+    <style>
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0e12; color: #e7ebf0; font: 14px/1.5 system-ui, sans-serif; }
+      a { color: #6aa6ff; }
+      @media (prefers-color-scheme: light) { body { background: #f6f7f9; color: #12161c; } a { color: #1f5fcc; } }
+    </style>
+  </head>
+  <body>
+    <p>No page at this address. <a href="./">Open Barid</a></p>
+  </body>
+</html>
